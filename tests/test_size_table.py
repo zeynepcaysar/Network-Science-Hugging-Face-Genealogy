@@ -137,6 +137,20 @@ def test_untyped_adapter_name_exempt():
     assert meta["n_untyped_adapter"] == 3 and meta["n_untyped_adapter_exempt"] == 3
 
 
+def test_untyped_adapter_alt_named():
+    rows = [("Wan-AI/Wan2.1-T2V-14B", 14_288_490_000, None), ("gatilin/showo2_1_5b_visual_flow_components", 1_287_472_864, None),
+            ("u/qwen3_1_7b_lora", 20_971_520, None)]
+    edges = [("Wan-AI/Wan2.1-T2V-14B", "gatilin/showo2_1_5b_visual_flow_components", "finetune"),
+             ("Wan-AI/Wan2.1-T2V-14B", "u/qwen3_1_7b_lora", "finetune")]
+    frame, meta = table(rows, edges)
+    showo = "gatilin/showo2_1_5b_visual_flow_components"
+    assert got(frame, showo) == (1_287_472_864, "safetensors")  # the alternative reading, 1.5B, corroborates the count
+    assert not frame.loc[showo, "is_untyped_adapter"] and frame.loc[showo, "regex_params"] == 5_000_000_000
+    assert got(frame, "u/qwen3_1_7b_lora") == (14_288_490_000, "parent:untyped_adapter")  # neither 7B nor 1.7B is near 20,971,520
+    assert bool(frame.loc["u/qwen3_1_7b_lora", "is_untyped_adapter"])
+    assert meta["n_untyped_adapter"] == 1 and meta["n_untyped_adapter_exempt"] == 1
+
+
 def test_untyped_adapter_needs_a_single_in_edge():
     frame, _ = table([("p/a", 8_000_000_000, None), ("p/b", 8_000_000_000, None), ("m/tiny", 20_971_520, None)],
                      [("p/a", "m/tiny", "finetune"), ("p/b", "m/tiny", "merge")])

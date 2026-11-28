@@ -94,3 +94,45 @@ def test_parse_never_raises(repo_id):
     assert isinstance(is_moe, bool) and isinstance(ambiguous, bool)
     if ambiguous:
         assert params is None
+
+
+# ---------------------------------------------------------------- alternative reading (WR-06, scope C)
+def alternative(repo_id):
+    from rq2lib import sizes
+    return sizes.alternative_name_size(repo_id)
+
+
+@pytest.mark.parametrize("repo_id, want", [
+    ("x/qwen25_1_5b", 1_500_000_000),
+    ("popup1/qwen25_1_5b_korean_unsloth", 1_500_000_000),
+    ("Alannikos768/BanterBot_1_8b-chat", 1_800_000_000),
+    ("GitBag/sft_tldr_pythia_1_4b", 1_400_000_000),
+    ("x/qwen3_1_7b", 1_700_000_000),
+    ("gatilin/showo2_1_5b_visual_flow_components", 1_500_000_000),
+    ("x/llama_2_7b_chat", 2_700_000_000),
+    ("Cognute02/llama_3_1_8B_16bit", 1_800_000_000),
+    ("zeromodels/granite_speech_3_3_2b", 3_200_000_000),
+    ("x/model_2_0b", 2_000_000_000),  # the primary reading gives no size here
+    ("meta-llama/Llama-3.1-8B", None),
+    ("x/qwen2_0_5b", None),  # both readings agree
+    ("unsloth/qwen3-0_6b-bnb-4bit", None),
+    ("facebook/m2m100_418M", None),
+    ("x/mistral7b", None),
+    ("pankajmathur/orca_mini_v8_0_70b", None),
+    ("x/Qwen2_5-0_5B", None),
+    ("x/phi-pl-2_7B", None),
+    ("internlm/internlm2_5-1_8b", None),
+])
+def test_alternative_cases(repo_id, want):
+    assert alternative(repo_id) == want
+
+
+@settings(deadline=None, derandomize=True, max_examples=300)
+@given(st.one_of(
+    st.text(),
+    st.text(alphabet="abxemAEBM/_.-0123456789 kqw", max_size=40),
+    st.builds("{}/{}{}b{}".format, st.text(max_size=5), st.text(alphabet="0123456789._-xaA", max_size=12),
+              st.sampled_from(["", "b", "m"]), st.text(alphabet="-_ab0123456789", max_size=8))))
+def test_alternative_never_raises(repo_id):
+    got = alternative(repo_id)
+    assert got is None or (isinstance(got, int) and got > 0 and got != parse(repo_id)[0])
