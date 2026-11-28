@@ -6,6 +6,7 @@ below are written here, not imported from the builder. test_report_reproduces_co
 temporary folder (HFG_RESULTS) and compares every file byte for byte with the git blob at HEAD, or with the working-tree file before
 the files are committed. test_check_cli_real runs the builder's --check, which re-derives both tables from the raw; it is skipped when
 the out-of-band raw is not on this machine.
+test_rebuilt_size_rules_real pins the WR-01 and WR-02 fixes in the rebuilt size table (headline ids, the exemption invariant, the sidecar).
 
 Run from the repo root after activating the venv and copying the data (see data/README.md):
 
@@ -119,6 +120,32 @@ def test_family_coverage(size, full_nodes):
     assert int(table.loc["all", "nodes"]) == len(full_nodes)
     assert int(table.loc["all", "sized"]) == int(sized.sum())
     assert table.loc["all", "sized_share"] >= 0.90
+
+
+def test_rebuilt_size_rules_real(size):
+    """The size table rebuilt by plan 04-09 carries the WR-01 and WR-02 rules (D-02, D-03 as amended on 2026-11-28)."""
+    by_id = size.set_index("id")
+    for name, params in (("Cognute02/llama_3_1_8B_16bit", 8_000_000_000), ("19uez/GRPO_llama3_2_3B_16_005_2k", 3_000_000_000),
+                         ("AnishV004/MedFT_Llama3_3_70B_16bit", 70_000_000_000)):  # WR-01: underscore-joined versions
+        assert int(by_id.loc[name, "params"]) == params, name
+        assert by_id.loc[name, "size_source"] == "regex", name
+    for name in ("ConicCat/NemoPlotter-12B", "6shmqshy7q-dot/OLMo3-190M-zh-sft", "Cambridge-KAIST2/SmolLM-14m-Dolma-v0.4-zloss"):
+        row = by_id.loc[name]  # WR-02: the name corroborates the own safetensors count, so it is kept
+        assert int(row["params"]) == int(row["own_params_safetensors"]), name
+        assert row["size_source"] == "safetensors", name
+        assert not bool(row["is_untyped_adapter"]), name
+    own = size["own_params_safetensors"].where(size["own_params_safetensors"] > 0, size["own_params_gguf"])
+    flagged = size["is_untyped_adapter"] & (own > 0) & size["regex_params"].notna()
+    ratio = (size.loc[flagged, "regex_params"].astype("float64") / own[flagged].astype("float64") - 1).abs()
+    assert not (ratio <= 0.35).any()  # no flagged node has a name within 35% of its own count
+    prov = prov_of(outside.SIZE_PARQUET)
+    assert prov["untyped_adapter_share"] == 0.1  # D-03 threshold unchanged
+    assert prov["untyped_adapter_name_tolerance"] == 0.35
+    assert prov["n_untyped_adapter"] == int(size["is_untyped_adapter"].sum())
+    numbers = pd.read_csv(RESULTS / "numbers_outside.csv", dtype=str, keep_default_na=False)
+    exempt = numbers.loc[numbers["name"] == "n_untyped_adapter_exempt", "value"]
+    assert len(exempt) == 1 and prov["n_untyped_adapter_exempt"] >= 1
+    assert str(prov["n_untyped_adapter_exempt"]) == exempt.iloc[0]
 
 
 def test_regex_validation():
