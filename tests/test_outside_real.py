@@ -7,6 +7,8 @@ temporary folder (HFG_RESULTS) and compares every file byte for byte with the gi
 the files are committed. test_check_cli_real runs the builder's --check, which re-derives both tables from the raw; it is skipped when
 the out-of-band raw is not on this machine.
 test_rebuilt_size_rules_real pins the WR-01 and WR-02 fixes in the rebuilt size table (headline ids, the exemption invariant, the sidecar).
+test_wr06_rescue_real pins the scope C rescue rule (plan 04-11): the rescued rows, showo2, the residual misses, the granite guard,
+the either-reading invariant and the sidecar rules text.
 
 Run from the repo root after activating the venv and copying the data (see data/README.md):
 
@@ -146,6 +148,54 @@ def test_rebuilt_size_rules_real(size):
     exempt = numbers.loc[numbers["name"] == "n_untyped_adapter_exempt", "value"]
     assert len(exempt) == 1 and prov["n_untyped_adapter_exempt"] >= 1
     assert str(prov["n_untyped_adapter_exempt"]) == exempt.iloc[0]
+
+
+def test_wr06_rescue_real(size):
+    """The size table rebuilt by plan 04-11 carries the WR-06 scope C rescue rule (D-02, D-03 as amended on 2026-11-28)."""
+    by_id = size.set_index("id")
+    for name, params, source in (("Alannikos768/BanterBot_1_8b-chat", 1_800_000_000, "regex"),
+                                 ("popup1/qwen25_1_5b_korean_unsloth", 1_500_000_000, "regex"),
+                                 ("glouriousgautam/qwen2_1_5b_lvn_chat", 1_500_000_000, "regex"),
+                                 ("Alannikos768/BanterBot_1_8b-chat-w4a16-4bit", 1_800_000_000, "parent:quantized"),
+                                 ("mradermacher/BanterBot_1_8b-chat-GGUF", 1_800_000_000, "parent:quantized"),
+                                 ("mradermacher/BanterBot_1_8b-chat-i1-GGUF", 1_800_000_000, "parent:quantized")):  # rescued rows
+        assert int(by_id.loc[name, "params"]) == params, name
+        assert by_id.loc[name, "size_source"] == source, name
+    banter = by_id.loc["Alannikos768/BanterBot_1_8b-chat"]
+    assert banter["size_confidence"] == "MEDIUM"
+    assert int(banter["regex_params"]) == 8_000_000_000  # the primary reading stays in regex_params
+    showo = by_id.loc["gatilin/showo2_1_5b_visual_flow_components"]  # either reading corroborates the own count (WR-02)
+    assert int(showo["params"]) == int(showo["own_params_safetensors"]) == 1_287_472_864
+    assert showo["size_source"] == "safetensors" and not bool(showo["is_untyped_adapter"])
+    for name, params in (("GitBag/sft_tldr_pythia_1_4b", 4_000_000_000), ("Alannikos768/BoostBot_1_8b-chat", 8_000_000_000),
+                         ("zeromodels/granite_speech_3_3_2b", 2_000_000_000)):  # residual misses and the guard stay as before
+        assert int(by_id.loc[name, "params"]) == params, name
+        assert by_id.loc[name, "size_source"] == "regex", name
+    own = size["own_params_safetensors"].where(size["own_params_safetensors"] > 0, size["own_params_gguf"])
+    flagged = size[size["is_untyped_adapter"] & (own > 0)]
+    for repo_id, count in zip(flagged["id"], own[flagged.index].astype("float64")):
+        readings = [flagged.set_index("id").loc[repo_id, "regex_params"], sizes.alternative_name_size(repo_id)]
+        assert not any(pd.notna(x) and abs(float(x) / count - 1) <= 0.35 for x in readings), repo_id  # neither reading within 35%
+    prov = prov_of(outside.SIZE_PARQUET)
+    assert prov["rules"] == sizes.RULES
+    numbers = pd.read_csv(RESULTS / "numbers_outside.csv", dtype=str, keep_default_na=False)
+    rescued = numbers.loc[numbers["name"] == "n_regex_rescued", "value"]
+    assert prov["n_regex_rescued"] >= 1 and len(rescued) == 1 and str(prov["n_regex_rescued"]) == rescued.iloc[0]
+    rx = prov["rules"]["regex"]  # the residual misses, each stated with the reading the table stores
+    reads = lambda v: f"{v / 1e9:g}b"  # noqa: E731
+    pythia = int(by_id.loc["GitBag/sft_tldr_pythia_1_4b", "params"])
+    assert "sft_tldr_pythia_1_4b reads as " + reads(pythia) in rx
+    parent = int(by_id.loc["internlm/internlm2_5-7b-chat", "params"])
+    boost = int(by_id.loc["Alannikos768/BoostBot_1_8b-chat", "params"])
+    assert parent == 7_737_708_544
+    assert "boostbot_1_8b-chat under a " + f"{parent / 1e9:.1f}b" + " parent reads as " + reads(boost) in rx
+    orca = by_id.loc["pankajmathur/orca_mini_v8_0_70b"]
+    assert int(orca["regex_params"]) == 700_000_000 and int(orca["params"]) == int(orca["own_params_safetensors"])
+    assert "orca_mini_v8_0_70b reads as " + reads(int(orca["regex_params"])) in rx
+    assert pd.isna(by_id.loc["4ndr3w/mistral7b_instruct_generation", "regex_params"])
+    assert "mistral7b gives no size" in rx
+    tolerance = prov["untyped_adapter_name_tolerance"]
+    assert "n_regex_rescued" in rx and f"more than {tolerance:g} off" in rx and f"{tolerance:g} is UNTYPED_ADAPTER_NAME_TOLERANCE" in rx
 
 
 def test_regex_validation():

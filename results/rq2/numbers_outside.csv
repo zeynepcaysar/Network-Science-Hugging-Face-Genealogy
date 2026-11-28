@@ -4,13 +4,14 @@ outside,,,,fetch_date,2026-11-27
 outside,,,,fetch_window_span_days,1
 outside,,,,n_mixed_rel_nodes,61
 outside,,,,n_passes,14
-outside,,,,n_untyped_adapter,7026
-outside,,,,n_untyped_adapter_exempt,113
+outside,,,,n_regex_rescued,8
+outside,,,,n_untyped_adapter,7025
+outside,,,,n_untyped_adapter_exempt,114
 outside,,,,official_list_md5,01d6d1243b17a5a6a1990ad15b636fac
 outside,,,,outside_parquet_md5,abe9cd9c2763da6b90714ae8cbd5ccf4
 outside,,,,primary_popularity_correlate,downloads_all_time
 outside,,,,raw_md5,6cfaa4f34ba76fd311ca01abf68fa9d2
-outside,,,,size_parquet_md5,adb7dd09522165a91234c0ced3b38c65
+outside,,,,size_parquet_md5,c959cd68bf88583f7700896d3f273bf6
 outside,,,,untyped_adapter_name_tolerance,0.35
 outside,,,,untyped_adapter_share,0.1
 outside,full,Gemma,,nodes,74187
