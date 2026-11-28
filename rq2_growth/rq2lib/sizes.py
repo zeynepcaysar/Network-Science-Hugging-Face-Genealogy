@@ -4,7 +4,7 @@ size_table() decides, per node, where the count comes from and how much to trust
 first tier that has one: its safetensors total, its gguf total, then a size read from its repo name (parse_name_size).
 Adapters and quantised copies always take their parent's derived size (their own totals undercount); other nodes keep
 their own tier and inherit up the parent chain only when they have none; a fine-tune far smaller than its parent is an
-untyped adapter and takes the parent's size. Inheritance runs in passes over the edges until nothing changes. Unknown
+untyped adapter and takes the parent's size, unless its own repo name corroborates its count. Inheritance runs in passes over the edges until nothing changes. Unknown
 sizes stay NA (never 0). RULES holds the texts copied into model_size.provenance.json.
 
     frame, meta = sizes.size_table(raw, ids, parent, child, rel)    # frame has SIZE_COLUMNS, one row per id
@@ -22,6 +22,7 @@ import load
 SIZE_SOURCES = ("safetensors", "gguf", "regex", "parent:adapter", "parent:quantized", "parent:finetune", "parent:merge",
                 "parent:unknown", "parent:untyped_adapter", "missing")  # every value size_source can take, in tier order
 UNTYPED_ADAPTER_SHARE = 0.10  # a fine-tune whose own count is strictly below this share of its parent's size is an untyped adapter
+UNTYPED_ADAPTER_NAME_TOLERANCE = 0.35  # a name size within this relative distance of the own count (abs(regex / own - 1) <= 0.35, as in the regex check) corroborates the count: no swap (WR-02)
 MAX_PASSES = 100  # upper bound on inheritance passes over the edges (a real chain converges within its depth)
 SIZE_COLUMNS = ("id", "params", "params_active", "is_moe", "size_source", "size_confidence", "own_params_safetensors",
                 "own_params_gguf", "regex_params", "is_untyped_adapter", "status")
@@ -40,7 +41,10 @@ RULES = {  # texts copied into model_size.provenance.json; each states what size
     "untyped_adapter": "A node whose only in-edge is a finetune or unknown edge and whose own safetensors or gguf count is "
                        "strictly below UNTYPED_ADAPTER_SHARE (0.10) of its parent's derived size takes the parent's size, source "
                        "parent:untyped_adapter, is_untyped_adapter True. At exactly 10% it keeps its own count. A regex-only own "
-                       "size never triggers the rule.",
+                       "size never triggers the rule. A node whose own repo name parses to a size within UNTYPED_ADAPTER_NAME_TOLERANCE (0.35) "
+                       "of that own count (abs(regex / own - 1) <= 0.35) is exempt, because the name corroborates the measured "
+                       "count; it keeps its own tier, and the number of such nodes is n_untyped_adapter_exempt (WR-02, D-03 as "
+                       "amended on 2026-11-28; the 0.10 threshold is unchanged).",
     "mixed_rel": "A node with at least one adapter or quantized in-edge uses only those in-edges, even when it also has finetune, "
                  "merge or unknown in-edges; the number of such nodes is n_mixed_rel_nodes.",
     "moe": "is_moe and params_active come from the name parse of the node whose value is used (the node itself, or the ancestor "
@@ -48,20 +52,23 @@ RULES = {  # texts copied into model_size.provenance.json; each states what size
     "confidence": "HIGH for an own safetensors or gguf total, MEDIUM for a regex size; an inherited size has the confidence of "
                   "the node whose own value it is; empty for a missing size.",
     "regex": "parse_name_size reads only the repo part after the last '/', lower-cased. An underscore decimal (qwen3-0_6b) is "
-             "read as a dot decimal first. A total with an active count (30b-a3b) gives total and active and is_moe; else a "
+             "read as a dot decimal first, but only when no letter, digit or underscore comes before it, or when it is a lone 0 "
+             "after an underscore (qwen2_0_5b is 0.5b), so a version joined by underscores (llama_2_7b, qwen2_5_7b) gives the "
+             "size after the version. A total with an active count (30b-a3b) gives total and active and is_moe; else a "
              "count form (8x7b) gives the product and is_moe, with no active count because the routing top-k is not in the "
              "name. Otherwise the distinct plain 'number b' values decide: two different values are ambiguous and give no "
              "size, one value is the size, none falls back to an effective form (e4b), then to a single 'number m' value "
              "(millions, so a context suffix like -1M never wins over a B size). A size is a number with no letter, digit or "
              "dot before it and no letter or digit after its unit, so 4bit, 6.0bpw, q4_k_m, int4, w4a16, nvfp4, A3B alone, "
              "version numbers and k-suffixes give no size. Documented misses: a size with no separator before it "
-             "(mistral7b). Zero and numbers beyond six digits give no size.",
+             "(mistral7b), and a decimal that follows an underscore-joined version with a lone 0 (orca_mini_v8_0_70b reads as 0.7b). "
+             "Zero and numbers beyond six digits give no size.",
 }
 
 
 # ---------------------------------------------------------------- names
 NUMBER = r"(\d{1,6}(?:\.\d{1,6})?)"  # a size number: up to six digits, optionally up to six decimals (bounded, so no overflow)
-UNDERSCORE_DECIMAL = re.compile(r"(?<![a-z0-9])(\d{1,2})_(\d{1,6})(?=[bm](?![a-z0-9]))", re.ASCII)  # qwen3-0_6b is 0.6b; m2m100_418m stays 418m
+UNDERSCORE_DECIMAL = re.compile(r"((?<![a-z0-9_])\d{1,2}|(?<=_)0)_(\d{1,6})(?=[bm](?![a-z0-9]))", re.ASCII)  # qwen3-0_6b and qwen2_0_5b are decimals; llama_2_7b and qwen2_5_7b keep the version apart; m2m100_418m stays 418m
 ACTIVE = re.compile(r"(?<![a-z0-9.])" + NUMBER + r"b-a" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # 30b-a3b: total and active billions (MoE)
 MOE_COUNT = re.compile(r"(?<![a-z0-9.])(\d{1,4})x" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # 8x7b: experts times size, an overestimate (MoE)
 EFFECTIVE = re.compile(r"(?<![a-z0-9.])e" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # e4b: effective parameters, used only when no other size exists
@@ -114,11 +121,12 @@ def _floats(series):
     return series.to_numpy(dtype="float64", na_value=np.nan)
 
 
-def _own(raw, ids):
+def _own(raw, ids, tolerance):
     """The node's own tiers: (safetensors, gguf, regex counts as Int64 Series, status Series, and the own-value arrays).
 
-    The arrays are value (float, NaN = none), code (0 safetensors, 1 gguf, 2 regex, -1 none), active (float) and moe (bool);
-    active and moe come from the name parse of the node itself, whichever tier supplies the value.
+    The arrays are value (float, NaN = none), code (0 safetensors, 1 gguf, 2 regex, -1 none), active (float), moe (bool) and
+    named (bool); active and moe come from the name parse of the node itself, whichever tier supplies the value, and named is
+    True when the own count is a safetensors or gguf one and the name's size is within tolerance of it (WR-02).
     """
     by_id = raw.set_index("id")
     safetensors = by_id["safetensors_total"].reindex(ids).astype("Int64").reset_index(drop=True)
@@ -132,7 +140,9 @@ def _own(raw, ids):
     value = np.where(has_st, st, np.where(has_gg, gg, rx))
     active = np.array([np.nan if n[1] is None else n[1] for n in names], dtype="float64")
     moe = np.array([n[2] for n in names], dtype=bool)
-    return safetensors, gguf, pd.Series(regex), status, SimpleNamespace(value=value, code=code, active=active, moe=moe)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        named = (code >= 0) & (code <= 1) & ~np.isnan(rx) & (np.abs(rx / value - 1) <= tolerance)  # NaN compares False
+    return safetensors, gguf, pd.Series(regex), status, SimpleNamespace(value=value, code=code, active=active, moe=moe, named=named)
 
 
 def _agreement(values, child, parent, mask, n):
@@ -167,6 +177,14 @@ class Edges:
         self.pending = ~self.forced[child]  # edges into nodes that are not forced (used for nodes with no own value)
 
 
+def _untyped_adapter_fires(val, own, edges, share):
+    """(mask, parent value): the nodes the untyped-adapter rule would swap, before the name-corroboration exemption (D-03)."""
+    parent_val = np.where(edges.single_parent >= 0, val[np.maximum(edges.single_parent, 0)], np.nan)
+    with np.errstate(invalid="ignore"):
+        fires = ~edges.forced & edges.single_ft & (own.code >= 0) & (own.code <= 1) & (own.value / parent_val < share)  # NaN compares False
+    return fires, parent_val
+
+
 def _step(val, src, kind, own, edges, share):
     """One pass: new (val, src, kind) computed from the previous pass's arrays alone."""
     n = edges.n
@@ -184,25 +202,26 @@ def _step(val, src, kind, own, edges, share):
     new_val[hit], new_src[hit] = value[hit], src[first[hit]]
     new_kind[hit] = np.where(edges.has_merge[hit], KIND["parent:merge"],
                              np.where(edges.has_unknown[hit], KIND["parent:unknown"], KIND["parent:finetune"]))
-    parent_val = np.where(edges.single_parent >= 0, val[np.maximum(edges.single_parent, 0)], np.nan)
-    with np.errstate(invalid="ignore"):
-        hit = ~forced & edges.single_ft & (own.code >= 0) & (own.code <= 1) & (own.value / parent_val < share)  # NaN compares False
+    fires, parent_val = _untyped_adapter_fires(val, own, edges, share)
+    hit = fires & ~own.named  # a name that corroborates the own count keeps it (WR-02)
     new_val[hit], new_src[hit] = parent_val[hit], src[edges.single_parent[hit]]
     new_kind[hit] = KIND["parent:untyped_adapter"]
     return new_val, new_src, new_kind
 
 
 # ---------------------------------------------------------------- table
-def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE):
+def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE, tolerance=UNTYPED_ADAPTER_NAME_TOLERANCE):
     """Return (frame, meta): the size table with SIZE_COLUMNS, one row per id in the order given, and counters of the run.
 
     raw is the raw fetch frame; ids are the node ids; parent, child and rel are the edges as positions in ids and rel codes
-    (positions in load.REL_CODES, from the net's corrected rel); share is the untyped-adapter share. meta counts n_passes
-    (passes that changed something), n_untyped_adapter and n_mixed_rel_nodes. Raises ValueError if the inheritance has not
+    (positions in load.REL_CODES, from the net's corrected rel); share is the untyped-adapter share and tolerance the relative
+    distance within which a name size corroborates the own count. meta counts n_passes (passes that changed something),
+    n_untyped_adapter, n_untyped_adapter_exempt (nodes the rule would swap but whose name corroborates their count) and
+    n_mixed_rel_nodes. Raises ValueError if the inheritance has not
     settled after MAX_PASSES passes (a cycle of forced edges).
     """
     ids = list(ids)
-    safetensors, gguf, regex, status, own = _own(raw, ids)
+    safetensors, gguf, regex, status, own = _own(raw, ids, tolerance)
     edges = Edges(len(ids), np.asarray(parent, dtype=np.int64), np.asarray(child, dtype=np.int64), np.asarray(rel, dtype=np.int64))
     val, src, kind = own.value, np.where(own.code >= 0, np.arange(len(ids)), -1), np.where(own.code >= 0, own.code, KIND["missing"])
     passes = 0
@@ -216,6 +235,7 @@ def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE):
     known = src >= 0
     safe = np.maximum(src, 0)
     untyped = kind == KIND["parent:untyped_adapter"]
+    exempt = int((_untyped_adapter_fires(val, own, edges, share)[0] & own.named).sum())
     frame = pd.DataFrame({
         "id": pd.Series(ids, dtype=str),
         "params": pd.Series(np.round(val)).astype("Int64"),
@@ -229,4 +249,5 @@ def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE):
         "is_untyped_adapter": pd.Series(untyped, dtype=bool),
         "status": status.astype(str),
     }, columns=list(SIZE_COLUMNS))
-    return frame, {"n_passes": passes, "n_untyped_adapter": int(untyped.sum()), "n_mixed_rel_nodes": edges.n_mixed}
+    return frame, {"n_passes": passes, "n_untyped_adapter": int(untyped.sum()), "n_untyped_adapter_exempt": exempt,
+                   "n_mixed_rel_nodes": edges.n_mixed}

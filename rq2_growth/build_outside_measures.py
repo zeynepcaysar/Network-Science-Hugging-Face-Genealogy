@@ -257,7 +257,8 @@ def build(raw_path, out, official_csv):
     provenance = {}
     if "size" not in kept:
         size_prov = base_provenance(raw_path, raw_md5, raw_sidecar, size, inputs)
-        size_prov.update(rules=sizes.RULES, untyped_adapter_share=sizes.UNTYPED_ADAPTER_SHARE, max_passes=sizes.MAX_PASSES, **meta)
+        size_prov.update(rules=sizes.RULES, untyped_adapter_share=sizes.UNTYPED_ADAPTER_SHARE,
+                         untyped_adapter_name_tolerance=sizes.UNTYPED_ADAPTER_NAME_TOLERANCE, max_passes=sizes.MAX_PASSES, **meta)
         size_prov["counts"].update({k: int(v) for k, v in size["size_source"].value_counts().sort_index().items()})
         provenance["size"] = size_prov
     if "outside" not in kept:
@@ -346,7 +347,9 @@ def numbers_rows(size_md5, meas_md5, size_prov, meas_prov, coverage):
              ("size_parquet_md5", size_md5), ("outside_parquet_md5", meas_md5), ("fetch_date", meas_prov["fetch_date"]),
              ("fetch_window_span_days", meas_prov["fetch_window"]["span_days"]),
              ("untyped_adapter_share", size_prov["untyped_adapter_share"]), ("n_passes", size_prov["n_passes"]),
-             ("n_untyped_adapter", size_prov["n_untyped_adapter"]), ("n_mixed_rel_nodes", size_prov["n_mixed_rel_nodes"]),
+             ("n_untyped_adapter", size_prov["n_untyped_adapter"]),
+             ("untyped_adapter_name_tolerance", size_prov["untyped_adapter_name_tolerance"]),
+             ("n_untyped_adapter_exempt", size_prov["n_untyped_adapter_exempt"]), ("n_mixed_rel_nodes", size_prov["n_mixed_rel_nodes"]),
              ("primary_popularity_correlate", meas_prov["primary_popularity_correlate"]),
              ("downloads_le_all_time_share", float("nan") if share is None else share)]
     rows = [(STAGE, "", "", "", name, value) for name, value in whole]
