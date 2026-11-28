@@ -117,6 +117,26 @@ def test_untyped_adapter_threshold():
     assert got(unknown, "u/tiny") == (8_000_000_000, "parent:untyped_adapter")  # an unknown-rel in-edge counts like a finetune
 
 
+def test_untyped_adapter_name_exempt():
+    rows = [("p/big", 235_093_634_560, None), ("ConicCat/NemoPlotter-12B", 12_458_808_320, None), ("q/NemoPlotter-12B-Q4", 1_000_000_000, None),
+            ("p/olmo", 7_298_011_136, None), ("6shmqshy7q-dot/OLMo3-190M-zh-sft", 187_011_840, None), ("u/gg-190m", None, 187_000_000),
+            ("p/llama", 8_000_000_000, None), ("u/llama-3-8b-lora", 20_971_520, None), ("u/tiny", 20_971_520, None),
+            ("u/small-100m", 200_000_000, None)]
+    edges = [("p/big", "ConicCat/NemoPlotter-12B", "finetune"), ("ConicCat/NemoPlotter-12B", "q/NemoPlotter-12B-Q4", "quantized"),
+             ("p/olmo", "6shmqshy7q-dot/OLMo3-190M-zh-sft", "finetune"), ("p/olmo", "u/gg-190m", "finetune"),
+             ("p/llama", "u/llama-3-8b-lora", "finetune"), ("p/llama", "u/tiny", "finetune"), ("p/llama", "u/small-100m", "unknown")]
+    frame, meta = table(rows, edges)
+    assert got(frame, "ConicCat/NemoPlotter-12B") == (12_458_808_320, "safetensors")  # the name states 12B: the count is corroborated
+    assert not frame.loc["ConicCat/NemoPlotter-12B", "is_untyped_adapter"]
+    assert got(frame, "q/NemoPlotter-12B-Q4") == (12_458_808_320, "parent:quantized")  # a quantised child inherits the exempt node's own count
+    assert got(frame, "6shmqshy7q-dot/OLMo3-190M-zh-sft") == (187_011_840, "safetensors")
+    assert got(frame, "u/gg-190m") == (187_000_000, "gguf")  # a gguf-only count is exempt too
+    for repo_id in ("u/llama-3-8b-lora", "u/tiny", "u/small-100m"):
+        assert got(frame, repo_id) == (8_000_000_000, "parent:untyped_adapter"), repo_id  # its name matches the parent, or no name, or is 50% off
+        assert bool(frame.loc[repo_id, "is_untyped_adapter"])
+    assert meta["n_untyped_adapter"] == 3 and meta["n_untyped_adapter_exempt"] == 3
+
+
 def test_untyped_adapter_needs_a_single_in_edge():
     frame, _ = table([("p/a", 8_000_000_000, None), ("p/b", 8_000_000_000, None), ("m/tiny", 20_971_520, None)],
                      [("p/a", "m/tiny", "finetune"), ("p/b", "m/tiny", "merge")])
@@ -164,7 +184,7 @@ def test_empty_ids():
     from rq2lib import outside
     frame, meta = table([])
     assert len(frame) == 0 and tuple(frame.columns) == outside.SIZE_COLUMNS
-    assert meta == {"n_passes": 0, "n_untyped_adapter": 0, "n_mixed_rel_nodes": 0}
+    assert meta == {"n_passes": 0, "n_untyped_adapter": 0, "n_untyped_adapter_exempt": 0, "n_mixed_rel_nodes": 0}
 
 
 def test_alias_only_own_only():
@@ -217,6 +237,9 @@ def test_mini_fixture_tiers(tmp_path, monkeypatch):
                           capture_output=True, text=True, encoding="utf-8", cwd=tmp_path, env=env)
     assert done.returncode == 0, done.stdout + done.stderr
     size, _ = outside.read_size_table(ext / "model_size.parquet")
+    prov = outside.load_provenance(ext / "model_size.parquet")
+    assert prov["untyped_adapter_share"] == 0.1 and prov["untyped_adapter_name_tolerance"] == 0.35
+    assert "n_untyped_adapter_exempt" in prov and "n_untyped_adapter_exempt" not in prov["counts"]  # counts must sum to the size_source counts
     by_id = size.set_index("id")
     want = {
         "meta-llama/Llama-3.1-8B": ("safetensors", LLAMA),

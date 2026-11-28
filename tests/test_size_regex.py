@@ -36,6 +36,17 @@ def parse(repo_id):
     ("x/llama-7b-4bit", (7_000_000_000, None, False, False)),
     ("X/LLAMA-3-8B", (8_000_000_000, None, False, False)),
     ("x/Llama-3-8B-8B", (8_000_000_000, None, False, False)),
+    # WR-01 (option b, user decision 2026-11-28): a version joined to the size by underscores reads as a version
+    ("x/llama_2_7b_chat", (7_000_000_000, None, False, False)),
+    ("x/qwen2_5_7b", (7_000_000_000, None, False, False)),
+    ("x/gemma_2_9b_it", (9_000_000_000, None, False, False)),
+    ("x/Llama_3_8B", (8_000_000_000, None, False, False)),
+    ("Cognute02/llama_3_1_8B_16bit", (8_000_000_000, None, False, False)),
+    ("19uez/GRPO_llama3_2_3B_16_005_2k", (3_000_000_000, None, False, False)),
+    ("AnishV004/MedFT_Llama3_3_70B_16bit", (70_000_000_000, None, False, False)),
+    ("x/qwen2_0_5b", (500_000_000, None, False, False)),  # a lone 0 after an underscore is still a decimal
+    ("x/qwen3_5_0_8b", (800_000_000, None, False, False)),
+    ("pankajmathur/orca_mini_v8_0_70b", (700_000_000, None, False, False)),  # accepted documented miss (WR-01 option b, user decision 2026-11-28)
 ])
 def test_parse_cases(repo_id, want):
     assert parse(repo_id) == want

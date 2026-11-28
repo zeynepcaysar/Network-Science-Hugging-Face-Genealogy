@@ -471,6 +471,7 @@ def test_numbers_file(world):
                  "primary_popularity_correlate", "downloads_le_all_time_share"):
         assert name in whole.index, name
     assert whole["primary_popularity_correlate"] == "downloads_all_time" and whole["fetch_date"] == "2026-11-28"
+    assert "n_untyped_adapter_exempt" in whole.index and whole["untyped_adapter_name_tolerance"] == "0.35"
     assert whole["raw_md5"] == md5_of(world.raw) and whole["size_parquet_md5"] == md5_of(world.ext / "model_size.parquet")
     shares = numbers[numbers["name"] == "sized_share"]
     assert {(v, f) for v, f in zip(shares["version"], shares["family"])} == {(v, g) for v in load.VERSIONS for g in GROUPS}
