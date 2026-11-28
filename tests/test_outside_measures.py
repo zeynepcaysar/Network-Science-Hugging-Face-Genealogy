@@ -512,6 +512,23 @@ def test_check_contract(world):
     assert code == 0, text
 
 
+def test_check_counters(world):
+    from rq2lib import outside
+    build_ok(world)
+    frame, _ = outside.read_size_table(world.ext / "model_size.parquet")
+    prov = outside.load_provenance(world.ext / "model_size.parquet")
+    drop(world, SIZE_FILES)
+    outside.write_frozen(frame, world.ext / "model_size.parquet", dict(prov, n_untyped_adapter_exempt=prov["n_untyped_adapter_exempt"] + 1))
+    code, text = run_build(world, "--check")
+    lines = text.splitlines()
+    fails = [line for line in lines if line.startswith("FAIL")]
+    assert code == 1 and len(fails) == 1 and fails[0].startswith("FAIL  n_untyped_adapter_exempt in the size sidecar"), text
+    assert "PASS  the size table equals the table re-derived from the raw" in lines, text
+    for key in ("n_passes", "n_untyped_adapter", "n_regex_rescued", "n_mixed_rel_nodes", "untyped_adapter_share",
+                "untyped_adapter_name_tolerance"):
+        assert any(line.startswith(f"PASS  {key} in the size sidecar") for line in lines), (key, text)
+
+
 def test_test_raw_guard(world, monkeypatch, capsys):
     import build_outside_measures as module
     from rq2lib import official
