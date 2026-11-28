@@ -151,6 +151,35 @@ def test_untyped_adapter_alt_named():
     assert meta["n_untyped_adapter"] == 1 and meta["n_untyped_adapter_exempt"] == 1
 
 
+def test_regex_rescue():
+    rows = [("Qwen/Qwen2.5-1.5B", 1_543_714_304, None), ("popup1/qwen25_1_5b_korean_unsloth", None, None),
+            ("meta-llama/Llama-3.1-8B", 8_030_261_248, None), ("u/llama3_1_8b_sft", None, None),
+            ("ibm-granite/granite-speech-3.3-2b", 3_009_285_376, None), ("zeromodels/granite_speech_3_3_2b", None, None),
+            ("GitBag/sft_tldr_pythia_1_4b", None, None), ("internlm/internlm2_5-1_8b", None, None),
+            ("Alannikos768/BanterBot_1_8b-chat", None, None), ("Alannikos768/BanterBot_1_8b-chat-w4a16-4bit", None, None),
+            ("internlm/internlm2_5-7b-chat", 7_737_708_544, None), ("Alannikos768/BoostBot_1_8b-chat", None, None),
+            ("u/no-size", None, None), ("u/qwen3_1_7b_child", None, None)]
+    edges = [("Qwen/Qwen2.5-1.5B", "popup1/qwen25_1_5b_korean_unsloth", "finetune"),
+             ("meta-llama/Llama-3.1-8B", "u/llama3_1_8b_sft", "finetune"),
+             ("ibm-granite/granite-speech-3.3-2b", "zeromodels/granite_speech_3_3_2b", "finetune"),
+             ("internlm/internlm2_5-1_8b", "Alannikos768/BanterBot_1_8b-chat", "finetune"),
+             ("Alannikos768/BanterBot_1_8b-chat", "Alannikos768/BanterBot_1_8b-chat-w4a16-4bit", "quantized"),
+             ("internlm/internlm2_5-7b-chat", "Alannikos768/BoostBot_1_8b-chat", "finetune"),
+             ("u/no-size", "u/qwen3_1_7b_child", "finetune")]
+    frame, meta = table(rows, edges)
+    popup = "popup1/qwen25_1_5b_korean_unsloth"
+    assert got(frame, popup) == (1_500_000_000, "regex")  # the parent's 1.54B refutes 5B and confirms 1.5B
+    assert frame.loc[popup, "size_confidence"] == "MEDIUM" and frame.loc[popup, "regex_params"] == 5_000_000_000
+    assert got(frame, "u/llama3_1_8b_sft") == (8_000_000_000, "regex")  # both readings agree: nothing to rescue
+    assert got(frame, "zeromodels/granite_speech_3_3_2b") == (2_000_000_000, "regex")  # 2B is within 0.35 of 3.0B: the primary stays
+    assert got(frame, "GitBag/sft_tldr_pythia_1_4b") == (4_000_000_000, "regex")  # a root has no parent to confirm the alternative
+    assert got(frame, "Alannikos768/BanterBot_1_8b-chat") == (1_800_000_000, "regex")
+    assert got(frame, "Alannikos768/BanterBot_1_8b-chat-w4a16-4bit") == (1_800_000_000, "parent:quantized")  # children inherit the rescue
+    assert got(frame, "Alannikos768/BoostBot_1_8b-chat") == (8_000_000_000, "regex")  # 8B is within 0.35 of 7.7B
+    assert got(frame, "u/qwen3_1_7b_child") == (7_000_000_000, "regex")  # its only parent has no size
+    assert meta["n_regex_rescued"] == 2
+
+
 def test_untyped_adapter_needs_a_single_in_edge():
     frame, _ = table([("p/a", 8_000_000_000, None), ("p/b", 8_000_000_000, None), ("m/tiny", 20_971_520, None)],
                      [("p/a", "m/tiny", "finetune"), ("p/b", "m/tiny", "merge")])
@@ -198,7 +227,8 @@ def test_empty_ids():
     from rq2lib import outside
     frame, meta = table([])
     assert len(frame) == 0 and tuple(frame.columns) == outside.SIZE_COLUMNS
-    assert meta == {"n_passes": 0, "n_untyped_adapter": 0, "n_untyped_adapter_exempt": 0, "n_mixed_rel_nodes": 0}
+    assert meta == {"n_passes": 0, "n_untyped_adapter": 0, "n_untyped_adapter_exempt": 0, "n_regex_rescued": 0,
+                    "n_mixed_rel_nodes": 0}
 
 
 def test_alias_only_own_only():
@@ -254,6 +284,7 @@ def test_mini_fixture_tiers(tmp_path, monkeypatch):
     prov = outside.load_provenance(ext / "model_size.parquet")
     assert prov["untyped_adapter_share"] == 0.1 and prov["untyped_adapter_name_tolerance"] == 0.35
     assert "n_untyped_adapter_exempt" in prov and "n_untyped_adapter_exempt" not in prov["counts"]  # counts must sum to the size_source counts
+    assert "n_regex_rescued" in prov and "n_regex_rescued" not in prov["counts"]
     by_id = size.set_index("id")
     want = {
         "meta-llama/Llama-3.1-8B": ("safetensors", LLAMA),
