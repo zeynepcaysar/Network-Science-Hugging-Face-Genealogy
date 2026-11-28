@@ -41,6 +41,8 @@ python rq2_growth/sim_convergence.py
 
 Later phases read the size and outside-measure tables through `rq2lib.outside` (`read_size_table`, `read_outside_measures`; both check the md5 first) and the pre-registered primary popularity correlate (`downloads_all_time`) from `outside_measures.provenance.json`.
 
+`outside_size_regex_check_full.csv` scores the primary name reading (WR-01 option b, kept in `regex_params`); on a node rescued by the alternative reading (`n_regex_rescued` in the size sidecar) `params` differs from `regex_params` by design.
+
 ## Size table rebuilds
 
 | Date (UTC) | Reason | Old md5 | New md5 | Changed rows | Deletion commit |

@@ -32,7 +32,8 @@ RULES = {  # texts copied into model_size.provenance.json; each states what size
     "tier_order": "Own tiers, the first that applies: safetensors total above zero (confidence HIGH), gguf total above zero "
                   "(HIGH), repo-name regex (MEDIUM). A total of zero or none counts as no count. size_source names the tier; "
                   "the raw safetensors, gguf and regex values stay in own_params_safetensors, own_params_gguf and "
-                  "regex_params for every node.",
+                  "regex_params for every node; regex_params is the primary name reading, also on a node the alternative reading "
+                  "rescued (see regex).",
     "inheritance": "A node with an adapter or quantized in-edge (the corrected rel of the net, never rel_declared) takes its "
                    "parents' derived size whatever its own counts say, source parent:adapter (parent:quantized when it has no "
                    "adapter edge); all such parents must be sized and agree, otherwise the size is missing. Any other node keeps "
@@ -43,10 +44,11 @@ RULES = {  # texts copied into model_size.provenance.json; each states what size
     "untyped_adapter": "A node whose only in-edge is a finetune or unknown edge and whose own safetensors or gguf count is "
                        "strictly below UNTYPED_ADAPTER_SHARE (0.10) of its parent's derived size takes the parent's size, source "
                        "parent:untyped_adapter, is_untyped_adapter True. At exactly 10% it keeps its own count. A regex-only own "
-                       "size never triggers the rule. A node whose own repo name parses to a size within UNTYPED_ADAPTER_NAME_TOLERANCE (0.35) "
-                       "of that own count (abs(regex / own - 1) <= 0.35) is exempt, because the name corroborates the measured "
-                       "count; it keeps its own tier, and the number of such nodes is n_untyped_adapter_exempt (WR-02, D-03 as "
-                       "amended on 2026-11-28; the 0.10 threshold is unchanged).",
+                       "size never triggers the rule. A node whose own repo name parses to a size within "
+                       "UNTYPED_ADAPTER_NAME_TOLERANCE (0.35) of that own count (abs(regex / own - 1) <= 0.35) is exempt, "
+                       "because the name corroborates the measured count; either name reading corroborates, the primary or the "
+                       "alternative one (see regex). The node keeps its own tier, and the number of such nodes is "
+                       "n_untyped_adapter_exempt (WR-02, WR-06, D-03 as amended on 2026-11-28; the 0.10 threshold is unchanged).",
     "mixed_rel": "A node with at least one adapter or quantized in-edge uses only those in-edges, even when it also has finetune, "
                  "merge or unknown in-edges; the number of such nodes is n_mixed_rel_nodes.",
     "moe": "is_moe and params_active come from the name parse of the node whose value is used (the node itself, or the ancestor "
@@ -62,9 +64,22 @@ RULES = {  # texts copied into model_size.provenance.json; each states what size
              "size, one value is the size, none falls back to an effective form (e4b), then to a single 'number m' value "
              "(millions, so a context suffix like -1M never wins over a B size). A size is a number with no letter, digit or "
              "dot before it and no letter or digit after its unit, so 4bit, 6.0bpw, q4_k_m, int4, w4a16, nvfp4, A3B alone, "
-             "version numbers and k-suffixes give no size. Documented misses: a size with no separator before it "
-             "(mistral7b), and a decimal that follows an underscore-joined version with a lone 0 (orca_mini_v8_0_70b reads as 0.7b). "
-             "Zero and numbers beyond six digits give no size.",
+             "version numbers and k-suffixes give no size. Zero and numbers beyond six digits give no size. "
+             "The whole miss class (WR-06): a genuine single-digit decimal after an underscore (qwen25_1_5b, qwen3_1_7b, "
+             "sft_tldr_pythia_1_4b, banterbot_1_8b-chat) reads as its second part (5b, 7b, 4b, 8b) under the primary reading, "
+             "because such a name has the same shape as a version joined to a size (llama_2_7b, llama3_1_8b). "
+             "The rescue: where the alternative reading (every underscore pair after no letter or digit read as a decimal, the "
+             "rule before WR-01) gives another size, a regex-tier node with no adapter or quantized in-edge takes it only when "
+             "all its parents are sized and agree in the previous pass, the primary reading is more than 0.35 off that size "
+             "and the alternative is within 0.35 of it, where 0.35 is UNTYPED_ADAPTER_NAME_TOLERANCE, the same tolerance the "
+             "untyped-adapter exemption uses, so a change to that tolerance moves the rescue too. The node stays regex and "
+             "MEDIUM, its children inherit the value, regex_params, params_active and is_moe keep the primary reading, and "
+             "the number of such nodes is n_regex_rescued. "
+             "Documented misses, each stored as the primary reading: a size with no separator before it is not read "
+             "(mistral7b gives no size); a lone 0 after an underscore-joined version (orca_mini_v8_0_70b reads as 0.7b); a "
+             "miss-class node with no sized parent keeps the primary reading (sft_tldr_pythia_1_4b reads as 4b); a name whose "
+             "primary reading is within 0.35 of a parent of another size keeps it (boostbot_1_8b-chat under a 7.7b parent "
+             "reads as 8b).",
 }
 
 
@@ -212,7 +227,16 @@ def _untyped_adapter_fires(val, own, edges, share):
     return fires, parent_val
 
 
-def _step(val, src, kind, own, edges, share):
+def _regex_rescue(val, own, edges, tolerance):
+    """Mask of the regex-tier nodes whose parents' agreed size confirms the alternative name reading and refutes the primary (WR-06)."""
+    ok, ref, _ = _agreement(val[edges.parent], edges.child, edges.parent, edges.pending, edges.n)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        refuted = np.abs(own.value / ref - 1) > tolerance  # NaN compares False
+        confirmed = np.abs(own.alt / ref - 1) <= tolerance
+    return ~edges.forced & (own.code == 2) & ok & refuted & confirmed
+
+
+def _step(val, src, kind, own, edges, share, tolerance):
     """One pass: new (val, src, kind) computed from the previous pass's arrays alone."""
     n = edges.n
     new_val, new_src = own.value.copy(), np.where(own.code >= 0, np.arange(n), -1)
@@ -229,6 +253,8 @@ def _step(val, src, kind, own, edges, share):
     new_val[hit], new_src[hit] = value[hit], src[first[hit]]
     new_kind[hit] = np.where(edges.has_merge[hit], KIND["parent:merge"],
                              np.where(edges.has_unknown[hit], KIND["parent:unknown"], KIND["parent:finetune"]))
+    rescued = _regex_rescue(val, own, edges, tolerance)  # the node keeps its src and kind (regex): only the reading changes
+    new_val[rescued] = own.alt[rescued]
     fires, parent_val = _untyped_adapter_fires(val, own, edges, share)
     hit = fires & ~own.named  # a name that corroborates the own count keeps it (WR-02)
     new_val[hit], new_src[hit] = parent_val[hit], src[edges.single_parent[hit]]
@@ -242,10 +268,12 @@ def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE, tolera
 
     raw is the raw fetch frame; ids are the node ids; parent, child and rel are the edges as positions in ids and rel codes
     (positions in load.REL_CODES, from the net's corrected rel); share is the untyped-adapter share and tolerance the relative
-    distance within which a name size corroborates the own count. meta counts n_passes (passes that changed something),
-    n_untyped_adapter, n_untyped_adapter_exempt (nodes the rule would swap but whose name corroborates their count) and
-    n_mixed_rel_nodes. Raises ValueError if the inheritance has not
-    settled after MAX_PASSES passes (a cycle of forced edges).
+    distance of every name check: a name size (either reading) within it of the own count corroborates the count, and the
+    alternative reading rescues a regex-tier node only when the parents' size is within it of that reading and the primary
+    reading is further off. meta counts n_passes (passes that changed something), n_untyped_adapter, n_untyped_adapter_exempt
+    (nodes the rule would swap but whose name corroborates their count), n_regex_rescued (regex-tier nodes on the alternative
+    reading) and n_mixed_rel_nodes. Raises ValueError if the inheritance has not settled after MAX_PASSES passes (a cycle of
+    forced edges).
     """
     ids = list(ids)
     safetensors, gguf, regex, status, own = _own(raw, ids, tolerance)
@@ -253,7 +281,7 @@ def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE, tolera
     val, src, kind = own.value, np.where(own.code >= 0, np.arange(len(ids)), -1), np.where(own.code >= 0, own.code, KIND["missing"])
     passes = 0
     while True:
-        new = _step(val, src, kind, own, edges, share)
+        new = _step(val, src, kind, own, edges, share, tolerance)
         if np.array_equal(val, new[0], equal_nan=True) and np.array_equal(src, new[1]) and np.array_equal(kind, new[2]):
             break
         if passes == MAX_PASSES:
@@ -263,6 +291,7 @@ def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE, tolera
     safe = np.maximum(src, 0)
     untyped = kind == KIND["parent:untyped_adapter"]
     exempt = int((_untyped_adapter_fires(val, own, edges, share)[0] & own.named).sum())
+    rescued = int(_regex_rescue(val, own, edges, tolerance).sum())
     frame = pd.DataFrame({
         "id": pd.Series(ids, dtype=str),
         "params": pd.Series(np.round(val)).astype("Int64"),
@@ -277,4 +306,4 @@ def size_table(raw, ids, parent, child, rel, share=UNTYPED_ADAPTER_SHARE, tolera
         "status": status.astype(str),
     }, columns=list(SIZE_COLUMNS))
     return frame, {"n_passes": passes, "n_untyped_adapter": int(untyped.sum()), "n_untyped_adapter_exempt": exempt,
-                   "n_mixed_rel_nodes": edges.n_mixed}
+                   "n_regex_rescued": rescued, "n_mixed_rel_nodes": edges.n_mixed}

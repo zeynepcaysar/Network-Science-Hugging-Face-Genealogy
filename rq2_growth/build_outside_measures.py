@@ -349,7 +349,8 @@ def numbers_rows(size_md5, meas_md5, size_prov, meas_prov, coverage):
              ("untyped_adapter_share", size_prov["untyped_adapter_share"]), ("n_passes", size_prov["n_passes"]),
              ("n_untyped_adapter", size_prov["n_untyped_adapter"]),
              ("untyped_adapter_name_tolerance", size_prov["untyped_adapter_name_tolerance"]),
-             ("n_untyped_adapter_exempt", size_prov["n_untyped_adapter_exempt"]), ("n_mixed_rel_nodes", size_prov["n_mixed_rel_nodes"]),
+             ("n_untyped_adapter_exempt", size_prov["n_untyped_adapter_exempt"]), ("n_regex_rescued", size_prov["n_regex_rescued"]),
+             ("n_mixed_rel_nodes", size_prov["n_mixed_rel_nodes"]),
              ("primary_popularity_correlate", meas_prov["primary_popularity_correlate"]),
              ("downloads_le_all_time_share", float("nan") if share is None else share)]
     rows = [(STAGE, "", "", "", name, value) for name, value in whole]
