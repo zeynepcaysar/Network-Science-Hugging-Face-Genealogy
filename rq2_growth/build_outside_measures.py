@@ -19,7 +19,9 @@ again. It writes only the missing table, after proving that every kept table re-
 refuses before reading the raw when no table is missing or when a table has only one of its two files. A raw fetch whose sidecar
 says test_run is never built into rq2_growth/external.
 --check exits 0 with ALL CHECKS PASSED, or 1 after printing a FAIL line; without the raw it checks the frozen tables against their
-own md5 and inputs only and prints a note.
+own md5 and inputs only and prints a note. With the raw it also compares the counters and thresholds in the size sidecar
+(n_passes, n_untyped_adapter, n_untyped_adapter_exempt, n_regex_rescued, n_mixed_rel_nodes, the share and the tolerance) with the
+re-derivation, one PASS or FAIL line each.
 """
 import argparse
 import json
@@ -454,9 +456,15 @@ def check(out, raw_path, official_csv):
                 line(prov["raw_md5"] == raw_md5, f"raw md5 equals raw_md5 in {name}")
             if size is not None and meas is not None and official_df is not None:
                 ids, families, parent, child, rel = v1_inputs()
-                fresh_size, _, fresh_meas = derive(raw, official_df, ids, families, parent, child, rel)
+                fresh_size, fresh_meta, fresh_meas = derive(raw, official_df, ids, families, parent, child, rel)
                 line(same_frame(fresh_size, size), "the size table equals the table re-derived from the raw")
                 line(same_frame(fresh_meas, meas), "the outside table equals the table re-derived from the raw")
+                stored = provs[size_path.name]
+                for key, value in fresh_meta.items():
+                    line(stored.get(key) == value, f"{key} in the size sidecar ({stored.get(key)}) equals the re-derived value ({value})")
+                for key, value in (("untyped_adapter_share", sizes.UNTYPED_ADAPTER_SHARE),
+                                   ("untyped_adapter_name_tolerance", sizes.UNTYPED_ADAPTER_NAME_TOLERANCE)):
+                    line(stored.get(key) == value, f"{key} in the size sidecar ({stored.get(key)}) equals the rule constant ({value})")
     print("ALL CHECKS PASSED" if passed else "SOME CHECKS FAILED")
     return 0 if passed else 1
 
