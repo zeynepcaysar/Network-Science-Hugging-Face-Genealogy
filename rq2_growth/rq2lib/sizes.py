@@ -4,8 +4,10 @@ size_table() decides, per node, where the count comes from and how much to trust
 first tier that has one: its safetensors total, its gguf total, then a size read from its repo name (parse_name_size).
 Adapters and quantised copies always take their parent's derived size (their own totals undercount); other nodes keep
 their own tier and inherit up the parent chain only when they have none; a fine-tune far smaller than its parent is an
-untyped adapter and takes the parent's size, unless its own repo name corroborates its count. Inheritance runs in passes over the edges until nothing changes. Unknown
-sizes stay NA (never 0). RULES holds the texts copied into model_size.provenance.json.
+untyped adapter and takes the parent's size, unless its own repo name corroborates its count. Inheritance runs in passes
+over the edges until nothing changes. Unknown sizes stay NA (never 0). The size from the repo name has a primary reading
+and, for underscore decimals, an alternative one (see RULES["regex"]). RULES holds the texts copied into
+model_size.provenance.json.
 
     frame, meta = sizes.size_table(raw, ids, parent, child, rel)    # frame has SIZE_COLUMNS, one row per id
     sizes.parse_name_size("Qwen/Qwen3-30B-A3B")                      # (30000000000, 3000000000, True, False)
@@ -74,6 +76,9 @@ MOE_COUNT = re.compile(r"(?<![a-z0-9.])(\d{1,4})x" + NUMBER + r"b(?![a-z0-9])", 
 EFFECTIVE = re.compile(r"(?<![a-z0-9.])e" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # e4b: effective parameters, used only when no other size exists
 SIZE_B = re.compile(r"(?<![a-z0-9.])" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # 7b, 0.5b: billions
 SIZE_M = re.compile(r"(?<![a-z0-9.])" + NUMBER + r"m(?![a-z0-9])", re.ASCII)  # 270m, 418m: millions, used only when no B size exists
+# the pre-WR-01 reading: every underscore pair whose integer part follows no letter or digit is a decimal (qwen25_1_5b is 1.5b,
+# but llama_2_7b is 2.7b); used only by alternative_name_size
+UNDERSCORE_DECIMAL_ALT = re.compile(r"(?<![a-z0-9])(\d{1,2})_(\d{1,6})(?=[bm](?![a-z0-9]))", re.ASCII)
 BILLION, MILLION = 10 ** 9, 10 ** 6
 
 
@@ -83,13 +88,9 @@ def _count(value, unit):
     return int(value * unit) if value > 0 else None
 
 
-def parse_name_size(repo_id):
-    """Return (params, params_active, is_moe, ambiguous) read from the repo part of an id; params is None when it states no size.
-
-    parse_name_size("Qwen/Qwen3-30B-A3B") is (30000000000, 3000000000, True, False); "x/llama-7b-13b-merge" is
-    (None, None, False, True) because it names two sizes; "x/q4_k_m" and "x/Qwen2.5-Coder" give (None, None, False, False).
-    """
-    name = UNDERSCORE_DECIMAL.sub(r"\1.\2", str(repo_id).rsplit("/", 1)[-1].lower())
+def _parse(repo_id, underscore):
+    """parse_name_size with the underscore-decimal pattern given: the primary or the alternative reading."""
+    name = underscore.sub(r"\1.\2", str(repo_id).rsplit("/", 1)[-1].lower())
     for match in ACTIVE.finditer(name):
         total, active = _count(match.group(1), BILLION), _count(match.group(2), BILLION)
         if total and active:
@@ -110,6 +111,28 @@ def parse_name_size(repo_id):
     return None, None, False, False
 
 
+def parse_name_size(repo_id):
+    """Return (params, params_active, is_moe, ambiguous) read from the repo part of an id; params is None when it states no size.
+
+    parse_name_size("Qwen/Qwen3-30B-A3B") is (30000000000, 3000000000, True, False); "x/llama-7b-13b-merge" is
+    (None, None, False, True) because it names two sizes; "x/q4_k_m" and "x/Qwen2.5-Coder" give (None, None, False, False).
+    """
+    return _parse(repo_id, UNDERSCORE_DECIMAL)
+
+
+def alternative_name_size(repo_id):
+    """The size under the pre-WR-01 underscore-decimal reading, only where it differs from parse_name_size's, else None.
+
+    alternative_name_size("x/qwen25_1_5b") is 1500000000 (parse_name_size reads 5000000000); "meta-llama/Llama-3.1-8B"
+    gives None because both readings agree.
+    """
+    name = str(repo_id).rsplit("/", 1)[-1].lower()
+    if UNDERSCORE_DECIMAL_ALT.sub(r"\1.\2", name) == UNDERSCORE_DECIMAL.sub(r"\1.\2", name):
+        return None
+    alt = _parse(repo_id, UNDERSCORE_DECIMAL_ALT)[0]
+    return alt if alt != parse_name_size(repo_id)[0] else None
+
+
 # ---------------------------------------------------------------- ladder
 CONFIDENCE = np.array(["HIGH", "HIGH", "MEDIUM", ""])  # by own tier code (safetensors, gguf, regex); the last entry serves code -1, no tier
 KIND = {name: i for i, name in enumerate(SIZE_SOURCES)}  # size_source name -> position in SIZE_SOURCES, as stored in the kind arrays
@@ -124,9 +147,10 @@ def _floats(series):
 def _own(raw, ids, tolerance):
     """The node's own tiers: (safetensors, gguf, regex counts as Int64 Series, status Series, and the own-value arrays).
 
-    The arrays are value (float, NaN = none), code (0 safetensors, 1 gguf, 2 regex, -1 none), active (float), moe (bool) and
-    named (bool); active and moe come from the name parse of the node itself, whichever tier supplies the value, and named is
-    True when the own count is a safetensors or gguf one and the name's size is within tolerance of it (WR-02).
+    The arrays are value (float, NaN = none), code (0 safetensors, 1 gguf, 2 regex, -1 none), active (float), moe (bool),
+    alt (float, the alternative name reading, NaN where it gives none) and named (bool); active and moe come from the name
+    parse of the node itself, whichever tier supplies the value, and named is True when the own count is a safetensors or
+    gguf one and the name's size, under either reading, is within tolerance of it (WR-02, WR-06).
     """
     by_id = raw.set_index("id")
     safetensors = by_id["safetensors_total"].reindex(ids).astype("Int64").reset_index(drop=True)
@@ -140,9 +164,12 @@ def _own(raw, ids, tolerance):
     value = np.where(has_st, st, np.where(has_gg, gg, rx))
     active = np.array([np.nan if n[1] is None else n[1] for n in names], dtype="float64")
     moe = np.array([n[2] for n in names], dtype=bool)
+    alt = np.array([np.nan if a is None else a for a in map(alternative_name_size, ids)], dtype="float64")
     with np.errstate(invalid="ignore", divide="ignore"):
-        named = (code >= 0) & (code <= 1) & ~np.isnan(rx) & (np.abs(rx / value - 1) <= tolerance)  # NaN compares False
-    return safetensors, gguf, pd.Series(regex), status, SimpleNamespace(value=value, code=code, active=active, moe=moe, named=named)
+        close = (np.abs(rx / value - 1) <= tolerance) | (np.abs(alt / value - 1) <= tolerance)  # NaN compares False
+    named = (code >= 0) & (code <= 1) & close
+    return safetensors, gguf, pd.Series(regex), status, SimpleNamespace(value=value, code=code, active=active, moe=moe, alt=alt,
+                                                                         named=named)
 
 
 def _agreement(values, child, parent, mask, n):
