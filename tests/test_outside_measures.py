@@ -124,6 +124,100 @@ def test_tracer_refuses_second_build(world):
     assert {name: (built.ext / name).read_bytes() for name in FROZEN} == before
 
 
+# ---------------------------------------------------------------- single-table rebuild (D-02, gap G-04-3)
+SIZE_FILES = ("model_size.parquet", "model_size.provenance.json")
+OUTSIDE_FILES = ("outside_measures.parquet", "outside_measures.provenance.json")
+
+
+def frozen_bytes(w):
+    """The bytes of the four frozen files (a missing file maps to None)."""
+    return {name: (w.ext / name).read_bytes() if (w.ext / name).exists() else None for name in FROZEN}
+
+
+def drop(w, names):
+    for name in names:
+        (w.ext / name).unlink()
+
+
+def test_parquet_md5_matches_write_frozen(tmp_path, monkeypatch):
+    from rq2lib import outside
+    frame = pd.DataFrame({"n": [1, 2, 3], "m": pd.array([4, None, 6], dtype="Int64"), "s": ["a", "b", ""],
+                          "b": pd.array([True, None, False], dtype="boolean")})
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    want = outside.write_frozen(frame, tmp_path / "t" / "t.parquet", {})
+    assert outside.parquet_md5(frame) == want == md5_of(tmp_path / "t" / "t.parquet")
+    assert list(work.iterdir()) == []  # the temporary file is gone and nothing was left in the working folder
+
+
+def test_rebuild_one_table(world):
+    build_ok(world)
+    before = frozen_bytes(world)
+    for gone, kept in ((SIZE_FILES, OUTSIDE_FILES), (OUTSIDE_FILES, SIZE_FILES)):
+        drop(world, gone)
+        code, text = run_build(world)
+        assert code == 0, text
+        lines = text.splitlines()
+        assert any("re-derived bytes equal" in line and kept[0] in line for line in lines), text
+        assert any(line.startswith("wrote") and gone[0] in line for line in lines), text
+        assert frozen_bytes(world) == before  # same rules, same raw: the rebuilt table and the kept one keep their bytes
+        code, text = run_build(world, "--check")
+        assert code == 0 and "ALL CHECKS PASSED" in text, text
+
+
+def test_rebuild_refuses_partial_pair(world):
+    build_ok(world)
+    before = frozen_bytes(world)
+    gone = world.tmp / "gone.parquet"  # a missing raw proves the refusal comes before the raw is read
+    for missing in SIZE_FILES:
+        (world.ext / missing).unlink()
+        code, text = run_build(world, raw=gone)
+        assert code == 1 and "refusing to build" in text, text
+        assert "model_size.provenance.json" in text and "model_size.parquet" in text, text
+        assert {k: v for k, v in frozen_bytes(world).items() if k in OUTSIDE_FILES} == {k: before[k] for k in OUTSIDE_FILES}
+        assert (world.ext / (set(SIZE_FILES) - {missing}).pop()).exists() and not (world.ext / missing).exists()
+        (world.ext / missing).write_bytes(before[missing])  # restore the pair for the second case
+
+
+def test_rebuild_refuses_tampered_kept_table(world):
+    build_ok(world)
+    drop(world, SIZE_FILES)
+    kept = world.ext / "outside_measures.parquet"
+    changed = bytearray(kept.read_bytes())
+    changed[len(changed) // 2] ^= 0xFF
+    kept.write_bytes(bytes(changed))
+    code, text = run_build(world, raw=world.tmp / "gone.parquet")
+    assert code == 1 and "parquet_md5" in text, text
+    assert not any((world.ext / name).exists() for name in SIZE_FILES)
+
+
+def test_rebuild_refuses_changed_kept_table(world):
+    from rq2lib import outside
+    build_ok(world)
+    drop(world, SIZE_FILES)
+    path = world.ext / "outside_measures.parquet"
+    frame = pd.read_parquet(path)
+    frame.loc[frame["id"] == "user/qwen-chat", "likes"] = 999_999
+    keep = outside.load_provenance(path)
+    drop(world, OUTSIDE_FILES)
+    outside.write_frozen(frame, path, keep)  # the md5 matches its sidecar; the table no longer re-derives
+    tampered = frozen_bytes(world)
+    code, text = run_build(world)
+    assert code == 1 and "does not re-derive" in text, text
+    assert not any((world.ext / name).exists() for name in SIZE_FILES)
+    assert {k: v for k, v in frozen_bytes(world).items() if k in OUTSIDE_FILES} == {k: tampered[k] for k in OUTSIDE_FILES}
+
+
+def test_rebuild_refuses_other_raw(world):
+    build_ok(world)
+    drop(world, SIZE_FILES)
+    other = variant_raw(world, "rawx", {"swarm-bot/adapter-05": "2026-12-09T09:00:00+00:00"})  # another md5, a valid D-16 window
+    code, text = run_build(world, raw=other)
+    assert code == 1 and "raw md5" in text, text
+    assert not any((world.ext / name).exists() for name in SIZE_FILES)
+
+
 def test_reader_rejects_tamper(world):
     built = build_ok(world)
     from rq2lib import outside
