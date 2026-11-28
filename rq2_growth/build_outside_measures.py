@@ -13,8 +13,11 @@ Output:  rq2_growth/external/model_size.parquet and outside_measures.parquet, ea
 Results files (results/rq2/, HFG_RESULTS replaces results/), listed in OUTPUTS and written only through load.save_table from
          the frozen tables: outside_coverage_{full,no_swarm,quant_collapsed}.csv, outside_size_regex_check_full.csv,
          outside_size_regex_worst_full.csv, outside_children_check_full.csv and numbers_outside.csv. A rerun gives the same bytes.
-The build refuses to overwrite either table: a rule fix is a rebuild, done by deleting both files of that table in a commit that
-states the reason and then running the script again. A raw fetch whose sidecar says test_run is never built into rq2_growth/external.
+A rule fix is a rebuild: delete both files of the table the rule changes, in a commit that states the reason, and run the script
+again. It writes only the missing table, after proving that every kept table re-derives byte for byte from the same raw and inputs
+(md5 against its sidecar, raw md5, input md5s, and the md5 of the freshly derived frame written as write_frozen would write it). It
+refuses before reading the raw when no table is missing or when a table has only one of its two files. A raw fetch whose sidecar
+says test_run is never built into rq2_growth/external.
 --check exits 0 with ALL CHECKS PASSED, or 1 after printing a FAIL line; without the raw it checks the frozen tables against their
 own md5 and inputs only and prints a note.
 """
@@ -129,12 +132,12 @@ def le_all_time_share(raw):
     return float((both["downloads_30d"] <= both["downloads_all_time"]).sum() / len(both))
 
 
-def base_provenance(raw_path, raw_md5, raw_sidecar, table):
+def base_provenance(raw_path, raw_md5, raw_sidecar, table, inputs):
     """The sidecar keys both tables share: freeze date, script, the raw fetch's identity, the v1 input md5s, row count."""
     return {"freeze_date": datetime.now(timezone.utc).date().isoformat(), "script": "rq2_growth/build_outside_measures.py",
             "loader": 'load.load_tables("full", aliases=True), load.load_net("full")', "raw_name": Path(raw_path).name,
             "raw_md5": raw_md5, "raw_fetch": {k: raw_sidecar[k] for k in RAW_KEYS if k in raw_sidecar},
-            "inputs": input_md5s(), "counts": {"n_rows": int(len(table))}}
+            "inputs": inputs, "counts": {"n_rows": int(len(table))}}
 
 
 def outside_provenance(base, raw, official_md5, window):
@@ -151,13 +154,19 @@ def outside_provenance(base, raw, official_md5, window):
 
 
 # ---------------------------------------------------------------- build
-def refusal(out):
-    """The existing frozen file that blocks a build, or None."""
-    for parquet in (Path(out) / outside.SIZE_PARQUET.name, Path(out) / outside.OUTSIDE_PARQUET.name):
-        for path in (parquet, outside.sidecar_path(parquet)):
-            if path.exists():
-                return path
-    return None
+TABLES = (("size", outside.SIZE_PARQUET.name, outside.SIZE_COLUMNS),
+          ("outside", outside.OUTSIDE_PARQUET.name, outside.OUTSIDE_COLUMNS))  # the two frozen tables, in write order
+
+
+def table_states(out):
+    """{key: (state, parquet path, sidecar path)}; state is complete (both files), absent (neither) or partial (one of the two)."""
+    states = {}
+    for key, name, _ in TABLES:
+        parquet = Path(out) / name
+        sidecar = outside.sidecar_path(parquet)
+        present = int(parquet.exists()) + int(sidecar.exists())
+        states[key] = ("absent" if present == 0 else "complete" if present == 2 else "partial", parquet, sidecar)
+    return states
 
 
 def gate_window(raw):
@@ -176,19 +185,41 @@ def gate_window(raw):
 
 
 def build(raw_path, out, official_csv):
-    """Write both frozen tables from the raw fetch and regenerate the results tables; return 0, or 1 after printing the reason."""
+    """Write the missing frozen table(s) from the raw fetch and regenerate the results tables; return 0, or 1 after printing why."""
     out = Path(out)
-    blocked = refusal(out)
-    if blocked is not None:
-        print(f"refusing to overwrite {blocked} - the outside tables are frozen (D-02); a rule fix is a rebuild in a commit "
-              "that states the reason", file=sys.stderr)
+    states = table_states(out)
+    for state, parquet, sidecar in states.values():
+        if state == "partial":
+            present, missing = (parquet, sidecar) if parquet.exists() else (sidecar, parquet)
+            print(f"refusing to build: {present} exists but {missing} does not - a frozen table is its parquet and its sidecar; "
+                  "restore the missing file from git or delete both (D-02)", file=sys.stderr)
+            return 1
+    kept = [key for key, _, _ in TABLES if states[key][0] == "complete"]
+    if len(kept) == len(TABLES):
+        print(f"refusing to overwrite {states['size'][1]} and {states['outside'][1]} - the outside tables are frozen (D-02); a rule "
+              "fix is a rebuild in a commit that states the reason; to rebuild one table, delete both files of that table in a "
+              "commit that states the reason", file=sys.stderr)
         return 1
+    columns = {key: cols for key, _, cols in TABLES}
+    frozen = {}  # kept table key -> its sidecar, read after the md5 check against that sidecar
+    for key in kept:
+        try:
+            outside.read_frozen(states[key][1], columns[key])
+            frozen[key] = outside.load_provenance(states[key][1])
+        except (FileNotFoundError, ValueError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
     try:
         raw, raw_md5, raw_sidecar = outside.read_raw(raw_path)
         official_df, official_md5 = official.read_official(official_csv)
     except (FileNotFoundError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    for key in kept:
+        if frozen[key]["raw_md5"] != raw_md5:
+            print(f"refusing to build: {states[key][1]} was frozen from raw md5 {frozen[key]['raw_md5']}, this raw has raw md5 "
+                  f"{raw_md5} - a kept table must come from the same raw (D-02)", file=sys.stderr)
+            return 1
     listed_md5 = json.loads(official.sidecar_path(official_csv).read_text(encoding="utf-8"))["csv_md5"]
     if official_md5 != listed_md5:
         print(f"error: official list md5 {official_md5} differs from csv_md5 {listed_md5} in its sidecar", file=sys.stderr)
@@ -196,25 +227,52 @@ def build(raw_path, out, official_csv):
     window = gate_window(raw)
     if window is None:
         return 1
+    try:
+        inputs = input_md5s()
+    except FileNotFoundError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    for key in kept:
+        if frozen[key]["inputs"] != inputs:
+            changed = sorted(n for n in set(inputs) | set(frozen[key]["inputs"]) if inputs.get(n) != frozen[key]["inputs"].get(n))
+            print(f"refusing to build: {states[key][1]} was frozen from other inputs than the current ones ({', '.join(changed)}) "
+                  "- a kept table must come from the same inputs (D-02)", file=sys.stderr)
+            return 1
     ids, families, parent, child, rel = v1_inputs()
     if set(raw["id"]) != set(ids) or raw["id"].duplicated().any():
         print(f"error: the raw fetch has {raw['id'].nunique():,} distinct ids, the v1 nodes table {len(ids):,} - "
               "they must be the same ids", file=sys.stderr)
         return 1
     size, meta, meas = derive(raw, official_df, ids, families, parent, child, rel)
+    fresh = {"size": size, "outside": meas}
+    for key in kept:
+        got, want = outside.parquet_md5(fresh[key]), frozen[key]["parquet_md5"]
+        if got != want:
+            print(f"refusing to build: {states[key][1]} does not re-derive to its frozen bytes (re-derived md5 {got}, frozen "
+                  f"{want}) - the rules, the raw, the inputs or the pandas/pyarrow version changed that table too, so it needs its "
+                  "own rebuild (delete both of its files as well, in a commit that states the reason); nothing was written",
+                  file=sys.stderr)
+            return 1
 
-    size_prov = base_provenance(raw_path, raw_md5, raw_sidecar, size)
-    size_prov.update(rules=sizes.RULES, untyped_adapter_share=sizes.UNTYPED_ADAPTER_SHARE, max_passes=sizes.MAX_PASSES, **meta)
-    size_prov["counts"].update({k: int(v) for k, v in size["size_source"].value_counts().sort_index().items()})
-    meas_prov = outside_provenance(base_provenance(raw_path, raw_md5, raw_sidecar, meas), raw, official_md5, window)
-    meas_prov["counts"].update({"n_with_downloads_all_time": int(meas["downloads_all_time"].notna().sum()),
-                                "n_official": int(meas["official"].fillna(False).sum())})
-    size_md5 = outside.write_frozen(size, out / outside.SIZE_PARQUET.name, size_prov)
-    meas_md5 = outside.write_frozen(meas, out / outside.OUTSIDE_PARQUET.name, meas_prov)
+    provenance = {}
+    if "size" not in kept:
+        size_prov = base_provenance(raw_path, raw_md5, raw_sidecar, size, inputs)
+        size_prov.update(rules=sizes.RULES, untyped_adapter_share=sizes.UNTYPED_ADAPTER_SHARE, max_passes=sizes.MAX_PASSES, **meta)
+        size_prov["counts"].update({k: int(v) for k, v in size["size_source"].value_counts().sort_index().items()})
+        provenance["size"] = size_prov
+    if "outside" not in kept:
+        meas_prov = outside_provenance(base_provenance(raw_path, raw_md5, raw_sidecar, meas, inputs), raw, official_md5, window)
+        meas_prov["counts"].update({"n_with_downloads_all_time": int(meas["downloads_all_time"].notna().sum()),
+                                    "n_official": int(meas["official"].fillna(False).sum())})
+        provenance["outside"] = meas_prov
     print(f"{len(size):,} nodes; {int(size['params'].notna().sum()):,} sized; raw md5 {raw_md5}; fetch window "
           f"{window['first'] or '-'} to {window['last'] or '-'} ({window['span_days']} days)")
-    print(f"wrote {out / outside.SIZE_PARQUET.name} (md5 {size_md5})")
-    print(f"wrote {out / outside.OUTSIDE_PARQUET.name} (md5 {meas_md5})")
+    for key, _, _ in TABLES:
+        parquet = states[key][1]
+        if key in kept:
+            print(f"kept {parquet} (md5 {frozen[key]['parquet_md5']}, re-derived bytes equal)")
+        else:
+            print(f"wrote {parquet} (md5 {outside.write_frozen(fresh[key], parquet, provenance[key])})")
     return report(out)
 
 

@@ -10,9 +10,11 @@ single row (the pattern of rq2lib.official). A changed byte, a missing sidecar o
     prov = outside.load_provenance(outside.OUTSIDE_PARQUET) # rules, semantics text, primary popularity correlate
 
 Both tables are keyed by the verbatim v1 id. The raw fetch they come from lives out of band (RAW_DEFAULT) and is read only
-by the builder, through read_raw, which checks it against its own sidecar the same way.
+by the builder, through read_raw, which checks it against its own sidecar the same way. parquet_md5(frame) gives the md5 of the
+bytes write_frozen would write for a frame, so the builder can prove that a kept table re-derives byte for byte (D-02).
 """
 import json
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -57,6 +59,19 @@ def _check_files(path):
     return sidecar
 
 
+def _write_parquet(frame, target):
+    """The one writer of frozen parquet bytes: zstd, no pandas index; used by write_frozen and parquet_md5."""
+    pq.write_table(pa.Table.from_pandas(frame, preserve_index=False), target, compression="zstd")
+
+
+def parquet_md5(frame):
+    """The md5 of the parquet bytes that write_frozen would write for this frame (nothing is left on disk)."""
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "probe.parquet"
+        _write_parquet(frame, target)
+        return official.file_md5(target)
+
+
 def write_frozen(frame, path, prov):
     """Write frame as zstd parquet and then its sidecar (parquet_name and parquet_md5 added to prov); refuse when either exists.
 
@@ -69,8 +84,7 @@ def write_frozen(frame, path, prov):
             raise FileExistsError(f"{item} exists - the frozen table is never overwritten; a rule fix is a rebuild in a commit "
                                   "that states the reason (delete both files of the table first)")
     path.parent.mkdir(parents=True, exist_ok=True)
-    table = pa.Table.from_pandas(frame, preserve_index=False)
-    official._replace_into_place(path, lambda tmp: pq.write_table(table, tmp, compression="zstd"))
+    official._replace_into_place(path, lambda tmp: _write_parquet(frame, tmp))
     md5 = official.file_md5(path)
     prov = dict(prov, parquet_name=path.name, parquet_md5=md5)
     text = json.dumps(prov, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
