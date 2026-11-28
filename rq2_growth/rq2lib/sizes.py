@@ -24,7 +24,9 @@ import load
 SIZE_SOURCES = ("safetensors", "gguf", "regex", "parent:adapter", "parent:quantized", "parent:finetune", "parent:merge",
                 "parent:unknown", "parent:untyped_adapter", "missing")  # every value size_source can take, in tier order
 UNTYPED_ADAPTER_SHARE = 0.10  # a fine-tune whose own count is strictly below this share of its parent's size is an untyped adapter
-UNTYPED_ADAPTER_NAME_TOLERANCE = 0.35  # a name size within this relative distance of the own count (abs(regex / own - 1) <= 0.35, as in the regex check) corroborates the count: no swap (WR-02)
+# a name size within this relative distance of the own count (abs(regex / own - 1) <= 0.35, as in the regex check)
+# corroborates the count, so no swap (WR-02); the regex-tier rescue (WR-06) uses the same distance
+UNTYPED_ADAPTER_NAME_TOLERANCE = 0.35
 MAX_PASSES = 100  # upper bound on inheritance passes over the edges (a real chain converges within its depth)
 SIZE_COLUMNS = ("id", "params", "params_active", "is_moe", "size_source", "size_confidence", "own_params_safetensors",
                 "own_params_gguf", "regex_params", "is_untyped_adapter", "status")
@@ -85,7 +87,8 @@ RULES = {  # texts copied into model_size.provenance.json; each states what size
 
 # ---------------------------------------------------------------- names
 NUMBER = r"(\d{1,6}(?:\.\d{1,6})?)"  # a size number: up to six digits, optionally up to six decimals (bounded, so no overflow)
-UNDERSCORE_DECIMAL = re.compile(r"((?<![a-z0-9_])\d{1,2}|(?<=_)0)_(\d{1,6})(?=[bm](?![a-z0-9]))", re.ASCII)  # qwen3-0_6b and qwen2_0_5b are decimals; llama_2_7b and qwen2_5_7b keep the version apart; m2m100_418m stays 418m
+# qwen3-0_6b and qwen2_0_5b are decimals; llama_2_7b and qwen2_5_7b keep the version apart; m2m100_418m stays 418m
+UNDERSCORE_DECIMAL = re.compile(r"((?<![a-z0-9_])\d{1,2}|(?<=_)0)_(\d{1,6})(?=[bm](?![a-z0-9]))", re.ASCII)
 ACTIVE = re.compile(r"(?<![a-z0-9.])" + NUMBER + r"b-a" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # 30b-a3b: total and active billions (MoE)
 MOE_COUNT = re.compile(r"(?<![a-z0-9.])(\d{1,4})x" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # 8x7b: experts times size, an overestimate (MoE)
 EFFECTIVE = re.compile(r"(?<![a-z0-9.])e" + NUMBER + r"b(?![a-z0-9])", re.ASCII)  # e4b: effective parameters, used only when no other size exists
