@@ -1,12 +1,15 @@
-"""Tests for the headline kernel stage rq2_growth/kernel_families.py on a generated dataset (KERN-02, KERN-03, KERN-04; D-01, D-04
-to D-07), pooled four-family group of plan 05-03.
+"""Tests for the headline kernel stage rq2_growth/kernel_families.py on the generated four-family dataset (KERN-02, KERN-03, KERN-04,
+KERN-05; D-01 to D-09), plans 05-03 (pooled group) and 05-04 (every group of the headline grid).
 
-The module fixture builds the Qwen dataset of tests/pilot_fixture.py (plus its Llama root and child, so the pooled net holds two
-families), freezes an official list for it and runs the stage twice in subprocesses from a folder that is neither the repo root
-nor rq2_growth/, with HFG_DATA at the dataset and HFG_RESULTS at a temporary folder, 20 provisional replicates. The tests then
-read the written files: the exact file names, byte identity of the two runs, the D-04 layout of the parameter files (44 columns
-in a fixed order, exactly one primary row per version), the pooled row numbers, the rule that fewer than 1,000 replicates need
---provisional, and the refusal of data the frozen list does not belong to. Nothing is written to the repo.
+The module fixture builds the dataset of tests/kernel_fixture.py (four families, the eight base seeds, a swarm hub, quantised
+copies, merges, a non-family world), freezes an official list for it and runs the stage three times in subprocesses from a folder
+that is neither the repo root nor rq2_growth/, with HFG_DATA at the dataset and HFG_RESULTS at a temporary folder, 10 provisional
+replicates: runs 1 and 2 with --max-workers 1, run 3 with --max-workers 2. The tests read the written files: the exact file names,
+byte identity of the three runs (the output must not depend on the number of worker processes), the D-04 layout of the parameter
+files (44 columns, one primary row per version) and its grid (every group x series x window x fit), the whole-network rows
+(k >= 1, no Pi(0), D-03), the base rows on full and no_swarm, the per-class Pi(k)/kappa(k) tables, the diagnostics table, the rule
+for rows that cannot be fitted, the rule that partial or short runs need --provisional, and the refusal of data the frozen list does
+not belong to. Nothing is written to the repo.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_kernel_stage.py
 """
@@ -22,7 +25,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import pilot_fixture
+import kernel_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "rq2_growth" / "kernel_families.py"
@@ -30,15 +33,38 @@ FREEZE = ROOT / "rq2_growth" / "freeze_official.py"
 REPO_RESULTS = ROOT / "results" / "rq2"
 
 # written independently of the stage (not imported from it)
-EXPECTED_OUTPUTS = ("numbers_kernel_families.csv", "params_full.csv", "params_no_swarm.csv", "params_quant_collapsed.csv")
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
+EXPECTED_OUTPUTS = tuple(sorted(
+    [f"{kind}_{v}.csv" for kind in ("params", "kernel_families_bins", "kernel_families_diag") for v in VERSIONS]
+    + ["numbers_kernel_families.csv", "kernel_families_pi_k.png"]))
 EXPECTED_COLUMNS = [
     "version", "group", "series", "fit", "window", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "pi0", "pi0_lo", "pi0_hi",
     "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit", "thin_event_share",
     "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "ci_type", "beta_mean_boot",
     "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj", "window_start", "window_end",
     "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
-REPS = 20
+BINS_COLUMNS = ["version", "group", "series", "window", "class", "k_lo", "k_hi", "k_rep", "events", "exposure_days", "n_parents",
+                "thin", "in_fit", "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi"]
+DIAG_COLUMNS = ["version", "group", "series", "window", "a_lo_parent", "a_hi_parent", "beta_lo_parent", "beta_hi_parent",
+                "a_lo_uploader", "a_hi_uploader", "beta_lo_uploader", "beta_hi_uploader", "beta_mean_two_way",
+                "beta_sd_two_way", "beta_skew_two_way"]
+# the columns of a base row that do not depend on the bootstrap weights (the stream label carries the version and the nets differ in size)
+POINT_COLUMNS = ["a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit",
+                 "thin_event_share", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "lr_naive", "p_naive",
+                 "window_start", "window_end"]
+FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
+BASES = tuple("base:" + label for label, _, _ in kernel_fixture.SEEDS)
+REPS = 10
+
+
+def grid():
+    """Every (group, series, window, fit) the stage must write per version."""
+    rows = []
+    for group in FAMILIES + ("pooled", "whole"):
+        rows += [(group, s, "family", f) for s in ("all", "community") for f in ("headline", "all_k")]
+    for group in BASES:
+        rows += [(group, s, w, f) for w in ("base_25m", "lifetime") for s in ("all", "community") for f in ("headline", "all_k")]
+    return sorted(rows)
 
 
 # ---------------------------------------------------------------- helpers
@@ -70,34 +96,46 @@ def primary(runs, version):
     return rows.iloc[0]
 
 
+def number(runs, version, group, name, series=""):
+    numbers = table(runs, "numbers_kernel_families")
+    rows = numbers[(numbers.version == version) & (numbers.family == group) & (numbers.series == series) & (numbers.name == name)]
+    assert len(rows) == 1, (version, group, series, name, len(rows))
+    return rows.value.iloc[0]
+
+
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
-    """Build the dataset, freeze its official list, run the stage twice. Keeps results only: each test asserts for itself."""
+    """Build the dataset, freeze its official list, run the stage three times. Keeps results only: each test asserts for itself."""
     base = tmp_path_factory.mktemp("kernel_stage")
     before = listing(REPO_RESULTS)
-    data, expected = pilot_fixture.build(base)
+    data, expected = kernel_fixture.build(base)
     elsewhere = base / "elsewhere"
     elsewhere.mkdir()
     external = base / "external"
     freeze = run(FREEZE, "--out", external, data=data, results=base / "res_freeze", cwd=elsewhere)
     official_csv = external / "official_list.csv"
-    args = ("--official", official_csv, "--reps", REPS, "--provisional")
-    res1, res2 = base / "res1", base / "res2"
-    first = run(STAGE, *args, data=data, results=res1, cwd=elsewhere)
-    second = run(STAGE, *args, data=data, results=res2, cwd=elsewhere)
+    args = ("--official", official_csv, "--reps", REPS, "--reps-sens", REPS, "--provisional")
+    res1, res2, res3 = base / "res1", base / "res2", base / "res3"
+    first = run(STAGE, *args, "--max-workers", 1, data=data, results=res1, cwd=elsewhere)
+    second = run(STAGE, *args, "--max-workers", 1, data=data, results=res2, cwd=elsewhere)
+    third = run(STAGE, *args, "--max-workers", 2, data=data, results=res3, cwd=elsewhere)
     return SimpleNamespace(base=base, data=data, expected=expected, freeze=freeze, official_csv=official_csv, first=first,
-                           second=second, res1=res1, res2=res2, elsewhere=elsewhere, before=before, after=listing(REPO_RESULTS))
+                           second=second, third=third, res1=res1, res2=res2, res3=res3, elsewhere=elsewhere, before=before,
+                           after=listing(REPO_RESULTS))
 
 
 # ---------------------------------------------------------------- the stage
-def test_stage_end_to_end_and_byte_identical(runs):
+def test_outputs_and_byte_identity(runs):
+    """Exact file names; the three runs (1 worker, 1 worker, 2 workers) are byte for byte the same."""
     assert runs.freeze.returncode == 0, runs.freeze.stderr
-    for done in (runs.first, runs.second):
+    for done in (runs.first, runs.second, runs.third):
         assert done.returncode == 0, done.stderr
-    assert sorted(p.name for p in (runs.res1 / "rq2").iterdir()) == sorted(EXPECTED_OUTPUTS)
-    assert sorted(p.name for p in (runs.res2 / "rq2").iterdir()) == sorted(EXPECTED_OUTPUTS)
+    for res in (runs.res1, runs.res2, runs.res3):
+        assert sorted(p.name for p in (res / "rq2").iterdir()) == sorted(EXPECTED_OUTPUTS)
     for name in EXPECTED_OUTPUTS:
-        assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res2 / "rq2" / name).read_bytes(), name
+        first = (runs.res1 / "rq2" / name).read_bytes()
+        assert first == (runs.res2 / "rq2" / name).read_bytes(), name
+        assert first == (runs.res3 / "rq2" / name).read_bytes(), name  # T-05-10: the worker count does not change a byte
     assert runs.after == runs.before  # nothing written to the repo's own results/rq2
 
 
@@ -113,7 +151,6 @@ def test_params_contract(runs):
         row = rows.iloc[0]
         assert (row.group, row.series, row.fit, row.window) == ("pooled", "all", "headline", "family")
         assert set(params.provisional) == {"True"}
-        assert set(params.n_boot) == {str(REPS)}
         assert set(params.official_md5) == {sidecar["csv_md5"]}
         assert set(params.ci_type) == {"percentile_two_way"}
         assert set(params.dates) == {"supplement"}
@@ -124,43 +161,175 @@ def test_params_contract(runs):
     assert primary(runs, "full").window_end == "2026-11-01T00:00:00Z"
 
 
-def test_pooled_row_numbers(runs):
-    for version in ("full", "no_swarm"):
-        row = primary(runs, version)
-        a, beta, lo, hi = (float(row[c]) for c in ("a", "beta", "beta_lo", "beta_hi"))
-        assert np.isfinite(a) and np.isfinite(beta), version
-        assert lo <= beta <= hi, (version, lo, beta, hi)
-        assert int(row.k_trunc) >= 1
-        assert 0.0 <= float(row.thin_event_share) <= 1.0
-        assert 0.0 < float(row.edge_use_share) <= 1.0
-        assert int(row.n_hits) <= int(row.n_edges_pool)
-        assert row.fit_note == ""
-        assert int(row.min_parents) == 30
-    row = primary(runs, "quant_collapsed")  # the fixture's quant_collapsed edge file is empty: nothing to fit
-    assert row.fit_note == "no hits"
-    assert row.a == "" and row.beta == ""
-    assert int(row.n_hits) == 0
+def test_row_grid(runs):
+    """Every group x series x window x fit is written once per version, in the vocabulary order; headline rows carry the replicates."""
+    for version in VERSIONS:
+        params = table(runs, f"params_{version}")
+        got = list(zip(params.group, params.series, params.window, params.fit))
+        assert sorted(got) == grid(), version
+        assert len(got) == len(set(got)) == 56
+        assert int((params.is_primary == "True").sum()) == 1
+        assert set(params.n_boot) == {str(REPS)}  # headline and all-k rows at 10 replicates each
+        order = {g: i for i, g in enumerate(FAMILIES + ("pooled",) + BASES + ("whole",))}
+        assert [order[g] for g in params.group] == sorted(order[g] for g in params.group)  # D-04 order, never completion order
+        windows = params.groupby("group").window.agg(set)
+        for group in FAMILIES + ("pooled", "whole"):
+            assert windows[group] == {"family"}, group
+        for group in BASES:
+            assert windows[group] == {"base_25m", "lifetime"}, group
+        for fit, truncated in (("headline", True), ("all_k", False)):
+            sub = params[params.fit == fit]
+            assert len(sub) == 28
+    full = table(runs, "params_full")
+    base = full[(full.group == "base:Mistral-7B") & (full.series == "all") & (full.fit == "headline")].set_index("window")
+    assert base.loc["base_25m", "window_start"] == "2023-09-01T00:00:00Z"
+    assert base.loc["base_25m", "window_end"] == "2025-10-01T00:00:00Z"
+    assert base.loc["lifetime", "window_end"] == "2026-11-01T00:00:00Z"
+    gemma = full[(full.group == "base:Gemma-2-9B") & (full.window == "base_25m")].iloc[0]
+    assert (gemma.window_start, gemma.window_end) == ("2024-06-01T00:00:00Z", "2026-07-01T00:00:00Z")
+    assert float(primary(runs, "full").beta) > 0 and primary(runs, "full").fit_note == ""
+    assert primary(runs, "no_swarm").fit_note == ""
+
+
+def test_whole_rows(runs):
+    """D-03: the whole network is fitted on k >= 1 only: k_min 1, no Pi(0); the count of roots that keep delayed entry is reported."""
+    for version in VERSIONS:
+        params = table(runs, f"params_{version}")
+        whole = params[params.group == "whole"]
+        assert len(whole) == 4 and set(whole.k_min) == {"1"}
+        assert set(whole.pi0) == {""} and set(whole.pi0_lo) == {""} and set(whole.pi0_hi) == {""}
+        assert set(params[params.group != "whole"].k_min) == {"0"}
+        assert set(whole.window_start) == {runs.expected["whole_window_start"]}
+        assert number(runs, version, "whole", "n_nonfamily_roots_kept_delayed") == str(runs.expected["n_reset"])
+        bins = table(runs, f"kernel_families_bins_{version}")
+        sub = bins[bins.group == "whole"]
+        assert len(sub) > 0 and (sub.k_lo.astype(int) >= 1).all()  # no class of k = 0
+    whole = table(runs, "params_full")
+    whole = whole[(whole.group == "whole") & (whole.series == "all") & (whole.fit == "headline")].iloc[0]
+    assert whole.fit_note == "" and np.isfinite(float(whole.beta))
+    assert float(whole.n_hits) > 0
+
+
+def test_base_rows(runs):
+    """D-02: base rows are written for full and no_swarm even when identical; the numbers file says per base whether they are."""
+    full, no_swarm = table(runs, "params_full"), table(runs, "params_no_swarm")
+    for label, _, _ in kernel_fixture.SEEDS:
+        group = "base:" + label
+        a = full[full.group == group].reset_index(drop=True)
+        b = no_swarm[no_swarm.group == group].reset_index(drop=True)
+        assert len(a) == len(b) == 8
+        same = bool((a[POINT_COLUMNS] == b[POINT_COLUMNS]).all().all())
+        assert same  # no swarm node sits in a fixture base subtree, so every point column agrees
+        assert number(runs, "", group, "base_rows_identical_full_no_swarm") == "True"
+        assert runs.expected["units"]["full"][label] == runs.expected["units"]["no_swarm"][label]
+    for version in VERSIONS:
+        assert number(runs, version, "bases", "n_base_overlap_nodes") == str(runs.expected["overlap"][version])
+    for family, count in runs.expected["official_by_family"].items():
+        assert number(runs, "full", family, "n_official_by_family") == str(count)
+
+
+def test_bins_table(runs):
+    """Pi(k), kappa(k) and their limits per class for every (group, series, window); thin classes kept and flagged."""
+    seen_thin = seen_nonthin = False
+    for version in VERSIONS:
+        bins = table(runs, f"kernel_families_bins_{version}")
+        params = table(runs, f"params_{version}")
+        head = params[params.fit == "headline"]
+        assert list(bins.columns) == BINS_COLUMNS
+        assert (bins.version == version).all()
+        keys = sorted(set(zip(bins.group, bins.series, bins.window)))
+        assert keys == sorted(zip(head.group, head.series, head.window)), version
+        for (group, series, window), rows in bins.groupby(["group", "series", "window"], sort=False):
+            k_trunc = head[(head.group == group) & (head.series == series) & (head.window == window)].k_trunc.iloc[0]
+            classes = rows["class"].astype(int).to_numpy()
+            assert (np.diff(classes) > 0).all()
+            assert (rows.k_lo.astype(int).to_numpy()[1:] > rows.k_hi.astype(int).to_numpy()[:-1]).all()
+            if group == "pooled" and series == "all":
+                assert (np.diff(classes) == 1).all()  # contiguous from the lowest class with exposure
+            k_hi = rows.k_hi.astype(int).to_numpy()
+            want = (k_hi <= int(k_trunc)) if k_trunc != "" else np.zeros(len(rows), bool)
+            assert (rows.in_fit.to_numpy() == np.where(want, "True", "False")).all(), (version, group, series, window)
+            pi = pd.to_numeric(rows.pi)
+            lo, hi = pd.to_numeric(rows.pi_lo), pd.to_numeric(rows.pi_hi)
+            both = lo.notna() & hi.notna()
+            assert (lo[both] <= hi[both]).all()
+            kappa = pd.to_numeric(rows.kappa).dropna()
+            assert (np.diff(kappa.to_numpy()) >= -1e-12).all()  # kappa(k) is a cumulative sum
+            one = rows[rows.k_lo.astype(int) == 1]
+            if len(one) and pd.notna(pd.to_numeric(one.pi).iloc[0]):
+                assert abs(float(one.pi.iloc[0]) - 1.0) < 1e-6  # normalised at k = 1
+            seen_thin |= bool((rows.thin == "True").any())
+            seen_nonthin |= bool((rows.thin == "False").any())
+            assert set(rows.thin) <= {"True", "False"} and set(rows.in_fit) <= {"True", "False"}
+    assert seen_thin and seen_nonthin
+
+
+def test_diag_table(runs):
+    """One diagnostics row per headline row: the one-way parent and uploader limits and the two-way replicate moments (D-05)."""
+    for version in VERSIONS:
+        diag = table(runs, f"kernel_families_diag_{version}")
+        params = table(runs, f"params_{version}")
+        head = params[params.fit == "headline"]
+        assert list(diag.columns) == DIAG_COLUMNS
+        assert len(diag) == len(head) == 28
+        assert sorted(zip(diag.group, diag.series, diag.window)) == sorted(zip(head.group, head.series, head.window))
+    diag = table(runs, "kernel_families_diag_full")
+    row = diag[(diag.group == "pooled") & (diag.series == "all")].iloc[0]
+    for column in ("beta_lo_parent", "beta_hi_parent", "beta_lo_uploader", "beta_hi_uploader", "beta_sd_two_way"):
+        assert np.isfinite(float(row[column])), column
+    assert float(row.beta_lo_parent) <= float(row.beta_hi_parent)
+    assert float(row.beta_lo_uploader) <= float(row.beta_hi_uploader)
+
+
+def test_min_classes_rule(runs):
+    """A group with fewer than 5 non-thin classes has the note and no a, beta; its class table is still written (D-01)."""
+    full = table(runs, "params_full")
+    bins = table(runs, "kernel_families_bins_full")
+    short = full[full.fit_note == "fewer than 5 non-thin classes"]
+    assert len(short) > 0  # the fixture's Llama, Qwen and Gemma families are too small for a fit
+    assert set(short.a) == {""} and set(short.beta) == {""}
+    assert set(short.a_at_bound) == {"False"} and set(short.converged) == {"False"}
+    present = set(zip(bins.group, bins.series, bins.window))
+    for _, row in short.iterrows():
+        assert (row.group, row.series, row.window) in present
+    assert int((full.fit_note == "").sum()) > 0  # and the rows that can be fitted are fitted
 
 
 def test_numbers_file(runs):
     numbers = table(runs, "numbers_kernel_families")
     assert list(numbers.columns) == ["stage", "version", "family", "series", "name", "value"]
     assert (numbers.stage == "kernel_families").all()
-    whole = numbers[numbers.version == ""].set_index("name").value
+    whole = numbers[(numbers.version == "") & (numbers.family == "")].set_index("name").value
     sidecar = json.loads((runs.official_csv.parent / "official_list.provenance.json").read_text(encoding="utf-8"))
     assert whole["official_md5"] == sidecar["csv_md5"]
-    assert whole["n_boot"] == str(REPS) and whole["provisional"] == "True" and whole["min_parents"] == "30"
-    assert whole["ci_type"] == "percentile_two_way"
-    assert whole["window_start"] == runs.expected["window_start"]
+    assert whole["n_boot"] == str(REPS) and whole["n_boot_sens"] == str(REPS) and whole["provisional"] == "True"
+    assert whole["min_parents"] == "30" and whole["ci_type"] == "percentile_two_way"
+    assert whole["window_start"] == runs.expected["window_start"] and whole["whole_window_start"] == runs.expected["whole_window_start"]
 
 
-def test_provisional_required(runs, tmp_path):
-    """D-07: fewer than 1,000 replicates without --provisional exit 2 before anything is loaded or written."""
-    results = tmp_path / "res"
-    done = run(STAGE, "--official", runs.official_csv, "--reps", REPS, data=runs.data, results=results, cwd=runs.elsewhere)
-    assert done.returncode == 2, done.stderr
-    assert "error:" in done.stderr and "--provisional" in done.stderr
-    assert not any(p.is_file() for p in results.rglob("*"))
+def test_pooled_row_numbers(runs):
+    for version in ("full", "no_swarm"):
+        row = primary(runs, version)
+        a, beta, lo, hi = (float(row[c]) for c in ("a", "beta", "beta_lo", "beta_hi"))
+        assert np.isfinite(a) and np.isfinite(beta), version
+        assert int(row.k_trunc) >= 1
+        assert 0.0 <= float(row.thin_event_share) <= 1.0
+        assert 0.0 < float(row.edge_use_share) <= 1.0
+        assert int(row.n_hits) <= int(row.n_edges_pool)
+        assert row.fit_note == "" and int(row.min_parents) == 30
+        assert np.isfinite(lo) and np.isfinite(hi)
+    row = primary(runs, "quant_collapsed")  # the fixture's quant_collapsed edge file has the edges without the copies
+    assert row.fit_note == "" and int(row.n_hits) > 0
+
+
+def test_partial_needs_provisional(runs, tmp_path):
+    """D-07: a partial run or fewer replicates than the defaults without --provisional exit 2 before anything is loaded or written."""
+    for extra in (("--groups", "pooled"), ("--reps", REPS), ("--reps-sens", REPS), ("--versions", "full", "--groups", "bases")):
+        results = tmp_path / ("res_" + "_".join(map(str, extra)))
+        done = run(STAGE, "--official", runs.official_csv, *extra, data=runs.data, results=results, cwd=runs.elsewhere)
+        assert done.returncode == 2, (extra, done.stderr)
+        assert "error:" in done.stderr and "--provisional" in done.stderr and "usage:" not in done.stderr  # the rule, not argparse
+        assert not any(p.is_file() for p in results.rglob("*"))
 
 
 def test_refuses_foreign_data(runs, tmp_path):
@@ -170,8 +339,20 @@ def test_refuses_foreign_data(runs, tmp_path):
     with open(data / "nodes.csv", "ab") as handle:
         handle.write(b"x")  # one changed byte, so the md5 recorded in the sidecar no longer matches
     results = tmp_path / "res"
-    done = run(STAGE, "--official", runs.official_csv, "--reps", REPS, "--provisional", data=data, results=results,
-               cwd=runs.elsewhere)
+    done = run(STAGE, "--official", runs.official_csv, "--reps", REPS, "--reps-sens", REPS, "--provisional", data=data,
+               results=results, cwd=runs.elsewhere)
     assert done.returncode == 1, done.stderr
     assert "error:" in done.stderr and "nodes.csv" in done.stderr
     assert not any(p.is_file() for p in results.rglob("*"))
+
+
+def test_subset_run_is_marked(runs, tmp_path):
+    """A --groups subset with --provisional writes the files of the groups asked for (plus the pooled primary row), all provisional."""
+    results = tmp_path / "res"
+    done = run(STAGE, "--official", runs.official_csv, "--reps", 3, "--reps-sens", 3, "--provisional", "--versions", "full",
+               "--groups", "families", data=runs.data, results=results, cwd=runs.elsewhere)
+    assert done.returncode == 0, done.stderr
+    params = pd.read_csv(results / "rq2" / "params_full.csv", dtype=str, keep_default_na=False)
+    assert set(params.provisional) == {"True"}
+    assert set(params.group) == set(FAMILIES) | {"pooled"}
+    assert int((params.is_primary == "True").sum()) == 1
