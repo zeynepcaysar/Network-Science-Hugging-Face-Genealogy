@@ -341,3 +341,107 @@ def test_refuses_changed_official_list(runs, tmp_path):
                data=runs.data, results=results, cwd=runs.elsewhere)
     assert done.returncode == 1 and "error:" in done.stderr and "md5" in done.stderr
     assert not any(p.is_file() for p in results.rglob("*"))
+
+
+# ---------------------------------------------------------------- committed real results (marked data)
+OFFICIAL_SIDECAR = ROOT / "rq2_growth" / "external" / "official_list.provenance.json"
+SUPPLEMENT_SIDECAR = ROOT / "data_supplement" / "date_supplement.provenance.json"
+OFFICIAL_ON_FULL = {"Llama": "61", "Mistral": "81", "Qwen": "405", "Gemma": "99"}  # official nodes per family on the full net
+N_BOOT, N_BOOT_SENS = "1000", "200"
+
+
+def committed(name):
+    """Bytes of results/rq2/<name> as committed at HEAD (list-form arguments, no shell): git on Windows may rewrite checkouts."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout
+
+
+def frame_of(name):
+    """A committed CSV as text cells (no type guessing)."""
+    from io import StringIO
+    return pd.read_csv(StringIO(committed(name).decode("utf-8")), dtype=str, keep_default_na=False)
+
+
+@pytest.mark.data
+def test_committed_official_tables():
+    """The committed official-split tables: the row grid, md5 stamps, replicate counts per run (D-07), final rows, the edge-use share
+    rules of SC4 / D-15, the joint tests, and the official counts of the frozen list."""
+    import json
+    official = json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"]
+    supplement = json.loads(SUPPLEMENT_SIDECAR.read_text(encoding="utf-8"))["csv_md5"]
+    tests, numbers = frame_of("kernel_official_tests.csv"), frame_of("numbers_kernel_official.csv")
+    assert list(tests.columns) == TESTS_COLUMNS and len(tests) == 6
+    assert list(zip(tests.version, tests.test)) == [(v, k) for v in VERSIONS for k in TEST_KINDS]
+    assert set(tests.df) == {"1"}
+    for _, row in tests.iterrows():
+        assert row.verdict in ("differ", "no detected difference", "not tested")
+        if row.p_adj == "":
+            assert row.verdict == "not tested" and row.note != ""
+        else:
+            assert row.n_boot == N_BOOT
+            assert row.verdict == ("differ" if float(row.p_adj) < 0.05 else "no detected difference")
+    for version in VERSIONS:
+        frame = frame_of(f"kernel_official_{version}.csv")
+        assert list(frame.columns) == EXPECTED_COLUMNS and (frame.version == version).all()
+        want = [(r, g, s) for g in GROUPS for s in ("all", "community", "official") for r in RUNS if s in SERIES_OF_RUN[r]]
+        assert list(zip(frame.run, frame.group, frame.series)) == want
+        assert set(frame.provisional) == {"False"} and set(frame.is_primary) == {"False"}
+        assert set(frame.official_md5) == {official} and set(frame.supplement_md5) == {supplement}
+        assert set(frame.n_boot[frame.run == "main"]) == {N_BOOT}  # official, community and all rows alike (D-07)
+        assert set(frame.n_boot[frame.run != "main"]) == {N_BOOT_SENS}
+        assert set(frame.skip_days[frame.run == "launch_7d"]) == {"7"} and set(frame.skip_days[frame.run == "launch_30d"]) == {"30"}
+        # SC4, D-15: edge_use_share = n_hits / n_edges_pool wherever there is a pool; a launch row's share is at most the main row's
+        pool = frame.n_edges_pool.astype(float)
+        use = pool > 0
+        assert use.all() and (frame.edge_use_share != "").all()
+        assert np.allclose(frame.edge_use_share.astype(float), frame.n_hits.astype(float) / pool, rtol=1e-7)
+        main = frame[frame.run == "main"].set_index(["group", "series"]).edge_use_share.astype(float)
+        for _, row in frame[frame.run != "main"].iterrows():
+            assert float(row.edge_use_share) <= main[(row.group, row.series)] + 1e-12
+            assert 0 <= float(row.hits_removed_share) <= 1
+        off, com, allp = (row_of(frame, "main", "pooled", s) for s in ("official", "community", "all"))
+        assert int(off.n_edges_pool) + int(com.n_edges_pool) == int(allp.n_edges_pool)
+        assert (frame.fit_note[frame.fit_note != ""].isin(
+            ["no hits", "no hit in the class of k = 1", "fewer than 5 non-thin classes"])).all()
+        assert (frame.a[frame.fit_note != ""] == "").all() and (frame.beta[frame.fit_note != ""] == "").all()
+        for series in ("official", "community"):  # the pooled series carry the KERN-05 comparison and must be fitted
+            assert row_of(frame, "main", "pooled", series).fit_note == "", (version, series)
+        hits, edges = int(off.n_hits) + int(com.n_hits), int(off.n_edges_pool) + int(com.n_edges_pool)
+        for _, row in tests[tests.version == version].iterrows():
+            assert (int(row.n_hits), int(row.n_edges_pool)) == (hits, edges)
+            assert float(row.edge_use_share) == pytest.approx(hits / edges, rel=1e-7)
+        sub = numbers[(numbers.version == version) & numbers.name.str.endswith("_beta") & (numbers.value != "")]
+        assert len(sub) > 0
+        for _, row in sub.iterrows():
+            share = numbers[(numbers.version == version) & (numbers.family == row.family) & (numbers.series == row.series)
+                            & (numbers["name"] == row["name"][:-4] + "edge_use_share")]
+            assert len(share) == 1 and share.value.iloc[0] != ""
+    full_counts = {f: numbers[(numbers.version == "full") & (numbers.family == f) & (numbers.name == "n_official_nodes")].value.iloc[0]
+                   for f in FAMILIES}
+    assert full_counts == OFFICIAL_ON_FULL
+    assert numbers[(numbers.version == "") & (numbers.name == "official_md5")].value.iloc[0] == official
+    assert numbers[(numbers.version == "") & (numbers.name == "provisional")].value.iloc[0] == "False"
+
+
+@pytest.mark.data
+def test_committed_official_note():
+    """The committed note: the D-11 reading of 'root', the replicate counts per run, the pooled edge-use shares, the rule that only the
+    joint test supports a difference statement, and none of the whole words of the wording rule; the figure is committed."""
+    import json
+    text = committed("kernel_official.md").decode("utf-8")
+    assert "\r" not in text and text.endswith("\n")
+    assert FORBIDDEN.findall(text) == []
+    assert "each official node's release" in text and "generation 1" in text and "KERN-05" in text
+    assert json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"] in text
+    assert re.search(rf"main run[^.]*\b{N_BOOT} bootstrap replicates", text)
+    assert re.search(rf"launch runs[^.]*\b{N_BOOT_SENS} bootstrap replicates", text)
+    assert "does not name the official series" in text and "only the joint test supports a difference statement" in text
+    assert "final (provisional: False)" in text
+    for version in VERSIONS:
+        frame = frame_of(f"kernel_official_{version}.csv")
+        for series in ("official", "community"):
+            share = format(float(row_of(frame, "main", "pooled", series).edge_use_share), ".1%")
+            assert any(share in line and "edge-use share" in line.lower() and version in line and series in line
+                       for line in text.splitlines()), (version, series, share)
+    assert committed("kernel_official_pi_k.png")[:8] == b"\x89PNG\r\n\x1a\n"
