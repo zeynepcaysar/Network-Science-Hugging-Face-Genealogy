@@ -18,7 +18,9 @@ import pandas as pd
 import pytest
 
 import kernel_fixture
+import load
 
+REAL_DATA = load.DATA  # the frozen data folder, read at import time, before the fx fixture repoints load.DATA
 FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
 
@@ -209,8 +211,15 @@ def test_pooled_mask_equals_family_net_cells(fx, version):
 
 
 # ---------------------------------------------------------------- real data
+@pytest.fixture
+def real_data(monkeypatch):
+    """load.DATA back on the frozen files: the module-scoped fx fixture keeps load.DATA on the generated dataset until the module ends."""
+    monkeypatch.setattr(load, "DATA", REAL_DATA)
+    monkeypatch.delenv("HFG_CACHE", raising=False)
+
+
 @pytest.mark.data
-def test_real_base_subtrees():
+def test_real_base_subtrees(real_data):
     import load
     from rq2lib import groups, params
     want = {"full": (21946, 15107, 23266, 5189), "quant_collapsed": (16841, 12782, 19756, 3515)}
@@ -224,7 +233,7 @@ def test_real_base_subtrees():
 
 
 @pytest.mark.data
-def test_real_base_windows():
+def test_real_base_windows(real_data):
     import load
     from rq2lib import events, exposure, groups, params
     net = load.load_net("full", families=params.FAMILIES)
@@ -240,7 +249,7 @@ def test_real_base_windows():
 
 
 @pytest.mark.data
-def test_real_qwen_pooled_equals_family():
+def test_real_qwen_pooled_equals_family(real_data):
     import load
     from rq2lib import events, exposure, groups, params
     pooled = load.load_net("full", families=params.FAMILIES)
