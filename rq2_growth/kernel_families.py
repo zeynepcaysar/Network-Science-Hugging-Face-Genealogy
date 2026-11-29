@@ -259,6 +259,17 @@ def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
     return rows
 
 
+def borderline_rows(tests):
+    """The tested rows of a tests frame whose adjusted p and bootstrap Wald p fall on different sides of VERDICT_ALPHA.
+
+    A cross-check for the note, never a verdict: the adjusted p alone decides (D-06, D-10).
+    """
+    p_adj, p_wald = pd.to_numeric(tests["p_adj"]), pd.to_numeric(tests["p_wald"])
+    tested = (p_adj.notna() & p_wald.notna()).to_numpy(bool)
+    split = ((p_adj < VERDICT_ALPHA) != (p_wald < VERDICT_ALPHA)).to_numpy(bool)
+    return tests[tested & split]
+
+
 # ---------------------------------------------------------------- tasks (one worker process each)
 def pooled_task(spec):
     """The pooled four-family net of one version: families, pooled and the base units, all parents and community, both fits."""
@@ -430,6 +441,8 @@ CAVEAT_TEMPLATES = {
               "naive LR divided by the design effect from the two-way bootstrap) is compared with chi-square and the adjusted LR "
               "decides. The bootstrap Wald statistic of the joint tests is the cross-check. The adjusted LR decides every verdict, "
               "and the data are described as consistent or not consistent with a value, nothing more.",
+    "crosscheck": "Cross-check: in {n} of {m} tested rows of the joint base tests the bootstrap Wald p and the adjusted p fall on "
+                  "different sides of 0.05{which}. {tail}",
     "mistral": "Mistral (D-08): the Mistral base unit joins two roots, Mistral-7B-v0.1 and Mistral-7B-Instruct-v0.2, which is a "
                "separate root; the other three units join a base and its instruct child. Nodes below two units (merge children) "
                "count in both: {overlap}.",
@@ -554,6 +567,14 @@ def render_note(ctx):
     identical = [number_of(numbers, "", "base:" + label, "base_rows_identical_full_no_swarm") for label in params.BASE_LABELS]
     identical_text = ("identical for all four bases" if all(v == "True" for v in identical)
                       else f"identical for {sum(v == 'True' for v in identical)} of 4 bases")
+    split = borderline_rows(tests)
+    m_tested = int(pd.to_numeric(tests["p_adj"]).notna().sum())
+    which = (" (" + "; ".join(f"{r['version']} {r['series']} {r['window']} {r['test']}: adjusted p {note.g3(r['p_adj'])}, "
+                              f"Wald p {note.g3(r['p_wald'])}" for r in split.to_dict("records")) + ")") if len(split) else ""
+    crosscheck = CAVEAT_TEMPLATES["crosscheck"].format(
+        n=len(split), m=m_tested, which=which,
+        tail=("Read those verdicts as borderline; the verdict itself still reads from the adjusted p." if len(split)
+              else "The two statistics agree wherever both exist." if m_tested else "No base unit set could be fitted."))
     resets = [number_of(numbers, v, "whole", "n_nonfamily_roots_kept_delayed") for v in versions]
     filled = [number_of(numbers, v, "whole", "n_nonfamily_roots_supplement_filled") for v in versions]
     each = len(set(resets)) == 1 and len(set(filled)) == 1
@@ -587,6 +608,7 @@ def render_note(ctx):
     lines += ["", "## Caveats", "",
               f"- {CAVEAT_TEMPLATES['cutoff'].format(min_parents=number_of(numbers, '', '', 'min_parents'))}",
               f"- {CAVEAT_TEMPLATES['decide']}",
+              f"- {crosscheck}",
               f"- {CAVEAT_TEMPLATES['mistral'].format(overlap=overlap)}",
               f"- {CAVEAT_TEMPLATES['window']}",
               f"- {CAVEAT_TEMPLATES['identical'].format(identical=identical_text)}",
