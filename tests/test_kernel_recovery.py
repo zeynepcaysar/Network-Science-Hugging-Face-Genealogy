@@ -26,6 +26,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+from io import StringIO
 from pathlib import Path
 
 import numpy as np
@@ -303,3 +304,60 @@ def test_fixed_settings():
     source = STAGE.read_text(encoding="utf-8")
     assert source.count("load.simulate(") == 1 and "load.arrivals_like(" in source
     assert "def simulate(" not in source and "random_recursive_tree" not in source and "price_tree" not in source
+
+
+# ---------------------------------------------------------------- the committed real recovery results
+def committed(name):
+    """The text of results/rq2/<name> as committed at HEAD, read as a git blob (list-form arguments, no shell)."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout.decode("utf-8")
+
+
+def committed_frame(name):
+    """A committed table as text cells (no NA conversion)."""
+    return pd.read_csv(StringIO(committed(name)), dtype=str, keep_default_na=False)
+
+
+@pytest.mark.data
+def test_committed_recovery_passes():
+    """SC2 on the real arrival schedules: 3 versions x 5 settings x 3 asserted seeds, every one passed both checks; 15 tolerances."""
+    table = committed_frame("kernel_recovery.csv")
+    assert list(table.columns) == RECOVERY_COLUMNS
+    assert set(table.provisional) == {"False"}
+    asserted = table[table.role == "assert"]
+    assert len(asserted) == 45
+    expected = {(v, s, seed) for v in ("full", "no_swarm", "quant_collapsed")
+                for s in ("M1_a1", "M1_a3", "M1p_b07", "M1p_b13", "M1p_a02") for seed in ("101", "102", "103")}
+    assert set(zip(asserted.version, asserted.setting, asserted.seed)) == expected
+    assert (asserted.passed == "True").all(), asserted.loc[asserted.passed != "True", ["version", "setting", "seed"]].values.tolist()
+    for column in ("covered_a", "covered_beta", "within_tol_a", "within_tol_beta"):
+        assert (asserted[column] == "True").all(), column
+    calibration = table[table.role == "calibration"]
+    assert len(calibration) == 150 and sorted(calibration.seed.unique(), key=int) == [str(i) for i in range(1, 11)]
+    assert not set(asserted.seed) & set(calibration.seed)  # research flag 4: disjoint seeds
+    assert (pd.to_numeric(table.beta_true).between(0.7, 1.3)).all()
+    tolerances = committed_frame("kernel_recovery_tolerances.csv")
+    assert list(tolerances.columns) == TOLERANCE_COLUMNS and len(tolerances) == 15
+    assert (pd.to_numeric(tolerances.tol_a) > 0).all() and (pd.to_numeric(tolerances.tol_beta) > 0).all()
+    assert (tolerances.n_calib == "10").all()
+    text = committed("kernel_recovery.md")
+    assert "observed arrival" in text and "45 of 45" in text
+
+
+@pytest.mark.data
+@pytest.mark.slow
+def test_recovery_reproduces_one(tmp_path):
+    """T-05-17: one asserted run (no_swarm, M1_a1, seed 101) rerun alone gives the committed estimates, limits and k_trunc."""
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    done = subprocess.run([sys.executable, str(STAGE), "--versions", "no_swarm", "--settings", "M1_a1", "--n-calib", "2",
+                           "--assert-seeds", "101", "--provisional"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT,
+                          env={**env, "HFG_RESULTS": str(tmp_path)})
+    assert done.returncode == 0, done.stderr
+    fresh = read(tmp_path / "rq2" / "kernel_recovery.csv")
+    old = committed_frame("kernel_recovery.csv")
+    key = lambda t: t[(t.version == "no_swarm") & (t.setting == "M1_a1") & (t.seed == "101") & (t.role == "assert")]
+    new_row, old_row = key(fresh).iloc[0], key(old).iloc[0]
+    for column in ("a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi"):
+        assert np.isclose(float(new_row[column]), float(old_row[column]), rtol=1e-9, atol=0), column
+    assert new_row.k_trunc == old_row.k_trunc and new_row.n_hits == old_row.n_hits
