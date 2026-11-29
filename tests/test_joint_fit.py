@@ -1,0 +1,352 @@
+"""Tests of the joint group fits in rq2lib.kernel and of the design-effect-adjusted group tests in rq2lib.bootstrap (KERN-04,
+KERN-05; D-06, D-10, D-12).
+
+The model of a group comparison: every group g has its own cells and its own profiled month factors; the shape parameters
+(log a_g, beta_g) are free per group ('none'), share beta ('beta': one beta, one a per group) or share both ('both': one
+(a, beta)). The naive LRs follow D-10's order, first equal beta (none against beta, a free per group), then equal a given a
+shared beta (beta against both). The Rao-Scott step divides the naive LR by the mean eigenvalue of (C V_naive C')^-1
+(C V_boot C') (assumption A2) and a bootstrap Wald statistic is the cross-check. What each group of tests proves:
+
+- fit_joint: 'none' is exactly the separate fits; equal truths give LRs of zero, different betas or different a give a large LR
+  in the right test only; share 'beta' and 'both' converge, and a group planted at a = 0 reports a_at_bound;
+- joint_info: its inverse reproduces the naive profile variance of beta of one group, and parameters on a bound are left out;
+- rao_scott: one degree of freedom gives delta = var_boot / var_naive, more degrees of freedom the mean eigenvalue, the Wald
+  form is the numpy quadratic form, a singular matrix gives NaN;
+- run_joint: all groups of one net are fitted on the same replicate weights (research Pitfall 3), so a heavy uploader shared by
+  two groups correlates their beta replicates, and weights from separate streams would not;
+- joint_test: the fields for two and for four groups, df = G - 1, and the 'a on bound' branch.
+
+Random numbers come only from np.random.default_rng with explicit integer seeds.
+
+Run from the repo root after activating the venv:  python -m pytest tests/test_joint_fit.py
+"""
+import calendar
+
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import stats
+
+START = calendar.timegm((2026, 1, 1, 0, 0, 0))
+END = calendar.timegm((2026, 4, 1, 0, 0, 0))
+DAY = 86400
+
+
+# ---------------------------------------------------------------- helpers
+def expected_cells(months, kmax, a, beta, seed, total=20000.0):
+    """Cells (month, k, hits, exposure_s) with seeded exposures and month factors and the exact expected hits of (a, beta)."""
+    rng = np.random.default_rng(seed)
+    month = np.repeat(np.arange(100, 100 + months, dtype=np.int64), kmax + 1)
+    k = np.tile(np.arange(kmax + 1, dtype=np.int64), months)
+    exposure_s = rng.integers(200_000, 2_000_000, size=len(k)).astype(np.int64)
+    factor = rng.uniform(0.5, 2.0, size=months)
+    mean = factor[month - 100] * (k + float(a)) ** beta * exposure_s
+    return pd.DataFrame({"month": month, "k": k, "hits": mean * (total / mean.sum()), "exposure_s": exposure_s})
+
+
+def poisson_cells(months, kmax, a, beta, seed, total=20000.0):
+    """The same cells with integer hits drawn from Poisson(expected hits), seeded."""
+    cells = expected_cells(months, kmax, a, beta, seed, total)
+    cells["hits"] = np.random.default_rng((seed, 1)).poisson(cells["hits"].to_numpy()).astype(np.int64)
+    return cells
+
+
+def prepared(cells):
+    """kernel.prepare on identity classes (one class per degree)."""
+    from rq2lib import kernel
+    return kernel.prepare(cells, np.arange(int(cells["k"].max()) + 1, dtype=np.int64))
+
+
+def net_from(node_secs, authors, edges):
+    """load.Net from node seconds, one author per node and (parent, child) pairs; ids n00000, n00001, ... in index order."""
+    import load
+    ids = np.array([f"n{i:05d}" for i in range(len(node_secs))], dtype=object)
+    nodes = pd.DataFrame({"id": ids, "author": authors, "families": "Qwen", "is_swarm": False})
+    return load.Net(ids, np.array(node_secs, dtype=np.int64), [p for p, _ in edges], [c for _, c in edges], nodes=nodes)
+
+
+def shared_uploader_net(seed, n_groups=2, per_group=40, n_children=2000):
+    """(net, group of every node): roots in n_groups blocks, children attach with probability proportional to k + 1.
+
+    A child that picks a parent of degree 3 or more is uploaded by the one account "bulk", the others by 15 small accounts: the
+    bulk account makes the high-degree hits of every group, so its replicate weight moves every group's beta the same way.
+    """
+    rng = np.random.default_rng(seed)
+    n_roots = n_groups * per_group
+    secs = np.sort(rng.choice(np.arange(START + 10, END - 10), n_children, replace=False))
+    node_secs = [START - DAY * (i + 1) for i in range(n_roots)]
+    authors = [f"root{i}" for i in range(n_roots)]
+    group = [i // per_group for i in range(n_roots)]
+    degree, edges = [0] * n_roots, []
+    for t in secs.tolist():
+        weight = np.array(degree, dtype=float) + 1
+        parent = int(rng.choice(n_roots, p=weight / weight.sum()))
+        node_secs.append(t)
+        authors.append("bulk" if degree[parent] >= 3 else f"u{int(rng.integers(15))}")
+        group.append(group[parent])
+        edges.append((parent, len(node_secs) - 1))
+        degree[parent] += 1
+    return net_from(node_secs, authors, edges), np.array(group)
+
+
+def zero_floor_net(seed, n_groups=2, per_group=25, n_children=2000):
+    """(net, group of every node): every root has one child before the window and arrivals attach with probability proportional
+    to the root's degree (a = 0); the children never get a child of their own but sit in the pool at k = 0, so the maximum-likelihood
+    a of every group is on its lower bound."""
+    rng = np.random.default_rng(seed)
+    n_roots = n_groups * per_group
+    secs = np.sort(rng.choice(np.arange(START + 10, END - 10), n_children, replace=False))
+    node_secs = [START - DAY * (i + 10) for i in range(n_roots)]
+    authors = [f"root{i}" for i in range(n_roots)]
+    group = [i // per_group for i in range(n_roots)]
+    degree, edges = [0] * n_roots, []
+    for r in range(n_roots):
+        node_secs.append(START - 3 * DAY)
+        authors.append(f"u{int(rng.integers(15))}")
+        group.append(group[r])
+        edges.append((r, len(node_secs) - 1))
+        degree[r] += 1
+    for t in secs.tolist():
+        weight = np.array(degree, dtype=float)
+        parent = int(rng.choice(n_roots, p=weight / weight.sum()))
+        node_secs.append(t)
+        authors.append(f"u{int(rng.integers(15))}")
+        group.append(group[parent])
+        edges.append((parent, len(node_secs) - 1))
+        degree[parent] += 1
+    return net_from(node_secs, authors, edges), np.array(group)
+
+
+def group_rows(net, group, n_groups, min_parents=5):
+    """(ctx, rds): the net's context and one row_data per group of parents."""
+    from rq2lib import bootstrap, events, exposure
+    rep = events.replay(net, START, END)
+    months, bounds = exposure.month_bounds(START, END)
+    ctx = bootstrap.net_context(net, rep, bounds, months, "v", "k")
+    return ctx, [bootstrap.row_data(ctx, group == g, min_parents=min_parents) for g in range(n_groups)]
+
+
+def corr(x, y):
+    """Pearson correlation over the replicates where both values are finite."""
+    ok = np.isfinite(x) & np.isfinite(y)
+    return float(np.corrcoef(x[ok], y[ok])[0, 1])
+
+
+# ---------------------------------------------------------------- fit_joint and joint_lr
+def test_fit_joint_none_equals_separate():
+    """share 'none' is the per-group fit_prepared fits: a and beta equal, loglik summed."""
+    from rq2lib import kernel
+    specs = [(3, 12, 0.8, 1.1, 1), (5, 15, 1.5, 0.9, 2), (4, 10, 0.3, 1.3, 3)]
+    ps = [prepared(poisson_cells(*spec)) for spec in specs]
+    joint = kernel.fit_joint(ps, share="none")
+    separate = [kernel.fit_prepared(p) for p in ps]
+    assert joint["share"] == "none" and joint["converged"]
+    np.testing.assert_array_equal(joint["a"], [f["a"] for f in separate])
+    np.testing.assert_array_equal(joint["beta"], [f["beta"] for f in separate])
+    np.testing.assert_array_equal(joint["a_at_bound"], [f["a_at_bound"] for f in separate])
+    assert joint["loglik"] == pytest.approx(sum(f["loglik"] for f in separate), rel=1e-12)
+    assert joint["a"].shape == (3,) and joint["beta"].shape == (3,)
+
+
+def test_equal_truth_small_lr():
+    """Four exact tables of one (a, beta) = (0.8, 1.1) with different seeds and month counts: both LRs are zero."""
+    from rq2lib import kernel
+    ps = [prepared(expected_cells(months, 12, 0.8, 1.1, seed)) for months, seed in ((3, 11), (4, 12), (5, 13), (6, 14))]
+    out = kernel.joint_lr(ps)
+    assert out["lr_beta"] < 1e-6 and out["lr_a"] < 1e-6, out
+    assert out["df_beta"] == 3 and out["df_a"] == 3
+    assert out["p_beta_naive"] > 0.999 and out["p_a_naive"] > 0.999
+    assert set(out["fits"]) == {"none", "beta", "both"}
+    for fit in (out["fits"]["beta"], out["fits"]["both"]):
+        np.testing.assert_allclose(fit["beta"], 1.1, atol=1e-5)
+        np.testing.assert_allclose(fit["a"], 0.8, atol=1e-4)
+
+
+def test_different_beta_large_lr():
+    """Different beta gives a large LR of equal beta; equal beta with different a does not, and gives a large LR of equal a."""
+    from rq2lib import kernel
+    ps = [prepared(poisson_cells(4, 15, 1.0, 0.8, 21, total=200_000.0)), prepared(poisson_cells(4, 15, 1.0, 1.2, 22, total=200_000.0))]
+    out = kernel.joint_lr(ps)
+    assert out["lr_beta"] > 50 and out["p_beta_naive"] < 1e-10 and out["df_beta"] == 1
+    ps = [prepared(poisson_cells(4, 15, 0.2, 1.0, 23, total=200_000.0)), prepared(poisson_cells(4, 15, 3.0, 1.0, 24, total=200_000.0))]
+    out = kernel.joint_lr(ps)
+    assert out["lr_beta"] < stats.chi2.ppf(0.999, 1), out
+    assert out["lr_a"] > 50 and out["p_a_naive"] < 1e-10 and out["df_a"] == 1
+
+
+def test_fit_joint_converged_and_bounds():
+    """share 'beta' and 'both' converge on tables of one truth; a group planted at a = 0 reports a_at_bound in share 'beta'."""
+    from rq2lib import kernel
+    ps = [prepared(expected_cells(months, 12, 0.8, 1.1, seed)) for months, seed in ((3, 31), (4, 32), (5, 33))]
+    for share in ("beta", "both"):
+        fit = kernel.fit_joint(ps, share=share)
+        assert fit["converged"] and fit["share"] == share and not fit["a_at_bound"].any(), (share, fit)
+    np.testing.assert_allclose(kernel.fit_joint(ps, "beta")["beta"], 1.1, atol=1e-5)
+    both = kernel.fit_joint(ps, "both")
+    assert len(set(both["a"])) == 1 and len(set(both["beta"])) == 1
+
+    ps = [prepared(expected_cells(4, 12, 0.0, 1.0, 34)), prepared(expected_cells(4, 12, 1.0, 1.0, 35))]
+    fit = kernel.fit_joint(ps, "beta")
+    assert fit["a_at_bound"].tolist() == [True, False] and fit["a"][0] == kernel.A_MIN
+    assert fit["converged"] and fit["beta"][0] == fit["beta"][1]
+    assert fit["a"][1] == pytest.approx(1.0, rel=0.05)
+
+
+def test_fit_joint_rejects_bad_input():
+    from rq2lib import kernel
+    p = prepared(poisson_cells(3, 8, 1.0, 1.0, 41))
+    with pytest.raises(ValueError):
+        kernel.fit_joint([], "none")
+    with pytest.raises(ValueError):
+        kernel.fit_joint([p, p], "gamma")
+    empty = kernel.reweight(p, np.zeros(len(p["k"])), p["expo"])
+    with pytest.raises(ValueError):
+        kernel.fit_joint([p, empty], "beta")
+
+
+# ---------------------------------------------------------------- joint_info
+def test_joint_info_matches_profile_var():
+    """For one interior group, the inverse observed information has the naive profile variance of beta on its beta diagonal."""
+    from rq2lib import kernel
+    p = prepared(poisson_cells(4, 20, 1.5, 1.2, 51, total=50_000.0))
+    fit = kernel.fit_joint([p], share="none")
+    assert not fit["a_at_bound"].any()
+    names, info = kernel.joint_info([p], fit, "none")
+    assert names == ["log_a[0]", "beta[0]"] and info.shape == (2, 2)
+    np.testing.assert_allclose(info, info.T, rtol=1e-6)
+    var_beta = np.linalg.inv(info)[names.index("beta[0]"), names.index("beta[0]")]
+    assert var_beta == pytest.approx(kernel.profile_var_beta(p, kernel.fit_prepared(p)), rel=0.05)
+
+
+def test_joint_info_leaves_bound_out():
+    """A group whose a sits on its bound drops its log a from the information and from the returned names."""
+    from rq2lib import kernel
+    ps = [prepared(expected_cells(4, 12, 0.0, 1.0, 52)), prepared(expected_cells(4, 12, 1.0, 1.0, 53))]
+    fit = kernel.fit_joint(ps, "beta")
+    names, info = kernel.joint_info(ps, fit, "beta")
+    assert names == ["log_a[1]", "beta"] and info.shape == (2, 2)
+    names, info = kernel.joint_info(ps[1:], kernel.fit_joint(ps[1:], "both"), "both")
+    assert names == ["log_a", "beta"]
+
+
+# ---------------------------------------------------------------- rao_scott
+def test_rao_scott_one_df():
+    """With one degree of freedom delta = v_boot / v_naive; the Wald form is theta^2 / v_boot."""
+    from rq2lib import bootstrap
+    out = bootstrap.rao_scott(8.0, np.array([0.3]), np.array([[1.0]]), np.array([[0.01]]), np.array([[0.04]]))
+    assert out["df"] == 1 and out["delta"] == pytest.approx(4.0)
+    assert out["lr_adj"] == pytest.approx(2.0) and out["p_adj"] == pytest.approx(stats.chi2.sf(2.0, 1))
+    assert out["wald_boot"] == pytest.approx(0.09 / 0.04) and out["p_wald"] == pytest.approx(stats.chi2.sf(2.25, 1))
+
+
+def test_rao_scott_multi_df():
+    """v_boot = 2.5 x v_naive on a three-df contrast space gives delta 2.5; the Wald statistic is the numpy quadratic form."""
+    from rq2lib import bootstrap
+    rng = np.random.default_rng(61)
+    root = rng.normal(size=(4, 4))
+    v_naive = root @ root.T + 4 * np.eye(4)
+    v_boot = 2.5 * v_naive
+    contrast = np.hstack([np.eye(3), -np.ones((3, 1))])
+    theta = np.array([0.4, 0.1, -0.2, 0.3])
+    out = bootstrap.rao_scott(12.0, theta, contrast, v_naive, v_boot)
+    assert out["df"] == 3 and out["delta"] == pytest.approx(2.5)
+    assert out["lr_adj"] == pytest.approx(12.0 / 2.5) and out["p_adj"] == pytest.approx(stats.chi2.sf(12.0 / 2.5, 3))
+    ct = contrast @ theta
+    want = float(ct @ np.linalg.inv(contrast @ v_boot @ contrast.T) @ ct)
+    assert out["wald_boot"] == pytest.approx(want) and out["p_wald"] == pytest.approx(stats.chi2.sf(want, 3))
+
+    different = np.diag([1.0, 2.0, 3.0, 4.0])  # unequal ratios: delta is the mean eigenvalue, not the largest
+    out = bootstrap.rao_scott(6.0, theta, np.eye(4), np.eye(4), different)
+    assert out["delta"] == pytest.approx(2.5)
+
+    singular = bootstrap.rao_scott(12.0, theta, contrast, v_naive, np.ones((4, 4)))
+    assert all(np.isnan(singular[key]) for key in ("delta", "lr_adj", "p_adj", "wald_boot", "p_wald")) and singular["df"] == 3
+
+
+# ---------------------------------------------------------------- run_joint and joint_test
+def test_run_joint_shared_weights():
+    """Every group of a net is fitted on the weights of one replicate: replicate 4 equals a manual recomputation, a heavy
+    uploader shared by two groups correlates their beta replicates, and weights from separate streams would not."""
+    from rq2lib import bootstrap, kernel
+    net, group = shared_uploader_net(1)
+    ctx, rds = group_rows(net, group, 2)
+    assert [rd["fit_note"] for rd in rds] == ["", ""]
+    points = [bootstrap.point_estimate(rd) for rd in rds]
+    out = bootstrap.run_joint(ctx, rds, 100)
+    assert out["beta_free"].shape == (100, 2) and out["log_a_free"].shape == (100, 2)
+    assert out["beta_shared"].shape == (100,) and out["log_a_shared"].shape == (100, 2)
+
+    wp, wu = bootstrap.draw_weights(ctx, 4)
+    reweighted = []
+    for rd, point in zip(rds, points):
+        hits = np.bincount(rd["hit_cell"], weights=wp[rd["hit_parent"]] * wu[rd["hit_uploader"]], minlength=len(rd["cells"]))
+        reweighted.append(kernel.reweight(rd["p_fit"], hits[rd["kept_idx"]], (rd["xt"] @ wp)[rd["kept_idx"]]))
+    free = [kernel.fit_prepared(p) for p in reweighted]
+    shared = kernel.fit_joint(reweighted, "beta")
+    np.testing.assert_allclose(out["beta_free"][4], [f["beta"] for f in free], rtol=1e-4)
+    np.testing.assert_allclose(out["log_a_free"][4], np.log([f["a"] for f in free]), rtol=1e-3, atol=1e-4)
+    assert out["beta_shared"][4] == pytest.approx(shared["beta"][0], rel=1e-4)
+
+    assert corr(out["beta_free"][:, 0], out["beta_free"][:, 1]) > 0.2
+    separate = np.full((100, 2), np.nan)
+    for r in range(100):
+        wp2, wu2 = bootstrap.draw_weights(ctx, r + 10_000)  # the second group gets the weights of another replicate stream
+        wp1, wu1 = bootstrap.draw_weights(ctx, r)
+        for g, (w_p, w_u) in enumerate(((wp1, wu1), (wp2, wu2))):
+            separate[r, g] = bootstrap._replicate(rds[g], points[g], w_p, w_u)[1]
+    assert corr(separate[:, 0], separate[:, 1]) < 0.1
+
+
+def test_run_joint_split_run_and_failures(monkeypatch):
+    """A run can be split at start_rep; a replicate with all weights zero is a NaN row, never an exception."""
+    from rq2lib import bootstrap
+    net, group = shared_uploader_net(2, per_group=20, n_children=900)
+    ctx, rds = group_rows(net, group, 2)
+    whole = bootstrap.run_joint(ctx, rds, 6)
+    first, second = bootstrap.run_joint(ctx, rds, 3), bootstrap.run_joint(ctx, rds, 3, start_rep=3)
+    for key in ("beta_free", "log_a_free", "log_a_shared"):
+        np.testing.assert_array_equal(np.concatenate([first[key], second[key]]), whole[key])
+    np.testing.assert_array_equal(np.concatenate([first["beta_shared"], second["beta_shared"]]), whole["beta_shared"])
+    monkeypatch.setattr(bootstrap, "draw_weights", lambda c, r, mode="two_way": (np.zeros(c["n_nodes"]), np.ones(c["n_uploaders"])))
+    out = bootstrap.run_joint(ctx, rds, 3)
+    assert np.isnan(out["beta_free"]).all() and np.isnan(out["beta_shared"]).all() and out["failed"].all()
+
+
+@pytest.mark.parametrize("n_groups", [2, 4])
+def test_joint_test_fields(n_groups):
+    """joint_test on two or four rows: finite beta-test fields, df = G - 1, labels as given, one shared weight draw per replicate."""
+    from rq2lib import bootstrap
+    net, group = shared_uploader_net(3, n_groups=n_groups, per_group=40 if n_groups == 2 else 20)
+    ctx, rds = group_rows(net, group, n_groups)
+    labels = [f"g{i}" for i in range(n_groups)]
+    out = bootstrap.joint_test(ctx, rds, 30, labels=labels)
+    assert out["g"] == n_groups and out["labels"] == labels
+    assert out["df_beta"] == n_groups - 1 and out["df_a"] == n_groups - 1
+    for key in ("lr_beta", "delta_beta", "lr_adj_beta", "p_adj_beta", "wald_boot_beta", "p_wald_beta", "p_beta_naive"):
+        assert np.isfinite(out[key]), (key, out)
+    assert out["delta_beta"] > 0 and out["lr_adj_beta"] == pytest.approx(out["lr_beta"] / out["delta_beta"])
+    assert out["p_adj_beta"] == pytest.approx(stats.chi2.sf(out["lr_adj_beta"], n_groups - 1))
+    assert out["n_boot"] == 30 and 0 <= out["n_boot_failed"] < 30 and out["note_a"] == ""
+    for key in ("lr_a", "delta_a", "lr_adj_a", "p_adj_a", "wald_boot_a", "p_wald_a", "p_a_naive"):
+        assert np.isfinite(out[key]), (key, out)
+
+
+def test_joint_test_a_on_bound():
+    """When a group's a sits on A_MIN in the beta-shared fit the a test keeps the naive LR and the Wald check but not lr_adj."""
+    from rq2lib import bootstrap
+    net, group = zero_floor_net(1)
+    ctx, rds = group_rows(net, group, 2)
+    out = bootstrap.joint_test(ctx, rds, 20)
+    assert out["note_a"] == "a on bound" and np.isnan(out["lr_adj_a"]) and np.isnan(out["p_adj_a"]) and np.isnan(out["delta_a"])
+    assert np.isfinite(out["lr_a"]) and out["lr_a"] >= 0 and out["df_a"] == 1
+    assert np.isfinite(out["lr_beta"]) and np.isfinite(out["lr_adj_beta"])
+
+
+def test_joint_test_refuses_unfitted_row():
+    """A row without a fit has no point estimate to test: ValueError naming the row, not a NaN table."""
+    from rq2lib import bootstrap
+    net, group = shared_uploader_net(4, per_group=20, n_children=900)
+    ctx, rds = group_rows(net, group, 2)
+    rds[1]["fit_note"] = "no hits"
+    with pytest.raises(ValueError, match="no hits"):
+        bootstrap.joint_test(ctx, rds, 5)
