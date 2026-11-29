@@ -335,6 +335,44 @@ def test_refuses_changed_official_list(runs, tmp_path):
     assert not (results / "rq2" / "kernel_sensitivity.csv").exists()
 
 
+def test_refuses_another_date_supplement(runs, tmp_path):
+    """A params file made with another date supplement is stale: the stage stops before any task runs (WR-05)."""
+    results = tmp_path / "res"
+    shutil.copytree(runs.res_fam, results)
+    path = results / "rq2" / "params_full.csv"
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    frame["supplement_md5"] = "0" * 32
+    frame.to_csv(path, index=False)
+    done = run(STAGE, "--official", runs.official_csv, "--reps-sens", REPS, "--provisional", data=runs.data, results=results,
+               cwd=runs.elsewhere)
+    assert done.returncode == 1 and "date supplement md5" in done.stderr, done.stderr
+    assert not (results / "rq2" / "kernel_sensitivity.csv").exists()
+
+
+def test_refuses_provisional_reference_without_flag(runs, tmp_path):
+    """Provisional reference rows (a --reps 5 params file) cannot head a table that is not itself marked provisional (WR-05)."""
+    results = tmp_path / "res"
+    shutil.copytree(runs.res_fam, results)
+    done = run(STAGE, "--official", runs.official_csv, data=runs.data, results=results, cwd=runs.elsewhere)
+    assert done.returncode == 1 and "provisional rows" in done.stderr, done.stderr
+    assert not (results / "rq2" / "kernel_sensitivity.csv").exists()
+
+
+def test_window_mismatches_flags_a_moved_base_window():
+    """A sensitivity row on another window than its headline reference is named; window_2024_01 may start later (WR-05)."""
+    import kernel_sensitivity as stage
+    key = {"group": "base:Mistral-7B", "series": "all", "window": "base_25m"}
+    ref = [{**key, "run": "headline", "window_start": "2023-01-01T00:00:00Z", "window_end": "2025-01-01T00:00:00Z"}]
+
+    def item(run_name, start, end="2025-01-01T00:00:00Z"):
+        return {"run": run_name, "row": {**key, "window_start": start, "window_end": end}}
+
+    same = [item("min_parents_10", "2023-01-01T00:00:00Z"), item("window_2024_01", "2024-01-01T00:00:00Z")]
+    assert stage.window_mismatches(ref, same) == []
+    moved = [item("min_parents_10", "2023-02-01T00:00:00Z"), item("v1_dates", "2023-01-01T00:00:00Z", "2025-02-01T00:00:00Z")]
+    assert stage.window_mismatches(ref, moved) == ["min_parents_10 base:Mistral-7B all", "v1_dates base:Mistral-7B all"]
+
+
 def test_sensitivity_rows_share_the_headline_weights(runs, monkeypatch):
     """Every sensitivity row on the pooled net uses the replicate weights of the headline row of the same version (labels
     ('kernel_boot', version, 'pooled4', r)): a row fitted without any mask reproduces the headline row of the same replicates."""

@@ -333,6 +333,24 @@ def reference_records(version, frame):
     return records
 
 
+def window_mismatches(reference, sens_rows):
+    """'run group series' of every sensitivity row whose window differs from the headline reference row it is paired with.
+
+    window_2024_01 starts at the later of the reference start and WINDOW_START_LATE; every other run keeps the reference window
+    (the stamps are ISO strings of one format, so they compare as text).
+    """
+    ref = {(r["group"], r["series"], r["window"]): r for r in reference if r["run"] == "headline"}
+    late = families.iso(month_start_of(groups.WINDOW_START_LATE))
+    bad = []
+    for item in sens_rows:
+        row = item["row"]
+        r = ref[(row["group"], row["series"], row["window"])]
+        start = max(r["window_start"], late) if item["run"] == "window_2024_01" else r["window_start"]
+        if (row["window_start"], row["window_end"]) != (start, r["window_end"]):
+            bad.append(f"{item['run']} {row['group']} {row['series']}")
+    return bad
+
+
 def version_table(version, reference, sens_rows):
     """The rows of one version in the fixed order, typed: PARAM_COLUMNS, run, hits_removed, hits_removed_share, reference_n_boot."""
     keyed = lambda r: (r["group"], r["series"], r["window"])
@@ -700,6 +718,9 @@ def main():
             if r["official_md5"] != official_md5:
                 stale.append(f"params_{version}.csv (official list md5 of {r['group']} {r['series']} {r['run']})")
                 break
+            if r["supplement_md5"] != supplement:  # another date supplement means other hits and exposure (WR-05)
+                stale.append(f"params_{version}.csv (date supplement md5 of {r['group']} {r['series']} {r['run']})")
+                break
             window = {"whole": whole_start}.get(r["group"], start if r["group"] in FAMILY_GROUPS else None)  # a base has its own window
             if window is not None and r["window_start"] != families.iso(window):
                 stale.append(f"params_{version}.csv (window of {r['group']} {r['series']} {r['run']})")
@@ -708,6 +729,14 @@ def main():
         print(f"error: {'; '.join(stale)} were not made with this official list and window - run rq2_growth/kernel_families.py again",
               file=sys.stderr)
         return 1
+    if not args.provisional:  # a provisional or short reference would make a final-looking table of rough paired differences (WR-05)
+        rough = [f"params_{v}.csv" for v in versions if any(
+            bool(r["provisional"]) or int(r["n_boot"]) != (bootstrap.N_BOOT if r["run"] == "headline" else bootstrap.N_BOOT_SENS)
+            for r in references[v])]
+        if rough:
+            print(f"error: {', '.join(rough)} hold provisional rows or fewer replicates than the default - run "
+                  "rq2_growth/kernel_families.py without --provisional, or pass --provisional here", file=sys.stderr)
+            return 1
     n_boot_ref = sorted({int(r["n_boot"]) for v in versions for r in references[v] if r["run"] == "headline"})
     print(f"note: window {families.iso(start)} to {families.iso(end)}; {args.reps_sens} sensitivity replicates"
           f"{' (provisional)' if args.provisional else ''}; runs: {', '.join(runs)}", flush=True)
@@ -743,6 +772,11 @@ def main():
     parts, som = [], []
     for version in versions:
         rows = [row for key in keys if key[0] == version for row in results[key]["rows"]]
+        moved = window_mismatches(references[version], rows)  # the base windows are only known once a task has computed them
+        if moved:
+            print(f"error: params_{version}.csv was made on another window than {', '.join(moved)} - run "
+                  "rq2_growth/kernel_families.py again", file=sys.stderr)
+            return 1
         parts.append(version_table(version, references[version], rows))
         for key in keys:
             if key[0] == version:
