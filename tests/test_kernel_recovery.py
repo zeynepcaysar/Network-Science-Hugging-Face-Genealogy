@@ -207,7 +207,13 @@ def test_recovery_table_layout(runs):
         assert set(asserted[column]) <= {"True", "False"}, column
     for column in ("a_at_bound", "converged"):
         assert set(table[column]) <= {"True", "False"}, column
-    assert (asserted.n_boot == "10").all() and (table[table.role == "calibration"].n_boot == "0").all()
+    # the 600-arrival fixture is too small for M1' with beta 1.3 (the network condenses, fewer than 5 non-thin classes): such a row is
+    # kept with its fit_note, no estimate and no replicates, and cannot pass; M1 with a = 1 is fitted in every run
+    fitted = asserted.fit_note == ""
+    assert fitted.any() and (asserted[fitted].n_boot == "10").all() and (asserted[~fitted].n_boot == "0").all()
+    assert (asserted[~fitted].passed == "False").all() and (asserted[~fitted].a == "").all()
+    assert (table[table.setting == "M1_a1"].fit_note == "").all()
+    assert (table[table.role == "calibration"].n_boot == "0").all()
     expected_pass = (asserted.covered_a == "True") & (asserted.covered_beta == "True") & (asserted.within_tol_a == "True") & (
         asserted.within_tol_beta == "True")
     assert ((asserted.passed == "True") == expected_pass).all()  # passed is exactly the four checks together
@@ -229,7 +235,11 @@ def test_tolerance_table(runs):
         mine = table[(table.version == row.version) & (table.setting == row.setting) & (table.role == "calibration")]
         for name in ("a", "beta"):
             values = pd.to_numeric(mine[name]).dropna().to_numpy()
-            assert int(row.n_calib) == len(values) == 3
+            assert int(row.n_calib) == len(values)
+            if len(values) < 2:  # no tolerance without two calibration estimates (M1' with beta 1.3 on the small fixture)
+                assert row.setting == "M1p_b13" and row[f"{name}_sd"] == "" and row[f"tol_{name}"] == ""
+                continue
+            assert len(values) == 3
             sd = float(np.std(values, ddof=1))
             assert float(row[f"{name}_sd"]) == pytest.approx(sd, rel=1e-6)
             assert float(row[f"{name}_mean"]) == pytest.approx(float(np.mean(values)), rel=1e-6)
@@ -292,4 +302,4 @@ def test_fixed_settings():
     assert not set(stage.ASSERT_SEEDS) & set(range(1, stage.N_CALIB + 1))
     source = STAGE.read_text(encoding="utf-8")
     assert source.count("load.simulate(") == 1 and "load.arrivals_like(" in source
-    assert "def simulate" not in source and "random_recursive_tree" not in source and "price_tree" not in source
+    assert "def simulate(" not in source and "random_recursive_tree" not in source and "price_tree" not in source
