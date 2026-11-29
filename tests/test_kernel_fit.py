@@ -96,10 +96,10 @@ def pa_network(seed, n_roots, n_arrivals, start, end):
     return node_sec, parent, n_roots + np.arange(n_arrivals, dtype=np.int64)
 
 
-def chain_fit(seed):
-    """(fit, ipf result) of the seeded linear-PA network through the real chain."""
+def chain_cells(seed):
+    """(cells, cls_of_k) of the seeded linear-PA network through the real chain."""
     import load
-    from rq2lib import bins, events, exposure, kernel
+    from rq2lib import bins, events, exposure
     node_sec, parent, child = pa_network(seed, CHAIN_ROOTS, CHAIN_ARRIVALS, CHAIN_START, CHAIN_END)
     ids = np.array([f"n{i:05d}" for i in range(len(node_sec))], dtype=object)
     net = load.Net(ids, node_sec, parent, child)
@@ -107,6 +107,13 @@ def chain_fit(seed):
     months, bounds = exposure.month_bounds(CHAIN_START, CHAIN_END)
     cells, node_k = exposure.kernel_cells(net, rep, bounds, months)
     cls_of_k, classes = bins.degree_classes(int(cells["k"].max()))
+    return cells, cls_of_k
+
+
+def chain_fit(seed):
+    """(fit, ipf result) of the seeded linear-PA network through the real chain."""
+    from rq2lib import kernel
+    cells, cls_of_k = chain_cells(seed)
     return kernel.fit_power(cells, cls_of_k), kernel.ipf(cells, cls_of_k)
 
 
@@ -325,6 +332,113 @@ def test_projected_gradient_zeroes_outward_components():
     assert pg.tolist() == [-0.3, 0.2]  # the same bounds, components pointing inward are kept
     pg = kernel._projected_gradient(np.array([0.0, 1.0]), np.array([0.3, -0.2]), bounds)
     assert pg.tolist() == [0.3, -0.2]  # interior
+
+
+# ---------------------------------------------------------------- WR-02 and the prepared API
+# The four limits below were measured from the unchanged bb76b30 profile_ci (before WR-02 touched it), 10 significant digits.
+PIN_LIMITS = {"a_lo": 0.5601926966, "a_hi": 0.8738434030, "beta_lo": 1.137478862, "beta_hi": 1.271019675}
+
+
+def test_fit_prepared_equals_fit_power():
+    """fit_prepared(prepare(cells, cls)) is fit_power(cells, cls) bit for bit; fit_power keeps an int n_hits for integer hits."""
+    from rq2lib import kernel
+    tables = [(poisson_cells(6, 12, 0.5, 1.1, seed=5), identity_classes(12)), chain_cells(101)]
+    for cells, cls_of_k in tables:
+        want = kernel.fit_power(cells, cls_of_k)
+        got = kernel.fit_prepared(kernel.prepare(cells, cls_of_k))
+        for key in ("a", "beta", "loglik", "a_at_bound", "converged"):
+            assert got[key] == want[key], key
+        assert got["n_hits"] == want["n_hits"] and isinstance(got["n_hits"], float)
+    assert isinstance(kernel.fit_power(*tables[0])["n_hits"], int)
+
+
+def test_reweight_unit_and_scaled():
+    """reweight with the cells' own hits and exposure rebuilds the prepared arrays exactly; scaling both leaves (a, beta) alone."""
+    from rq2lib import kernel
+    cells, cls_of_k = expected_cells(5, 8, 0.7, 1.2, seed=8), identity_classes(8)
+    p = kernel.prepare(cells, cls_of_k)
+    hits, expo = cells["hits"].to_numpy(), cells["exposure_s"].to_numpy()
+    q = kernel.reweight(p, hits, expo)
+    for key in ("h_mc", "h_m", "pos_mc", "pos_m", "expo"):
+        assert np.array_equal(q[key], p[key]), key
+    assert q["n_hits"] == p["n_hits"] and q["expo"].dtype == np.float64
+    want, got = kernel.fit_prepared(p), kernel.fit_prepared(kernel.reweight(p, 2 * hits, 2.0 * expo))
+    assert abs(got["a"] - want["a"]) < 1e-9 and abs(got["beta"] - want["beta"]) < 1e-9
+    emptied = hits.copy()
+    emptied[0] = 0.0
+    r = kernel.reweight(p, emptied, expo)
+    assert p["pos_mc"][p["flat"][0]] and not r["pos_mc"][p["flat"][0]]
+
+
+def test_ipf_prepared_equals_ipf():
+    """ipf_prepared(prepare(cells, cls)) is ipf(cells, cls) bit for bit."""
+    from rq2lib import kernel
+    cells = poisson_cells(5, 12, 1.0, 1.0, seed=4)
+    want = kernel.ipf(cells, identity_classes(12))
+    got = kernel.ipf_prepared(kernel.prepare(cells, identity_classes(12)))
+    assert got["pi"].tobytes() == want["pi"].tobytes() and got["month_factor"].tobytes() == want["month_factor"].tobytes()
+    assert got["n_iter"] == want["n_iter"] and got["converged"] == want["converged"]
+
+
+def test_ipf_prepared_not_strict():
+    """Without a hit in the class of k = 1, strict=False returns an all-NaN pi and converged False; strict=True and ipf raise."""
+    from rq2lib import kernel
+    cells = expected_cells(4, 8, 1.0, 1.0, seed=5)
+    cells.loc[cells["k"] == 1, "hits"] = 0.0
+    p = kernel.prepare(cells, identity_classes(8))
+    out = kernel.ipf_prepared(p, strict=False)
+    assert np.isnan(out["pi"]).all() and out["converged"] is False
+    with pytest.raises(ValueError):
+        kernel.ipf_prepared(p, strict=True)
+    with pytest.raises(ValueError):
+        kernel.ipf_prepared(p)
+    with pytest.raises(ValueError):
+        kernel.ipf(cells, identity_classes(8))
+
+
+def test_profile_ci_refuses_non_maximum():
+    """profile_ci raises when the profile at the fit's own parameters beats the fit's loglik (WR-02); the MLE keeps its limits."""
+    from rq2lib import kernel
+    cells, cls_of_k = expected_cells(5, 8, 0.7, 1.2, seed=8), identity_classes(8)
+    fit = kernel.fit_power(cells, cls_of_k)
+    ci = kernel.profile_ci(cells, cls_of_k, fit)
+    for key, value in PIN_LIMITS.items():
+        assert ci[key] == pytest.approx(value, rel=1e-9), key
+    off = dict(fit, beta=fit["beta"] + 0.05)
+    off["loglik"] = kernel.profile_loglik(cells, cls_of_k, off["a"], off["beta"])
+    with pytest.raises(ValueError, match="not the profile maximum"):
+        kernel.profile_ci(cells, cls_of_k, off)
+
+
+def test_profile_var_beta():
+    """The curvature variance of beta matches the profile CI's half-width within 5%; NaN next to the beta bound."""
+    from rq2lib import kernel
+    cells, cls_of_k = poisson_cells(8, 15, 0.6, 1.0, seed=11, total=200000.0), identity_classes(15)
+    fit = kernel.fit_power(cells, cls_of_k)
+    ci = kernel.profile_ci(cells, cls_of_k, fit)
+    var = kernel.profile_var_beta(kernel.prepare(cells, cls_of_k), fit)
+    assert var > 0
+    assert 1.959964 * np.sqrt(var) == pytest.approx((ci["beta_hi"] - ci["beta_lo"]) / 2, rel=0.05)
+    near = dict(fit, beta=kernel.BETA_MAX - kernel.PROFILE_STEP / 10)
+    assert np.isnan(kernel.profile_var_beta(kernel.prepare(cells, cls_of_k), near))
+
+
+def test_lr_beta():
+    """The naive LR of beta = 1 is 0 on a table planted at 1, large on one planted at 1.3, and is twice the loglik gap."""
+    from rq2lib import kernel
+    cls_of_k = identity_classes(8)
+    cells = expected_cells(5, 8, 0.7, 1.0, seed=8)
+    p = kernel.prepare(cells, cls_of_k)
+    lr, p_value = kernel.lr_beta(p, kernel.fit_prepared(p))
+    assert lr < 1e-6 and p_value > 0.999
+    cells, cls_of_k = poisson_cells(8, 15, 0.6, 1.3, seed=11, total=200000.0), identity_classes(15)
+    p = kernel.prepare(cells, cls_of_k)
+    fit = kernel.fit_prepared(p)
+    lr, p_value = kernel.lr_beta(p, fit)
+    assert lr > 100 and p_value < 1e-10
+    res = optimize.minimize_scalar(lambda la: -kernel.profile_loglik(cells, cls_of_k, np.exp(la), 1.0),
+                                   bounds=(np.log(kernel.A_MIN), np.log(kernel.A_MAX)), method="bounded", options={"xatol": 1e-10})
+    assert lr == pytest.approx(2 * (fit["loglik"] + res.fun), abs=1e-6)
 
 
 # ---------------------------------------------------------------- end to end
