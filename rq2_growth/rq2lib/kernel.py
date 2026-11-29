@@ -204,7 +204,8 @@ def fit_power(cells, cls_of_k):
     """Maximum-likelihood (a, beta) of A_k = (k + a)^beta: {"a", "beta", "loglik", "a_at_bound", "converged", "n_hits"}.
 
     a_at_bound is True when the MLE sits on A_MIN; the returned a is then the constant A_MIN itself. converged is the projected-
-    gradient test at the returned point (WR-01); when the bound candidate is kept it is the bounded scalar search's own success flag.
+    gradient test at the returned point (WR-01), also when the bound candidate is kept, so a stalled L-BFGS point replaced by a
+    bound point that is not the optimum reads converged False.
     n_hits is an int when the cells carry integer hits.
     """
     p = prepare(cells, cls_of_k)
@@ -243,7 +244,9 @@ def fit_prepared(p, start=START):
                                         options={"xatol": XATOL})
     if -on_bound.fun >= loglik:
         a, beta, loglik, at_bound = A_MIN, float(on_bound.x), float(-on_bound.fun), True
-        converged = bool(on_bound.success)
+        # the scalar search's own flag says nothing about log a: test the gradient at the bound point like the interior path
+        x_hat = np.array([np.log(a), beta])
+        converged = bool(np.max(np.abs(_projected_gradient(x_hat, objective(x_hat)[1], bounds))) < GRAD_OK)
     return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged,
             "n_hits": float(p["n_hits"])}
 

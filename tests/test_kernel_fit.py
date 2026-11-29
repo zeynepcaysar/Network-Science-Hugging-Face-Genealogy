@@ -313,13 +313,22 @@ def test_converged_false_when_stopped_short(monkeypatch):
 
 
 def test_bound_path_does_not_inherit_flag(monkeypatch):
-    """When the bound candidate is kept, converged is the scalar search's own flag, not the stalled L-BFGS flag (WR-01)."""
+    """A bound candidate kept at a true bound optimum reads converged True whatever the L-BFGS status flag says (WR-01)."""
     from rq2lib import kernel
     cells = expected_cells(5, 8, 0.0, 1.2, seed=10)  # the table of test_a_at_bound
     flag_false_minimize(monkeypatch, kernel)
     fit = kernel.fit_power(cells, identity_classes(8))
     assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
     assert fit["converged"] is True
+
+
+def test_bound_path_not_converged_when_optimum_is_interior(monkeypatch):
+    """A stalled L-BFGS point replaced by a bound point while the true optimum has a = 5 is not reported converged (WR-01)."""
+    from rq2lib import kernel
+    monkeypatch.setattr(kernel, "LBFGS_MAXITER", 1)
+    fit = kernel.fit_power(expected_cells(5, 8, 5.0, 0.8, seed=10), identity_classes(8))
+    assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
+    assert fit["converged"] is False
 
 
 def test_projected_gradient_zeroes_outward_components():
