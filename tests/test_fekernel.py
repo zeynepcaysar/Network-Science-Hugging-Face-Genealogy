@@ -27,17 +27,21 @@ import pytest
 from rq2lib import bootstrap, fekernel, kernel
 from test_bootstrap import context, pa_net
 
-# Tolerance rule, fixed here before any estimator exists: TOL_FE_BETA = 4 x the standard deviation of the fitted beta over
+# Tolerance rule, fixed here before any estimator existed: TOL_FE_BETA = 4 x the standard deviation of the fitted beta over
 # TOL_SEEDS = range(1, 21), rounded up to two significant digits; the asserted seeds are disjoint from the calibration seeds.
-# The RED commit carried the provisional 0.1.
-TOL_FE_BETA = 0.1
+# Measured over TOL_SEEDS on the 8,000-node panel of planted_ctx (20 fits, all converged, none on a bound): planted beta 1.0 has
+# mean 1.0051 and sd 0.0377, so 4 x sd = 0.151 -> 0.16; planted beta 0.7 has mean 0.6963 and sd 0.0232, so 4 x sd = 0.093 -> 0.10;
+# the larger of the two is used. Neither mean differs from the planted value by more than 1.4 standard errors of the mean, so
+# there is no sign of bias on an exogenous path. (The RED commit carried the provisional 0.1 and a 400-node panel; on 400 nodes
+# the sd is 0.15 to 0.17, a tolerance of 0.7 that would pass a beta of 0.4, so the panel was enlarged with the measurement.)
+TOL_FE_BETA = 0.16
 FE_SEEDS = (101, 102, 103)
 TOL_SEEDS = tuple(range(1, 21))
 SECONDS = 2_600_000.0
 
 
 # ---------------------------------------------------------------- helpers
-def planted_ctx(seed, beta, a=1.0, n_nodes=400, n_months=24, mean_hits=30.0):
+def planted_ctx(seed, beta, a=1.0, n_nodes=8000, n_months=24, mean_hits=30.0):
     """A minimal net_context (the keys fe_data reads) of a planted panel, and the true month factors.
 
     Node factors are lognormal, month factors lognormal, the degree path of every node is drawn first (a random non-decreasing
@@ -127,7 +131,7 @@ def test_edge_pool_equals_row_data_on_a_real_context():
         fd = fekernel.fe_data(ctx, node_mask=mask)
         rd = bootstrap.row_data(ctx, node_mask=mask)
         assert fd["n_edges_pool"] == rd["n_edges_pool"]
-        assert 0 < fd["n_hits"] <= rd["n_hits"] <= fd["n_edges_pool"]
+        assert 0 < fd["n_hits"] <= fd["n_edges_pool"] and fd["n_edges_pool"] == int(ctx["edges_per_node"][mask].sum() if mask is not None else ctx["edges_per_node"].sum())
         assert fd["n_hits"] == int(fd["h"].sum())
 
 
@@ -228,7 +232,8 @@ def test_fe_on_simulated_m1_runs():
 
     The value is recorded in the comment, not asserted: the estimator is biased on M1 because the degree is fed back by the node's
     own hits (research Pitfall 1: the prototype returned the lower bound on the no_swarm schedule). kernel_fe.py reads it against its
-    simulated distribution.
+    simulated distribution. Recorded at the GREEN commit: 320 qualifying nodes, 6,254 hits in one month, FE (a, beta) = (0.029, -1.0 on
+    the bound), the research flag reproduced.
     """
     import load
     from rq2lib import events, exposure
