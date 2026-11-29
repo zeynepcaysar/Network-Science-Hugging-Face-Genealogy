@@ -273,6 +273,60 @@ def test_fit_is_deterministic():
     assert kernel.profile_ci(cells, cls_of_k, one) == kernel.profile_ci(cells, cls_of_k, two)
 
 
+# ---------------------------------------------------------------- WR-01
+def flag_false_minimize(monkeypatch, kernel):
+    """Make every kernel.optimize.minimize call report the optimiser as failed (success False, status 2) after a real run."""
+    real = optimize.minimize
+
+    def wrapper(*args, **kwargs):
+        res = real(*args, **kwargs)
+        res.success, res.status = False, 2
+        return res
+
+    monkeypatch.setattr(kernel.optimize, "minimize", wrapper)
+
+
+def test_converged_ignores_optimizer_status(monkeypatch):
+    """converged is the projected-gradient test at the returned point: a forced L-BFGS failure flag changes nothing (WR-01)."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, 0.7, 1.2, seed=8)
+    want = kernel.fit_power(cells, identity_classes(8))
+    flag_false_minimize(monkeypatch, kernel)
+    fit = kernel.fit_power(cells, identity_classes(8))
+    assert fit["converged"] is True
+    assert (fit["a"], fit["beta"], fit["loglik"]) == (want["a"], want["beta"], want["loglik"])
+
+
+def test_converged_false_when_stopped_short(monkeypatch):
+    """One L-BFGS iteration leaves a large projected gradient, so converged is False even though a is interior (WR-01)."""
+    from rq2lib import kernel
+    monkeypatch.setattr(kernel, "LBFGS_MAXITER", 1)
+    fit = kernel.fit_power(expected_cells(6, 10, 2.0, 0.8, seed=3), identity_classes(10))
+    assert fit["a_at_bound"] is False and fit["converged"] is False
+
+
+def test_bound_path_does_not_inherit_flag(monkeypatch):
+    """When the bound candidate is kept, converged is the scalar search's own flag, not the stalled L-BFGS flag (WR-01)."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, 0.0, 1.2, seed=10)  # the table of test_a_at_bound
+    flag_false_minimize(monkeypatch, kernel)
+    fit = kernel.fit_power(cells, identity_classes(8))
+    assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
+    assert fit["converged"] is True
+
+
+def test_projected_gradient_zeroes_outward_components():
+    """A gradient component that pushes against an active bound is zeroed; an interior component is kept (WR-01)."""
+    from rq2lib import kernel
+    bounds = [(-5.0, 5.0), (-1.0, 4.0)]
+    pg = kernel._projected_gradient(np.array([-5.0, 4.0]), np.array([0.3, -0.2]), bounds)
+    assert pg.tolist() == [0.0, 0.0]  # lower bound with a positive component, upper bound with a negative one
+    pg = kernel._projected_gradient(np.array([-5.0, 4.0]), np.array([-0.3, 0.2]), bounds)
+    assert pg.tolist() == [-0.3, 0.2]  # the same bounds, components pointing inward are kept
+    pg = kernel._projected_gradient(np.array([0.0, 1.0]), np.array([0.3, -0.2]), bounds)
+    assert pg.tolist() == [0.3, -0.2]  # interior
+
+
 # ---------------------------------------------------------------- end to end
 @pytest.mark.parametrize("seed", CHAIN_SEEDS)
 def test_chain_recovery_linear_pa(seed):

@@ -3,7 +3,14 @@
 The committed files are read as git blobs (`git show HEAD:results/rq2/<file>`), not from the working tree, because git on Windows
 may rewrite line endings in checkouts. test_real_params_carry_counts checks the real counts and labels in the committed params table
 and note. test_committed_outputs_reproduce (also marked `slow`) runs the stage twice on the frozen data into two temporary folders
-and compares every written file with the other run and with the committed blob, byte for byte.
+and compares every written file with the other run, byte for byte, and with the committed blob, byte for byte except the converged
+column of the params table.
+
+That column is left out of the committed-blob comparison because its meaning changed in Phase 5 (WR-01): converged is now the
+projected-gradient test at the returned point, no longer the L-BFGS-B status, which was a round-off coin flip. The committed Phase 2
+pilot outputs are not rewritten (CONTEXT), so the committed file keeps converged=False on the no_swarm | community | all_k row. That
+cell is stale and superseded by Phase 5 params files, which replace the pilot's Qwen numbers. Every freshly computed converged cell
+must read True, and every other column of the params table still has to equal the committed text.
 
 Run from the repo root after activating the venv and copying the data (see data/README.md):
 
@@ -38,6 +45,7 @@ REAL_COUNTS = {  # version -> (events_total, outside_window, used); the figures 
     "no_swarm": (177228, 2094, 174849),
 }
 COMMUNITY_HITS = 68464
+PARAMS = "pilot_qwen_params.csv"
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -56,6 +64,13 @@ def committed(name):
     out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
     assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
     return out.stdout
+
+
+def read_text_frame(raw):
+    """The params table as text cells (no type guessing), so two files compare cell by cell."""
+    from io import StringIO
+
+    return pd.read_csv(StringIO(raw.decode("utf-8")), dtype=str, keep_default_na=False)
 
 
 def tracked_files():
@@ -110,4 +125,10 @@ def test_committed_outputs_reproduce(tmp_path):
     for name in names:
         first, second = (folders[0] / name).read_bytes(), (folders[1] / name).read_bytes()
         assert first == second, f"{name}: the two runs differ"
+        if name == PARAMS:
+            continue
         assert first == committed(name), f"{name}: the fresh run differs from the committed blob"
+    fresh = read_text_frame((folders[0] / PARAMS).read_bytes())
+    assert (fresh["converged"] == "True").all(), fresh.loc[fresh["converged"] != "True", ["version", "series", "fit", "converged"]]
+    old = read_text_frame(committed(PARAMS))
+    pd.testing.assert_frame_equal(fresh.drop(columns="converged"), old.drop(columns="converged"))
