@@ -96,34 +96,54 @@ def net_context(net, rep, bounds, months, version, net_key, pieces=None):
 
 
 # ---------------------------------------------------------------- rows
-def row_data(ctx, node_mask=None, truncate=True):
+def row_data(ctx, node_mask=None, truncate=True, hit_mask=None, month_mask=None, k_min=0, min_parents=bins.MIN_PARENTS, k_max=None):
     """The cells, class table, prepared fits and exposure matrix of one row: the parents in node_mask (default all).
 
-    cells are exactly exposure.kernel_cells with that pool mask. k_trunc is the k_hi of the last degree class with at least
-    bins.MIN_PARENTS distinct parents (None when no class qualifies); truncate keeps the cells with k <= k_trunc for the fit,
-    without it every cell is fitted. p_fit is the prepared fit table (kept cells), p_all the prepared table of every cell
-    (for IPF, thin classes included), XT the sparse (cells x nodes) exposure matrix in seconds, hit_cell the cell of every
-    counted hit of the row. fit_note is "" when the row can be fitted and else says why not: "no hits", "no hit in the class of
-    k = 1" or "fewer than 5 non-thin classes" (the row then has no a and beta; it never raises).
+    cells are exactly exposure.kernel_cells with that pool mask. Options, each changing one thing: hit_mask (bool per counted
+    hit of ctx) removes hits only and leaves the exposure; month_mask (bool per month index of ctx["months"], which for
+    precomputed pieces is a stratum label) removes those months from hits and exposure alike; k_min drops every cell below that
+    degree (k_min = 1 leaves no Pi(0)); min_parents is the thin-class cut-off (thin means fewer distinct parents) and decides k_trunc;
+    k_max caps the fitted degrees at k_max instead of k_trunc (k_trunc is still reported), so several rows can be fitted on one cut.
+    k_trunc is the k_hi of the last degree class that is not thin (None when no class qualifies); truncate keeps the cells
+    with k <= k_trunc for the fit, without it every cell is fitted. p_fit is the prepared fit table (kept cells), p_all the
+    prepared table of every cell (for IPF, thin classes included), xt the sparse (cells x nodes) exposure matrix in seconds,
+    hit_cell the cell of every counted hit of the row. fit_note is "" when the row can be fitted and else says why not: "no hits",
+    "no hit in the class of k = 1" or "fewer than 5 non-thin classes" (the row then has no a and beta; it never raises).
     """
     pieces = ctx["pieces"]
-    if node_mask is None:
-        piece_keep = hit_keep = None
-        hit_parent, hit_uploader = ctx["hit_parent"], ctx["hit_uploader"]
-        n_edges_pool = int(ctx["edges_per_node"].sum())
-    else:
+    piece_keep = hit_keep = None
+    n_edges_pool = int(ctx["edges_per_node"].sum())
+    if node_mask is not None:
         node_mask = np.asarray(node_mask, bool)
         if len(node_mask) != ctx["n_nodes"]:
             raise ValueError(f"node_mask has {len(node_mask)} entries for {ctx['n_nodes']} nodes")
         piece_keep, hit_keep = node_mask[pieces["node"]], node_mask[ctx["hit_parent"]]
-        hit_parent, hit_uploader = ctx["hit_parent"][hit_keep], ctx["hit_uploader"][hit_keep]
         n_edges_pool = int(ctx["edges_per_node"][node_mask].sum())
+    if hit_mask is not None:
+        hit_mask = np.asarray(hit_mask, bool)
+        if len(hit_mask) != len(ctx["hit_edge"]):
+            raise ValueError(f"hit_mask has {len(hit_mask)} entries for {len(ctx['hit_edge'])} counted hits")
+        hit_keep = hit_mask if hit_keep is None else hit_keep & hit_mask
+    if month_mask is not None:
+        month_mask = np.asarray(month_mask, bool)
+        if len(month_mask) != len(ctx["months"]):
+            raise ValueError(f"month_mask has {len(month_mask)} entries for {len(ctx['months'])} months")
+        by_month, hit_by_month = month_mask[pieces["month"]], month_mask[pieces["hit_month"]]
+        piece_keep = by_month if piece_keep is None else piece_keep & by_month
+        hit_keep = hit_by_month if hit_keep is None else hit_keep & hit_by_month
+    if k_min > 0:
+        by_k, hit_by_k = pieces["k"] >= k_min, pieces["hit_k"] >= k_min
+        piece_keep = by_k if piece_keep is None else piece_keep & by_k
+        hit_keep = hit_by_k if hit_keep is None else hit_keep & hit_by_k
+    hit_parent = ctx["hit_parent"] if hit_keep is None else ctx["hit_parent"][hit_keep]
+    hit_uploader = ctx["hit_uploader"] if hit_keep is None else ctx["hit_uploader"][hit_keep]
     cells, node_k, piece_cell, hit_cell = exposure.aggregate_pieces(pieces, piece_keep, hit_keep)
     piece_node = pieces["node"] if piece_keep is None else pieces["node"][piece_keep]
     piece_seconds = pieces["seconds"] if piece_keep is None else pieces["seconds"][piece_keep]
 
     cls_of_k, classes = bins.degree_classes(int(cells["k"].max()) if len(cells) else 0)
     table = bins.class_table(cells, node_k, cls_of_k, classes)
+    table["thin"] = table["n_parents"] < min_parents
     nonthin = table[~table["thin"]]
     k_trunc = int(nonthin["k_hi"].max()) if len(nonthin) else None
     events = int(table["events"].sum())
@@ -131,7 +151,9 @@ def row_data(ctx, node_mask=None, truncate=True):
     n_thin_below = int((table["thin"] & (table["k_hi"] <= k_trunc)).sum()) if k_trunc is not None else 0
 
     k = cells["k"].to_numpy(np.int64)
-    if not truncate:
+    if k_max is not None:
+        kept = k <= int(k_max)
+    elif not truncate:
         kept = np.ones(len(cells), bool)
     elif k_trunc is None:
         kept = np.zeros(len(cells), bool)
@@ -155,8 +177,8 @@ def row_data(ctx, node_mask=None, truncate=True):
 
     xt = sparse.csr_matrix((piece_seconds.astype(np.float64), (piece_cell, piece_node)), shape=(len(cells), ctx["n_nodes"]))
     return {"version": ctx["version"], "net_key": ctx["net_key"], "cells": cells, "node_k": node_k, "cls_of_k": cls_of_k,
-            "classes": classes, "table": table, "k_trunc": k_trunc, "k_min": 0, "min_parents": bins.MIN_PARENTS,
-            "truncate": bool(truncate), "thin_event_share": thin_event_share, "n_thin_below_k_trunc": n_thin_below,
+            "classes": classes, "table": table, "k_trunc": k_trunc, "k_min": int(k_min), "min_parents": int(min_parents),
+            "truncate": bool(truncate), "k_max": k_max, "thin_event_share": thin_event_share, "n_thin_below_k_trunc": n_thin_below,
             "kept": kept, "kept_idx": kept_idx, "n_hits": n_hits, "n_classes_fit": int(len(fit_class)),
             "n_edges_pool": n_edges_pool, "fit_note": fit_note, "hit_cell": hit_cell, "hit_parent": hit_parent,
             "hit_uploader": hit_uploader, "xt": xt,
@@ -288,3 +310,51 @@ def summarise(rd, point, boot):
             "beta_mean_boot": float(finite.mean()) if len(finite) else nan, "beta_sd_boot": sd, "point_outside_iqr": outside,
             "lr_naive": point["lr"], "p_naive": point["p_value"], "deff_beta": deff, "lr_adj": lr_adj,
             "p_adj": float(stats.chi2.sf(lr_adj, 1)) if np.isfinite(lr_adj) else nan}
+
+
+# ---------------------------------------------------------------- Pi(k), kappa(k) and diagnostics
+def class_summary(rd, boot):
+    """Per degree class with exposure: the class table plus Pi(k)/Pi(1), kappa(k) and their percentile limits.
+
+    Columns: class, k_lo, k_hi, k_rep, events, exposure_days, n_parents, thin, in_fit (the class lies inside the fitted degrees
+    k_min to k_trunc), pi, pi_lo, pi_hi, kappa, kappa_lo, kappa_hi. kappa(k) is the cumulative sum of Pi times class width over
+    the classes in order (the kernel mass of all degrees up to the end of the class, in units of Pi(1)); it is NaN from the
+    first class whose Pi is NaN. The limits come from the replicate Pi and replicate kappa.
+    """
+    table, classes = rd["table"], rd["classes"]
+    width = (classes["k_hi"] - classes["k_lo"] + 1).to_numpy(np.float64)
+    pi = point_estimate(rd)["pi"]
+    kappa = np.cumsum(pi * width)
+    pi_rep = np.asarray(boot["pi"], np.float64)
+    kappa_rep = np.cumsum(pi_rep * width, axis=1) if pi_rep.shape[1] else pi_rep
+    index = table["class"].to_numpy(np.int64)
+    pi_limits = np.array([_limits(pi_rep[:, c]) for c in index]).reshape(len(index), 2)
+    kappa_limits = np.array([_limits(kappa_rep[:, c]) for c in index]).reshape(len(index), 2)
+    k_trunc = rd["k_trunc"] if rd["k_trunc"] is not None else -1
+    return pd.DataFrame({
+        "class": index, "k_lo": table["k_lo"].to_numpy(np.int64), "k_hi": table["k_hi"].to_numpy(np.int64),
+        "k_rep": table["k_rep"].to_numpy(np.float64), "events": table["events"].to_numpy(np.int64),
+        "exposure_days": table["exposure_s"].to_numpy(np.float64) / SECONDS_PER_DAY,
+        "n_parents": table["n_parents"].to_numpy(np.int64), "thin": table["thin"].to_numpy(bool),
+        "in_fit": ((table["k_lo"] >= rd["k_min"]) & (table["k_hi"] <= k_trunc)).to_numpy(bool),
+        "pi": pi[index], "pi_lo": pi_limits[:, 0], "pi_hi": pi_limits[:, 1],
+        "kappa": kappa[index], "kappa_lo": kappa_limits[:, 0], "kappa_hi": kappa_limits[:, 1]})
+
+
+def diag_summary(rd, boot_parent, boot_uploader, boot=None):
+    """The one-way diagnostics of a row (D-05: one-way CIs go in a diagnostics table, never in the parameter file).
+
+    Percentile limits of a and beta from the parent-only and the uploader-only replicates (keys a_lo_parent, a_hi_parent,
+    beta_lo_parent, ... _uploader), and, when the two-way replicates boot are given, their beta mean, sd (ddof 1) and skew
+    (beta_mean_two_way, beta_sd_two_way, beta_skew_two_way); NaN where there are too few finite replicates.
+    """
+    out = {}
+    for side, one_way in (("parent", boot_parent), ("uploader", boot_uploader)):
+        for name in ("a", "beta"):
+            out[f"{name}_lo_{side}"], out[f"{name}_hi_{side}"] = _limits(one_way[name])
+    beta = np.asarray(boot["beta"], np.float64) if boot is not None else np.zeros(0)
+    beta = beta[np.isfinite(beta)]
+    out["beta_mean_two_way"] = float(beta.mean()) if len(beta) else float("nan")
+    out["beta_sd_two_way"] = float(beta.std(ddof=1)) if len(beta) >= 2 else float("nan")
+    out["beta_skew_two_way"] = float(stats.skew(beta, bias=False)) if len(beta) >= 3 else float("nan")
+    return out
