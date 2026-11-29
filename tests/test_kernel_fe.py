@@ -324,3 +324,97 @@ def test_refuses_changed_official_list(runs, tmp_path):
                data=runs.data, results=results, cwd=runs.elsewhere)
     assert done.returncode == 1 and "error:" in done.stderr and "md5" in done.stderr
     assert not any(p.is_file() for p in results.rglob("*"))
+
+
+# ---------------------------------------------------------------- committed real results (marked data)
+OFFICIAL_SIDECAR = ROOT / "rq2_growth" / "external" / "official_list.provenance.json"
+N_SEEDS = 20
+
+
+def committed(name):
+    """Bytes of results/rq2/<name> as committed at HEAD (list-form arguments, no shell): git on Windows may rewrite checkouts."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout
+
+
+def frame_of(name):
+    """A committed CSV as text cells (no type guessing)."""
+    from io import StringIO
+    return pd.read_csv(StringIO(committed(name).decode("utf-8")), dtype=str, keep_default_na=False)
+
+
+@pytest.mark.data
+def test_committed_fe_tables():
+    """The committed within-node tables: the row grids (54 real rows, 240 simulated rows), final rows, official md5, the edge-use share
+    rules of SC4 / D-15, pooled_edge_use_share and pooled_beta against the committed params headline rows, and the quantiles."""
+    import json
+    official = json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"]
+    real, sim = frame_of("kernel_fe.csv"), frame_of("kernel_fe_sim.csv")
+    assert list(real.columns) == FE_COLUMNS and list(sim.columns) == SIM_COLUMNS
+    assert list(zip(real.version, real.group, real.series)) == [(v, g, s) for v in VERSIONS for g in GROUPS for s in SERIES]
+    assert len(real) == 54 and len(sim) == 3 * 2 * N_SEEDS * 2 == 240
+    assert list(zip(sim.version, sim.rule, sim.seed, sim.series)) == [
+        (v, r, str(k), s) for v in VERSIONS for r in RULES for k in range(1, N_SEEDS + 1) for s in SERIES]
+    assert set(real.official_md5) == {official} and set(real.provisional) == {"False"}
+    pool = real.n_edges_pool.astype(float)
+    assert (pool > 0).all() and (real.edge_use_share != "").all()
+    assert np.allclose(real.edge_use_share.astype(float), real.n_hits.astype(float) / pool, rtol=1e-7, atol=1e-12)
+    assert real.edge_use_share.astype(float).between(0, 1).all()
+    assert (real.n_hits.astype(int) >= real.n_nodes.astype(int) * FE_MIN_HITS).all()
+    empty = real.n_nodes.astype(int) == 0
+    assert (real.fe_beta[empty] == "").all() and (real.fit_note[empty] != "").all() and (real.fe_beta[~empty & (real.fit_note == "")] != "").all()
+    assert (sim.n_edges_pool != "").all() and (sim.edge_use_share != "").all() and sim.edge_use_share.astype(float).between(0, 1).all()
+    assert np.allclose(sim.edge_use_share.astype(float), sim.n_hits.astype(float) / sim.n_edges_pool.astype(float), rtol=1e-7, atol=1e-12)
+    for version in VERSIONS:
+        params = frame_of(f"params_{version}.csv")
+        for _, row in real[real.version == version].iterrows():
+            head = params[(params.group == row.group) & (params.series == row.series) & (params.fit == "headline") & (params.window == row.window)]
+            assert len(head) == 1, (version, row.group, row.series, row.window)
+            head = head.iloc[0]
+            assert row.n_edges_pool == head.n_edges_pool and row.k_trunc == head.k_trunc, (version, row.group, row.series)
+            assert row.pooled_edge_use_share == head.edge_use_share, (version, row.group, row.series)
+            assert row.pooled_beta == head.beta, (version, row.group, row.series)
+            if row.group == "pooled":
+                for column in ("q_in_m1", "q_in_m2"):
+                    assert row.fe_beta == "" or 0.0 <= float(getattr(row, column)) <= 1.0
+                for rule, column in (("M1", "q_in_m1"), ("M2", "q_in_m2")):
+                    betas = sim[(sim.version == version) & (sim.rule == rule) & (sim.series == row.series) & (sim.fe_beta != "")].fe_beta.astype(float)
+                    if row.fe_beta != "":
+                        assert float(getattr(row, column)) == pytest.approx(float((betas <= float(row.fe_beta)).mean()), abs=1e-7)
+            else:
+                assert row.q_in_m1 == "" and row.q_in_m2 == ""
+    numbers = frame_of("numbers_kernel_fe.csv")
+    assert numbers[(numbers.version == "") & (numbers["name"] == "official_md5")].value.iloc[0] == official
+    assert numbers[(numbers.version == "") & (numbers["name"] == "provisional")].value.iloc[0] == "False"
+    for version in VERSIONS:
+        for series in SERIES:
+            assert len(numbers[(numbers.version == version) & (numbers.family == "pooled") & (numbers.series == series)
+                               & (numbers["name"] == "edge_use_share")]) == 1
+            for rule in RULES:
+                assert len(numbers[(numbers.version == version) & (numbers.family == rule) & (numbers.series == series)
+                                   & (numbers["name"] == "edge_use_share_mean")]) == 1
+
+
+@pytest.mark.data
+def test_committed_fe_note():
+    """The committed note: the statistic sentence, the aging, threshold and bases caveats, the real pooled edge-use shares, the simulated
+    edge-use sentence, the pointer to plan 05-12, no whole word of the wording rule; the figure is committed."""
+    import json
+    text = committed("kernel_fe.md").decode("utf-8")
+    assert "\r" not in text and text.endswith("\n") and FORBIDDEN.findall(text) == []
+    assert "is a statistic, not an estimate of beta" in text
+    assert re.search(r"the same estimator gives .+ on networks grown with beta = 1 and no fitness, and .+ with beta = 1 and lognormal fitness", text)
+    assert re.search(r"The real value .+ lies at the .+ quantile of the M1 distribution and the .+ quantile of the M2 distribution", text)
+    assert "exponential aging is absorbed exactly" in text and "no simulated distribution" in text
+    assert "On simulated networks the edge-use share describes the simulated network, not the frozen data" in text
+    assert "decided in plan 05-12" in text and "final (provisional: False)" in text and f"{N_SEEDS} simulated networks per rule" in text
+    assert json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"] in text
+    frame = frame_of("kernel_fe.csv")
+    for version in VERSIONS:
+        for series in SERIES:
+            row = frame[(frame.version == version) & (frame.group == "pooled") & (frame.series == series)].iloc[0]
+            share, pooled_share = format(num(row.edge_use_share), ".1%"), format(num(row.pooled_edge_use_share), ".1%")
+            assert any(share in line and pooled_share in line and "edge-use share" in line.lower() and version in line
+                       and f"series {series}" in line for line in text.splitlines()), (version, series)
+    assert committed("kernel_fe_beta.png")[:8] == b"\x89PNG\r\n\x1a\n"
