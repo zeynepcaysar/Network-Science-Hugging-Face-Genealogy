@@ -295,3 +295,89 @@ def test_refuses_changed_official_list(runs, tmp_path):
                data=runs.data, results=results, cwd=runs.elsewhere)
     assert done.returncode == 1 and "error:" in done.stderr and "md5" in done.stderr
     assert not any(p.is_file() for p in results.rglob("*"))
+
+
+# ---------------------------------------------------------------- committed real results (marked data)
+OFFICIAL_SIDECAR = ROOT / "rq2_growth" / "external" / "official_list.provenance.json"
+N_BOOT, N_NULL = "200", "200"
+
+
+def committed(name):
+    """Bytes of results/rq2/<name> as committed at HEAD (list-form arguments, no shell): git on Windows may rewrite checkouts."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout
+
+
+def frame_of(name):
+    """A committed CSV as text cells (no type guessing)."""
+    from io import StringIO
+    return pd.read_csv(StringIO(committed(name).decode("utf-8")), dtype=str, keep_default_na=False)
+
+
+@pytest.mark.data
+def test_committed_age_tables():
+    """The committed age tables: the row grid, official md5, replicate and null counts, final rows, the edge-use share rules of SC4 /
+    D-15, k_max and the conditioned pooled share against the committed params headline rows, and fitted pooled rows with CIs."""
+    import json
+    official = json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"]
+    numbers = frame_of("numbers_kernel_age.csv")
+    for version in VERSIONS:
+        frame, tab, params = (frame_of(f"{name}_{version}.csv") for name in ("kernel_age_fits", "kernel_age_table", "params"))
+        assert list(frame.columns) == FITS_COLUMNS and list(tab.columns) == TABLE_COLUMNS and (frame.version == version).all()
+        assert list(zip(frame.group, frame.series, frame.fit)) == [(g, s, f) for g in GROUPS for s in SERIES for f in FITS]
+        assert set(frame.official_md5) == {official} and set(frame.provisional) == {"False"}
+        assert set(frame.n_boot) == {N_BOOT} and set(frame.n_null) == {N_NULL}
+        pool = frame.n_edges_pool.astype(float)
+        assert (pool > 0).all() and (frame.edge_use_share != "").all()
+        assert np.allclose(frame.edge_use_share.astype(float), frame.n_hits.astype(float) / pool, rtol=1e-7)
+        assert frame.edge_use_share.astype(float).between(0, 1).all() and tab.edge_use_share.astype(float).between(0, 1).all()
+        assert (frame.fit_note[frame.fit_note != ""].isin(REASONS)).all()
+        assert (frame.a[frame.fit_note != ""] == "").all() and (frame.beta[frame.fit_note != ""] == "").all()
+        for series in SERIES:  # the pooled rows are the SC3 age check: fitted, finite, with a CI
+            for fit in FITS:
+                row = fits_row(frame, "pooled", series, fit)
+                assert row.fit_note == "" and np.isfinite(float(row.beta)) and np.isfinite(float(row.beta_lo)) and np.isfinite(float(row.beta_hi))
+                assert row.null_beta_lo != "" and row.n_boot_failed.isdigit()
+        for group in GROUPS:
+            for series in SERIES:
+                rows = frame[(frame.group == group) & (frame.series == series)]
+                cond = rows[rows.fit == "conditioned"].iloc[0]
+                assert sum(int(r.n_hits) for _, r in rows[rows.fit != "conditioned"].iterrows()) == int(cond.n_hits)
+                window = "family" if group == "pooled" else "base_25m"
+                head = params[(params.group == group) & (params.series == series) & (params.fit == "headline") & (params.window == window)]
+                assert len(head) == 1
+                head = head.iloc[0]
+                assert (cond.k_max, cond.n_hits, cond.n_edges_pool) == (head.k_trunc, head.n_hits, head.n_edges_pool), (version, group, series)
+                assert float(cond.edge_use_share) == pytest.approx(float(head.edge_use_share), rel=1e-7)
+                part = tab[(tab.group == group) & (tab.series == series)]
+                assert len(part) > 0 and set(part.n_edges_pool) == {cond.n_edges_pool}
+                assert float(part.edge_use_share.iloc[0]) * int(cond.n_edges_pool) == pytest.approx(part.events.astype(int).sum(), rel=1e-6)
+        one = tab[(tab["class"] == "1") & (tab.pi_given_age != "")]
+        assert set(one.pi_given_age.astype(float).round(6)) == {1.0}
+        sep = numbers[(numbers.version == version) & (numbers.family == "pooled") & (numbers["name"] == "separability_share")]
+        assert len(sep) == 2 and (sep.value != "").all()
+    assert numbers[(numbers.version == "") & (numbers["name"] == "official_md5")].value.iloc[0] == official
+    assert numbers[(numbers.version == "") & (numbers["name"] == "provisional")].value.iloc[0] == "False"
+
+
+@pytest.mark.data
+def test_committed_age_note():
+    """The committed note: 'after conditioning on age', the null-mean caveat, the age-bin edges, the delayed-entry flag, the conditioned
+    pooled edge-use shares, the replicate counts and none of the whole words of the wording rule; the figure is committed."""
+    import json
+    text = committed("kernel_age.md").decode("utf-8")
+    assert "\r" not in text and text.endswith("\n") and FORBIDDEN.findall(text) == []
+    assert "after conditioning on age" in text and "survive" not in text.lower()
+    assert re.search(r"mean beta is about 0 by construction and an observed beta outside the null band is expected", text)
+    assert "AGE_EDGES_DAYS = (30, 90, 180, 365)" in text and "enters the pool at its first child's second" in text
+    assert json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"] in text
+    assert re.search(rf"{N_BOOT} two-way bootstrap replicates per row", text) and re.search(rf"{N_NULL} null draws per row", text)
+    assert "final (provisional: False)" in text
+    for version in VERSIONS:
+        frame = frame_of(f"kernel_age_fits_{version}.csv")
+        for series in SERIES:
+            share = format(float(fits_row(frame, "pooled", series, "conditioned").edge_use_share), ".1%")
+            assert any(share in line and "edge-use share" in line.lower() and version in line and f"series {series}" in line
+                       for line in text.splitlines()), (version, series, share)
+    assert committed("kernel_age_pi_k.png")[:8] == b"\x89PNG\r\n\x1a\n"
