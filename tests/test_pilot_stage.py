@@ -248,6 +248,45 @@ def test_pilot_figure_layout():
         plt.close(fig)
 
 
+def test_as_bool_cases():
+    """IN-02: the inverse of numbers.fmt for booleans; anything that is not a bool or its text is an error."""
+    import numpy as np
+    from rq2lib.numbers import as_bool
+    for value in (True, np.True_, "True"):
+        assert as_bool(value) is True
+    for value in (False, np.False_, "False"):
+        assert as_bool(value) is False
+    out = as_bool(pd.Series(["True", "False"]))
+    assert out.dtype == bool and out.tolist() == [True, False]
+    arr = as_bool(np.array(["False", "True", "True"], dtype=object))
+    assert arr.dtype == bool and arr.tolist() == [False, True, True]
+    for bad in ("yes", "", "1", 1, float("nan")):
+        with pytest.raises(ValueError):
+            as_bool(bad)
+
+
+def test_figure_and_note_accept_text_booleans():
+    """IN-02: a frame read with dtype=str (booleans as 'True'/'False') draws and renders like the typed frame."""
+    import matplotlib.pyplot as plt
+    from rq2lib import figure, note
+    bins, params = synthetic_frames()
+    params.loc[params.index[0], "a_at_bound"] = True  # one row on the bound, so a misread boolean shows
+    text_bins, text_params = bins.copy(), params.copy()
+    for frame, column in ((text_bins, "thin"), (text_params, "a_at_bound")):
+        frame[column] = frame[column].map(lambda v: "True" if v else "False")
+    typed, texted = figure.pilot_figure(bins, params, VERSIONS), figure.pilot_figure(text_bins, text_params, VERSIONS)
+    try:
+        for left, right in zip(typed.axes, texted.axes):
+            assert [len(line.get_xdata()) for line in left.lines] == [len(line.get_xdata()) for line in right.lines]
+            assert [t.get_text() for t in left.get_legend().get_texts()] == [t.get_text() for t in right.get_legend().get_texts()]
+    finally:
+        plt.close(typed)
+        plt.close(texted)
+    for index in range(len(params)):
+        assert note.a_text(params.iloc[index]) == note.a_text(text_params.iloc[index])
+    assert note.bin_tables(bins, VERSIONS) == note.bin_tables(text_bins, VERSIONS)
+
+
 # ---------------------------------------------------------------- command line
 def test_stage_refuses_tampered_official(runs, tmp_path):
     folder = tmp_path / "external"
