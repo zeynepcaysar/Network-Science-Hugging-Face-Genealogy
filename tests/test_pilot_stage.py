@@ -9,6 +9,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_p
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -259,6 +260,19 @@ def test_stage_refuses_tampered_official(runs, tmp_path):
     done = run(STAGE, "--official", csv, data=runs.data, results=results, cwd=runs.elsewhere)
     assert done.returncode == 1, done.stderr  # the stage's refusal; a missing script exits 2
     assert "md5" in done.stderr
+    assert not any(p.is_file() for p in results.rglob("*"))
+
+
+def test_stage_refuses_foreign_data(runs, tmp_path):
+    """WR-03: the frozen list was made from other data than HFG_DATA holds, so the stage stops before it loads or writes."""
+    data = tmp_path / "data"
+    shutil.copytree(runs.data, data)
+    with open(data / "nodes.csv", "ab") as handle:
+        handle.write(b"x")  # one changed byte, so the md5 recorded in the sidecar no longer matches
+    results = tmp_path / "res"
+    done = run(STAGE, "--official", runs.official_csv, data=data, results=results, cwd=runs.elsewhere)
+    assert done.returncode == 1, done.stderr
+    assert "error:" in done.stderr and "nodes.csv" in done.stderr
     assert not any(p.is_file() for p in results.rglob("*"))
 
 

@@ -241,6 +241,64 @@ def test_node_flags_on_net():
     assert flags["mirror_of"].tolist() == ["", "", "", "Qwen/root", ""]
 
 
+# ---------------------------------------------------------------- the list belongs to the loaded data (WR-03, IN-04)
+def frozen_list(tmp_path):
+    """Freeze the synthetic list against a data copy in tmp_path; return (csv, data folder, DataFrame)."""
+    from rq2lib import official
+    df = official.build_official(synthetic_nodes())
+    data = data_copy(tmp_path)
+    csv = tmp_path / "official_list.csv"
+    official.write_official(df, official.provenance(df, data, "2026-11-26"), csv)
+    return csv, data, df
+
+
+def test_check_inputs_pass_and_fail(tmp_path):
+    from rq2lib import official
+    csv, data, _ = frozen_list(tmp_path)
+    rows = official.check_inputs(csv, data_dir=data)
+    assert len(rows) == 3 and all(ok for ok, _ in rows), rows
+    assert [text.split(" ")[0] for _, text in rows] == ["data/MANIFEST.txt", "data/edges.csv", "data/nodes.csv"]
+    with open(data / "nodes.csv", "ab") as handle:
+        handle.write(b"x")
+    rows = dict((text.split(" ")[0], ok) for ok, text in official.check_inputs(csv, data_dir=data))
+    assert rows == {"data/MANIFEST.txt": True, "data/edges.csv": True, "data/nodes.csv": False}
+    bad = [text for ok, text in official.check_inputs(csv, data_dir=data) if not ok]
+    assert len(bad) == 1 and "data/nodes.csv" in bad[0]
+    (data / "MANIFEST.txt").unlink()
+    gone = [text for ok, text in official.check_inputs(csv, data_dir=data) if not ok and "MANIFEST" in text]
+    assert len(gone) == 1 and "missing" in gone[0]
+
+
+def counted_net(df, drop=()):
+    """A Net over every synthetic node except the ids in drop, carrying the nodes frame (families column)."""
+    import load
+    nodes = synthetic_nodes()
+    nodes = nodes[~nodes["id"].isin(drop)].reset_index(drop=True)
+    return load.Net(nodes["id"].to_numpy(object), np.zeros(len(nodes), np.int64), [], [], nodes=nodes)
+
+
+def test_check_counts(tmp_path):
+    from rq2lib import official
+    csv, _, df = frozen_list(tmp_path)
+    rows = official.check_counts(counted_net(df), df, csv)
+    assert len(rows) == 4 and all(ok for ok, _ in rows), rows
+    rows = official.check_counts(counted_net(df, drop=("Qwen/Foo",)), df, csv)
+    bad = [text for ok, text in rows if not ok]
+    assert len(rows) == 4 and len(bad) == 1, rows
+    assert "Qwen" in bad[0] and "4" in bad[0] and "5" in bad[0]
+
+
+def test_read_rejects_sidecar_without_md5(tmp_path):
+    from rq2lib import official
+    csv, _, _ = frozen_list(tmp_path)
+    sidecar = official.sidecar_path(csv)
+    prov = json.loads(sidecar.read_text(encoding="utf-8"))
+    del prov["csv_md5"]
+    sidecar.write_text(json.dumps(prov), encoding="utf-8")
+    with pytest.raises(ValueError, match="csv_md5"):
+        official.read_official(csv)
+
+
 # ---------------------------------------------------------------- freeze CLI
 def test_cli_freeze_check_and_refuse(tmp_path):
     data = data_copy(tmp_path)
