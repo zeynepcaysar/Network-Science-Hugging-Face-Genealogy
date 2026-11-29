@@ -26,10 +26,18 @@ Output (results/rq2/, HFG_RESULTS replaces results/): params_{version}.csv (layo
        per file: pooled, all, headline, family; base rows are written for full and no_swarm even when identical, D-02),
        kernel_families_bins_{version}.csv (Pi(k), kappa(k) and their limits per degree class of every group, series and window; thin
        classes kept and flagged, in_fit marks k <= k_trunc), kernel_families_diag_{version}.csv (the one-way limits and the two-way
-       replicate moments of every headline row), numbers_kernel_families.csv and kernel_families_pi_k.png. Written only through
+       replicate moments of every headline row), numbers_kernel_families.csv, kernel_families_pi_k.png, kernel_families_tests.csv, kernel_families_bases.png and
+       kernel_families.md (bins and diag carry edge_use_share after window, D-15). Written only through
        load.save_table and load.save_fig; floats carry 8 significant digits and no file holds a date or time of the run, so a rerun
        gives the same bytes, whatever --max-workers is. Official series and launch windows are kernel_official.py.
-Coverage: every group, both series, three versions; the joint base test and the note are plan 05-07.
+Joint base test (D-10, plan 05-07): the four matched bases are compared by one joint likelihood with a base-specific (a, beta)
+       against a shared one, equality of beta first and then of a given a shared beta, each with the Rao-Scott-adjusted LR
+       (rq2lib.bootstrap.joint_test; the replicates share the weights of the four subtrees) and the bootstrap Wald cross-check.
+       They run for (all parents, base_25m), (all parents, lifetime) and (community, base_25m), on every version, and go to
+       kernel_families_tests.csv with the naive LR labelled as such; the verdict is read from the adjusted p only. A base unit that
+       cannot be fitted makes its rows "not tested" with the reason. kernel_families_bases.png shows the four bases side by side;
+       kernel_families.md is generated from the tables (a complete run only: all groups and all three versions).
+Coverage: every group, both series, three versions.
 Runtime and memory: one task per (version, net) in its own worker process (max_tasks_per_child=1), so the arrays of a whole-network
        task are released when it ends; --max-workers N runs N tasks at a time. A whole-network task needs about 1 to 2 GB, a pooled
        task much less; the note lines per finished task give the seconds and the peak memory. The replicates are the cost: about 0.1 s
@@ -53,7 +61,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import bins, bootstrap, events, exposure, figure, groups, official, params  # noqa: E402
+from rq2lib import bins, bootstrap, events, exposure, figure, groups, note, official, params  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "kernel_families"
@@ -63,11 +71,20 @@ NET_KEY_WHOLE = "whole"     # stream label of the whole net
 GROUP_CHOICES = ("families", "pooled", "bases", "whole")
 SERIES_RUN = ("all", "community")
 OUTPUTS = (tuple(f"{kind}_{version}.csv" for kind in ("params", "kernel_families_bins", "kernel_families_diag")
-                 for version in load.VERSIONS) + ("numbers_kernel_families.csv", "kernel_families_pi_k.png"))
+                 for version in load.VERSIONS)
+           + ("numbers_kernel_families.csv", "kernel_families_pi_k.png", "kernel_families_tests.csv", "kernel_families_bases.png",
+              "kernel_families.md"))
 DATES = "supplement"  # the date source of every row (P4 D-10)
 POINT_COLUMNS = ("a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit",
                  "thin_event_share", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "lr_naive", "p_naive",
                  "window_start", "window_end")  # the columns of a row that do not depend on the bootstrap weights
+JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the D-10 joint tests
+TEST_KINDS = (("bases_beta_equal", "beta"), ("bases_a_equal", "a"))  # test name, which parameter the contrast is about
+TESTS_COLUMNS = ("version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj",
+                 "wald_boot", "p_wald", "note", "n_boot", "n_boot_failed", "n_overlap_nodes", "n_hits", "n_edges_pool",
+                 "edge_use_share", "verdict")
+TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_overlap_nodes", "n_hits", "n_edges_pool")
+VERDICT_ALPHA = 0.05  # a joint test says "differ" when the adjusted p is below this
 HEADLINE_NUMBERS = ("a", "beta", "beta_lo", "beta_hi", "k_trunc", "thin_event_share", "edge_use_share", "lr_naive", "p_naive",
                     "deff_beta", "p_adj", "n_boot_failed")
 
@@ -154,7 +171,8 @@ def fit_entries(ctx, entries, spec):
     An entry is a dict with group, series, window, node_mask, month_mask, k_min, start, end. Each gives a headline row (truncated
     at its own k_trunc, spec reps replicates) and an all-k row next to it (no truncation, spec reps_sens replicates); one
     bootstrap.run covers all rows so they share the weights of every replicate (D-05), and the headline rows run twice more
-    for the one-way diagnostics. The class table and diagnostics are those of the headline row.
+    for the one-way diagnostics. The class table and diagnostics are those of the headline row. "heads" holds the prepared headline
+    row_data per (group, series, window) for the joint tests; it is large and stays inside the worker process.
     """
     version, reps, reps_sens = ctx["version"], spec["reps"], spec["reps_sens"]
     heads, alls = [], []
@@ -170,11 +188,13 @@ def fit_entries(ctx, entries, spec):
     boots = bootstrap.run(ctx, heads + alls, [reps] * n + [reps_sens] * n)
     by_parent = bootstrap.run(ctx, heads, reps_sens, mode="parent")
     by_uploader = bootstrap.run(ctx, heads, reps_sens, mode="uploader")
-    out = {"rows": [], "bins": [], "diag": []}
+    out = {"rows": [], "bins": [], "diag": [], "heads": {}}
     for i, e in enumerate(entries):
+        share = {}
         for fit, rd, boot in (("headline", heads[i], boots[i]), ("all_k", alls[i], boots[n + i])):
             stats = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
             out["rows"].append(param_row(version, e, fit, rd, stats, spec["stamps"]))
+            share[fit] = out["rows"][-1]["edge_use_share"]
             if fit == "headline":
                 print(f"note: {version} {e['group']} {e['series']} {e['window']} headline: a = {stats['a']:.3g}, "
                       f"beta = {stats['beta']:.4g} [{stats['beta_lo']:.4g}, {stats['beta_hi']:.4g}], k_trunc = {rd['k_trunc']}, "
@@ -186,8 +206,11 @@ def fit_entries(ctx, entries, spec):
         frame = bootstrap.class_summary(heads[i], boots[i])
         for j, (name, value) in enumerate(keys.items()):
             frame.insert(j, name, value)
+        frame.insert(len(keys), "edge_use_share", share["all_k"])  # the class table uses every cell: the all-k row's share (D-15)
         out["bins"].append(frame)
-        out["diag"].append({**keys, **bootstrap.diag_summary(heads[i], by_parent[i], by_uploader[i], boots[i])})
+        out["diag"].append({**keys, "edge_use_share": share["headline"],
+                            **bootstrap.diag_summary(heads[i], by_parent[i], by_uploader[i], boots[i])})
+        out["heads"][(e["group"], e["series"], e["window"])] = heads[i]
     return out
 
 
@@ -195,6 +218,45 @@ def headline_numbers(version, group, rows):
     """The numbers-file rows of the (group, all, headline) row of a task: a, beta, its limits, the cut-off and the tests."""
     row = next(r for r in rows if (r["group"], r["series"], r["fit"]) == (group, "all", "headline"))
     return [(version, group, "all", name, row[name]) for name in HEADLINE_NUMBERS]
+
+
+# ---------------------------------------------------------------- joint base tests (D-10)
+def verdict_of(p_adj):
+    """'differ' when the adjusted p is below VERDICT_ALPHA, 'no detected difference' above, 'not tested' without an adjusted p (D-06)."""
+    if not np.isfinite(p_adj):
+        return "not tested"
+    return "differ" if p_adj < VERDICT_ALPHA else "no detected difference"
+
+
+def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
+    """The two tests-table rows (equal beta, then equal a given a shared beta) of the four base rows rds of one (series, window).
+
+    rds are the headline row_datas in params.BASE_LABELS order; the replicates are those of the row bootstrap (same stream per
+    replicate, so the four subtrees share their weights, D-05). A unit that cannot be fitted gives 'not tested' rows with the
+    reason; n_hits, n_edges_pool and edge_use_share are the sums over the four rows (an overlap node counts in each subtree, as in
+    the joint likelihood). The naive LR is reported as lr_naive; the adjusted LR and its p decide (D-06, D-10).
+    """
+    labels = list(params.BASE_LABELS)
+    n_hits, n_pool = int(sum(rd["n_hits"] for rd in rds)), int(sum(rd["n_edges_pool"] for rd in rds))
+    unfitted = [f"{label}: {rd['fit_note']}" for label, rd in zip(labels, rds) if rd["fit_note"]]
+    result = None if unfitted else bootstrap.joint_test(ctx, rds, reps, labels=labels)
+    nan = float("nan")
+    rows = []
+    for test, name in TEST_KINDS:
+        row = {"version": version, "test": test, "series": series, "window": window, "groups": ";".join(labels),
+               "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan, "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan,
+               "p_wald": nan, "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None,
+               "n_boot_failed": None, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits, "n_edges_pool": n_pool,
+               "edge_use_share": n_hits / n_pool if n_pool else nan}
+        if result is not None:
+            row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
+                        "delta": result[f"delta_{name}"], "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
+                        "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
+                        "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
+                        "n_boot_failed": result["n_boot_failed"]})
+        row["verdict"] = verdict_of(row["p_adj"])
+        rows.append(row)
+    return rows
 
 
 # ---------------------------------------------------------------- tasks (one worker process each)
@@ -230,9 +292,11 @@ def pooled_task(spec):
     for family in params.FAMILIES:
         numbers.append((version, family, "", "n_official_by_family",
                         int(official.node_flags(net, spec["official"], family)["is_official"].sum())))
+    n_overlap = 0
     if "bases" in wanted:
         masks = groups.base_masks(net)
-        numbers.append((version, "bases", "", "n_base_overlap_nodes", groups.overlap_count(masks.values())))
+        n_overlap = groups.overlap_count(masks.values())
+        numbers.append((version, "bases", "", "n_base_overlap_nodes", n_overlap))
         for pair in groups.BASE_PAIRS:
             label = pair[0]
             numbers.append((version, "base:" + label, "", "n_nodes", int(masks[label].sum())))
@@ -240,8 +304,19 @@ def pooled_task(spec):
             for window, span in windows.items():
                 add("base:" + label, masks[label], window, groups.month_mask(months, bounds, *span), span)
     fitted = fit_entries(ctx, entries, spec)
+    heads = fitted.pop("heads")
+    tests = []
+    if "bases" in wanted:  # D-10: one joint test per (series, window), on the replicate weights of the row bootstrap
+        for series, window in JOINT_SETS:
+            t0 = time.time()
+            rows = joint_rows(version, ctx, series, window, [heads[("base:" + label, series, window)] for label in params.BASE_LABELS],
+                              n_overlap, spec["reps"])
+            tests += rows
+            print(f"note: {version} bases {series} {window}: " + "; ".join(
+                f"{r['test']} naive LR {r['lr_naive']:.4g}, adjusted p {r['p_adj']:.3g}, {r['verdict']}"
+                f"{' (' + r['note'] + ')' if r['note'] else ''}" for r in rows) + f" ({time.time() - t0:.0f}s)", flush=True)
     numbers += headline_numbers(version, "pooled", fitted["rows"])
-    return {**fitted, "numbers": numbers}
+    return {**fitted, "numbers": numbers, "tests": tests}
 
 
 def whole_task(spec):
@@ -269,8 +344,9 @@ def whole_task(spec):
     numbers += [(version, "whole", "", "n_nonfamily_roots_kept_delayed", n_reset),
                 (version, "whole", "", "n_nonfamily_roots_supplement_filled", n_filled)]
     fitted = fit_entries(ctx, entries, spec)
+    fitted.pop("heads")
     numbers += headline_numbers(version, "whole", fitted["rows"])
-    return {**fitted, "numbers": numbers}
+    return {**fitted, "numbers": numbers, "tests": []}
 
 
 def run_task(spec):
@@ -280,6 +356,251 @@ def run_task(spec):
     out["seconds"] = time.time() - t0
     out["peak_mb"] = peak_memory_mb()
     return out
+
+
+# ---------------------------------------------------------------- the bases figure (D-10)
+BASES_CAPTION = (
+    "The four bases on their first 25 calendar months (all parents). The side-by-side intervals (95% percentile limits of the "
+    "two-way cluster bootstrap) are descriptive: only the joint test in kernel_families_tests.csv supports a difference statement. "
+    f"Classes with fewer than {bins.MIN_PARENTS} distinct parents are thin: small open grey markers. beta is from the truncated fit.")
+
+
+def beta_label(label, row):
+    """Legend text 'base: beta = x [lo, hi]' of a params row, or 'base: no fit'."""
+    if row is None or not np.isfinite(float(row["beta"])):
+        return f"{label}: no fit"
+    limits = f" [{note.g3(row['beta_lo'])}, {note.g3(row['beta_hi'])}]" if np.isfinite(float(row["beta_lo"])) else ""
+    return f"{label}: beta = {note.g3(row['beta'])}{limits}"
+
+
+def bases_figure(bins_frame, params_frame, versions):
+    """One panel per version with the four bases' Pi(k)/Pi(1) and truncated fits on the base_25m window, all parents (D-10)."""
+    load.use_style()
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import NullLocator
+
+    fig, axes = plt.subplots(1, len(versions), sharex=True, sharey=True, figsize=(4.4 * len(versions) + 0.6, 5.0), squeeze=False)
+    k_top = 10.0
+    for ax, version in zip(axes[0], versions):
+        handles = []
+        for family, label in zip(params.FAMILIES, params.BASE_LABELS):
+            where = {"version": version, "group": "base:" + label, "series": "all", "window": "base_25m"}
+            sel = select(bins_frame, **where)
+            fit = select(params_frame, fit="headline", **where)
+            handles.append(figure.kernel_panel(ax, sel, fit.iloc[0] if len(fit) else None, load.FAMILY_COLORS[family], True,
+                                               beta_label(label, fit.iloc[0] if len(fit) else None)))
+            if len(sel):
+                k_top = max(k_top, float(sel["k_rep"].astype(float).max()))
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.legend(handles=handles, loc="upper left", fontsize=7, frameon=False)
+        ax.set_title(version)
+        ax.set_xlabel("degree k (children so far)")
+    ticks = [10 ** n for n in range(int(np.ceil(np.log10(k_top))) + 1)]
+    grid = np.geomspace(1.0, k_top, 50)
+    for ax in axes[0]:
+        ax.plot(grid, grid, linestyle=":", color="grey", linewidth=1.0)
+        ax.set_xticks([figure.X0, *ticks])
+        ax.set_xticklabels(["0", *[str(t) for t in ticks]])
+        ax.set_xlim(figure.X0 / 1.4, k_top * 1.6)
+    axes[0][0].set_ylabel(r"$\Pi(k)\,/\,\Pi(1)$")
+    fig.legend(handles=[Line2D([0], [0], color="grey", linestyle=":", linewidth=1.0, label="linear PA (beta = 1)")],
+               loc="upper right", fontsize=7, frameon=False)
+    fig.text(0.01, 0.005, BASES_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
+    fig.tight_layout(rect=(0, 0.05, 1, 0.98))
+    return fig
+
+
+# ---------------------------------------------------------------- the generated note (D-01, D-02, D-03, D-06, D-08, D-09, D-10)
+HEADLINE_TEMPLATE = (  # D-02: both pooled series on no_swarm, degree-dependent wording, the pointer for the age-conditioned reading
+    "**Headline (no_swarm, the four families pooled):** the fitted kernel is degree-dependent attachment with exponent beta: "
+    "all parents {all_text}, community parents {community_text} (95% percentile limits of the two-way cluster bootstrap). "
+    "Test of beta = 1, all parents: adjusted p = {all_p} (naive: events treated as independent, LR = {all_lr}, p = {all_pn}); "
+    "community parents: adjusted p = {community_p} (naive: events treated as independent, LR = {community_lr}, p = {community_pn}). "
+    "This is the attachment kernel as a function of degree alone; for the reading after conditioning on age see kernel_age.md.")
+CAVEAT_TEMPLATES = {
+    "cutoff": "Cut-off (D-01): a degree class with fewer than MIN_PARENTS {min_parents} distinct parents is thin and stays in the "
+              "tables and the likelihood; the headline fit uses the degrees up to k_trunc, the upper edge of the last class with at "
+              "least {min_parents} distinct parents. k_trunc and thin_event_share (the share of events in thin classes) are in "
+              "every table row. The cut-off is fixed from the data, not redrawn in the bootstrap, so every interval here is "
+              "conditional on the cut-off; the rows at MIN_PARENTS 10 and 100 belong to the sensitivity stage (kernel_sensitivity).",
+    "decide": "Tests (D-06): the naive LR treats every event as independent and is shown for reference only; the adjusted LR (the "
+              "naive LR divided by the design effect from the two-way bootstrap) is compared with chi-square and the adjusted LR "
+              "decides. The bootstrap Wald statistic of the joint tests is the cross-check. The adjusted LR decides every verdict, "
+              "and the data are described as consistent or not consistent with a value, nothing more.",
+    "mistral": "Mistral (D-08): the Mistral base unit joins two roots, Mistral-7B-v0.1 and Mistral-7B-Instruct-v0.2, which is a "
+               "separate root; the other three units join a base and its instruct child. Nodes below two units (merge children) "
+               "count in both: {overlap}.",
+    "window": "Base window (D-09, assumption A8): the headline base comparison covers the first 25 calendar months of each unit, "
+              "counted from 00:00 UTC on the first of the release month of the earlier of base and instruct (the release month "
+              "included, capped at the window end); the lifetime rows run from the same start to the window end.",
+    "identical": "Full and no_swarm: the base rows are {identical} on every point column, because no swarm node sits in a base "
+                 "subtree; both files carry them (D-02).",
+    "bases": "Bases: the side-by-side intervals are descriptive; only the joint test supports a difference statement (equality of "
+             "beta first, then of a given a shared beta; tests in kernel_families_tests.csv).",
+    "whole": "Whole network (D-03): every node, all parents and community, fitted on degrees k >= 1 only (no Pi(0)), a robustness "
+             "row from {whole_start}. {reset} that are undated in v1 keep delayed entry whatever the date supplement says "
+             "(the supplement dated {filled}).",
+    "pi2": "Pi(2)/Pi(1), all parents, family window, read from the class tables as a reading to revisit (CONTEXT Specifics): "
+           "compare it with 2, the value of beta = 1 with a = 0. No edge-type split is made here; it is deferred.",
+    "wording": "Wording: results are what the data are consistent with under this model, not statements about why models gain "
+               "children; a and beta describe the attachment kernel as a function of degree only.",
+}
+
+
+def number_of(numbers, version, group, name, series=""):
+    """The text of one numbers-file value; KeyError when the row is missing or not unique."""
+    rows = numbers[(numbers["version"] == version) & (numbers["family"] == group) & (numbers["series"] == series)
+                   & (numbers["name"] == name)]
+    if len(rows) != 1:
+        raise KeyError(f"numbers file has {len(rows)} rows for version={version!r} group={group!r} series={series!r} name={name!r}")
+    return rows["value"].iloc[0]
+
+
+def select(frame, **where):
+    """The rows of frame whose columns equal the given values."""
+    keep = np.ones(len(frame), bool)
+    for column, value in where.items():
+        keep &= (frame[column] == value).to_numpy(bool)
+    return frame[keep]
+
+
+def pick(frame, **where):
+    """The one row of frame with these column values (KeyError when it is missing or not unique)."""
+    rows = select(frame, **where)
+    if len(rows) != 1:
+        raise KeyError(f"{len(rows)} rows for {where}")
+    return rows.iloc[0]
+
+
+def fit_text(row):
+    """'beta = x [lo, hi]' of a params row, or 'no fit (reason)'."""
+    if not np.isfinite(float(row["beta"])):
+        return f"no fit ({row['fit_note']})"
+    return f"beta = {note.g3(row['beta'])} [{note.g3(row['beta_lo'])}, {note.g3(row['beta_hi'])}]"
+
+
+def or_dash(value, fmt):
+    """fmt(value), or 'n/a' for a missing number."""
+    return "n/a" if pd.isna(value) or not np.isfinite(float(value)) else fmt(value)
+
+
+def rows_table(frame, versions, groups_shown):
+    """Markdown lines of the headline rows (family window) of groups_shown, all parents and community, per version."""
+    lines = []
+    for version in versions:
+        lines += [f"**{version}**", "", "| group | series | fit | k_trunc | thin_event_share | edge_use_share | adjusted p (beta = 1) |",
+                  "|---|---|---|---:|---:|---:|---:|"]
+        for group in groups_shown:
+            for series in SERIES_RUN:
+                row = pick(frame, version=version, group=group, series=series, fit="headline", window="family")
+                lines.append(f"| {group} | {series} | {fit_text(row)} | {or_dash(row['k_trunc'], note.count)} | "
+                             f"{or_dash(row['thin_event_share'], note.percent)} | {or_dash(row['edge_use_share'], note.percent)} | "
+                             f"{or_dash(row['p_adj'], note.g3)} |")
+        lines.append("")
+    return lines
+
+
+def bases_table(frame, versions):
+    """Markdown lines of the base rows (all parents, both windows) per version."""
+    lines = []
+    for version in versions:
+        lines += [f"**{version}**", "", "| base | window | fit | k_trunc | hits |", "|---|---|---|---:|---:|"]
+        for label in params.BASE_LABELS:
+            for window in ("base_25m", "lifetime"):
+                row = pick(frame, version=version, group="base:" + label, series="all", fit="headline", window=window)
+                lines.append(f"| {label} | {window} | {fit_text(row)} | {or_dash(row['k_trunc'], note.count)} | {note.count(row['n_hits'])} |")
+        lines.append("")
+    return lines
+
+
+def tests_table(tests):
+    """Markdown lines of the joint base tests, the naive columns labelled as such."""
+    lines = ["| version | series | window | test | naive LR (naive) | naive p (naive) | delta | adjusted LR | adjusted p | Wald p | verdict | note |",
+             "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
+    for r in tests.to_dict("records"):
+        lines.append(f"| {r['version']} | {r['series']} | {r['window']} | {r['test']} | {or_dash(r['lr_naive'], note.g3)} | "
+                     f"{or_dash(r['p_naive'], note.g3)} | {or_dash(r['delta'], note.g3)} | {or_dash(r['lr_adj'], note.g3)} | "
+                     f"{or_dash(r['p_adj'], note.g3)} | {or_dash(r['p_wald'], note.g3)} | {r['verdict']} | {r['note']} |")
+    return lines
+
+
+def pi2_lines(bins_frame, versions):
+    """One line per version: Pi(2)/Pi(1) of the pooled group and every family (all parents, family window)."""
+    lines = []
+    for version in versions:
+        parts = []
+        for group in ("pooled", *params.FAMILIES):
+            rows = bins_frame[(bins_frame["version"] == version) & (bins_frame["group"] == group) & (bins_frame["series"] == "all")
+                              & (bins_frame["window"] == "family") & (bins_frame["k_lo"] == 2) & (bins_frame["k_hi"] == 2)]
+            parts.append(f"{group} {note.g3(rows['pi'].iloc[0]) if len(rows) and np.isfinite(float(rows['pi'].iloc[0])) else 'n/a'}")
+        lines.append(f"- Pi(2)/Pi(1), {version}: " + ", ".join(parts))
+    return lines
+
+
+def render_note(ctx):
+    """The note as text (LF line ends, final newline) from ctx: params, bins, tests, numbers (frames) and versions."""
+    frame, bins_frame, tests, numbers, versions = ctx["params"], ctx["bins"], ctx["tests"], ctx["numbers"], ctx["versions"]
+    head = {series: pick(frame, version="no_swarm", group="pooled", series=series, fit="headline", window="family")
+            for series in SERIES_RUN}
+    sentence = HEADLINE_TEMPLATE.format(
+        all_text=fit_text(head["all"]), community_text=fit_text(head["community"]),
+        all_p=or_dash(head["all"]["p_adj"], note.g3), all_lr=or_dash(head["all"]["lr_naive"], note.g3),
+        all_pn=or_dash(head["all"]["p_naive"], note.g3), community_p=or_dash(head["community"]["p_adj"], note.g3),
+        community_lr=or_dash(head["community"]["lr_naive"], note.g3), community_pn=or_dash(head["community"]["p_naive"], note.g3))
+    overlap = ", ".join(f"{v} {note.count(number_of(numbers, v, 'bases', 'n_base_overlap_nodes'))}" for v in versions)
+    identical = [number_of(numbers, "", "base:" + label, "base_rows_identical_full_no_swarm") for label in params.BASE_LABELS]
+    identical_text = ("identical for all four bases" if all(v == "True" for v in identical)
+                      else f"identical for {sum(v == 'True' for v in identical)} of 4 bases")
+    resets = [number_of(numbers, v, "whole", "n_nonfamily_roots_kept_delayed") for v in versions]
+    filled = [number_of(numbers, v, "whole", "n_nonfamily_roots_supplement_filled") for v in versions]
+    each = len(set(resets)) == 1 and len(set(filled)) == 1
+    reset_text = (f"{note.count(resets[0])} parentless non-family roots" if each else
+                  "; ".join(f"{v} {note.count(r)} parentless non-family roots" for v, r in zip(versions, resets)))
+    filled_text = note.count(filled[0]) if each else ", ".join(f"{v} {note.count(f)}" for v, f in zip(versions, filled))
+    whole_rows = ["", "| version | series | fit | k_trunc | edge_use_share | adjusted p (beta = 1) |", "|---|---|---|---:|---:|---:|"]
+    for version in versions:
+        for series in SERIES_RUN:
+            row = pick(frame, version=version, group="whole", series=series, fit="headline", window="family")
+            whole_rows.append(f"| {version} | {series} | {fit_text(row)} | {or_dash(row['k_trunc'], note.count)} | "
+                              f"{or_dash(row['edge_use_share'], note.percent)} | {or_dash(row['p_adj'], note.g3)} |")
+    provisional = number_of(numbers, "", "", "provisional") == "True"
+    lines = ["# Headline attachment kernel: four families, four matched bases, three versions", "",
+             "Pi(k)/Pi(1) and the fit A_k = (k + a)^beta for the four families, the four families pooled, the four matched base "
+             "models and the whole network, on the full, no_swarm and quant_collapsed versions. The figures and every number "
+             "below are generated by `rq2_growth/kernel_families.py` from the frozen v1 data.", "",
+             "![Pi(k)/Pi(1) by family and version](kernel_families_pi_k.png)", "",
+             "![The four matched bases](kernel_families_bases.png)", "", "## Headline", "", sentence, "",
+             "## Pooled and family rows", "",
+             "Confidence intervals are 95% percentile limits of the two-way cluster bootstrap (parent and uploader weights). "
+             "Adjusted p is the p of beta = 1 after the design-effect adjustment (D-06).", ""]
+    lines += rows_table(frame, versions, ("pooled", *params.FAMILIES))
+    lines += ["## Matched base models", "", CAVEAT_TEMPLATES["bases"], ""]
+    lines += bases_table(frame, versions)
+    lines += ["Joint tests of the four bases (D-10): equality of beta, then equality of a given a shared beta. The naive columns "
+              "treat events as independent; the adjusted LR decides the verdict.", ""]
+    lines += tests_table(tests)
+    lines += ["", "## Whole network", ""] + [CAVEAT_TEMPLATES["whole"].format(
+        whole_start=number_of(numbers, "", "", "whole_window_start"), reset=reset_text, filled=filled_text)] + whole_rows
+    lines += ["", "## Caveats", "",
+              f"- {CAVEAT_TEMPLATES['cutoff'].format(min_parents=number_of(numbers, '', '', 'min_parents'))}",
+              f"- {CAVEAT_TEMPLATES['decide']}",
+              f"- {CAVEAT_TEMPLATES['mistral'].format(overlap=overlap)}",
+              f"- {CAVEAT_TEMPLATES['window']}",
+              f"- {CAVEAT_TEMPLATES['identical'].format(identical=identical_text)}",
+              f"- {CAVEAT_TEMPLATES['pi2']}"]
+    lines += ["  " + line for line in pi2_lines(bins_frame, versions)]
+    lines += [f"- {CAVEAT_TEMPLATES['wording']}", "", "## Inputs", "",
+              f"- Window: {number_of(numbers, '', '', 'window_start')} to {number_of(numbers, '', '', 'window_end')} (UTC); "
+              f"{number_of(numbers, '', '', 'n_boot')} bootstrap replicates per headline row and joint test, "
+              f"{number_of(numbers, '', '', 'n_boot_sens')} per all-k row and one-way diagnostic.",
+              f"- Official list md5: `{number_of(numbers, '', '', 'official_md5')}`; date supplement md5: "
+              f"`{number_of(numbers, '', '', 'supplement_md5')}`.",
+              f"- Run state: {'provisional (fewer replicates than the defaults or a subset run)' if provisional else 'final (provisional: False)'}.",
+              "", "## Run", "", "`python rq2_growth/kernel_families.py --max-workers 6` (after `python rq2_growth/freeze_official.py --check`).", ""]
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- main
@@ -372,9 +693,10 @@ def main():
     pool.shutdown(wait=True)
 
     # (d) the tables, assembled per version in the vocabulary order
-    frames, bins_by_version, diag_by_version = {}, {}, {}
+    frames, bins_by_version, diag_by_version, tests_rows = {}, {}, {}, []
     for version in versions:
         done = [results[key] for key in keys if key[0] == version]
+        tests_rows += [row for r in done for row in r["tests"]]
         frames[version] = params.params_frame([row for r in done for row in r["rows"]])
         bins_by_version[version] = ordered(pd.concat([f for r in done for f in r["bins"]], ignore_index=True))
         diag_by_version[version] = ordered(pd.DataFrame([row for r in done for row in r["diag"]]))
@@ -391,9 +713,21 @@ def main():
         print(f"wrote {load.save_table(diag_by_version[version], f'kernel_families_diag_{version}', RQ, float_format=params.FLOAT_FORMAT)}")
     numbers_df = numbers_frame([(STAGE, *row) for row in numbers])
     print(f"wrote {load.save_table(numbers_df, 'numbers_kernel_families', RQ, float_format=params.FLOAT_FORMAT)}")
-    fig = figure.families_figure(pd.concat(bins_by_version.values(), ignore_index=True),
-                                 pd.concat(frames.values(), ignore_index=True), versions)
+    all_bins, all_params = pd.concat(bins_by_version.values(), ignore_index=True), pd.concat(frames.values(), ignore_index=True)
+    fig = figure.families_figure(all_bins, all_params, versions)
     print(f"wrote {load.save_fig(fig, 'kernel_families_pi_k', RQ)}")
+    if "bases" in wanted:  # D-10: the joint base tests and the bases figure
+        tests_df = pd.DataFrame(tests_rows, columns=list(TESTS_COLUMNS))
+        for column in TESTS_INT_COLUMNS:
+            tests_df[column] = pd.to_numeric(tests_df[column]).astype("Int64")
+        print(f"wrote {load.save_table(tests_df, 'kernel_families_tests', RQ, float_format=params.FLOAT_FORMAT)}")
+        fig = bases_figure(all_bins, all_params, versions)
+        print(f"wrote {load.save_fig(fig, 'kernel_families_bases', RQ)}")
+        if not partial and set(versions) == set(load.VERSIONS):
+            ctx = {"params": all_params, "bins": all_bins, "tests": tests_df, "numbers": numbers_df, "versions": versions}
+            print(f"wrote {note.write_note(render_note(ctx), load.results_dir(RQ) / 'kernel_families.md')}")
+        else:
+            print("note: kernel_families.md is written by a complete run only (all groups and all three versions)")
     return 0
 
 
