@@ -15,7 +15,9 @@ sum_c E_mc, H_m the hits of month m) the log-likelihood is  sum_mc h_mc log E_mc
 sum_{k in c} (k + a)^beta * exposure[m, k]: the exact weights of every degree in the class, not a class midpoint. k = 0 is part
 of the fit (D-14: the family pool is complete, so the k = 0 parents are all exposed). a is bounded below by A_MIN: the profile
 is nearly flat in log a close to the bound, so the L-BFGS-B point is compared with the best point on the bound and the better
-one is kept (Pitfall 1); a_at_bound says which happened.
+one is kept (Pitfall 1); a_at_bound says which happened. converged is the projected-gradient test of the per-hit objective at the
+returned point (max |pg| < GRAD_OK, components that push against an active bound are zeroed), never the optimiser's status (WR-01):
+L-BFGS-B can stop on round-off with the optimum already reached.
 
 profile_ci(cells, cls_of_k, fit) gives profile-likelihood limits (twice the log-likelihood drop equals the chi-square(1)
 quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown.
@@ -38,8 +40,10 @@ BETA_MAX = 4.0      # upper bound of beta
 IPF_TOL = 1e-10     # stop when the largest relative change of A between two sweeps is below this
 IPF_MAX_ITER = 10000  # cap on IPF sweeps; converged is False when it is reached
 LEVEL = 0.95        # confidence level of the profile CI
+GRAD_OK = 1e-6      # converged when the projected gradient of the per-hit objective is below this (measured 1.1e-8 at a true optimum)
 
-LBFGS_FTOL = 1e-15  # L-BFGS-B tolerances on the log-likelihood per hit
+# L-BFGS-B tolerances on the log-likelihood per hit; the optimiser may stop on round-off, converged no longer reads its status (WR-01)
+LBFGS_FTOL = 1e-15
 LBFGS_GTOL = 1e-9
 LBFGS_MAXITER = 500
 XATOL = 1e-10       # tolerance of the bounded scalar searches (profile over one parameter, bound candidate)
@@ -66,6 +70,17 @@ def _prepare(cells, cls_of_k):
     return {"k": k.astype(np.float64), "expo": cells["exposure_s"].to_numpy(np.float64), "flat": flat, "month": month_index,
             "n_months": n_months, "n_classes": n_classes, "h_mc": h_mc, "h_m": h_m, "n_hits": cells["hits"].sum(),
             "pos_mc": h_mc > 0, "pos_m": h_m > 0, "cls_of_k": cls_of_k}
+
+
+def _projected_gradient(x, grad, bounds):
+    """grad with every component zeroed that pushes x against an active bound (lower bound with grad > 0, upper with grad < 0)."""
+    pg = np.array(grad, dtype=np.float64)
+    for i, (lo, hi) in enumerate(bounds):
+        if x[i] <= lo + BOUND_RTOL * max(1.0, abs(lo)) and pg[i] > 0:
+            pg[i] = 0.0
+        elif x[i] >= hi - BOUND_RTOL * max(1.0, abs(hi)) and pg[i] < 0:
+            pg[i] = 0.0
+    return pg
 
 
 def _weights(p, a, beta):
@@ -139,8 +154,8 @@ def profile_loglik(cells, cls_of_k, a, beta):
 def fit_power(cells, cls_of_k):
     """Maximum-likelihood (a, beta) of A_k = (k + a)^beta: {"a", "beta", "loglik", "a_at_bound", "converged", "n_hits"}.
 
-    a_at_bound is True when the MLE sits on A_MIN; the returned a is then the constant A_MIN itself. converged is the optimiser's
-    success flag (both searches when the bound candidate is kept).
+    a_at_bound is True when the MLE sits on A_MIN; the returned a is then the constant A_MIN itself. converged is the projected-
+    gradient test at the returned point (WR-01); when the bound candidate is kept it is the bounded scalar search's own success flag.
     """
     p = _prepare(cells, cls_of_k)
     if not p["n_hits"] > 0:
@@ -151,21 +166,23 @@ def fit_power(cells, cls_of_k):
         ll, grad = _loglik_grad(p, x[0], x[1])
         return -ll / scale, -grad / scale
 
-    res = optimize.minimize(objective, np.array(START), jac=True, method="L-BFGS-B",
-                            bounds=[(np.log(A_MIN), np.log(A_MAX)), (BETA_MIN, BETA_MAX)],
+    bounds = [(np.log(A_MIN), np.log(A_MAX)), (BETA_MIN, BETA_MAX)]
+    res = optimize.minimize(objective, np.array(START), jac=True, method="L-BFGS-B", bounds=bounds,
                             options={"ftol": LBFGS_FTOL, "gtol": LBFGS_GTOL, "maxiter": LBFGS_MAXITER})
-    a, beta, converged = float(np.exp(res.x[0])), float(res.x[1]), bool(res.success)
+    a, beta = float(np.exp(res.x[0])), float(res.x[1])
     loglik = _loglik(p, a, beta)
     at_bound = a <= A_MIN * (1 + BOUND_RTOL)
     if at_bound:
         a = A_MIN
         loglik = _loglik(p, a, beta)
+    x_hat = np.array([np.log(a), beta])
+    converged = bool(np.max(np.abs(_projected_gradient(x_hat, objective(x_hat)[1], bounds))) < GRAD_OK)
     # the profile is nearly flat in log a near the bound, so L-BFGS-B can stop short of it: try the bound itself
     on_bound = optimize.minimize_scalar(lambda b: -_loglik(p, A_MIN, b), bounds=(BETA_MIN, BETA_MAX), method="bounded",
                                         options={"xatol": XATOL})
     if -on_bound.fun >= loglik:
         a, beta, loglik, at_bound = A_MIN, float(on_bound.x), float(-on_bound.fun), True
-        converged = converged and bool(on_bound.success)
+        converged = bool(on_bound.success)
     n_hits = int(p["n_hits"]) if np.issubdtype(cells["hits"].dtype, np.integer) else float(p["n_hits"])
     return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged, "n_hits": n_hits}
 
