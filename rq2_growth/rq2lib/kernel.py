@@ -20,12 +20,21 @@ returned point (max |pg| < GRAD_OK, components that push against an active bound
 L-BFGS-B can stop on round-off with the optimum already reached.
 
 profile_ci(cells, cls_of_k, fit) gives profile-likelihood limits (twice the log-likelihood drop equals the chi-square(1)
-quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown.
+quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown. It
+recomputes the log-likelihood at the fit's own (a, beta) and raises ValueError when the profile there beats it by more than
+PROFILE_TOL: a fit that is not the maximum has no meaningful CI (WR-02).
 
     cls_of_k, classes = bins.degree_classes(kmax)
     pi = kernel.ipf(cells, cls_of_k)["pi"]
     fit = kernel.fit_power(cells, cls_of_k)
     ci = kernel.profile_ci(cells, cls_of_k, fit)
+
+The cluster bootstrap refits many reweighted tables without rebuilding DataFrames (D-05, D-06); fit_power and ipf are thin
+wrappers over the prepared versions:
+
+    p = kernel.prepare(cells, cls_of_k)
+    fit = kernel.fit_prepared(kernel.reweight(p, hits, expo), start=...)
+    lr, p_value = kernel.lr_beta(p, fit)
 
 Every start point, tolerance and iteration cap is fixed, so two runs on the same cells return bit-identical numbers.
 """
@@ -50,11 +59,17 @@ XATOL = 1e-10       # tolerance of the bounded scalar searches (profile over one
 BRENT_XTOL = 1e-10  # tolerance of the CI limits
 START = (0.0, 1.0)  # start point of the fit: (log a, beta), that is a = 1 and beta = 1
 BOUND_RTOL = 1e-9   # an L-BFGS-B a within this relative distance of A_MIN counts as on the bound
+PROFILE_TOL = 1e-6  # profile_ci refuses a fit when the profile at its own parameters beats its loglik by more than this (WR-02)
+PROFILE_STEP = 1e-3  # step in beta of the second central difference behind profile_var_beta
 
 
 # ---------------------------------------------------------------- arrays
-def _prepare(cells, cls_of_k):
-    """Dense arrays of the cells: month and (month, class) index per cell, hits per (month, class) and per month, float exposure."""
+def prepare(cells, cls_of_k):
+    """Dense arrays of the cells: month and (month, class) index per cell, hits per (month, class) and per month, float exposure.
+
+    The dict is what fit_prepared, ipf_prepared, reweight, profile_var_beta and lr_beta take; ValueError for no cells or degrees
+    outside cls_of_k.
+    """
     cls_of_k = np.asarray(cls_of_k, np.int64)
     k = cells["k"].to_numpy(np.int64)
     if len(k) == 0:
@@ -70,6 +85,20 @@ def _prepare(cells, cls_of_k):
     return {"k": k.astype(np.float64), "expo": cells["exposure_s"].to_numpy(np.float64), "flat": flat, "month": month_index,
             "n_months": n_months, "n_classes": n_classes, "h_mc": h_mc, "h_m": h_m, "n_hits": cells["hits"].sum(),
             "pos_mc": h_mc > 0, "pos_m": h_m > 0, "cls_of_k": cls_of_k}
+
+
+def reweight(p, hits, expo):
+    """A new prepared dict with the cell hits and exposure replaced (same cells, same classes), for a bootstrap replicate.
+
+    hits and expo hold one value per cell, in the order of the cells given to prepare; k, flat, month and cls_of_k are shared with p.
+    """
+    hits = np.asarray(hits, np.float64)
+    expo = np.asarray(expo, np.float64)
+    h_mc = np.bincount(p["flat"], weights=hits, minlength=p["n_months"] * p["n_classes"])
+    h_m = np.bincount(p["month"], weights=hits, minlength=p["n_months"])
+    return {"k": p["k"], "expo": expo, "flat": p["flat"], "month": p["month"], "n_months": p["n_months"],
+            "n_classes": p["n_classes"], "h_mc": h_mc, "h_m": h_m, "n_hits": hits.sum(), "pos_mc": h_mc > 0, "pos_m": h_m > 0,
+            "cls_of_k": p["cls_of_k"]}
 
 
 def _projected_gradient(x, grad, bounds):
@@ -117,7 +146,15 @@ def ipf(cells, cls_of_k):
     pi[c] is A_c / A_(class of k = 1) for every class of cls_of_k (NaN for a class without exposure); month_factor[m] is c_m in
     sorted month order. ValueError when the class of k = 1 has no hits (nothing to normalise by).
     """
-    p = _prepare(cells, cls_of_k)
+    return ipf_prepared(prepare(cells, cls_of_k))
+
+
+def ipf_prepared(p, strict=True):
+    """ipf on a prepared dict (prepare or reweight): the same dict as ipf.
+
+    With strict=False a table whose class of k = 1 has no hits returns pi and month_factor all NaN, n_iter 0 and converged False
+    instead of raising (a bootstrap replicate can lose that class); cls_of_k not covering k = 1 still raises.
+    """
     n_months, n_classes = p["n_months"], p["n_classes"]
     h = p["h_mc"].reshape(n_months, n_classes)
     e = np.bincount(p["flat"], weights=p["expo"], minlength=n_months * n_classes).reshape(n_months, n_classes)
@@ -125,6 +162,8 @@ def ipf(cells, cls_of_k):
         raise ValueError("cls_of_k must cover k = 1, the normalising degree")
     one = int(p["cls_of_k"][1])
     if h[:, one].sum() <= 0:
+        if not strict:
+            return {"pi": np.full(n_classes, np.nan), "month_factor": np.full(n_months, np.nan), "n_iter": 0, "converged": False}
         raise ValueError("no hit in the class of k = 1, so Pi(k) / Pi(1) has no normalising class")
     h_c, h_m = h.sum(axis=0), h.sum(axis=1)
     a, c_m = np.ones(n_classes), np.ones(n_months)
@@ -148,7 +187,7 @@ def ipf(cells, cls_of_k):
 # ---------------------------------------------------------------- Poisson ML
 def profile_loglik(cells, cls_of_k, a, beta):
     """Log-likelihood at (a, beta) with the month factors profiled out (constants dropped consistently)."""
-    return _loglik(_prepare(cells, cls_of_k), float(a), float(beta))
+    return _loglik(prepare(cells, cls_of_k), float(a), float(beta))
 
 
 def fit_power(cells, cls_of_k):
@@ -156,8 +195,20 @@ def fit_power(cells, cls_of_k):
 
     a_at_bound is True when the MLE sits on A_MIN; the returned a is then the constant A_MIN itself. converged is the projected-
     gradient test at the returned point (WR-01); when the bound candidate is kept it is the bounded scalar search's own success flag.
+    n_hits is an int when the cells carry integer hits.
     """
-    p = _prepare(cells, cls_of_k)
+    p = prepare(cells, cls_of_k)
+    fit = fit_prepared(p)
+    if np.issubdtype(cells["hits"].dtype, np.integer):
+        fit["n_hits"] = int(p["n_hits"])
+    return fit
+
+
+def fit_prepared(p, start=START):
+    """fit_power on a prepared dict (prepare or reweight), from the start point (log a, beta); n_hits is a float.
+
+    Same dict and same meaning of every key as fit_power. ValueError when the table has no hits.
+    """
     if not p["n_hits"] > 0:
         raise ValueError("no hits to fit")
     scale = float(p["n_hits"])
@@ -167,7 +218,7 @@ def fit_power(cells, cls_of_k):
         return -ll / scale, -grad / scale
 
     bounds = [(np.log(A_MIN), np.log(A_MAX)), (BETA_MIN, BETA_MAX)]
-    res = optimize.minimize(objective, np.array(START), jac=True, method="L-BFGS-B", bounds=bounds,
+    res = optimize.minimize(objective, np.array(start), jac=True, method="L-BFGS-B", bounds=bounds,
                             options={"ftol": LBFGS_FTOL, "gtol": LBFGS_GTOL, "maxiter": LBFGS_MAXITER})
     a, beta = float(np.exp(res.x[0])), float(res.x[1])
     loglik = _loglik(p, a, beta)
@@ -183,8 +234,24 @@ def fit_power(cells, cls_of_k):
     if -on_bound.fun >= loglik:
         a, beta, loglik, at_bound = A_MIN, float(on_bound.x), float(-on_bound.fun), True
         converged = bool(on_bound.success)
-    n_hits = int(p["n_hits"]) if np.issubdtype(cells["hits"].dtype, np.integer) else float(p["n_hits"])
-    return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged, "n_hits": n_hits}
+    return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged,
+            "n_hits": float(p["n_hits"])}
+
+
+# ---------------------------------------------------------------- profiles
+def _best_over_log_a(p, beta):
+    """Largest log-likelihood over a in [A_MIN, A_MAX] at this beta (bounded search, bounds checked too)."""
+    res = optimize.minimize_scalar(lambda la: -_loglik(p, np.exp(la), beta), bounds=(np.log(A_MIN), np.log(A_MAX)), method="bounded",
+                                   options={"xatol": XATOL})
+    return max(-res.fun, _loglik(p, A_MIN, beta), _loglik(p, A_MAX, beta))
+
+
+def _best_over_beta(p, log_a):
+    """Largest log-likelihood over beta in [BETA_MIN, BETA_MAX] at this log a (bounded search, bounds checked too)."""
+    a = np.exp(log_a)
+    res = optimize.minimize_scalar(lambda b: -_loglik(p, a, b), bounds=(BETA_MIN, BETA_MAX), method="bounded",
+                                   options={"xatol": XATOL})
+    return max(-res.fun, _loglik(p, a, BETA_MIN), _loglik(p, a, BETA_MAX))
 
 
 def profile_ci(cells, cls_of_k, fit, level=LEVEL):
@@ -192,29 +259,21 @@ def profile_ci(cells, cls_of_k, fit, level=LEVEL):
 
     A limit is where twice the log-likelihood drop from the MLE equals the chi-square(1) quantile of `level`, found between the
     MLE and the parameter bound; when the drop never gets there, the limit is the bound and ci_hit_bound is True. When a is on
-    its bound, a_lo is A_MIN.
+    its bound, a_lo is A_MIN. ValueError ("not the profile maximum") when the fit is not the maximum: the log-likelihood is
+    recomputed at the fit's own (a, beta), and a profile that beats it by more than PROFILE_TOL means the fit has to be redone (WR-02).
     """
-    p = _prepare(cells, cls_of_k)
+    p = prepare(cells, cls_of_k)
     threshold = stats.chi2.ppf(level, 1) / 2
-    ll_hat = fit["loglik"]
     log_lo, log_hi = np.log(A_MIN), np.log(A_MAX)
-
-    def best_over_log_a(beta):
-        res = optimize.minimize_scalar(lambda la: -_loglik(p, np.exp(la), beta), bounds=(log_lo, log_hi), method="bounded",
-                                       options={"xatol": XATOL})
-        return max(-res.fun, _loglik(p, A_MIN, beta), _loglik(p, A_MAX, beta))
-
-    def best_over_beta(log_a):
-        a = np.exp(log_a)
-        res = optimize.minimize_scalar(lambda b: -_loglik(p, a, b), bounds=(BETA_MIN, BETA_MAX), method="bounded",
-                                       options={"xatol": XATOL})
-        return max(-res.fun, _loglik(p, a, BETA_MIN), _loglik(p, a, BETA_MAX))
+    ll_hat = _loglik(p, fit["a"], fit["beta"])
+    if max(_best_over_log_a(p, fit["beta"]), _best_over_beta(p, np.log(fit["a"]))) > ll_hat + PROFILE_TOL:
+        raise ValueError(f"fit is not the profile maximum (converged={fit.get('converged')}): refit before computing the CI")
 
     def beyond_beta(beta):
-        return ll_hat - best_over_log_a(beta) - threshold
+        return ll_hat - _best_over_log_a(p, beta) - threshold
 
     def beyond_log_a(log_a):
-        return ll_hat - best_over_beta(log_a) - threshold
+        return ll_hat - _best_over_beta(p, log_a) - threshold
 
     def limit(f, hat, bound):
         """(limit, hit_bound): the root of f between the MLE and the bound, or the bound itself."""
@@ -230,3 +289,24 @@ def profile_ci(cells, cls_of_k, fit, level=LEVEL):
     return {"a_lo": A_MIN if hit_a_lo else float(np.exp(log_a_lo)), "a_hi": A_MAX if hit_a_hi else float(np.exp(log_a_hi)),
             "beta_lo": float(beta_lo), "beta_hi": float(beta_hi),
             "ci_hit_bound": bool(hit_a_lo or hit_a_hi or hit_beta_lo or hit_beta_hi)}
+
+
+def profile_var_beta(p, fit, step=PROFILE_STEP):
+    """Naive variance of beta from the curvature of the profile over a: -1 / d2, d2 the second central difference at the fit's beta.
+
+    The three points are beta - step, beta and beta + step; NaN when beta +- step leaves [BETA_MIN, BETA_MAX] or d2 is not negative.
+    """
+    beta = fit["beta"]
+    if beta - step < BETA_MIN or beta + step > BETA_MAX:
+        return float("nan")
+    d2 = (_best_over_log_a(p, beta + step) - 2 * _best_over_log_a(p, beta) + _best_over_log_a(p, beta - step)) / step ** 2
+    return float(-1.0 / d2) if d2 < 0 else float("nan")
+
+
+def lr_beta(p, fit, beta0=1.0):
+    """Naive likelihood-ratio test of beta = beta0 (a free): (lr, p_value) with lr = max(0, 2 (loglik at the fit - best at beta0)).
+
+    p_value is the chi-square(1) tail of lr. Naive in the sense of D-13: the cluster bootstrap divides lr by a design effect (D-06).
+    """
+    lr = max(0.0, 2 * (_loglik(p, fit["a"], fit["beta"]) - _best_over_log_a(p, beta0)))
+    return float(lr), float(stats.chi2.sf(lr, 1))
