@@ -304,8 +304,8 @@ def beta_figure(real, sim, versions):
             row = row.iloc[0]
             if np.isfinite(float(row["fe_beta"])):
                 ax.axhline(float(row["fe_beta"]), color="#222222", linestyle=style, linewidth=1.3)
-                ax.annotate(f"real FE beta {note.g3(row['fe_beta'])} ({series})", xy=(-0.55, float(row["fe_beta"])), fontsize=6.5,
-                            va="bottom" if series == "all" else "top", ha="left")
+                ax.annotate(f"real FE beta {note.g3(row['fe_beta'])} ({series})", xy=(1.8, float(row["fe_beta"])), fontsize=6.5,
+                            va="top" if series == "all" else "bottom", ha="center")
             if np.isfinite(float(row["pooled_beta"])):
                 low, high = min(low, float(row["pooled_beta"]) - 0.1), max(high, float(row["pooled_beta"]) + 0.1)
                 ax.plot([REAL_X], [float(row["pooled_beta"])], linestyle="none", marker="^", markersize=7, color="#222222",
