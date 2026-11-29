@@ -38,14 +38,14 @@ Confidence intervals are 95% percentile limits of the two-way cluster bootstrap 
 
 Joint tests of official against community (D-12): equality of beta, then equality of a given a shared beta. The naive columns treat events as independent; the adjusted LR decides the verdict.
 
-| version | test | naive LR (naive) | naive p (naive) | delta | adjusted LR | adjusted p | Wald p | verdict | note |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| full | official_vs_community_beta | 6.84e+03 | 0 | 1.39e+03 | 4.93 | 0.0264 | 0.0196 | differ |  |
-| full | official_vs_community_a | 2.81e+03 | 0 | 356 | 7.91 | 0.00492 | 2.41e-07 | differ |  |
-| no_swarm | official_vs_community_beta | 8.24e+03 | 0 | 1.11e+03 | 7.42 | 0.00646 | 0.00406 | differ |  |
-| no_swarm | official_vs_community_a | 2.37e+03 | 0 | 407 | 5.83 | 0.0157 | 2e-05 | differ |  |
-| quant_collapsed | official_vs_community_beta | 6.66e+03 | 0 | 318 | 20.9 | 4.79e-06 | 2.76e-06 | differ |  |
-| quant_collapsed | official_vs_community_a | 2.46e+03 | 0 | 81.3 | 30.3 | 3.74e-08 | 2.12e-26 | differ |  |
+| version | test | naive LR (naive) | naive p (naive) | delta | delta spread | adjusted LR | adjusted p | Wald p | borderline | verdict | note |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| full | official_vs_community_beta | 6.84e+03 | 0 | 1.39e+03 | 1 | 4.93 | 0.0264 | 0.0196 | False | differ |  |
+| full | official_vs_community_a | 2.81e+03 | 0 | 356 | 1 | 7.91 | 0.00492 | 2.41e-07 | True | differ |  |
+| no_swarm | official_vs_community_beta | 8.24e+03 | 0 | 1.11e+03 | 1 | 7.42 | 0.00646 | 0.00406 | False | differ |  |
+| no_swarm | official_vs_community_a | 2.37e+03 | 0 | 407 | 1 | 5.83 | 0.0157 | 2e-05 | True | differ |  |
+| quant_collapsed | official_vs_community_beta | 6.66e+03 | 0 | 318 | 1 | 20.9 | 4.79e-06 | 2.76e-06 | False | differ |  |
+| quant_collapsed | official_vs_community_a | 2.46e+03 | 0 | 81.3 | 1 | 30.3 | 3.74e-08 | 2.12e-26 | True | differ |  |
 
 ## Launch-window runs (D-11)
 
@@ -146,7 +146,7 @@ A series with fewer non-thin degree classes than the fit needs has no a and beta
 
 - Official means the frozen list (md5 below) and nothing else: mirrors stay community (widening the list is deferred to Phase 7). A node official in several families is official once in the pooled series.
 - Tests (D-06, D-12): the naive LR treats every event as independent and is shown for reference only; the adjusted LR (the naive LR divided by the design effect of the contrast from the two-way bootstrap) is compared with chi-square and decides every verdict. The bootstrap Wald statistic is the cross-check, and the data are described as consistent or not consistent with a value, nothing more.
-- Cross-check: in 0 of 6 tested rows of the official-versus-community tests the bootstrap Wald p and the adjusted p fall on different sides of 0.05. The two statistics agree wherever both exist.
+- Cross-check: in 0 of 6 tested rows of the official-versus-community tests the bootstrap Wald p and the adjusted p fall on different sides of 0.05. The two statistics fall on the same side of 0.05 wherever both exist. They can still differ in size: in 3 of 6 tested rows the larger p is more than 10 times the smaller (up to 1.76e+18 times), and the borderline column of the tests table is True for those rows. 6 tests were run in this table and no correction for multiple testing was applied, so each verdict stands for its own test. delta_spread is the largest over the smallest eigenvalue of the design-effect matrix whose mean is delta (largest here 1); it is 1 for one degree of freedom, and a large spread means the adjusted p of that row is a rough one.
 - Launch windows (D-11): each root's release is read as each official node's release (see above). The launch rows share the net, the group masks and the replicate weights of the main run; the community series is not rerun because its pool holds no official parent. The launch rows use fewer replicates, so their limits are rough. A change of the point beta between the runs shows how much of the official kernel sits in the first days of its parents; it does not establish the mechanism.
 - Replicates (D-07): the main run (official, community and all rows, every group, and the joint test) uses 1000 bootstrap replicates per row; the launch runs (launch_7d and launch_30d) use 200 bootstrap replicates per row. D-07's headline list does not name the official series of D-12; it is run at the headline count because it is the KERN-05 comparison, and no row is reclassified below its D-07 count.
 - Wording: results are what the data are consistent with under this model, not statements about why models gain children; a and beta describe the attachment kernel as a function of degree only.

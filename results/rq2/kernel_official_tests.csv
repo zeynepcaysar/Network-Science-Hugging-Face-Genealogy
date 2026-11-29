@@ -1,7 +1,7 @@
-version,test,groups,df,lr_naive,p_naive,delta,lr_adj,p_adj,wald_boot,p_wald,note,n_boot,n_boot_failed,n_hits,n_edges_pool,edge_use_share,verdict
-full,official_vs_community_beta,official;community,1,6837.9658,0,1387.2756,4.9290606,0.02640867,5.4463818,0.019608898,,1000,0,280392,433551,0.6467336,differ
-full,official_vs_community_a,official;community,1,2812.6325,0,355.68928,7.9075549,0.0049228763,26.672791,2.4099133e-07,,1000,0,280392,433551,0.6467336,differ
-no_swarm,official_vs_community_beta,official;community,1,8239.9602,0,1111.0197,7.4165742,0.0064625746,8.2576019,0.0040581701,,1000,0,270650,330916,0.81788128,differ
-no_swarm,official_vs_community_a,official;community,1,2372.8096,0,406.73225,5.8338367,0.015720801,18.187801,2.0015683e-05,,1000,0,270650,330916,0.81788128,differ
-quant_collapsed,official_vs_community_beta,official;community,1,6658.955,0,318.33026,20.918385,4.7927251e-06,21.976148,2.7605999e-06,,1000,0,196170,347643,0.56428578,differ
-quant_collapsed,official_vs_community_a,official;community,1,2461.1012,0,81.282245,30.27846,3.7425913e-08,113.03131,2.1239471e-26,,1000,0,196170,347643,0.56428578,differ
+version,test,groups,df,lr_naive,p_naive,delta,delta_spread,lr_adj,p_adj,wald_boot,p_wald,borderline,note,n_boot,n_boot_failed,n_boot_unconverged,n_hits,n_edges_pool,edge_use_share,verdict
+full,official_vs_community_beta,official;community,1,6837.9658,0,1387.2756,1,4.9290606,0.02640867,5.4463818,0.019608898,False,,1000,0,0,280392,433551,0.6467336,differ
+full,official_vs_community_a,official;community,1,2812.6325,0,355.68928,1,7.9075549,0.0049228763,26.672791,2.4099133e-07,True,,1000,0,0,280392,433551,0.6467336,differ
+no_swarm,official_vs_community_beta,official;community,1,8239.9602,0,1111.0197,1,7.4165742,0.0064625746,8.2576019,0.0040581701,False,,1000,0,0,270650,330916,0.81788128,differ
+no_swarm,official_vs_community_a,official;community,1,2372.8096,0,406.73225,1,5.8338367,0.015720801,18.187801,2.0015683e-05,True,,1000,0,0,270650,330916,0.81788128,differ
+quant_collapsed,official_vs_community_beta,official;community,1,6658.955,0,318.33026,1,20.918385,4.7927251e-06,21.976148,2.7605999e-06,False,,1000,0,0,196170,347643,0.56428578,differ
+quant_collapsed,official_vs_community_a,official;community,1,2461.1012,0,81.282245,1,30.27846,3.7425913e-08,113.03131,2.1239471e-26,True,,1000,0,0,196170,347643,0.56428578,differ

@@ -32,6 +32,7 @@ kernel_families,full,pooled,all,hits_total,430492
 kernel_families,full,pooled,all,k_trunc,3077
 kernel_families,full,pooled,all,lr_naive,224.62526
 kernel_families,full,pooled,all,n_boot_failed,0
+kernel_families,full,pooled,all,n_boot_unconverged,0
 kernel_families,full,pooled,all,n_edges,433551
 kernel_families,full,pooled,all,n_nodes,419058
 kernel_families,full,pooled,all,n_uploaders,64844
@@ -51,6 +52,7 @@ kernel_families,full,whole,all,hits_total,902072
 kernel_families,full,whole,all,k_trunc,3077
 kernel_families,full,whole,all,lr_naive,688.32277
 kernel_families,full,whole,all,n_boot_failed,0
+kernel_families,full,whole,all,n_boot_unconverged,2
 kernel_families,full,whole,all,n_edges,954611
 kernel_families,full,whole,all,n_nodes,968595
 kernel_families,full,whole,all,n_uploaders,153957
@@ -77,6 +79,7 @@ kernel_families,no_swarm,pooled,all,hits_total,327857
 kernel_families,no_swarm,pooled,all,k_trunc,2051
 kernel_families,no_swarm,pooled,all,lr_naive,96.689461
 kernel_families,no_swarm,pooled,all,n_boot_failed,0
+kernel_families,no_swarm,pooled,all,n_boot_unconverged,0
 kernel_families,no_swarm,pooled,all,n_edges,330916
 kernel_families,no_swarm,pooled,all,n_nodes,316423
 kernel_families,no_swarm,pooled,all,n_uploaders,64414
@@ -96,6 +99,7 @@ kernel_families,no_swarm,whole,all,hits_total,799437
 kernel_families,no_swarm,whole,all,k_trunc,3077
 kernel_families,no_swarm,whole,all,lr_naive,65.71555
 kernel_families,no_swarm,whole,all,n_boot_failed,0
+kernel_families,no_swarm,whole,all,n_boot_unconverged,0
 kernel_families,no_swarm,whole,all,n_edges,851976
 kernel_families,no_swarm,whole,all,n_nodes,865960
 kernel_families,no_swarm,whole,all,n_uploaders,153603
@@ -122,6 +126,7 @@ kernel_families,quant_collapsed,pooled,all,hits_total,345665
 kernel_families,quant_collapsed,pooled,all,k_trunc,3077
 kernel_families,quant_collapsed,pooled,all,lr_naive,2.1945377
 kernel_families,quant_collapsed,pooled,all,n_boot_failed,0
+kernel_families,quant_collapsed,pooled,all,n_boot_unconverged,0
 kernel_families,quant_collapsed,pooled,all,n_edges,347643
 kernel_families,quant_collapsed,pooled,all,n_nodes,333215
 kernel_families,quant_collapsed,pooled,all,n_uploaders,54562
@@ -141,6 +146,7 @@ kernel_families,quant_collapsed,whole,all,hits_total,730602
 kernel_families,quant_collapsed,whole,all,k_trunc,3077
 kernel_families,quant_collapsed,whole,all,lr_naive,1.6373853
 kernel_families,quant_collapsed,whole,all,n_boot_failed,0
+kernel_families,quant_collapsed,whole,all,n_boot_unconverged,0
 kernel_families,quant_collapsed,whole,all,n_edges,756229
 kernel_families,quant_collapsed,whole,all,n_nodes,770303
 kernel_families,quant_collapsed,whole,all,n_uploaders,137076
