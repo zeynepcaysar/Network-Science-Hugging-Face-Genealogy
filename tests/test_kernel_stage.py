@@ -55,9 +55,9 @@ DIAG_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "a_lo_
 POINT_COLUMNS = ["a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit",
                  "thin_event_share", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "lr_naive", "p_naive",
                  "window_start", "window_end"]
-TESTS_COLUMNS = ["version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj", "wald_boot",
-                 "p_wald", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits", "n_edges_pool",
-                 "edge_use_share", "verdict"]
+TESTS_COLUMNS = ["version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj",
+                 "wald_boot", "p_wald", "borderline", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes",
+                 "n_hits", "n_edges_pool", "edge_use_share", "verdict"]
 JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the joint base tests
 TEST_KINDS = ("bases_beta_equal", "bases_a_equal")
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
@@ -437,14 +437,17 @@ def test_joint_rows_computed():
         assert row["edge_use_share"] == pytest.approx(hits / pool)
         assert row["n_boot"] == 30 and 0 <= row["n_boot_failed"] < 30 and 0 <= row["n_boot_unconverged"] <= 30
         assert row["delta"] > 0 and row["lr_adj"] == pytest.approx(row["lr_naive"] / row["delta"])
+        assert row["delta_spread"] >= 1.0  # largest over smallest eigenvalue, at least 1 (WR-06)
         assert 0 <= row["p_adj"] <= 1 and 0 <= row["p_naive"] <= 1 and np.isfinite(row["wald_boot"])
         assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference")
+        assert row["borderline"] == stage.is_borderline(row["p_adj"], row["p_wald"])
     broken = [dict(rd) for rd in rds]
     broken[1]["fit_note"] = "no hits"
     for row in stage.joint_rows("full", ctx, "community", "lifetime", broken, 2, 30):
         assert row["verdict"] == "not tested" and "no hits" in row["note"] and row["df"] == 3
         assert np.isnan(row["lr_adj"]) and np.isnan(row["p_adj"]) and np.isnan(row["lr_naive"])
         assert row["n_hits"] == hits and row["n_edges_pool"] == pool
+        assert row["borderline"] is False and np.isnan(row["delta_spread"])
 
 
 def test_bases_figure(runs):
@@ -485,6 +488,24 @@ def test_note_contents(runs):
     assert "a reading to revisit" in text and "edge-type" in text
     sidecar = json.loads((runs.official_csv.parent / "official_list.provenance.json").read_text(encoding="utf-8"))
     assert sidecar["csv_md5"] in text and "provisional" in text
+
+
+def test_is_borderline_and_tail():
+    """borderline: different sides of 0.05, or both finite and more than BORDERLINE_RATIO apart; the verdict text is not touched (WR-06)."""
+    import kernel_families as stage
+    assert stage.BORDERLINE_RATIO == 10
+    assert stage.is_borderline(0.049, 0.084) and stage.is_borderline(0.22, 0.03)  # different sides of 0.05
+    assert stage.is_borderline(0.0049, 2.4e-7) and stage.is_borderline(1e-3, 0.0)  # same side, more than 10 apart (0 is unbounded)
+    assert not stage.is_borderline(0.01, 0.05 * 0.5) and not stage.is_borderline(0.3, 0.2)  # same side, within 10
+    assert not stage.is_borderline(float("nan"), 0.01) and not stage.is_borderline(0.01, float("nan"))
+    assert stage.verdict_of(0.0493) == "differ" and stage.verdict_of(0.2) == "no detected difference"  # the verdict text is unchanged
+    tests = pd.DataFrame({"p_adj": [0.0049, 0.3, np.nan], "p_wald": [2.4e-7, 0.2, np.nan], "delta_spread": [1.0, 5.0, np.nan]})
+    tail = stage.crosscheck_tail(tests, "none")
+    assert "same side of 0.05" in tail and "agree" not in tail
+    assert "1 of 2 tested rows" in tail and "up to 2.04e+04 times" in tail
+    assert "3 tests were run in this table (2 could be tested)" in tail and "no correction for multiple testing" in tail and "largest here 5" in tail
+    nothing = pd.DataFrame({"p_adj": [np.nan], "p_wald": [np.nan], "delta_spread": [np.nan]})
+    assert "none" in stage.crosscheck_tail(nothing, "none") and "1 tests were run in this table (0 could be tested)" in stage.crosscheck_tail(nothing, "none")
 
 
 def test_borderline_rows():

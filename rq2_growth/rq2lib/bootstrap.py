@@ -392,13 +392,16 @@ def _invertible(m):
 
 
 def rao_scott(lr, theta, C, v_naive, v_boot):
-    """The design-effect-adjusted LR of a group contrast and the bootstrap Wald cross-check: {"df", "delta", "lr_adj", "p_adj", "wald_boot", "p_wald"}.
+    """The design-effect-adjusted LR of a group contrast and the bootstrap Wald cross-check: {"df", "delta",
+    "delta_spread", "lr_adj", "p_adj", "wald_boot", "p_wald"}.
 
     theta is the parameter vector the contrast matrix C (df x len(theta)) acts on, v_naive and v_boot its naive and bootstrap
     covariance. delta is the mean eigenvalue of (C V_naive C')^-1 (C V_boot C'), the first-order Rao-Scott design effect
     (assumption A2: Rao and Scott 1981 adjust a Pearson or likelihood-ratio statistic by the mean generalised design effect);
     lr_adj = lr / delta is compared with chi-square(df). With one degree of freedom delta = var_boot / var_naive, the design effect of
-    the beta = 1 test (D-06). wald_boot = (C theta)' (C V_boot C')^-1 (C theta) uses the bootstrap covariance alone and is what "agrees
+    the beta = 1 test (D-06). delta_spread is the largest over the smallest of those eigenvalues (1 with one degree of freedom):
+    the first-order adjustment is reliable only near 1, so a large spread marks a rough adjusted p (WR-06). wald_boot =
+    (C theta)' (C V_boot C')^-1 (C theta) uses the bootstrap covariance alone and is what "agrees
     with the bootstrap CI" means for more than one degree of freedom. A matrix that is singular or not finite gives NaN for what
     needs it (a singular v_boot: everything; a bad v_naive: delta, lr_adj and p_adj), never an exception.
     """
@@ -408,14 +411,19 @@ def rao_scott(lr, theta, C, v_naive, v_boot):
     naive = C @ np.asarray(v_naive, np.float64) @ C.T
     boot = C @ np.asarray(v_boot, np.float64) @ C.T
     nan = float("nan")
-    out = {"df": df, "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan}
+    out = {"df": df, "delta": nan, "delta_spread": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan}
     if not _invertible(boot):
         return out
     shift = C @ theta
     wald = float(shift @ np.linalg.solve(boot, shift))
     out["wald_boot"], out["p_wald"] = wald, float(stats.chi2.sf(wald, df))
     if _invertible(naive):
-        delta = float(np.trace(np.linalg.solve(naive, boot)) / df)
+        design = np.linalg.solve(naive, boot)
+        delta = float(np.trace(design) / df)
+        if np.isfinite(delta) and delta > 0:
+            eigenvalues = np.linalg.eigvals(design).real
+            if eigenvalues.min() > 0:
+                out["delta_spread"] = float(eigenvalues.max() / eigenvalues.min())
         if np.isfinite(delta) and delta > 0 and np.isfinite(lr):
             out["delta"], out["lr_adj"] = delta, float(lr) / delta
             out["p_adj"] = float(stats.chi2.sf(out["lr_adj"], df))
@@ -496,8 +504,9 @@ def joint_test(ctx, rds, reps, labels=None, start_rep=0):
     a test: theta = the per-group log a of the beta-shared fit, V_naive the inverse observed information of that model
     (kernel.joint_info, the log a block), V_boot the covariance of the beta-shared replicates. Replicates come from run_joint, so
     every group sees the same weights. Returns g, labels (as given, else "0", "1", ...), then for beta and for a: lr_beta,
-    df_beta, p_beta_naive, delta_beta, lr_adj_beta, p_adj_beta, wald_boot_beta, p_wald_beta and lr_a, df_a, p_a_naive, delta_a,
-    lr_adj_a, p_adj_a, wald_boot_a, p_wald_a (rao_scott); note_a, n_boot, n_boot_failed, n_boot_unconverged (usable replicates in
+    df_beta, p_beta_naive, delta_beta, delta_spread_beta, lr_adj_beta, p_adj_beta, wald_boot_beta, p_wald_beta and lr_a, df_a,
+    p_a_naive, delta_a, delta_spread_a, lr_adj_a, p_adj_a, wald_boot_a, p_wald_a (rao_scott); note_a, n_boot, n_boot_failed,
+    n_boot_unconverged (usable replicates in
     which the shared fit or a free fit did not pass the projected-gradient test). When a group's a sits on A_MIN in the
     beta-shared fit the information has no log a for it: note_a is "a on bound", lr_a and the Wald check are reported, delta_a,
     lr_adj_a and p_adj_a are NaN. The adjusted LR decides a group difference, the naive LR is only reported (D-06, D-10, D-12).
@@ -532,7 +541,8 @@ def joint_test(ctx, rds, reps, labels=None, start_rep=0):
     out = {"g": n_groups, "labels": labels}
     for name, test in (("beta", beta_test), ("a", a_test)):
         out.update({f"lr_{name}": lr[f"lr_{name}"], f"df_{name}": lr[f"df_{name}"], f"p_{name}_naive": lr[f"p_{name}_naive"],
-                    f"delta_{name}": test["delta"], f"lr_adj_{name}": test["lr_adj"], f"p_adj_{name}": test["p_adj"],
+                    f"delta_{name}": test["delta"], f"delta_spread_{name}": test["delta_spread"],
+                    f"lr_adj_{name}": test["lr_adj"], f"p_adj_{name}": test["p_adj"],
                     f"wald_boot_{name}": test["wald_boot"], f"p_wald_{name}": test["p_wald"]})
     out.update({"note_a": note_a, "n_boot": int(len(ok)), "n_boot_failed": int((~ok).sum()),
                 "n_boot_unconverged": int((~boot["converged"][ok]).sum())})

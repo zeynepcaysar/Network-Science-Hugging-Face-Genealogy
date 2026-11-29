@@ -80,11 +80,13 @@ POINT_COLUMNS = ("a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_m
                  "window_start", "window_end")  # the columns of a row that do not depend on the bootstrap weights
 JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the D-10 joint tests
 TEST_KINDS = (("bases_beta_equal", "beta"), ("bases_a_equal", "a"))  # test name, which parameter the contrast is about
-TESTS_COLUMNS = ("version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj",
-                 "wald_boot", "p_wald", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits",
-                 "n_edges_pool", "edge_use_share", "verdict")
+TESTS_COLUMNS = ("version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj",
+                 "p_adj", "wald_boot", "p_wald", "borderline", "note", "n_boot", "n_boot_failed", "n_boot_unconverged",
+                 "n_overlap_nodes", "n_hits", "n_edges_pool", "edge_use_share", "verdict")
 TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits", "n_edges_pool")
-VERDICT_ALPHA = 0.05  # a joint test says "differ" when the adjusted p is below this
+TESTS_BOOL_COLUMNS = ("borderline",)
+VERDICT_ALPHA = 0.05    # a joint test says "differ" when the adjusted p is below this
+BORDERLINE_RATIO = 10   # a test is borderline when the adjusted p and the Wald p are more than this factor apart (WR-06)
 HEADLINE_NUMBERS = ("a", "beta", "beta_lo", "beta_hi", "k_trunc", "thin_event_share", "edge_use_share", "lr_naive", "p_naive",
                     "deff_beta", "p_adj", "n_boot_failed", "n_boot_unconverged")
 
@@ -228,6 +230,25 @@ def verdict_of(p_adj):
     return "differ" if p_adj < VERDICT_ALPHA else "no detected difference"
 
 
+def p_ratio(p_adj, p_wald):
+    """The larger of the two p values over the smaller (inf when only the smaller is 0), NaN unless both are finite."""
+    if not (np.isfinite(p_adj) and np.isfinite(p_wald)):
+        return float("nan")
+    low, high = sorted((float(p_adj), float(p_wald)))
+    if high == 0:
+        return 1.0
+    return float("inf") if low == 0 else high / low
+
+
+def is_borderline(p_adj, p_wald):
+    """True when the adjusted p and the bootstrap Wald p fall on different sides of VERDICT_ALPHA or are more than
+    BORDERLINE_RATIO apart. A flag for the reader only: the verdict still reads from the adjusted p alone (D-06)."""
+    ratio = p_ratio(p_adj, p_wald)
+    if np.isnan(ratio):
+        return False
+    return bool((p_adj < VERDICT_ALPHA) != (p_wald < VERDICT_ALPHA) or ratio > BORDERLINE_RATIO)
+
+
 def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
     """The two tests-table rows (equal beta, then equal a given a shared beta) of the four base rows rds of one (series, window).
 
@@ -244,17 +265,19 @@ def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
     rows = []
     for test, name in TEST_KINDS:
         row = {"version": version, "test": test, "series": series, "window": window, "groups": ";".join(labels),
-               "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan, "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan,
-               "p_wald": nan, "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None,
-               "n_boot_failed": None, "n_boot_unconverged": None, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits,
-               "n_edges_pool": n_pool,
+               "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan, "delta": nan, "delta_spread": nan, "lr_adj": nan,
+               "p_adj": nan, "wald_boot": nan, "p_wald": nan, "borderline": False,
+               "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None, "n_boot_failed": None,
+               "n_boot_unconverged": None, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits, "n_edges_pool": n_pool,
                "edge_use_share": n_hits / n_pool if n_pool else nan}
         if result is not None:
             row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
-                        "delta": result[f"delta_{name}"], "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
+                        "delta": result[f"delta_{name}"], "delta_spread": result[f"delta_spread_{name}"],
+                        "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
                         "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
                         "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
+        row["borderline"] = is_borderline(row["p_adj"], row["p_wald"])
         row["verdict"] = verdict_of(row["p_adj"])
         rows.append(row)
     return rows
@@ -269,6 +292,35 @@ def borderline_rows(tests):
     tested = (p_adj.notna() & p_wald.notna()).to_numpy(bool)
     split = ((p_adj < VERDICT_ALPHA) != (p_wald < VERDICT_ALPHA)).to_numpy(bool)
     return tests[tested & split]
+
+
+def crosscheck_tail(tests, untested_text):
+    """The closing sentences of the cross-check caveat of a tests table, every number read from it (WR-06).
+
+    Same side of 0.05 or not, the largest ratio between the two p values when it is above BORDERLINE_RATIO, how many tests were
+    run with no correction for multiple testing, and the largest eigenvalue spread of the design-effect matrix.
+    """
+    p_adj, p_wald = pd.to_numeric(tests["p_adj"]), pd.to_numeric(tests["p_wald"])
+    m_tested = int(p_adj.notna().sum())
+    count_text = f"{len(tests)} tests were run in this table" + (f" ({m_tested} could be tested)" if m_tested < len(tests) else "")
+    if not m_tested:
+        return f"{untested_text} {count_text} and no correction for multiple testing was applied."
+    parts = ["Read those verdicts as borderline; the verdict itself still reads from the adjusted p." if len(borderline_rows(tests))
+             else "The two statistics fall on the same side of 0.05 wherever both exist."]
+    ratios = [r for r in (p_ratio(a, w) for a, w in zip(p_adj, p_wald)) if not np.isnan(r)]
+    wide = [r for r in ratios if r > BORDERLINE_RATIO]
+    if wide:
+        top = "one of the two is 0" if np.isinf(max(wide)) else f"up to {note.g3(max(wide))} times"
+        parts.append(f"They can still differ in size: in {len(wide)} of {m_tested} tested rows the larger p is more than "
+                     f"{BORDERLINE_RATIO} times the smaller ({top}), and the borderline column of the tests table is True for "
+                     "those rows.")
+    parts.append(f"{count_text} and no correction for multiple testing was applied, so each verdict stands for its own test.")
+    spread = pd.to_numeric(tests["delta_spread"]).dropna()
+    if len(spread):
+        parts.append(f"delta_spread is the largest over the smallest eigenvalue of the design-effect matrix whose mean is delta "
+                     f"(largest here {note.g3(spread.max())}); it is 1 for one degree of freedom, and a large spread means the "
+                     "adjusted p of that row is a rough one.")
+    return " ".join(parts)
 
 
 # ---------------------------------------------------------------- tasks (one worker process each)
@@ -532,12 +584,14 @@ def bases_table(frame, versions):
 
 def tests_table(tests):
     """Markdown lines of the joint base tests, the naive columns labelled as such."""
-    lines = ["| version | series | window | test | naive LR (naive) | naive p (naive) | delta | adjusted LR | adjusted p | Wald p | verdict | note |",
-             "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
+    lines = ["| version | series | window | test | naive LR (naive) | naive p (naive) | delta | delta spread | adjusted LR | adjusted p "
+             "| Wald p | borderline | verdict | note |",
+             "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|"]
     for r in tests.to_dict("records"):
         lines.append(f"| {r['version']} | {r['series']} | {r['window']} | {r['test']} | {or_dash(r['lr_naive'], note.g3)} | "
-                     f"{or_dash(r['p_naive'], note.g3)} | {or_dash(r['delta'], note.g3)} | {or_dash(r['lr_adj'], note.g3)} | "
-                     f"{or_dash(r['p_adj'], note.g3)} | {or_dash(r['p_wald'], note.g3)} | {r['verdict']} | {r['note']} |")
+                     f"{or_dash(r['p_naive'], note.g3)} | {or_dash(r['delta'], note.g3)} | {or_dash(r['delta_spread'], note.g3)} | "
+                     f"{or_dash(r['lr_adj'], note.g3)} | {or_dash(r['p_adj'], note.g3)} | {or_dash(r['p_wald'], note.g3)} | "
+                     f"{r['borderline']} | {r['verdict']} | {r['note']} |")
     return lines
 
 
@@ -574,8 +628,7 @@ def render_note(ctx):
                               f"Wald p {note.g3(r['p_wald'])}" for r in split.to_dict("records")) + ")") if len(split) else ""
     crosscheck = CAVEAT_TEMPLATES["crosscheck"].format(
         n=len(split), m=m_tested, which=which,
-        tail=("Read those verdicts as borderline; the verdict itself still reads from the adjusted p." if len(split)
-              else "The two statistics agree wherever both exist." if m_tested else "No base unit set could be fitted."))
+        tail=crosscheck_tail(tests, "No base unit set could be fitted."))
     resets = [number_of(numbers, v, "whole", "n_nonfamily_roots_kept_delayed") for v in versions]
     filled = [number_of(numbers, v, "whole", "n_nonfamily_roots_supplement_filled") for v in versions]
     each = len(set(resets)) == 1 and len(set(filled)) == 1
@@ -743,6 +796,8 @@ def main():
         tests_df = pd.DataFrame(tests_rows, columns=list(TESTS_COLUMNS))
         for column in TESTS_INT_COLUMNS:
             tests_df[column] = pd.to_numeric(tests_df[column]).astype("Int64")
+        for column in TESTS_BOOL_COLUMNS:
+            tests_df[column] = tests_df[column].astype(bool)
         print(f"wrote {load.save_table(tests_df, 'kernel_families_tests', RQ, float_format=params.FLOAT_FORMAT)}")
         fig = bases_figure(all_bins, all_params, versions)
         print(f"wrote {load.save_fig(fig, 'kernel_families_bases', RQ)}")

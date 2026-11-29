@@ -234,7 +234,7 @@ def test_rao_scott_one_df():
     """With one degree of freedom delta = v_boot / v_naive; the Wald form is theta^2 / v_boot."""
     from rq2lib import bootstrap
     out = bootstrap.rao_scott(8.0, np.array([0.3]), np.array([[1.0]]), np.array([[0.01]]), np.array([[0.04]]))
-    assert out["df"] == 1 and out["delta"] == pytest.approx(4.0)
+    assert out["df"] == 1 and out["delta"] == pytest.approx(4.0) and out["delta_spread"] == pytest.approx(1.0)
     assert out["lr_adj"] == pytest.approx(2.0) and out["p_adj"] == pytest.approx(stats.chi2.sf(2.0, 1))
     assert out["wald_boot"] == pytest.approx(0.09 / 0.04) and out["p_wald"] == pytest.approx(stats.chi2.sf(2.25, 1))
 
@@ -249,7 +249,7 @@ def test_rao_scott_multi_df():
     contrast = np.hstack([np.eye(3), -np.ones((3, 1))])
     theta = np.array([0.4, 0.1, -0.2, 0.3])
     out = bootstrap.rao_scott(12.0, theta, contrast, v_naive, v_boot)
-    assert out["df"] == 3 and out["delta"] == pytest.approx(2.5)
+    assert out["df"] == 3 and out["delta"] == pytest.approx(2.5) and out["delta_spread"] == pytest.approx(1.0)  # all eigenvalues 2.5
     assert out["lr_adj"] == pytest.approx(12.0 / 2.5) and out["p_adj"] == pytest.approx(stats.chi2.sf(12.0 / 2.5, 3))
     ct = contrast @ theta
     want = float(ct @ np.linalg.inv(contrast @ v_boot @ contrast.T) @ ct)
@@ -257,10 +257,10 @@ def test_rao_scott_multi_df():
 
     different = np.diag([1.0, 2.0, 3.0, 4.0])  # unequal ratios: delta is the mean eigenvalue, not the largest
     out = bootstrap.rao_scott(6.0, theta, np.eye(4), np.eye(4), different)
-    assert out["delta"] == pytest.approx(2.5)
+    assert out["delta"] == pytest.approx(2.5) and out["delta_spread"] == pytest.approx(4.0)  # eigenvalues 1 to 4 (WR-06)
 
     singular = bootstrap.rao_scott(12.0, theta, contrast, v_naive, np.ones((4, 4)))
-    assert all(np.isnan(singular[key]) for key in ("delta", "lr_adj", "p_adj", "wald_boot", "p_wald")) and singular["df"] == 3
+    assert all(np.isnan(singular[key]) for key in ("delta", "delta_spread", "lr_adj", "p_adj", "wald_boot", "p_wald")) and singular["df"] == 3
 
 
 # ---------------------------------------------------------------- run_joint and joint_test

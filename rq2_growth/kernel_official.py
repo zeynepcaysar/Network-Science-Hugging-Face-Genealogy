@@ -83,9 +83,11 @@ EXTRA_COLUMNS = ("run", "skip_days", "hits_removed_share")
 OFFICIAL_COLUMNS = tuple(params.PARAM_COLUMNS) + EXTRA_COLUMNS
 JOINT_LABELS = ("official", "community")
 TEST_KINDS = (("official_vs_community_beta", "beta"), ("official_vs_community_a", "a"))  # test name, which parameter the contrast is about
-TESTS_COLUMNS = ("version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj", "wald_boot", "p_wald", "note",
-                 "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool", "edge_use_share", "verdict")
+TESTS_COLUMNS = ("version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj", "wald_boot",
+                 "p_wald", "borderline", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool",
+                 "edge_use_share", "verdict")
 TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool")
+TESTS_BOOL_COLUMNS = ("borderline",)
 QUOTED = ("beta", "beta_lo", "beta_hi", "edge_use_share")  # the numbers file quotes these of every row
 ROOT_READING = (  # D-11
     "Reading of KERN-05 (D-11): 'each root's release' is read as each official node's release, because the largest launch "
@@ -157,16 +159,18 @@ def joint_rows_official(version, ctx, rds, reps):
     rows = []
     for test, name in TEST_KINDS:
         row = {"version": version, "test": test, "groups": ";".join(labels), "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan,
-               "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan,
+               "delta": nan, "delta_spread": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan,
                "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None, "n_boot_failed": None,
                "n_boot_unconverged": None, "n_hits": n_hits, "n_edges_pool": n_pool,
                "edge_use_share": n_hits / n_pool if n_pool else nan}
         if result is not None:
             row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
-                        "delta": result[f"delta_{name}"], "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
+                        "delta": result[f"delta_{name}"], "delta_spread": result[f"delta_spread_{name}"],
+                        "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
                         "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
                         "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
+        row["borderline"] = families.is_borderline(row["p_adj"], row["p_wald"])
         row["verdict"] = families.verdict_of(row["p_adj"])
         rows.append(row)
     return rows
@@ -363,13 +367,15 @@ def beta_cell(row):
 
 def tests_table(tests):
     """Markdown lines of the joint tests, the naive columns labelled as such."""
-    lines = ["| version | test | naive LR (naive) | naive p (naive) | delta | adjusted LR | adjusted p | Wald p | verdict | note |",
-             "|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
+    lines = ["| version | test | naive LR (naive) | naive p (naive) | delta | delta spread | adjusted LR | adjusted p | Wald p "
+             "| borderline | verdict | note |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|"]
     for r in tests.to_dict("records"):
         lines.append(f"| {r['version']} | {r['test']} | {families.or_dash(r['lr_naive'], note.g3)} | "
                      f"{families.or_dash(r['p_naive'], note.g3)} | {families.or_dash(r['delta'], note.g3)} | "
-                     f"{families.or_dash(r['lr_adj'], note.g3)} | {families.or_dash(r['p_adj'], note.g3)} | "
-                     f"{families.or_dash(r['p_wald'], note.g3)} | {r['verdict']} | {r['note']} |")
+                     f"{families.or_dash(r['delta_spread'], note.g3)} | {families.or_dash(r['lr_adj'], note.g3)} | "
+                     f"{families.or_dash(r['p_adj'], note.g3)} | {families.or_dash(r['p_wald'], note.g3)} | "
+                     f"{r['borderline']} | {r['verdict']} | {r['note']} |")
     return lines
 
 
@@ -398,8 +404,7 @@ def render_note(ctx):
                               for r in split.to_dict("records")) + ")") if len(split) else ""
     crosscheck = CAVEAT_TEMPLATES["crosscheck"].format(
         n=len(split), m=m_tested, which=which,
-        tail=("Read those verdicts as borderline; the verdict itself still reads from the adjusted p." if len(split)
-              else "The two statistics agree wherever both exist." if m_tested else "No pair of series could be fitted."))
+        tail=families.crosscheck_tail(tests, "No pair of series could be fitted."))
 
     lines = ["# Official versus community kernels and the launch-window runs (KERN-05)", "",
              "Pi(k)/Pi(1) and the fit A_k = (k + a)^beta of the official parents (the frozen list), the community parents and all "
@@ -556,6 +561,8 @@ def main():
     tests_df = pd.DataFrame(tests_rows, columns=list(TESTS_COLUMNS))
     for column in TESTS_INT_COLUMNS:
         tests_df[column] = pd.to_numeric(tests_df[column]).astype("Int64")
+    for column in TESTS_BOOL_COLUMNS:
+        tests_df[column] = tests_df[column].astype(bool)
     print(f"wrote {load.save_table(tests_df, 'kernel_official_tests', RQ, float_format=params.FLOAT_FORMAT)}")
     numbers_df = numbers_frame([(STAGE, *row) for row in numbers])
     print(f"wrote {load.save_table(numbers_df, 'numbers_kernel_official', RQ, float_format=params.FLOAT_FORMAT)}")
