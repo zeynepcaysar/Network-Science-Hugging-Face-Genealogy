@@ -1,5 +1,6 @@
 """Tests for the headline kernel stage rq2_growth/kernel_families.py on the generated four-family dataset (KERN-02, KERN-03, KERN-04,
-KERN-05; D-01 to D-09), plans 05-03 (pooled group) and 05-04 (every group of the headline grid).
+KERN-05; D-01 to D-10), plans 05-03 (pooled group), 05-04 (every group of the headline grid) and 05-07 (joint base test, bases
+figure, generated note, edge-use share on the bins and diagnostics tables).
 
 The module fixture builds the dataset of tests/kernel_fixture.py (four families, the eight base seeds, a swarm hub, quantised
 copies, merges, a non-family world), freezes an official list for it and runs the stage three times in subprocesses from a folder
@@ -15,6 +16,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_k
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,22 +38,29 @@ REPO_RESULTS = ROOT / "results" / "rq2"
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
 EXPECTED_OUTPUTS = tuple(sorted(
     [f"{kind}_{v}.csv" for kind in ("params", "kernel_families_bins", "kernel_families_diag") for v in VERSIONS]
-    + ["numbers_kernel_families.csv", "kernel_families_pi_k.png"]))
+    + ["numbers_kernel_families.csv", "kernel_families_pi_k.png", "kernel_families_tests.csv", "kernel_families_bases.png",
+       "kernel_families.md"]))
 EXPECTED_COLUMNS = [
     "version", "group", "series", "fit", "window", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "pi0", "pi0_lo", "pi0_hi",
     "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit", "thin_event_share",
     "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "ci_type", "beta_mean_boot",
     "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj", "window_start", "window_end",
     "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
-BINS_COLUMNS = ["version", "group", "series", "window", "class", "k_lo", "k_hi", "k_rep", "events", "exposure_days", "n_parents",
+BINS_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "class", "k_lo", "k_hi", "k_rep", "events", "exposure_days", "n_parents",
                 "thin", "in_fit", "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi"]
-DIAG_COLUMNS = ["version", "group", "series", "window", "a_lo_parent", "a_hi_parent", "beta_lo_parent", "beta_hi_parent",
+DIAG_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "a_lo_parent", "a_hi_parent", "beta_lo_parent", "beta_hi_parent",
                 "a_lo_uploader", "a_hi_uploader", "beta_lo_uploader", "beta_hi_uploader", "beta_mean_two_way",
                 "beta_sd_two_way", "beta_skew_two_way"]
 # the columns of a base row that do not depend on the bootstrap weights (the stream label carries the version and the nets differ in size)
 POINT_COLUMNS = ["a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit",
                  "thin_event_share", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "lr_naive", "p_naive",
                  "window_start", "window_end"]
+TESTS_COLUMNS = ["version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj", "wald_boot",
+                 "p_wald", "note", "n_boot", "n_boot_failed", "n_overlap_nodes", "n_hits", "n_edges_pool", "edge_use_share",
+                 "verdict"]
+JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the joint base tests
+TEST_KINDS = ("bases_beta_equal", "bases_a_equal")
+FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
 FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 BASES = tuple("base:" + label for label, _, _ in kernel_fixture.SEEDS)
 REPS = 10
@@ -356,3 +365,122 @@ def test_subset_run_is_marked(runs, tmp_path):
     assert set(params.provisional) == {"True"}
     assert set(params.group) == set(FAMILIES) | {"pooled"}
     assert int((params.is_primary == "True").sum()) == 1
+
+
+# ---------------------------------------------------------------- plan 05-07: edge use, joint base test, figure, note
+def short(value):
+    """The text of a number as the note prints it (3 significant digits)."""
+    return format(float(value), ".3g")
+
+
+def test_edge_use_columns(runs):
+    """SC4, D-15: bins and diag carry the row's edge_use_share directly after window, equal to the params rows; the joint tests
+    carry the summed share of their four base rows."""
+    tests = table(runs, "kernel_families_tests")
+    for version in VERSIONS:
+        params = table(runs, f"params_{version}")
+        bins = table(runs, f"kernel_families_bins_{version}")
+        diag = table(runs, f"kernel_families_diag_{version}")
+        assert list(bins.columns)[:5] == ["version", "group", "series", "window", "edge_use_share"]
+        assert list(diag.columns)[:5] == ["version", "group", "series", "window", "edge_use_share"]
+        for fit, frame in (("all_k", bins), ("headline", diag)):
+            ref = params[params.fit == fit].set_index(["group", "series", "window"]).edge_use_share
+            for key, rows in frame.groupby(["group", "series", "window"], sort=False):
+                assert set(rows.edge_use_share) == {ref[key]}, (version, fit, key)
+        head = params[(params.fit == "headline") & params.group.isin(BASES)]
+        for _, row in tests[tests.version == version].iterrows():
+            rows = head[(head.series == row.series) & (head.window == row.window)]
+            assert len(rows) == 4
+            hits, pool = int(rows.n_hits.astype(int).sum()), int(rows.n_edges_pool.astype(int).sum())
+            assert (int(row.n_hits), int(row.n_edges_pool)) == (hits, pool)
+            assert float(row.edge_use_share) == pytest.approx(hits / pool, rel=1e-7)
+
+
+def test_tests_table(runs):
+    """D-10: one row per version, (series, window) and test kind: 18 rows, df 3, the verdict read from the adjusted p only.
+
+    The fixture's base units are too small to fit (05-04), so these rows are the 'not tested' rows with their reason; the rows
+    that are computed are checked by test_joint_rows_computed."""
+    tests = table(runs, "kernel_families_tests")
+    assert list(tests.columns) == TESTS_COLUMNS
+    assert len(tests) == 18
+    assert list(zip(tests.version, tests.series, tests.window, tests.test)) == [
+        (v, s_, w, k) for v in VERSIONS for s_, w in JOINT_SETS for k in TEST_KINDS]
+    assert set(tests.df) == {"3"}
+    for _, row in tests.iterrows():
+        assert row.groups == ";".join(label for label, _, _ in kernel_fixture.SEEDS)
+        assert row.n_overlap_nodes == str(runs.expected["overlap"][row.version])
+        assert row.verdict in ("differ", "no detected difference", "not tested")
+        if row.p_adj == "":
+            assert row.verdict == "not tested" and row.lr_adj == "" and row.note != ""  # the reason is stated
+        else:
+            assert row.verdict == ("differ" if float(row.p_adj) < 0.05 else "no detected difference")
+        if row.note == "a on bound":
+            assert row.lr_adj == ""
+
+
+def test_joint_rows_computed():
+    """The row builder on a net where all four groups fit: df 3, naive and adjusted values, the verdict from p_adj only, the
+    summed edge use; and the not-tested rows when one unit cannot be fitted."""
+    import kernel_families as stage
+    from test_joint_fit import group_rows, shared_uploader_net
+    net, group = shared_uploader_net(3, n_groups=4, per_group=20)
+    ctx, rds = group_rows(net, group, 4)
+    rows = stage.joint_rows("full", ctx, "all", "base_25m", rds, 2, 30)
+    assert [r["test"] for r in rows] == list(TEST_KINDS)
+    labels = ";".join(label for label, _, _ in kernel_fixture.SEEDS)
+    hits, pool = sum(rd["n_hits"] for rd in rds), sum(rd["n_edges_pool"] for rd in rds)
+    for row in rows:
+        assert set(row) == set(TESTS_COLUMNS)
+        assert (row["version"], row["series"], row["window"], row["groups"], row["df"]) == ("full", "all", "base_25m", labels, 3)
+        assert (row["n_overlap_nodes"], row["n_hits"], row["n_edges_pool"]) == (2, hits, pool)
+        assert row["edge_use_share"] == pytest.approx(hits / pool)
+        assert row["n_boot"] == 30 and 0 <= row["n_boot_failed"] < 30
+        assert row["delta"] > 0 and row["lr_adj"] == pytest.approx(row["lr_naive"] / row["delta"])
+        assert 0 <= row["p_adj"] <= 1 and 0 <= row["p_naive"] <= 1 and np.isfinite(row["wald_boot"])
+        assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference")
+    broken = [dict(rd) for rd in rds]
+    broken[1]["fit_note"] = "no hits"
+    for row in stage.joint_rows("full", ctx, "community", "lifetime", broken, 2, 30):
+        assert row["verdict"] == "not tested" and "no hits" in row["note"] and row["df"] == 3
+        assert np.isnan(row["lr_adj"]) and np.isnan(row["p_adj"]) and np.isnan(row["lr_naive"])
+        assert row["n_hits"] == hits and row["n_edges_pool"] == pool
+
+
+def test_bases_figure(runs):
+    """The bases figure is written next to the other figure (byte identity of the three runs is test_outputs_and_byte_identity)."""
+    path = runs.res1 / "rq2" / "kernel_families_bases.png"
+    assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and path.stat().st_size > 5000
+    assert sorted(p.name for p in (runs.res1 / "rq2").iterdir()) == sorted(EXPECTED_OUTPUTS)
+
+
+def test_note_contents(runs):
+    """D-02 and the caveats of the CONTEXT: the headline sentence with both pooled betas, CIs and adjusted p values read from the
+    params rows; the cut-off, Mistral, window A8, D-03, naive-versus-adjusted and Pi(2)/Pi(1) lines; no claim of proof."""
+    text = (runs.res1 / "rq2" / "kernel_families.md").read_text(encoding="utf-8")
+    assert "\r" not in text and text.endswith("\n")
+    assert FORBIDDEN.findall(text) == []
+    headline = [line for line in text.splitlines() if line.startswith("**Headline")]
+    assert len(headline) == 1
+    line = headline[0]
+    assert "no_swarm" in line and "degree-dependent attachment with exponent beta" in line and "kernel_age.md" in line
+    assert "naive: events treated as independent" in line
+    params = table(runs, "params_no_swarm")
+    for series in ("all", "community"):
+        row = params[(params.group == "pooled") & (params.series == series) & (params.fit == "headline")
+                     & (params.window == "family")].iloc[0]
+        assert row.fit_note == "", series
+        assert f"beta = {short(row.beta)} [{short(row.beta_lo)}, {short(row.beta_hi)}]" in line, series
+        assert f"adjusted p = {short(row.p_adj)}" in line, series
+    assert "MIN_PARENTS 30" in text and "conditional on the cut-off" in text and "k_trunc" in text and "thin_event_share" in text
+    assert "two roots" in text and "Mistral" in text
+    assert "A8" in text and "25 calendar months" in text
+    assert "whole network" in text and "k >= 1" in text
+    assert f"{runs.expected['n_reset']} parentless non-family roots" in text
+    assert "the adjusted LR decides" in text and "naive" in text
+    assert "kernel_families_tests.csv" in text and "only the joint test supports a difference statement" in text
+    for version in VERSIONS:
+        assert any("Pi(2)/Pi(1)" in l and version in l for l in text.splitlines()), version
+    assert "a reading to revisit" in text and "edge-type" in text
+    sidecar = json.loads((runs.official_csv.parent / "official_list.provenance.json").read_text(encoding="utf-8"))
+    assert sidecar["csv_md5"] in text and "provisional" in text
