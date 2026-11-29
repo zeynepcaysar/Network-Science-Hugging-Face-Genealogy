@@ -14,6 +14,7 @@ from pathlib import Path
 
 from rq2lib import bins as degree_bins
 from rq2lib import kernel
+from rq2lib.numbers import as_bool
 
 PICTURE = "pilot_qwen_pi_k.png"
 FREEZE_ORDER_CAVEAT = (  # D-21: one line, never wrapped, so each phrase stays whole
@@ -81,7 +82,7 @@ def count(value):
 def a_text(row):
     """'a [lo, hi]' of a params row, with a marker when a sits on its lower bound."""
     text = f"{g3(row['a'])} [{g3(row['a_lo'])}, {g3(row['a_hi'])}]"
-    return text + (" (at bound)" if bool(row["a_at_bound"]) else "")
+    return text + (" (at bound)" if as_bool(row["a_at_bound"]) else "")
 
 
 def k_label(row):
@@ -108,7 +109,7 @@ def bin_tables(bins, versions):
         for series in dict.fromkeys(bins.loc[bins["version"] == version, "series"]):
             rows = bins[(bins["version"] == version) & (bins["series"] == series)]
             lines += [f"**{version}, {series}**", "", "| k | events | distinct parents | thin |", "|---|---:|---:|---|"]
-            lines += [f"| {k_label(r)} | {count(r['events'])} | {count(r['n_parents'])} | {'yes' if bool(r['thin']) else 'no'} |"
+            lines += [f"| {k_label(r)} | {count(r['events'])} | {count(r['n_parents'])} | {'yes' if as_bool(r['thin']) else 'no'} |"
                       for r in rows.to_dict("records")]
             lines.append("")
     return lines[:-1] if lines else lines

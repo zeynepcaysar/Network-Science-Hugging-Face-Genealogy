@@ -11,13 +11,15 @@ CI label, the thin-class rule and the share of edges used per version.
     load.save_fig(fig, "pilot_qwen_pi_k", "rq2")
 
 Columns read: bins version, series, k_lo, k_rep, pi, thin; params version, series, fit, a, a_lo, a_hi, a_at_bound, beta,
-beta_lo, beta_hi, share_used.
+beta_lo, beta_hi, share_used. The boolean columns (thin, a_at_bound) may be typed or the text True/False, as a CSV read with
+dtype=str holds them (numbers.as_bool); the numeric columns must be numeric.
 """
 import numpy as np
 
 import load
 from rq2lib import bins as degree_bins
 from rq2lib import kernel
+from rq2lib.numbers import as_bool
 
 X0 = 0.5  # x position of the Pi(0) diamond on the log axis (a log axis cannot show k = 0), ticked "0"
 SERIES_DRAWN = (("all", "all Qwen", True, 1.8), ("community", "community", False, 1.0))  # series, legend text, filled, line width
@@ -42,7 +44,7 @@ def pilot_figure(bins, params, versions=("full", "no_swarm")):
             rows = bins[(bins["version"] == version) & (bins["series"] == series)]
             fit = params[(params["version"] == version) & (params["series"] == series) & (params["fit"] == "all_k")]
             if len(rows) and len(fit):
-                panel.append((series, text, filled, width, rows[~rows["thin"].astype(bool)], fit.iloc[0]))
+                panel.append((series, text, filled, width, rows[~as_bool(rows["thin"])], fit.iloc[0]))
         drawn_k = [float(k) for entry in panel for k in entry[4].loc[(entry[4]["k_lo"] >= 1) & (entry[4]["pi"] > 0), "k_rep"]]
         k_top = max(drawn_k + [10.0])
         grid = np.geomspace(1.0, k_top, 120)
@@ -55,7 +57,7 @@ def pilot_figure(bins, params, versions=("full", "no_swarm")):
             ax.plot([X0] * len(zero), zero["pi"], linestyle="none", marker="D", color=color, markerfacecolor=face)
             a, beta = float(fit["a"]), float(fit["beta"])
             ax.plot(grid, ((grid + a) / (1 + a)) ** beta, linestyle="-", color=color, linewidth=width)
-            label = f"{text}: a = {_text(a)}{' (at bound)' if bool(fit['a_at_bound']) else ''}, beta = {_text(beta)} " \
+            label = f"{text}: a = {_text(a)}{' (at bound)' if as_bool(fit['a_at_bound']) else ''}, beta = {_text(beta)} " \
                     f"[{_text(fit['beta_lo'])}, {_text(fit['beta_hi'])}]"
             handles.append(Line2D([0], [0], color=color, linewidth=width, marker="o", markerfacecolor=face, label=label))
         ax.plot(grid, grid, linestyle=":", color="grey", linewidth=1.2)

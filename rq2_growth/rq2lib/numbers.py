@@ -24,6 +24,23 @@ def fmt(value):
     return str(value)
 
 
+def as_bool(value):
+    """The inverse of fmt for booleans: bool, numpy bool or the text "True"/"False" give a bool (IN-02).
+
+    A pandas Series or numpy array maps element-wise to a bool Series or array. Anything else, including "yes", "1", 1, ""
+    and NaN, raises ValueError naming the value, so a column read with dtype=str never turns "False" into True through bool().
+    """
+    if isinstance(value, pd.Series):
+        return value.map(as_bool).astype(bool)
+    if isinstance(value, np.ndarray):
+        return np.fromiter((as_bool(item) for item in value.ravel()), bool, value.size).reshape(value.shape)
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, str) and value in ("True", "False"):
+        return value == "True"
+    raise ValueError(f"cannot read {value!r} as a boolean: expected True, False, np.bool_ or the text 'True' / 'False'")
+
+
 def numbers_frame(rows):
     """DataFrame in NUMBER_COLUMNS order from row tuples, value passed through fmt, sorted by the five key columns (stable)."""
     frame = pd.DataFrame([tuple(row) for row in rows], columns=list(NUMBER_COLUMNS))
