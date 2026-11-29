@@ -40,8 +40,8 @@ AGE_BINS = ("0-30d", "30-90d", "90-180d", "180-365d", "365d+")
 FITS = tuple("age_bin:" + b for b in AGE_BINS) + ("conditioned",)
 EXPECTED_OUTPUTS = tuple(sorted([f"kernel_age_{kind}_{v}.csv" for kind in ("fits", "table") for v in VERSIONS]
                                 + ["kernel_age_pi_k.png", "numbers_kernel_age.csv", "kernel_age.md"]))
-FITS_COLUMNS = ["version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "k_max", "n_hits",
-                "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean", "null_beta_lo", "null_beta_hi",
+FITS_COLUMNS = ["version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "a_at_bound",
+                "converged", "k_max", "n_hits", "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean", "null_beta_lo", "null_beta_hi",
                 "outside_null", "n_boot", "n_boot_failed", "n_null", "fit_note", "official_md5", "provisional"]
 TABLE_COLUMNS = ["version", "group", "series", "window", "n_edges_pool", "edge_use_share", "class", "k_lo", "k_hi", "age_bin", "events",
                  "exposure_days", "n_parents", "pi_given_age", "age_profile"]
@@ -155,6 +155,7 @@ def test_age_rows(runs):
         assert list(frame.columns) == FITS_COLUMNS
         assert (frame.version == version).all() and set(frame.n_boot) == {str(REPS)} and set(frame.n_null) == {str(NULLS)}
         assert set(frame.provisional) == {"True"}
+        assert set(frame.a_at_bound) <= {"True", "False"} and set(frame.converged) <= {"True", "False"}  # the fit flags (WR-04)
         want = [(g, s, f) for g in GROUPS for s in SERIES for f in FITS]
         assert list(zip(frame.group, frame.series, frame.fit)) == want, version
         assert set(frame.window[frame.group == "pooled"]) == {"family"} and set(frame.window[frame.group != "pooled"]) == {"base_25m"}
@@ -169,6 +170,7 @@ def test_age_rows(runs):
             else:
                 seen_fit = True
                 assert np.isfinite(float(row.a)) and np.isfinite(float(row.beta)) and row.delayed_hit_share != ""
+                assert row.a_at_bound == str(float(row.a) <= 1.0e-6 * (1 + 1e-9)), (version, row.group, row.fit)
                 lo, mean, hi = float(row.null_beta_lo), float(row.null_beta_mean), float(row.null_beta_hi)
                 assert lo <= mean <= hi
                 assert row.outside_null == str(float(row.beta) < lo or float(row.beta) > hi)

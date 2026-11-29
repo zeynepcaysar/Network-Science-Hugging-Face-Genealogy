@@ -72,12 +72,12 @@ FITS = AGE_FITS + ("conditioned",)
 GROUPS_SHOWN = ("pooled",) + tuple("base:" + label for label in params.BASE_LABELS)  # the groups of the note tables, in params order
 OUTPUTS = (tuple(f"kernel_age_{kind}_{version}.csv" for kind in ("fits", "table") for version in load.VERSIONS)
            + ("kernel_age_pi_k.png", "numbers_kernel_age.csv", "kernel_age.md"))
-FITS_COLUMNS = ("version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "k_max", "n_hits",
-                "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean", "null_beta_lo", "null_beta_hi",
-                "outside_null", "n_boot", "n_boot_failed", "n_null", "fit_note", "official_md5", "provisional")
+FITS_COLUMNS = ("version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "a_at_bound",
+                "converged", "k_max", "n_hits", "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean",
+                "null_beta_lo", "null_beta_hi", "outside_null", "n_boot", "n_boot_failed", "n_null", "fit_note", "official_md5", "provisional")
 FITS_TEXT = ("version", "group", "series", "window", "fit", "fit_note", "official_md5")
 FITS_INT = ("k_max", "n_hits", "n_edges_pool", "n_boot", "n_boot_failed", "n_null")
-FITS_BOOL = ("outside_null", "provisional")
+FITS_BOOL = ("a_at_bound", "converged", "outside_null", "provisional")
 TABLE_COLUMNS = ("version", "group", "series", "window", "n_edges_pool", "edge_use_share", "class", "k_lo", "k_hi", "age_bin", "events",
                  "exposure_days", "n_parents", "pi_given_age", "age_profile")
 TABLE_INT = ("n_edges_pool", "class", "k_lo", "k_hi", "events", "n_parents")
@@ -169,6 +169,9 @@ def separability_of(ctx, rd, reps):
         e = np.bincount(flat, weights=cell_expo[kept], minlength=size)
         shares[r] = agekernel.separability(h, e, *shape, tol=SEP_TOL)[3]
     _, lo, hi = percentile_band(shares)
+    n_failed = int((~np.isfinite(shares)).sum())
+    if n_failed:  # percentile_band drops them, so the limits rest on fewer replicates than asked for
+        print(f"warning: separability: {n_failed} of {reps} replicates gave no share and are left out of the limits", flush=True)
     return share, lo, hi, (d_null, d_rank1, d_sat)
 
 
@@ -245,6 +248,7 @@ def age_unit(ctx, delayed, node_mask, month_mask, version, group, series, window
         rows.append({
             "version": version, "group": group, "series": series, "window": window, "fit": fit, "a": stats["a"], "a_lo": stats["a_lo"],
             "a_hi": stats["a_hi"], "beta": beta, "beta_lo": stats["beta_lo"], "beta_hi": stats["beta_hi"],
+            "a_at_bound": stats["a_at_bound"], "converged": stats["converged"],
             "k_max": float("nan") if k_max is None else k_max, "n_hits": rd["n_hits"], "n_edges_pool": rd["n_edges_pool"],
             "edge_use_share": rd["n_hits"] / rd["n_edges_pool"] if rd["n_edges_pool"] else float("nan"), "delayed_hit_share": share,
             "null_beta_mean": mean, "null_beta_lo": lo, "null_beta_hi": hi,
