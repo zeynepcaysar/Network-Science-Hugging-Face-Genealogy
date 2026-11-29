@@ -32,6 +32,15 @@ N_BOOT_SENS = 200 and are labelled rough; a stage that runs fewer than N_BOOT re
     rd = bootstrap.row_data(ctx)
     boot = bootstrap.run(ctx, [rd], 200)[0]
     row = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
+
+Group differences (D-10 the four matched bases, D-12 official against community) are tested on the rows of one net with the same
+replicate weights (run_joint, joint_test): the groups share uploaders and sometimes parents, and a separate weight draw per
+group would make their covariance zero and every difference look more significant than it is (research Pitfall 3). The naive
+joint LRs (kernel.joint_lr: equal beta, then equal a given a shared beta) are divided by the mean eigenvalue delta of
+(C V_naive C')^-1 (C V_boot C'), the first-order Rao-Scott design effect of the contrast (assumption A2; with one degree of
+freedom the same ratio of variances as the beta = 1 test above); rao_scott also gives the bootstrap Wald statistic
+(C theta)' (C V_boot C')^-1 (C theta) as the cross-check, which is what "agrees with the bootstrap CI" means for more than one
+degree of freedom. A group difference is claimed from the adjusted LR; the naive LR is reported labelled naive.
 """
 import numpy as np
 import pandas as pd
@@ -357,4 +366,164 @@ def diag_summary(rd, boot_parent, boot_uploader, boot=None):
     out["beta_mean_two_way"] = float(beta.mean()) if len(beta) else float("nan")
     out["beta_sd_two_way"] = float(beta.std(ddof=1)) if len(beta) >= 2 else float("nan")
     out["beta_skew_two_way"] = float(stats.skew(beta, bias=False)) if len(beta) >= 3 else float("nan")
+    return out
+
+
+# ---------------------------------------------------------------- group tests (D-06, D-10, D-12)
+COND_MAX = 1e12  # a covariance block with a larger condition number counts as singular in rao_scott
+
+
+def _invertible(m):
+    """True when m is finite and well conditioned (condition number below COND_MAX)."""
+    m = np.asarray(m, np.float64)
+    if not np.isfinite(m).all():
+        return False
+    with np.errstate(all="ignore"):
+        cond = np.linalg.cond(m)
+    return bool(np.isfinite(cond) and cond < COND_MAX)
+
+
+def rao_scott(lr, theta, C, v_naive, v_boot):
+    """The design-effect-adjusted LR of a group contrast and the bootstrap Wald cross-check: {"df", "delta", "lr_adj", "p_adj", "wald_boot", "p_wald"}.
+
+    theta is the parameter vector the contrast matrix C (df x len(theta)) acts on, v_naive and v_boot its naive and bootstrap
+    covariance. delta is the mean eigenvalue of (C V_naive C')^-1 (C V_boot C'), the first-order Rao-Scott design effect
+    (assumption A2: Rao and Scott 1981 adjust a Pearson or likelihood-ratio statistic by the mean generalised design effect);
+    lr_adj = lr / delta is compared with chi-square(df). With one degree of freedom delta = var_boot / var_naive, the design effect of
+    the beta = 1 test (D-06). wald_boot = (C theta)' (C V_boot C')^-1 (C theta) uses the bootstrap covariance alone and is what "agrees
+    with the bootstrap CI" means for more than one degree of freedom. A matrix that is singular or not finite gives NaN for what
+    needs it (a singular v_boot: everything; a bad v_naive: delta, lr_adj and p_adj), never an exception.
+    """
+    C = np.atleast_2d(np.asarray(C, np.float64))
+    theta = np.asarray(theta, np.float64).ravel()
+    df = int(C.shape[0])
+    naive = C @ np.asarray(v_naive, np.float64) @ C.T
+    boot = C @ np.asarray(v_boot, np.float64) @ C.T
+    nan = float("nan")
+    out = {"df": df, "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan}
+    if not _invertible(boot):
+        return out
+    shift = C @ theta
+    wald = float(shift @ np.linalg.solve(boot, shift))
+    out["wald_boot"], out["p_wald"] = wald, float(stats.chi2.sf(wald, df))
+    if _invertible(naive):
+        delta = float(np.trace(np.linalg.solve(naive, boot)) / df)
+        if np.isfinite(delta) and delta > 0 and np.isfinite(lr):
+            out["delta"], out["lr_adj"] = delta, float(lr) / delta
+            out["p_adj"] = float(stats.chi2.sf(out["lr_adj"], df))
+    return out
+
+
+def _check_joint_rows(rds):
+    """ValueError for fewer than two rows or a row that cannot be fitted (its fit_note says why)."""
+    if len(rds) < 2:
+        raise ValueError("a group test needs at least two rows")
+    for g, rd in enumerate(rds):
+        if rd["fit_note"]:
+            raise ValueError(f"row {g} cannot be fitted: {rd['fit_note']}")
+
+
+def _reweighted(rd, wp, wu):
+    """The prepared fit table of a row on one replicate's weights (hits wp[parent] x wu[uploader], exposure wp)."""
+    hits = np.bincount(rd["hit_cell"], weights=wp[rd["hit_parent"]] * wu[rd["hit_uploader"]], minlength=len(rd["cells"]))
+    expo = rd["xt"] @ wp
+    return kernel.reweight(rd["p_fit"], hits[rd["kept_idx"]], expo[rd["kept_idx"]])
+
+
+def _usable(p):
+    """A reweighted table can be fitted: it has hits in at least two degree classes."""
+    return bool(p["n_hits"] > 0 and int((p["h_mc"].reshape(p["n_months"], p["n_classes"]).sum(axis=0) > 0).sum()) >= 2)
+
+
+def run_joint(ctx, rds, reps, start_rep=0):
+    """Replicate every row of rds on the weights of one shared draw per replicate, for the group tests (research Pitfall 3).
+
+    Per replicate r (stream draw_weights(ctx, r), shared by all rows, so groups that share parents or uploaders keep their
+    covariance): each row is refitted alone (kernel.fit_prepared, warm-started at its point fit) and all rows together with one
+    beta (kernel.fit_joint share 'beta', warm-started at the point joint fit). Returns {"beta_free" (reps x G), "log_a_free"
+    (reps x G), "beta_shared" (reps), "log_a_shared" (reps x G), "converged" (reps), "failed" (reps)}; a replicate in which some
+    row has no hits or fewer than two classes with hits is a NaN row with failed True, and so is one whose fit raises ValueError.
+    Replicates are numbered start_rep, start_rep + 1, ... and each uses its own stream, as in run. Every row must be fitted
+    (rd["fit_note"] empty); ValueError otherwise.
+    """
+    _check_joint_rows(rds)
+    n_groups, reps = len(rds), int(reps)
+    points = [point_estimate(rd) for rd in rds]
+    point_joint = kernel.fit_joint([rd["p_fit"] for rd in rds], "beta")
+    out = {"beta_free": np.full((reps, n_groups), np.nan), "log_a_free": np.full((reps, n_groups), np.nan),
+           "beta_shared": np.full(reps, np.nan), "log_a_shared": np.full((reps, n_groups), np.nan),
+           "converged": np.zeros(reps, bool), "failed": np.ones(reps, bool)}
+    for i in range(reps):
+        wp, wu = draw_weights(ctx, start_rep + i)
+        ps = [_reweighted(rd, wp, wu) for rd in rds]
+        if not all(_usable(p) for p in ps):
+            continue
+        try:
+            free = [kernel.fit_prepared(p, start=(float(np.log(pt["fit"]["a"])), pt["fit"]["beta"])) for p, pt in zip(ps, points)]
+            shared = kernel.fit_joint(ps, "beta", start=point_joint)
+        except ValueError:
+            continue
+        out["beta_free"][i] = [f["beta"] for f in free]
+        out["log_a_free"][i] = np.log([f["a"] for f in free])
+        out["beta_shared"][i], out["log_a_shared"][i] = shared["beta"][0], np.log(shared["a"])
+        out["converged"][i] = bool(shared["converged"] and all(f["converged"] for f in free))
+        out["failed"][i] = False
+    return out
+
+
+def _covariance(values):
+    """Sample covariance (ddof 1) of the rows of values (replicates x parameters); all NaN with fewer than two rows."""
+    values = np.asarray(values, np.float64)
+    if len(values) < 2:
+        return np.full((values.shape[1], values.shape[1]), np.nan)
+    return np.atleast_2d(np.cov(values, rowvar=False, ddof=1))
+
+
+def joint_test(ctx, rds, reps, labels=None, start_rep=0):
+    """The group-difference tests of G rows of one net: equal beta, then equal a given a shared beta (D-10, D-12).
+
+    Naive LRs come from kernel.joint_lr (G - 1 degrees of freedom), the contrast C = [I(G-1) | -1] compares every group with the
+    last. Beta test: theta = the per-group beta of the free fits, V_naive the diagonal of the per-group profile variances
+    (kernel.profile_var_beta; the groups' naive likelihoods are separate), V_boot the covariance of the free-fit replicates.
+    a test: theta = the per-group log a of the beta-shared fit, V_naive the inverse observed information of that model
+    (kernel.joint_info, the log a block), V_boot the covariance of the beta-shared replicates. Replicates come from run_joint, so
+    every group sees the same weights. Returns g, labels (as given, else "0", "1", ...), then for beta and for a: lr_beta,
+    df_beta, p_beta_naive, delta_beta, lr_adj_beta, p_adj_beta, wald_boot_beta, p_wald_beta and lr_a, df_a, p_a_naive, delta_a,
+    lr_adj_a, p_adj_a, wald_boot_a, p_wald_a (rao_scott); note_a, n_boot, n_boot_failed. When a group's a sits on A_MIN in the
+    beta-shared fit the information has no log a for it: note_a is "a on bound", lr_a and the Wald check are reported, delta_a,
+    lr_adj_a and p_adj_a are NaN. The adjusted LR decides a group difference, the naive LR is only reported (D-06, D-10, D-12).
+    ValueError for fewer than two rows or an unfitted row.
+    """
+    _check_joint_rows(rds)
+    n_groups = len(rds)
+    ps = [rd["p_fit"] for rd in rds]
+    labels = [str(i) for i in range(n_groups)] if labels is None else list(labels)
+    if len(labels) != n_groups:
+        raise ValueError(f"{len(labels)} labels for {n_groups} rows")
+    lr = kernel.joint_lr(ps)
+    none, shared = lr["fits"]["none"], lr["fits"]["beta"]
+    contrast = np.hstack([np.eye(n_groups - 1), -np.ones((n_groups - 1, 1))])
+    boot = run_joint(ctx, rds, reps, start_rep)
+    ok = ~boot["failed"]
+
+    var_beta = np.array([kernel.profile_var_beta(p, {"beta": float(b)}) for p, b in zip(ps, none["beta"])])
+    v_naive_beta = np.diag(var_beta)
+    beta_test = rao_scott(lr["lr_beta"], none["beta"], contrast, v_naive_beta, _covariance(boot["beta_free"][ok]))
+
+    v_naive_a, note_a = np.full((n_groups, n_groups), np.nan), ""
+    if shared["a_at_bound"].any():
+        note_a = "a on bound"
+    else:
+        names, info = kernel.joint_info(ps, shared, "beta")
+        index = [i for i, name in enumerate(names) if name.startswith("log_a")]
+        if len(index) == n_groups and _invertible(info):
+            v_naive_a = np.linalg.inv(info)[np.ix_(index, index)]
+    a_test = rao_scott(lr["lr_a"], np.log(shared["a"]), contrast, v_naive_a, _covariance(boot["log_a_shared"][ok]))
+
+    out = {"g": n_groups, "labels": labels}
+    for name, test in (("beta", beta_test), ("a", a_test)):
+        out.update({f"lr_{name}": lr[f"lr_{name}"], f"df_{name}": lr[f"df_{name}"], f"p_{name}_naive": lr[f"p_{name}_naive"],
+                    f"delta_{name}": test["delta"], f"lr_adj_{name}": test["lr_adj"], f"p_adj_{name}": test["p_adj"],
+                    f"wald_boot_{name}": test["wald_boot"], f"p_wald_{name}": test["p_wald"]})
+    out.update({"note_a": note_a, "n_boot": int(len(ok)), "n_boot_failed": int((~ok).sum())})
     return out

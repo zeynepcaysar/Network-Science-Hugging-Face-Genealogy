@@ -36,6 +36,14 @@ wrappers over the prepared versions:
     fit = kernel.fit_prepared(kernel.reweight(p, hits, expo), start=...)
     lr, p_value = kernel.lr_beta(p, fit)
 
+A group comparison fits several groups at once, each with its own cells and its own profiled month factors (the factors of one
+group never borrow from another): fit_joint(ps, share) leaves a and beta free per group ('none'), shares beta ('beta') or shares
+both ('both'), and joint_lr gives the naive likelihood-ratio tests of equal beta and then of equal a given a shared beta, the
+D-10 order. joint_info is the observed information of a joint fit, which bootstrap.joint_test inverts into the naive covariance
+that the design-effect (Rao-Scott) adjustment of the group tests needs (D-06, D-10, D-12):
+
+    lr = kernel.joint_lr([p_llama, p_mistral, p_qwen, p_gemma])    # lr["lr_beta"], lr["lr_a"] with G - 1 degrees of freedom
+
 Every start point, tolerance and iteration cap is fixed, so two runs on the same cells return bit-identical numbers.
 """
 import numpy as np
@@ -61,6 +69,8 @@ START = (0.0, 1.0)  # start point of the fit: (log a, beta), that is a = 1 and b
 BOUND_RTOL = 1e-9   # an L-BFGS-B a within this relative distance of A_MIN counts as on the bound
 PROFILE_TOL = 1e-6  # profile_ci refuses a fit when the profile at its own parameters beats its loglik by more than this (WR-02)
 PROFILE_STEP = 1e-3  # step in beta of the second central difference behind profile_var_beta
+JOINT_STEP = 1e-4   # step in log a and beta of the central differences of the gradient behind joint_info
+SHARES = ("none", "beta", "both")  # which shape parameters the groups of fit_joint have in common
 
 
 # ---------------------------------------------------------------- arrays
@@ -310,3 +320,185 @@ def lr_beta(p, fit, beta0=1.0):
     """
     lr = max(0.0, 2 * (_loglik(p, fit["a"], fit["beta"]) - _best_over_log_a(p, beta0)))
     return float(lr), float(stats.chi2.sf(lr, 1))
+
+
+# ---------------------------------------------------------------- joint group fits
+def _check_joint(ps, share):
+    """ValueError for no group, an unknown share or a group without hits."""
+    if share not in SHARES:
+        raise ValueError(f"share must be one of {SHARES}, not {share!r}")
+    if len(ps) == 0:
+        raise ValueError("no groups to fit")
+    for g, p in enumerate(ps):
+        if not p["n_hits"] > 0:
+            raise ValueError(f"group {g} has no hits to fit")
+
+
+def _joint_point(share, fixed, x, n_groups):
+    """(log a per group, beta) of the free-parameter vector x of a shared model; the groups in fixed sit on log A_MIN.
+
+    share 'beta': x = (log a of the groups not fixed, beta); share 'both': x = (log a, beta), or (beta) when fixed is all True.
+    """
+    log_a = np.full(n_groups, np.log(A_MIN))
+    if share == "beta":
+        log_a[~fixed] = x[:-1]
+    elif not fixed.all():
+        log_a[:] = x[0]
+    return log_a, float(x[-1])
+
+
+def _joint_search(ps, share, fixed, x0):
+    """Maximise the summed profiled log-likelihood of a shared model over its free parameters: the fit dict of fit_joint.
+
+    The groups in fixed (bool per group) are held at a = A_MIN. Several free parameters go to L-BFGS-B on the per-hit objective
+    with the tolerances of fit_prepared, beta alone to the bounded scalar search. converged is the projected-gradient test at
+    the returned point, as in fit_prepared (WR-01).
+    """
+    n_groups, scale = len(ps), float(sum(p["n_hits"] for p in ps))
+
+    def objective(x):
+        log_a, beta = _joint_point(share, fixed, x, n_groups)
+        ll, grad_a, grad_b = 0.0, np.zeros(n_groups), 0.0
+        for g, p in enumerate(ps):
+            ll_g, grad = _loglik_grad(p, log_a[g], beta)
+            ll, grad_a[g], grad_b = ll + ll_g, grad[0], grad_b + grad[1]
+        if share == "beta":
+            grad = np.append(grad_a[~fixed], grad_b)
+        elif fixed.all():
+            grad = np.array([grad_b])
+        else:
+            grad = np.array([grad_a.sum(), grad_b])
+        return -ll / scale, -grad / scale
+
+    x0 = np.asarray(x0, np.float64)
+    bounds = [(np.log(A_MIN), np.log(A_MAX))] * (len(x0) - 1) + [(BETA_MIN, BETA_MAX)]
+    if len(x0) == 1:
+        res = optimize.minimize_scalar(lambda b: objective(np.array([b]))[0], bounds=(BETA_MIN, BETA_MAX), method="bounded",
+                                       options={"xatol": XATOL})
+        x = np.array([res.x])
+    else:
+        x = optimize.minimize(objective, x0, jac=True, method="L-BFGS-B", bounds=bounds,
+                              options={"ftol": LBFGS_FTOL, "gtol": LBFGS_GTOL, "maxiter": LBFGS_MAXITER}).x
+    log_a, beta = _joint_point(share, fixed, x, n_groups)
+    a = np.exp(log_a)
+    at_bound = a <= A_MIN * (1 + BOUND_RTOL)
+    a = np.where(at_bound, A_MIN, a)
+    loglik = float(sum(_loglik(p, a[g], beta) for g, p in enumerate(ps)))
+    log_a = np.log(a)
+    if share == "beta":
+        x_hat = np.append(log_a[~fixed], beta)
+    else:
+        x_hat = np.array([beta]) if fixed.all() else np.array([log_a[0], beta])
+    converged = bool(np.max(np.abs(_projected_gradient(x_hat, objective(x_hat)[1], bounds))) < GRAD_OK)
+    return {"a": a, "beta": np.full(n_groups, beta), "loglik": loglik, "a_at_bound": at_bound, "converged": converged}
+
+
+def fit_joint(ps, share="none", start=None):
+    """Joint maximum-likelihood fit of G groups, each with its own profiled month factors: {"a", "beta", "loglik", "a_at_bound", "converged", "share"}.
+
+    ps is a list of prepared dicts (prepare or reweight), one per group, each with its own months and degrees. The model of
+    group g is hits ~ Poisson(c_gm * (k + a_g)^beta_g * exposure) with a free factor c_gm per month of that group; share says
+    which shape parameters the groups have in common:
+
+    - 'none': a and beta per group, the separate fit_prepared fits (loglik is their sum);
+    - 'beta': one beta and one a per group; 'both': one (a, beta) for all groups (D-10: the test of equal beta is none against
+      beta, the test of equal a given a shared beta is beta against both).
+
+    a and beta are float64 arrays with one entry per group (equal entries when shared); a_at_bound is a bool array. Bounds,
+    tolerances and the projected-gradient converged rule are those of fit_prepared. A group whose a sits on A_MIN is also
+    tried at the bound with the other parameters refitted, because the profile is nearly flat in log a there (Pitfall 1), and
+    the better point is kept. Start points: the hits-weighted mean of the per-group fit_prepared betas and their log a; a
+    dict start (a fit_joint result, for a warm-started bootstrap replicate) replaces the per-group fits by its own a and beta.
+    ValueError for no group, an unknown share, or a group without hits.
+    """
+    _check_joint(ps, share)
+    n_groups = len(ps)
+    if share == "none":
+        fits = [fit_prepared(p) for p in ps]
+        return {"a": np.array([f["a"] for f in fits]), "beta": np.array([f["beta"] for f in fits]),
+                "loglik": float(sum(f["loglik"] for f in fits)), "a_at_bound": np.array([f["a_at_bound"] for f in fits], bool),
+                "converged": bool(all(f["converged"] for f in fits)), "share": "none"}
+    hits = np.array([p["n_hits"] for p in ps], np.float64)
+    if start is None:
+        singles = [fit_prepared(p) for p in ps]
+        a0, beta0 = np.array([f["a"] for f in singles]), np.array([f["beta"] for f in singles])
+        near = np.array([f["a_at_bound"] for f in singles], bool)
+    else:
+        a0 = np.broadcast_to(np.asarray(start["a"], np.float64), n_groups)
+        beta0 = np.broadcast_to(np.asarray(start["beta"], np.float64), n_groups)
+        near = np.broadcast_to(np.asarray(start.get("a_at_bound", a0 <= A_MIN * (1 + BOUND_RTOL)), bool), n_groups)
+    log_a0 = np.clip(np.log(a0), np.log(A_MIN), np.log(A_MAX))
+    beta_start = float(np.clip(np.average(beta0, weights=hits), BETA_MIN, BETA_MAX))
+    none = np.zeros(n_groups, bool)
+    if share == "beta":
+        best = _joint_search(ps, "beta", none, np.append(log_a0, beta_start))
+        try_fixed = near | best["a_at_bound"]
+        if try_fixed.any():  # the groups at the bound, the rest refitted
+            cand = _joint_search(ps, "beta", try_fixed, np.append(log_a0[~try_fixed], beta_start))
+            best = cand if cand["loglik"] >= best["loglik"] else best
+    else:
+        best = _joint_search(ps, "both", none, [float(np.average(log_a0, weights=hits)), beta_start])
+        cand = _joint_search(ps, "both", ~none, [beta_start])
+        best = cand if cand["loglik"] >= best["loglik"] else best
+    best["share"] = share
+    return best
+
+
+def joint_lr(ps):
+    """Naive likelihood-ratio tests of equal shape between G groups, in the order of D-10: first beta, then a.
+
+    Returns {"fits": {"none", "beta", "both"} (the fit_joint results), "lr_beta", "df_beta", "p_beta_naive" (none against
+    beta: equal beta with a free per group), "lr_a", "df_a", "p_a_naive" (beta against both: equal a given a shared beta)}; both
+    LRs are twice the log-likelihood gain, clipped at 0, with G - 1 degrees of freedom. Naive in the sense of D-13: the events are
+    treated as independent, bootstrap.rao_scott divides the LR by the design effect (D-06). ValueError for fewer than two groups.
+    """
+    if len(ps) < 2:
+        raise ValueError("a group comparison needs at least two groups")
+    fits = {share: fit_joint(ps, share) for share in SHARES}
+    df = len(ps) - 1
+    lr_beta = max(0.0, 2 * (fits["none"]["loglik"] - fits["beta"]["loglik"]))
+    lr_a = max(0.0, 2 * (fits["beta"]["loglik"] - fits["both"]["loglik"]))
+    return {"fits": fits, "lr_beta": float(lr_beta), "df_beta": df, "p_beta_naive": float(stats.chi2.sf(lr_beta, df)),
+            "lr_a": float(lr_a), "df_a": df, "p_a_naive": float(stats.chi2.sf(lr_a, df))}
+
+
+def joint_info(ps, fit, share):
+    """(names, info): the observed information of the summed profiled log-likelihood in a model's free parameters at the fit's point.
+
+    The parameters are log a and beta, in the order of the model: share 'none' log_a[0], beta[0], log_a[1], beta[1], ...; 'beta'
+    log_a[0], ..., log_a[G - 1], beta; 'both' log_a, beta. info is minus the Hessian by central differences of the analytic gradient with
+    step JOINT_STEP, symmetrised, so inverse(info) is the naive covariance of the parameters. A parameter on a bound (a on A_MIN,
+    beta on BETA_MIN or BETA_MAX) is left out of info and of the names: the information is that of the others given the bound.
+    fit is a fit_joint result of the same share.
+    """
+    _check_joint(ps, share)
+    n_groups = len(ps)
+    log_a, beta = np.log(np.asarray(fit["a"], np.float64)), np.asarray(fit["beta"], np.float64)
+    at_a = np.asarray(fit["a_at_bound"], bool)
+    at_beta = (beta <= BETA_MIN + BOUND_RTOL * abs(BETA_MIN)) | (beta >= BETA_MAX - BOUND_RTOL * abs(BETA_MAX))
+    if share == "none":
+        names = [name for g in range(n_groups) for name in (f"log_a[{g}]", f"beta[{g}]")]
+        x = np.ravel(np.column_stack([log_a, beta]))
+        keep = np.ravel(np.column_stack([~at_a, ~at_beta]))
+
+        def grad(x):
+            return np.concatenate([_loglik_grad(p, x[2 * g], x[2 * g + 1])[1] for g, p in enumerate(ps)])
+    else:
+        shared = share == "both"
+        names = ["log_a", "beta"] if shared else [f"log_a[{g}]" for g in range(n_groups)] + ["beta"]
+        x = np.array([log_a[0], beta[0]]) if shared else np.append(log_a, beta[0])
+        keep = np.array([not at_a[0], not at_beta[0]]) if shared else np.append(~at_a, not at_beta[0])
+
+        def grad(x):
+            la = np.full(n_groups, x[0]) if shared else x[:-1]
+            parts = [_loglik_grad(p, la[g], x[-1])[1] for g, p in enumerate(ps)]
+            grad_a = np.array([q[0] for q in parts])
+            return np.array([grad_a.sum(), sum(q[1] for q in parts)]) if shared else np.append(grad_a, sum(q[1] for q in parts))
+
+    index = np.flatnonzero(keep)
+    hessian = np.empty((len(index), len(index)))
+    for j, col in enumerate(index):
+        step = np.zeros(len(x))
+        step[col] = JOINT_STEP
+        hessian[:, j] = (grad(x + step)[index] - grad(x - step)[index]) / (2 * JOINT_STEP)
+    return [names[i] for i in index], -(hessian + hessian.T) / 2
