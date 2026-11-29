@@ -479,8 +479,18 @@ def test_note_contents(runs):
     assert f"{runs.expected['n_reset']} parentless non-family roots" in text
     assert "the adjusted LR decides" in text and "naive" in text
     assert "kernel_families_tests.csv" in text and "only the joint test supports a difference statement" in text
+    assert "Cross-check" in text
     for version in VERSIONS:
         assert any("Pi(2)/Pi(1)" in l and version in l for l in text.splitlines()), version
     assert "a reading to revisit" in text and "edge-type" in text
     sidecar = json.loads((runs.official_csv.parent / "official_list.provenance.json").read_text(encoding="utf-8"))
     assert sidecar["csv_md5"] in text and "provisional" in text
+
+
+def test_borderline_rows():
+    """The note flags the tested rows whose adjusted p and bootstrap Wald p fall on different sides of 0.05 (a cross-check, not a verdict)."""
+    import kernel_families as stage
+    tests = pd.DataFrame({"version": "full", "series": "all", "window": "base_25m", "test": ["a", "b", "c", "d"],
+                          "p_adj": [0.049, 0.2, np.nan, 0.01], "p_wald": [0.084, 0.3, 0.001, 0.02]})
+    assert list(stage.borderline_rows(tests).test) == ["a"]
+    assert len(stage.borderline_rows(tests.iloc[:0])) == 0
