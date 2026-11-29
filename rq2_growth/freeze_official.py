@@ -12,7 +12,6 @@ to it, never a replacement. --check verifies the CSV md5, re-derives the list fr
 Exit code 0 when everything passed, 1 otherwise.
 """
 import argparse
-import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,11 +61,8 @@ def check(out):
     report(True, f"md5 of {csv.name} matches csv_md5 in its sidecar ({md5})")
     fresh = official.build_official(load.load_tables("full")[0])
     report(fresh.astype(object).equals(listed.astype(object)), "the list equals the list re-derived from the data")
-    prov = json.loads(official.sidecar_path(csv).read_text(encoding="utf-8"))
-    for name, want in prov["inputs"].items():
-        path = load.DATA / name.split("/", 1)[1]
-        got = official.file_md5(path) if path.is_file() else "missing"
-        report(got == want, f"{name} md5 equals the frozen input md5")
+    for ok, text in official.check_inputs(csv):
+        report(ok, text)
     print("ALL CHECKS PASSED" if passed else "SOME CHECKS FAILED")
     return 0 if passed else 1
 

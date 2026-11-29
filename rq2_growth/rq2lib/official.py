@@ -10,9 +10,15 @@ freeze_official.py writes the list once; this module reads it back. Kernel and s
 read_official(), which recomputes the md5 of the CSV and compares it with csv_md5 in the sidecar, and never by
 testing `author == "Qwen"` itself, so a changed or half-written list stops the run (D-10).
 
+The list also has to belong to the data a stage loads (WR-03): the sidecar records the md5 of the three v1 inputs and the
+official count per family. A stage calls check_inputs before it loads anything (the input md5s against load.DATA, so
+HFG_DATA elsewhere is caught) and check_counts on the full net (the official nodes found there against the counts), and
+exits 1 on any failed row, so the official md5 written into its outputs is a true stamp.
+
     from rq2lib import official
     df, md5 = official.read_official()                  # frozen list, md5-checked
     flags = official.node_flags(net, df, "Qwen")        # is_official, is_root, mirror_of arrays aligned to net.ids
+    rows = official.check_inputs()                      # [(ok, text)] one per frozen input, before loading
 """
 import hashlib
 import json
@@ -124,7 +130,9 @@ def read_official(csv_path=OFFICIAL_CSV):
     for path in (csv_path, sidecar):
         if not path.is_file():
             raise FileNotFoundError(f"{path} not found - the official list needs its CSV and its provenance sidecar")
-    want = json.loads(sidecar.read_text(encoding="utf-8"))["csv_md5"]
+    want = json.loads(sidecar.read_text(encoding="utf-8")).get("csv_md5")
+    if not want:
+        raise ValueError(f"{sidecar} has no csv_md5 - the sidecar of the frozen list is incomplete; never edit it (D-10)")
     got = file_md5(csv_path)
     if got != want:
         raise ValueError(f"official list md5 {got} does not match csv_md5 {want} in {sidecar} - the frozen list was changed; never edit it (D-10)")
@@ -134,6 +142,54 @@ def read_official(csv_path=OFFICIAL_CSV):
     for col in ("official", "is_root"):
         df[col] = df[col] == "True"
     return df, got
+
+
+def _sidecar(csv_path):
+    return json.loads(sidecar_path(csv_path).read_text(encoding="utf-8"))
+
+
+def check_inputs(csv_path=OFFICIAL_CSV, data_dir=None):
+    """[(ok, text)], one row per input in the sidecar (sorted by name): its md5 against the file under data_dir.
+
+    data_dir None means load.DATA, so HFG_DATA applies. A changed or missing file gives ok False and a text naming it.
+    """
+    if data_dir is None:
+        import load
+        data_dir = load.DATA
+    rows = []
+    for name, want in sorted(_sidecar(csv_path)["inputs"].items()):
+        path = Path(data_dir) / name.split("/", 1)[1]
+        got = file_md5(path) if path.is_file() else "missing"
+        if got == want:
+            rows.append((True, f"{name} md5 equals the frozen input md5"))
+        else:
+            rows.append((False, f"{name} md5 is {got}, the official list was frozen from {want}"
+                                f" - the list does not belong to the data in {data_dir}"))
+    return rows
+
+
+def check_counts(net, official_df, csv_path=OFFICIAL_CSV):
+    """[(ok, text)], one row per family of the sidecar counts that has nodes in net: official nodes found against counts.
+
+    Valid on the full version only: no_swarm and quant_collapsed drop nodes, so their official counts are smaller.
+    A family has nodes in the net when net.meta lists it in families (a net loaded with families=[...]) or, without that,
+    when a node of net.nodes carries it, or, without a nodes table, when a row of the list for it is in the net.
+    """
+    counts = _sidecar(csv_path)["counts"]
+    asked = net.meta.get("families")
+    if net.nodes is not None and "families" in net.nodes.columns:
+        present = {f for text in pd.unique(net.nodes["families"]) for f in str(text).split(";") if f}
+    else:
+        present = set(official_df.loc[net.index_of(official_df["id"].to_numpy(object)) >= 0, "family"])
+    rows = []
+    for family, want in counts.items():
+        if (asked and family not in asked) or family not in present:
+            continue
+        got = int(node_flags(net, official_df, family)["is_official"].sum())
+        want = int(want["official"])
+        text = f"{family} has {got} official nodes in the data, the frozen list counts {want}"
+        rows.append((got == want, text if got == want else f"{text} - the list does not belong to this data"))
+    return rows
 
 
 def node_flags(net, official, family):

@@ -2,7 +2,9 @@
 
 Run:   python rq2_growth/pilot_qwen.py        (after: python rq2_growth/freeze_official.py --check)
 Input: the frozen network through load.py (HFG_DATA replaces data/) and the frozen official list, md5-checked by
-       rq2lib.official.read_official before anything else is computed (D-10).
+       rq2lib.official.read_official before anything else is computed (D-10). The list is also checked against the loaded
+       data: the input md5s of its sidecar before anything is loaded, the official count per family on the full net (WR-03);
+       a failed check exits 1 before any file is written.
 Steps: one window for both versions from the full Qwen net (D-06, D-07); per version the attachment events, the pool rule and
        the edge-use breakdown; per series (all Qwen, and community only without the official parents, D-12) the exact
        (month, degree) hits and exposure, the IPF kernel Pi(k)/Pi(1) per degree class, and the Poisson ML fit
@@ -141,8 +143,19 @@ def main():
         print(f"error: {e}", file=sys.stderr)
         return 1
 
+    failed = [text for ok, text in official.check_inputs(args.official) if not ok]
+    if failed:
+        for text in failed:
+            print(f"error: {text}", file=sys.stderr)
+        return 1
+
     # (b) one window from the full Qwen net, used unchanged for every version (D-06, D-07)
     net_full = load.load_net("full", families=[FAMILY])
+    failed = [text for ok, text in official.check_counts(net_full, official_df, args.official) if not ok]
+    if failed:
+        for text in failed:
+            print(f"error: {text}", file=sys.stderr)
+        return 1
     start, end = events.family_window(net_full)
     months, bounds = exposure.month_bounds(start, end)
     first_event = int(net_full.t[net_full.t != load.NO_TIME].min())
@@ -203,6 +216,9 @@ def main():
                     "a", "a_lo", "a_hi", "a_at_bound", "beta", "beta_lo", "beta_hi", "ci_hit_bound", "n_hits")]
                 print(f"note: {version} {series} {fit}: a = {result['a']:.3g}, beta = {result['beta']:.3g}, "
                       f"{int(result['n_hits']):,} hits", flush=True)
+                if not result["converged"]:
+                    print(f"warning: {version} {series} {fit}: the fit did not converge "
+                          "(projected gradient above GRAD_OK)", flush=True)
 
     # (d) the tables, sorted by construction (versions, series, fits and classes are produced in their fixed order)
     bins = round8(pd.DataFrame(bin_rows, columns=list(BIN_COLUMNS)), BIN_FLOATS)
