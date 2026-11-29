@@ -27,6 +27,15 @@ therefore share the replicate weights of the bootstrap, so a later joint test se
     rows = groups.series_mask(flags, "community", masks["Qwen2.5-7B"])
     windows = groups.base_window(rep["entry_sec"], net, groups.BASE_PAIRS[2], (start, end))
     use = groups.month_mask(months, bounds, *windows["base_25m"])
+
+The sensitivity runs of plan 05-11 (KERN-08, D-15 to D-19) are masks of the same kind, each switched on in bootstrap.row_data
+(rq2lib.bootstrap) and none of them changing the degree k of a hit: swarm_month_mask and window_start_mask (a bool per month,
+True = keep), undated_node_mask (a bool per node), dedupe_hit_mask and merge_hit_mask (a bool per counted hit of a context, True =
+keep). The dedupe and merges runs remove hits only: k still counts every child and the exposure is unchanged (D-17, D-19).
+
+    keep = groups.swarm_month_mask(ctx["months"])
+    rd = bootstrap.row_data(ctx, month_mask=keep)
+    rd = bootstrap.row_data(ctx, hit_mask=groups.dedupe_hit_mask(ctx, net))
 """
 import numpy as np
 import pandas as pd
@@ -47,6 +56,8 @@ BASE_PAIRS = (
 assert tuple(pair[0] for pair in BASE_PAIRS) == params.BASE_LABELS, "BASE_PAIRS must follow params.BASE_LABELS"
 BASE_HORIZON_MONTHS = 25  # D-09, assumption A8: calendar months from the first of the release month (the release month included)
 SERIES_RULES = ("all", "community", "official")
+SWARM_MONTHS = ("2024-08", "2024-09", "2024-10")  # KERN-08: the calendar months (UTC) of the adapter-swarm uploads, removed in one run
+WINDOW_START_LATE = "2024-01"  # D-16: the later window start of the sensitivity run (months before it leave hits and exposure)
 
 
 def _need_nodes(net, what):
@@ -177,3 +188,69 @@ def whole_node_sec(net, node_sec):
     out = np.asarray(node_sec, np.int64).copy()
     out[rule] = load.NO_TIME
     return out, int(rule.sum())
+
+
+# ---------------------------------------------------------------- sensitivity masks (plan 05-11: KERN-08, D-15 to D-19)
+def _month_index(text):
+    """Months since 1970-01 of a 'YYYY-MM' text, the unit of load.month_of."""
+    return int(np.datetime64(text, "M").astype(np.int64))
+
+
+def swarm_month_mask(months):
+    """Bool per month (months since 1970-01, as ctx["months"]): False in the SWARM_MONTHS, True elsewhere (True = keep). KERN-08.
+
+    A month mask removes the month from hits and exposure alike (bootstrap.row_data month_mask), so the kept months are fitted as
+    if the swarm months were not in the window. The months are calendar months in UTC.
+    """
+    months = np.asarray(months, np.int64)
+    return ~np.isin(months, [_month_index(text) for text in SWARM_MONTHS])
+
+
+def window_start_mask(months, start=WINDOW_START_LATE):
+    """Bool per month: True from the month 'YYYY-MM' of start on (D-16). Degrees still count every earlier child.
+
+    Earlier months leave hits and exposure; the degree of a parent at the first kept month is its true child count, because the
+    exposure pieces and the hits of the context come from the whole replay and only the month is masked.
+    """
+    return np.asarray(months, np.int64) >= _month_index(start)
+
+
+def undated_node_mask(node_sec):
+    """Bool per node: True when the node has a second (node_sec != load.NO_TIME). KERN-08, undated parents excluded.
+
+    node_sec are the seconds the pool was built from after the date supplement (load.supplement_sec). A node the supplement dated
+    counts as dated. The whole-network reset of whole_node_sec is a pool rule (the node keeps its delayed entry), not a dating rule,
+    so pass the supplemented seconds, not the reset copy. Used as a node mask, it removes the parents that are still undated from
+    hits and exposure alike.
+    """
+    return np.asarray(node_sec, np.int64) != load.NO_TIME
+
+
+def dedupe_hit_mask(ctx, net):
+    """Bool per counted hit of ctx: True for the first hit of every (child uploader, parent, UTC day) group (D-17, KERN-08).
+
+    Only hits are deduped. The degree k of every kept hit is untouched and counts all children, and the exposure is unchanged
+    (use the mask as bootstrap.row_data hit_mask). "First" is first in the documented event order of the net, the total key
+    (t, child id, parent id) of P2 D-03 (rq2lib.events): load.Net sorts its edges by (t, child, parent) on node indices, and
+    load.load_net assigns the indices in sorted id order. The parent is the same for every hit of a group, so the key reduces to
+    (t, child id) inside a group. Each group is sorted explicitly by (t, child id rank) with np.lexsort instead of relying on the
+    array order, so a net whose ids are not in index order follows the key as well; the child id rank is the rank of net.ids[child]
+    among the children of the counted hits. A group whose first event is not a counted hit keeps its first counted one.
+    """
+    n = len(ctx["hit_edge"])
+    if n == 0:
+        return np.zeros(0, bool)
+    child_ids = net.ids[net.child[ctx["hit_edge"]]]
+    _, rank = np.unique(child_ids.astype(str), return_inverse=True)
+    uploader, parent, day, t = (np.asarray(ctx[name], np.int64) for name in ("hit_uploader", "hit_parent", "hit_day", "hit_t"))
+    order = np.lexsort((rank, t, day, parent, uploader))  # last key first: uploader, parent, day, then (t, child id rank)
+    u, p, d = uploader[order], parent[order], day[order]
+    first = np.r_[True, (u[1:] != u[:-1]) | (p[1:] != p[:-1]) | (d[1:] != d[:-1])]
+    keep = np.zeros(n, bool)
+    keep[order[first]] = True
+    return keep
+
+
+def merge_hit_mask(ctx):
+    """Bool per counted hit of ctx: True unless the edge is a merge edge (D-19). Hits only: k still counts merges, exposure unchanged."""
+    return np.asarray(ctx["hit_rel"]) != load.REL_CODES.index("merge")
