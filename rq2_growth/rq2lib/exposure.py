@@ -13,7 +13,8 @@ at exactly 00:00:00 UTC on the first of a month, which belong to the month befor
 exposure before it inside the window and raises; family_window starts the window early enough that this cannot happen.
 
 pool_mask restricts exposure and hits to the selected parents alike: the community series (D-12) removes the official
-parents from both.
+parents from both. skip_sec (kernel_pieces only) drops the first seconds of each node's own pool time from its exposure and
+its hits while its degree still counts the children of those seconds: the launch-window runs of the official series (D-11).
 
     months, bounds = exposure.month_bounds(start, end)
     cells, node_k = exposure.kernel_cells(net, rep, bounds, months, pool_mask)
@@ -85,7 +86,7 @@ def _split_at_bounds(lo, hi, bounds):
 
 
 # ---------------------------------------------------------------- pieces
-def kernel_pieces(net, rep, bounds, months, pool_mask=None):
+def kernel_pieces(net, rep, bounds, months, pool_mask=None, skip_sec=None):
     """Dict of int64 arrays, one entry per exposure piece and one per counted hit, before any summing over parents.
 
     Per piece (a pool node at degree k inside one month): node, month (index into months), k, seconds, lo (the second the
@@ -93,6 +94,12 @@ def kernel_pieces(net, rep, bounds, months, pool_mask=None):
     months and bounds as int64 arrays. bounds and months come from month_bounds and must match the replay window; pool_mask
     (bool per node, default all) selects the parents whose exposure and hits are counted. ValueError for a window that does
     not match, a mask of the wrong length, or a hit exactly at the window start (it has no exposure before it inside the window).
+
+    skip_sec (D-11, the launch-window runs) is None or one non-negative integer number of seconds per node: a node with skip d is at
+    risk only from entry_sec + d on, so its exposure starts exactly there, and a hit counts only when t - 1 >= entry_sec + d (a
+    hit at entry + d is dropped, one at entry + d + 1 is kept). Its degree path is untouched: the children of the skipped days
+    still raise k, so the first kept piece has the degree the node had by then. ValueError for a wrong length, a negative value or
+    a non-integer array. A skip that ends after the window removes the node from exposure and hits; None changes nothing.
     """
     bounds, months = np.asarray(bounds, np.int64), np.asarray(months, np.int64)
     start, end = rep["start"], rep["end"]
@@ -103,10 +110,26 @@ def kernel_pieces(net, rep, bounds, months, pool_mask=None):
         raise ValueError(f"pool_mask has {len(pool)} entries for {net.n_nodes} nodes")
     in_pool = pool & (rep["entry_sec"] < end)
 
+    floor = None
+    if skip_sec is not None:
+        skip = np.asarray(skip_sec)
+        if skip.shape != (net.n_nodes,) or skip.dtype.kind not in "iu":
+            raise ValueError(f"skip_sec must be an integer array with one entry per node ({net.n_nodes})")
+        if (skip < 0).any():
+            raise ValueError("skip_sec must not be negative")
+        entry = np.asarray(rep["entry_sec"], np.int64)  # capped at the window end first, so entry + skip cannot overflow
+        floor = entry + np.minimum(skip.astype(np.int64), np.where(entry < end, end - entry, 0))
+
     node, lo, hi, k = _degree_intervals(net, rep, in_pool)
+    if floor is not None:
+        lo = np.maximum(lo, floor[node])
+        keep = hi > lo
+        node, lo, hi, k = node[keep], lo[keep], hi[keep], k[keep]
     which, month, seconds = _split_at_bounds(lo, hi, bounds)
 
     hit_edge = np.flatnonzero(rep["hit"] & pool[net.parent])
+    if floor is not None:
+        hit_edge = hit_edge[net.t[hit_edge] - 1 >= floor[net.parent[hit_edge]]]
     hit_t = net.t[hit_edge]
     if (hit_t == start).any():
         raise ValueError("a hit at the window start has no exposure before it inside the window - start the window earlier")
