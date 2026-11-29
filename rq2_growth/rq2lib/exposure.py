@@ -17,6 +17,11 @@ parents from both.
 
     months, bounds = exposure.month_bounds(start, end)
     cells, node_k = exposure.kernel_cells(net, rep, bounds, months, pool_mask)
+
+kernel_pieces is the step below kernel_cells: it keeps every exposure piece (one parent at one degree inside one month, with its
+seconds) and every counted hit with its edge position, before anything is summed over parents. The cluster bootstrap needs
+exactly that: it reweights parents and uploaders, so it must know which parent each exposure second and each hit belongs to
+(rq2lib.bootstrap). kernel_cells is kernel_pieces followed by aggregate_pieces and returns what it always did.
 """
 import numpy as np
 import pandas as pd
@@ -79,12 +84,15 @@ def _split_at_bounds(lo, hi, bounds):
     return which, month, seconds
 
 
-# ---------------------------------------------------------------- cells
-def kernel_cells(net, rep, bounds, months, pool_mask=None):
-    """(cells, node_k): cells has month, k, hits, exposure_s (int64, sorted, no empty rows); node_k lists the (node, k) pairs with exposure.
+# ---------------------------------------------------------------- pieces
+def kernel_pieces(net, rep, bounds, months, pool_mask=None):
+    """Dict of int64 arrays, one entry per exposure piece and one per counted hit, before any summing over parents.
 
-    bounds and months come from month_bounds and must match the replay window. pool_mask (bool per node, default all) selects
-    the parents whose exposure and hits are counted.
+    Per piece (a pool node at degree k inside one month): node, month (index into months), k, seconds, lo (the second the
+    piece starts). Per counted hit: hit_edge (position in the net's edge order), hit_month (index into months), hit_k. Also
+    months and bounds as int64 arrays. bounds and months come from month_bounds and must match the replay window; pool_mask
+    (bool per node, default all) selects the parents whose exposure and hits are counted. ValueError for a window that does
+    not match, a mask of the wrong length, or a hit exactly at the window start (it has no exposure before it inside the window).
     """
     bounds, months = np.asarray(bounds, np.int64), np.asarray(months, np.int64)
     start, end = rep["start"], rep["end"]
@@ -98,24 +106,50 @@ def kernel_cells(net, rep, bounds, months, pool_mask=None):
     node, lo, hi, k = _degree_intervals(net, rep, in_pool)
     which, month, seconds = _split_at_bounds(lo, hi, bounds)
 
-    hit = rep["hit"] & pool[net.parent]
-    hit_t = net.t[hit]
+    hit_edge = np.flatnonzero(rep["hit"] & pool[net.parent])
+    hit_t = net.t[hit_edge]
     if (hit_t == start).any():
         raise ValueError("a hit at the window start has no exposure before it inside the window - start the window earlier")
     hit_month = np.searchsorted(bounds, hit_t - 1, side="right") - 1
-    hit_k = rep["k"][hit].astype(np.int64)
+    hit_k = rep["k"][hit_edge].astype(np.int64)
+    return {"node": node[which], "month": month, "k": k[which], "seconds": seconds,
+            "lo": np.maximum(lo[which], bounds[month]),
+            "hit_edge": hit_edge, "hit_month": hit_month, "hit_k": hit_k, "months": months, "bounds": bounds}
 
+
+# ---------------------------------------------------------------- cells
+def aggregate_pieces(pieces, piece_keep=None, hit_keep=None):
+    """(cells, node_k, piece_cell, hit_cell): the pieces summed into (month, k) cells.
+
+    cells and node_k are what kernel_cells returns. piece_cell and hit_cell give the row of cells of every kept piece and every
+    kept hit. piece_keep and hit_keep (bool per piece, bool per hit; default all) select the pieces and hits to count, so a
+    caller can take the cells of a subset of parents from the pieces of the whole pool. The month of a piece or hit is only
+    a label of the cell: the labels in pieces["months"] are never checked against bounds.
+    """
+    node, month, k, seconds = (pieces[name] if piece_keep is None else pieces[name][piece_keep]
+                               for name in ("node", "month", "k", "seconds"))
+    hit_month, hit_k = (pieces[name] if hit_keep is None else pieces[name][hit_keep] for name in ("hit_month", "hit_k"))
     kmax = max(int(k.max()) if len(k) else 0, int(hit_k.max()) if len(hit_k) else 0)
     width = kmax + 1
-    expo_key = month.astype(np.int64) * width + k[which]
+    expo_key = month.astype(np.int64) * width + k
     hit_key = hit_month.astype(np.int64) * width + hit_k
     keys, inverse = np.unique(np.concatenate([expo_key, hit_key]), return_inverse=True)
     exposure_s = np.rint(np.bincount(inverse[:len(expo_key)], weights=seconds, minlength=len(keys))).astype(np.int64)
     hits = np.bincount(inverse[len(expo_key):], minlength=len(keys)).astype(np.int64)
     if ((hits > 0) & (exposure_s == 0)).any():
         raise ValueError("hit in a cell without exposure - exposure and hit rules disagree")
-    cells = pd.DataFrame({"month": months[keys // width].astype(np.int64), "k": (keys % width).astype(np.int64),
+    cells = pd.DataFrame({"month": pieces["months"][keys // width].astype(np.int64), "k": (keys % width).astype(np.int64),
                           "hits": hits, "exposure_s": exposure_s})
     pair = np.unique(node.astype(np.int64) * width + k)
     node_k = pd.DataFrame({"node": pair // width, "k": pair % width}).astype(np.int64)
+    return cells, node_k, inverse[:len(expo_key)], inverse[len(expo_key):]
+
+
+def kernel_cells(net, rep, bounds, months, pool_mask=None):
+    """(cells, node_k): cells has month, k, hits, exposure_s (int64, sorted, no empty rows); node_k lists the (node, k) pairs with exposure.
+
+    bounds and months come from month_bounds and must match the replay window. pool_mask (bool per node, default all) selects
+    the parents whose exposure and hits are counted. kernel_pieces followed by aggregate_pieces.
+    """
+    cells, node_k, _, _ = aggregate_pieces(kernel_pieces(net, rep, bounds, months, pool_mask))
     return cells, node_k

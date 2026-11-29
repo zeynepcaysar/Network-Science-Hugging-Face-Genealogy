@@ -1,0 +1,290 @@
+"""Two-way cluster bootstrap of the attachment kernel on stored arrays, and the design-effect-adjusted beta = 1 test
+(KERN-02, KERN-03, KERN-04; D-01, D-05, D-06, D-07).
+
+Why a cluster bootstrap. Events are not independent draws: the children of one parent share its popularity, and the children
+one account uploads are one person's decision (bulk uploads). Both clusters cross, so the resampling unit is the pair: the
+two-way pigeonhole bootstrap of Owen (2007), with the independent-weight form of Owen and Eckles (2012): every replicate draws
+one Poisson(1) weight per parent node and one per child uploader; a hit weighs w_parent x w_uploader (the parent that was
+chosen and the account that chose it) and the exposure of a parent weighs w_parent only. Poisson(1) weights, not resampled
+indices, because then the weights of one net are the same for every group (family, base model, official, community) fitted from it,
+so a joint test keeps the covariance between groups; the weights of replicate r come from the stream of the label
+(BOOT_LABEL, version, net_key, r), so a replicate gives the same numbers whatever was run before it, and r..r+n can be run
+in separate calls.
+
+No replicate replays an event or rebuilds a DataFrame. net_context stores the exposure pieces and the counted hits once;
+row_data aggregates them into the cells of one row (a mask over parents) and a sparse parent-by-cell exposure matrix; a replicate
+is then two array operations (hits = a weighted bincount, exposure = XT @ w_parent) and a warm-started fit
+(kernel.fit_prepared) and IPF (kernel.ipf_prepared) on the reweighted cells.
+
+The truncation degree k_trunc (D-01: the upper edge of the last degree class with at least MIN_PARENTS distinct parents) is
+fixed from the original sample and never re-chosen inside a replicate: a replicate that chose its own cut-off would estimate a
+different quantity (beta moves from about 0.99 to 1.13 as the cut moves from 6,900 to 120). The CIs are therefore conditional
+on the cut-off, and rows at other cut-offs are reported next to the headline. CIs are percentile limits (CI_TYPE) of the replicate
+estimates; a replicate with no hits or fewer than two classes with hits is NaN and counted in n_boot_failed.
+
+D-06: the naive likelihood-ratio test of beta = 1 treats the events as independent. summarise divides it by the design effect
+deff_beta = var_boot(beta) / var_naive(beta) (the naive variance is the curvature of the profile log-likelihood,
+kernel.profile_var_beta) and compares the result with the chi-square distribution with one degree of freedom. D-07: the
+headline uses N_BOOT = 1000 replicates (the 2.5% and 97.5% percentiles are not stable below that), sensitivity runs
+N_BOOT_SENS = 200 and are labelled rough; a stage that runs fewer than N_BOOT replicates must call itself provisional.
+
+    ctx = bootstrap.net_context(net, rep, bounds, months, "full", "pooled4")
+    rd = bootstrap.row_data(ctx)
+    boot = bootstrap.run(ctx, [rd], 200)[0]
+    row = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
+"""
+import numpy as np
+import pandas as pd
+from scipy import sparse, stats
+
+import load
+from rq2lib import bins, exposure, kernel
+
+N_BOOT = 1000          # D-07: replicates of a headline row
+N_BOOT_SENS = 200      # D-07: replicates of a sensitivity row (rough percentile limits)
+CI_LEVEL = 0.95        # level of the percentile limits
+CI_TYPE = "percentile_two_way"  # written into every row of the parameter file
+BOOT_LABEL = "kernel_boot"      # first label of every replicate stream, see draw_weights
+MIN_FIT_CLASSES = 5    # a row needs at least this many non-thin classes with hits to be fitted
+MODES = ("two_way", "parent", "uploader")  # which weights are drawn: both (D-05), or one-way diagnostics (parent only, uploader only)
+SECONDS_PER_DAY = 86400
+
+
+# ---------------------------------------------------------------- context
+def uploader_codes(net):
+    """(codes, n_uploaders): an int64 code per edge for the account that uploaded the edge's child, codes by sorted author text.
+
+    A child with an empty or missing author, or a net without a nodes table, is its own uploader: it gets a code of its own
+    after the named authors, so it is never pooled with anyone.
+    """
+    child = net.child.astype(np.int64)
+    if net.nodes is None or "author" not in net.nodes.columns:
+        author = pd.Series(np.full(net.n_nodes, None, dtype=object))
+    else:
+        author = pd.Series(net.nodes["author"].to_numpy(object))
+    text = author.to_numpy(object)[child]
+    named = pd.Series(text).notna().to_numpy() & (pd.Series(text).astype(str).to_numpy() != "")
+    codes = np.empty(len(child), np.int64)
+    names, inverse = np.unique(text[named].astype(str), return_inverse=True)
+    codes[named] = inverse
+    own, own_inverse = np.unique(child[~named], return_inverse=True)
+    codes[~named] = len(names) + own_inverse
+    return codes, int(len(names) + len(own))
+
+
+def net_context(net, rep, bounds, months, version, net_key, pieces=None):
+    """Everything about one net that the rows and replicates share: exposure pieces and, per counted hit, its edge and attributes.
+
+    pieces default to exposure.kernel_pieces(net, rep, bounds, months). A caller may pass its own pieces (a launch-window skip,
+    start-of-month degrees, age strata): they carry the kernel_pieces keys and their own "months" array, which replaces the
+    months argument; the month index of a piece or hit is then only a stratum label for the month factor and is never
+    checked against bounds. Hit arrays (one entry per counted hit): hit_edge, hit_parent, hit_month, hit_k, hit_t (the event
+    second), hit_uploader (uploader_codes), hit_day (UTC day), hit_rel (rel code). edges_per_node counts every edge of a parent,
+    whatever its date or use code (the edge-use denominator).
+    """
+    if pieces is None:
+        pieces = exposure.kernel_pieces(net, rep, bounds, months)
+    codes, n_uploaders = uploader_codes(net)
+    edge = pieces["hit_edge"]
+    hit_t = net.t[edge]
+    return {"version": version, "net_key": net_key, "n_nodes": net.n_nodes, "months": pieces["months"],
+            "bounds": np.asarray(bounds, np.int64), "entry_sec": np.asarray(rep["entry_sec"], np.int64), "pieces": pieces,
+            "hit_edge": edge, "hit_parent": net.parent[edge].astype(np.int64), "hit_month": pieces["hit_month"],
+            "hit_k": pieces["hit_k"], "hit_t": hit_t, "hit_uploader": codes[edge], "hit_day": hit_t // SECONDS_PER_DAY,
+            "hit_rel": net.rel[edge], "n_uploaders": n_uploaders,
+            "edges_per_node": np.bincount(net.parent, minlength=net.n_nodes).astype(np.int64)}
+
+
+# ---------------------------------------------------------------- rows
+def row_data(ctx, node_mask=None, truncate=True):
+    """The cells, class table, prepared fits and exposure matrix of one row: the parents in node_mask (default all).
+
+    cells are exactly exposure.kernel_cells with that pool mask. k_trunc is the k_hi of the last degree class with at least
+    bins.MIN_PARENTS distinct parents (None when no class qualifies); truncate keeps the cells with k <= k_trunc for the fit,
+    without it every cell is fitted. p_fit is the prepared fit table (kept cells), p_all the prepared table of every cell
+    (for IPF, thin classes included), XT the sparse (cells x nodes) exposure matrix in seconds, hit_cell the cell of every
+    counted hit of the row. fit_note is "" when the row can be fitted and else says why not: "no hits", "no hit in the class of
+    k = 1" or "fewer than 5 non-thin classes" (the row then has no a and beta; it never raises).
+    """
+    pieces = ctx["pieces"]
+    if node_mask is None:
+        piece_keep = hit_keep = None
+        hit_parent, hit_uploader = ctx["hit_parent"], ctx["hit_uploader"]
+        n_edges_pool = int(ctx["edges_per_node"].sum())
+    else:
+        node_mask = np.asarray(node_mask, bool)
+        if len(node_mask) != ctx["n_nodes"]:
+            raise ValueError(f"node_mask has {len(node_mask)} entries for {ctx['n_nodes']} nodes")
+        piece_keep, hit_keep = node_mask[pieces["node"]], node_mask[ctx["hit_parent"]]
+        hit_parent, hit_uploader = ctx["hit_parent"][hit_keep], ctx["hit_uploader"][hit_keep]
+        n_edges_pool = int(ctx["edges_per_node"][node_mask].sum())
+    cells, node_k, piece_cell, hit_cell = exposure.aggregate_pieces(pieces, piece_keep, hit_keep)
+    piece_node = pieces["node"] if piece_keep is None else pieces["node"][piece_keep]
+    piece_seconds = pieces["seconds"] if piece_keep is None else pieces["seconds"][piece_keep]
+
+    cls_of_k, classes = bins.degree_classes(int(cells["k"].max()) if len(cells) else 0)
+    table = bins.class_table(cells, node_k, cls_of_k, classes)
+    nonthin = table[~table["thin"]]
+    k_trunc = int(nonthin["k_hi"].max()) if len(nonthin) else None
+    events = int(table["events"].sum())
+    thin_event_share = float(table.loc[table["thin"], "events"].sum() / events) if events else 0.0
+    n_thin_below = int((table["thin"] & (table["k_hi"] <= k_trunc)).sum()) if k_trunc is not None else 0
+
+    k = cells["k"].to_numpy(np.int64)
+    if not truncate:
+        kept = np.ones(len(cells), bool)
+    elif k_trunc is None:
+        kept = np.zeros(len(cells), bool)
+    else:
+        kept = k <= k_trunc
+    kept_idx = np.flatnonzero(kept)
+    kept_cells = cells.iloc[kept_idx]
+    n_hits = int(kept_cells["hits"].sum())
+
+    fit_class = table[table["class"].isin(np.unique(cls_of_k[k[kept]])) & (table["events"] > 0)]
+    n_nonthin_with_hits = int((~fit_class["thin"]).sum())
+    one = int(cls_of_k[1]) if len(cls_of_k) > 1 else -1
+    if n_hits == 0:
+        fit_note = "no hits"
+    elif int(kept_cells.loc[cls_of_k[kept_cells["k"].to_numpy(np.int64)] == one, "hits"].sum()) == 0:
+        fit_note = "no hit in the class of k = 1"
+    elif n_nonthin_with_hits < MIN_FIT_CLASSES:
+        fit_note = f"fewer than {MIN_FIT_CLASSES} non-thin classes"
+    else:
+        fit_note = ""
+
+    xt = sparse.csr_matrix((piece_seconds.astype(np.float64), (piece_cell, piece_node)), shape=(len(cells), ctx["n_nodes"]))
+    return {"version": ctx["version"], "net_key": ctx["net_key"], "cells": cells, "node_k": node_k, "cls_of_k": cls_of_k,
+            "classes": classes, "table": table, "k_trunc": k_trunc, "k_min": 0, "min_parents": bins.MIN_PARENTS,
+            "truncate": bool(truncate), "thin_event_share": thin_event_share, "n_thin_below_k_trunc": n_thin_below,
+            "kept": kept, "kept_idx": kept_idx, "n_hits": n_hits, "n_classes_fit": int(len(fit_class)),
+            "n_edges_pool": n_edges_pool, "fit_note": fit_note, "hit_cell": hit_cell, "hit_parent": hit_parent,
+            "hit_uploader": hit_uploader, "xt": xt,
+            "p_fit": kernel.prepare(kept_cells, cls_of_k) if len(kept_cells) else None,
+            "p_all": kernel.prepare(cells, cls_of_k) if len(cells) else None}
+
+
+def point_estimate(rd):
+    """The row's estimates on the original sample, cached in rd: {"fit", "pi", "pi0", "lr", "p_value", "var_beta"}.
+
+    fit is the kernel.fit_prepared result on the kept cells, None when rd["fit_note"] says the row is not fitted; pi is the
+    IPF kernel Pi(k)/Pi(1) per degree class (all NaN when no class of k = 1 has hits); lr and p_value the naive likelihood-ratio
+    test of beta = 1, var_beta the naive profile variance of beta (NaN without a fit).
+    """
+    if "point" in rd:
+        return rd["point"]
+    n_classes = len(rd["classes"])
+    pi = np.full(n_classes, np.nan)
+    if rd["p_all"] is not None and len(rd["cls_of_k"]) >= 2:
+        pi = kernel.ipf_prepared(rd["p_all"], strict=False)["pi"]
+    fit, lr, p_value, var_beta = None, np.nan, np.nan, np.nan
+    if not rd["fit_note"]:
+        fit = kernel.fit_prepared(rd["p_fit"])
+        lr, p_value = kernel.lr_beta(rd["p_fit"], fit)
+        var_beta = kernel.profile_var_beta(rd["p_fit"], fit)
+    rd["point"] = {"fit": fit, "pi": pi, "pi0": float(pi[0]) if rd["k_min"] == 0 and n_classes else float("nan"),
+                   "lr": lr, "p_value": p_value, "var_beta": var_beta}
+    return rd["point"]
+
+
+# ---------------------------------------------------------------- replicates
+def draw_weights(ctx, r, mode="two_way"):
+    """(w_parent, w_uploader) of replicate r: Poisson(1) float64 weights per node and per uploader, from the stream of replicate r.
+
+    The stream is load.rng_for(BOOT_LABEL, version, net_key, r); the node weights are drawn first and the uploader weights second,
+    always both. mode "parent" returns all-ones uploader weights, mode "uploader" all-ones node weights (the one-way diagnostics).
+    """
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
+    rng = load.rng_for(BOOT_LABEL, ctx["version"], ctx["net_key"], int(r))
+    wp = rng.poisson(1.0, ctx["n_nodes"]).astype(np.float64)
+    wu = rng.poisson(1.0, ctx["n_uploaders"]).astype(np.float64)
+    if mode == "parent":
+        wu = np.ones_like(wu)
+    elif mode == "uploader":
+        wp = np.ones_like(wp)
+    return wp, wu
+
+
+def _replicate(rd, point, wp, wu):
+    """(a, beta, converged, pi) of one reweighted row; a, beta NaN when the row has no fit or the replicate has no usable hits."""
+    n_classes = len(rd["classes"])
+    nan = float("nan")
+    if rd["p_all"] is None:
+        return nan, nan, False, np.full(n_classes, np.nan)
+    hits = np.bincount(rd["hit_cell"], weights=wp[rd["hit_parent"]] * wu[rd["hit_uploader"]], minlength=len(rd["cells"]))
+    expo = rd["xt"] @ wp
+    pi = np.full(n_classes, np.nan)
+    if len(rd["cls_of_k"]) >= 2:
+        pi = kernel.ipf_prepared(kernel.reweight(rd["p_all"], hits, expo), strict=False)["pi"]
+    if point["fit"] is None:
+        return nan, nan, False, pi
+    p = kernel.reweight(rd["p_fit"], hits[rd["kept_idx"]], expo[rd["kept_idx"]])
+    if p["n_hits"] <= 0 or int((p["h_mc"].reshape(p["n_months"], p["n_classes"]).sum(axis=0) > 0).sum()) < 2:
+        return nan, nan, False, pi
+    fit = kernel.fit_prepared(p, start=(float(np.log(point["fit"]["a"])), point["fit"]["beta"]))
+    return fit["a"], fit["beta"], fit["converged"], pi
+
+
+def run(ctx, rds, reps, mode="two_way", start_rep=0):
+    """Replicate every row of rds on the shared weights of each replicate: a list with one dict per row.
+
+    Each dict has a, beta (float per replicate, NaN for a failed one), converged (bool) and pi (replicates x degree classes,
+    the IPF kernel Pi(k)/Pi(1) of each reweighted table). reps is an int, or one int per row (a row with fewer replicates stops
+    early); the replicates are numbered start_rep, start_rep + 1, ... and each uses the stream of its own number, so
+    run(ctx, rds, 3) then run(ctx, rds, 3, start_rep=3) equals run(ctx, rds, 6).
+    """
+    counts = [int(reps)] * len(rds) if np.isscalar(reps) else [int(x) for x in reps]
+    if len(counts) != len(rds):
+        raise ValueError(f"reps has {len(counts)} entries for {len(rds)} rows")
+    points = [point_estimate(rd) for rd in rds]
+    out = [{"a": np.full(n, np.nan), "beta": np.full(n, np.nan), "converged": np.zeros(n, bool),
+            "pi": np.full((n, len(rd["classes"])), np.nan)} for n, rd in zip(counts, rds)]
+    for i in range(max(counts, default=0)):
+        wp, wu = draw_weights(ctx, start_rep + i, mode)
+        for rd, point, n, o in zip(rds, points, counts, out):
+            if i < n:
+                o["a"][i], o["beta"][i], o["converged"][i], o["pi"][i] = _replicate(rd, point, wp, wu)
+    return out
+
+
+# ---------------------------------------------------------------- summary
+def _limits(values):
+    """(2.5%, 97.5%) percentiles of the finite values by linear interpolation; (NaN, NaN) when there are none."""
+    values = np.asarray(values, np.float64)
+    values = values[np.isfinite(values)]
+    if len(values) == 0:
+        return float("nan"), float("nan")
+    lo, hi = np.percentile(values, [100 * (1 - CI_LEVEL) / 2, 100 * (1 + CI_LEVEL) / 2], method="linear")
+    return float(lo), float(hi)
+
+
+def summarise(rd, point, boot):
+    """The estimate columns of one row: point values, percentile limits, bootstrap moments and the naive and adjusted LR.
+
+    point is point_estimate(rd), boot the dict of run for this row. Keys: a, a_lo, a_hi, beta, beta_lo, beta_hi, pi0, pi0_lo,
+    pi0_hi, a_at_bound, converged, n_boot, n_boot_failed, beta_mean_boot, beta_sd_boot (ddof 1), point_outside_iqr (the point
+    beta lies outside the 25% to 75% range of the replicates), lr_naive, p_naive (labelled naive: events as independent),
+    deff_beta = var_boot(beta) / profile variance, lr_adj = lr_naive / deff_beta and p_adj = chi-square(1) tail of lr_adj.
+    """
+    nan = float("nan")
+    fit = point["fit"]
+    beta_rep = np.asarray(boot["beta"], np.float64)
+    finite = beta_rep[np.isfinite(beta_rep)]
+    a_lo, a_hi = _limits(boot["a"])
+    beta_lo, beta_hi = _limits(beta_rep)
+    pi0_lo, pi0_hi = _limits(boot["pi"][:, 0]) if rd["k_min"] == 0 and boot["pi"].shape[1] else (nan, nan)
+    sd = float(np.std(finite, ddof=1)) if len(finite) >= 2 else nan
+    outside = False
+    if fit is not None and len(finite) >= 2:
+        q25, q75 = np.percentile(finite, [25, 75], method="linear")
+        outside = bool(fit["beta"] < q25 or fit["beta"] > q75)
+    deff = sd ** 2 / point["var_beta"] if np.isfinite(sd) and np.isfinite(point["var_beta"]) and point["var_beta"] > 0 else nan
+    lr_adj = point["lr"] / deff if np.isfinite(deff) and deff > 0 else nan
+    return {"a": fit["a"] if fit else nan, "a_lo": a_lo, "a_hi": a_hi, "beta": fit["beta"] if fit else nan,
+            "beta_lo": beta_lo, "beta_hi": beta_hi, "pi0": point["pi0"], "pi0_lo": pi0_lo, "pi0_hi": pi0_hi,
+            "a_at_bound": bool(fit["a_at_bound"]) if fit else False, "converged": bool(fit["converged"]) if fit else False,
+            "n_boot": int(len(beta_rep)), "n_boot_failed": int((~np.isfinite(beta_rep)).sum()),
+            "beta_mean_boot": float(finite.mean()) if len(finite) else nan, "beta_sd_boot": sd, "point_outside_iqr": outside,
+            "lr_naive": point["lr"], "p_naive": point["p_value"], "deff_beta": deff, "lr_adj": lr_adj,
+            "p_adj": float(stats.chi2.sf(lr_adj, 1)) if np.isfinite(lr_adj) else nan}
