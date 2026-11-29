@@ -424,3 +424,85 @@ def test_stage_edits_no_other_stage():
     assert "params.read_params(" in source and "import kernel_families as families" in source
     written = set(re.findall(r"save_(?:table|fig)\([^,]+,\s*(?:f?['\"]([^'\"]+)['\"])", source))
     assert written and all(name.startswith(("kernel_sensitivity", "numbers_kernel_sensitivity")) for name in written), written
+
+
+# ---------------------------------------------------------------- committed real results (marked data)
+OFFICIAL_SIDECAR = ROOT / "rq2_growth" / "external" / "official_list.provenance.json"
+SUPPLEMENT_SIDECAR = ROOT / "data_supplement" / "date_supplement.provenance.json"
+N_BOOT, N_BOOT_SENS = "1000", "200"
+DEDUPE_SHARE = {"full": 0.479, "no_swarm": 0.347}  # research: same-day groups remove 206,367 and 113,635 hits (KERN-08)
+MIN_PARENTS_BETA = {"min_parents_10": {"full": 0.996, "no_swarm": 0.991, "quant_collapsed": 0.979},
+                    "min_parents_100": {"full": 1.043, "no_swarm": 1.042, "quant_collapsed": 1.074}}  # research: pooled beta per step
+
+
+def committed(name):
+    """Bytes of results/rq2/<name> as committed at HEAD (list-form arguments, no shell): git on Windows may rewrite checkouts."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout
+
+
+def frame_of(name):
+    """A committed CSV as text cells (no type guessing)."""
+    from io import StringIO
+    return pd.read_csv(StringIO(committed(name).decode("utf-8")), dtype=str, keep_default_na=False)
+
+
+@pytest.mark.data
+def test_committed_robustness_table():
+    """The committed robustness table: the row grid in the fixed order, an edge-use share on every row, reference rows equal to the
+    committed params files, the md5 stamps and replicate counts, the expected dedupe removal and the MIN_PARENTS betas."""
+    import json
+    official = json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"]
+    supplement = json.loads(SUPPLEMENT_SIDECAR.read_text(encoding="utf-8"))["csv_md5"]
+    frame = frame_of("kernel_sensitivity.csv")
+    assert list(frame.columns) == EXPECTED_COLUMNS
+    assert list(dict.fromkeys(frame.version)) == list(VERSIONS)
+    want = expected_keys()
+    group_order = {g: i for i, g in enumerate(FAMILIES + ("pooled",) + BASES + ("whole",))}
+    for version in VERSIONS:
+        sub = frame[frame.version == version]
+        got = list(zip(sub.run, sub.group, sub.series, sub.window))
+        assert len(got) == len(set(got)) == len(want) and set(got) == want, version
+        order = [(RUN_ORDER.index(r), group_order[g], SERIES.index(s)) for r, g, s, _ in got]
+        assert order == sorted(order), version
+        assert (sub.edge_use_share != "").all() and (sub.hits_removed_share != "").all()
+        assert set(sub.is_primary) == {"False"} and set(sub.provisional) == {"False"}
+        new = sub[~sub.run.isin(REFERENCE)]
+        assert set(new.n_boot) == {N_BOOT_SENS} and set(new.official_md5) == {official} and set(new.supplement_md5) == {supplement}
+        assert set(sub[sub.run.isin(REFERENCE)].reference_n_boot) == {N_BOOT}
+        ref = frame_of(f"params_{version}.csv")
+        for _, row in sub[sub.run.isin(REFERENCE)].iterrows():
+            same = ref[(ref.group == row.group) & (ref.series == row.series) & (ref.window == row.window) & (ref.fit == row.run)]
+            assert len(same) == 1
+            for column in PARAM_COLUMNS:
+                if column != "is_primary":
+                    assert row[column] == same.iloc[0][column], (version, row.group, row.series, row.run, column)
+        pooled_all = {r: pooled(sub, r, "all") for r in RUN_ORDER}
+        if version in DEDUPE_SHARE:
+            assert abs(float(pooled_all["dedupe_uploader_parent_day"].hits_removed_share) - DEDUPE_SHARE[version]) < 0.005, version
+        for run_name, values in MIN_PARENTS_BETA.items():
+            assert abs(float(pooled_all[run_name].beta) - values[version]) < 0.005, (version, run_name)
+        assert (sub[sub.group == "whole"].k_min == "1").all()
+        assert (sub[sub.run == "k_ge_1"].k_min == "1").all()
+
+
+@pytest.mark.data
+def test_committed_sensitivity_note():
+    """The committed note: the run definitions with the D-17 and D-19 semantics, the half_month naming, the dedupe share per version,
+    no whole word of the wording rule, the figures committed and the run state final."""
+    import json
+    text = committed("kernel_sensitivity.md").decode("utf-8")
+    assert "\r" not in text and text.endswith("\n")
+    assert FORBIDDEN.findall(text) == []
+    for phrase in ("fortnight", "half-month", "half_month", "day 16", "k still counts all children", "(uploader, parent, UTC day)",
+                   "exposure is unchanged", "D-02", "MIN_PARENTS", "leaves the headline", "start-of-month"):
+        assert phrase in text, phrase
+    frame = frame_of("kernel_sensitivity.csv")
+    for version in VERSIONS:
+        share = float(pooled(frame, "dedupe_uploader_parent_day", "all", version).hits_removed_share)
+        assert any(version in line and f"{share:.1%}" in line and "dedupe" in line for line in text.splitlines()), version
+    assert "final (provisional: False)" in text
+    assert json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"] in text
+    for name in ("kernel_sensitivity_start_of_month.png", "kernel_sensitivity_beta.png"):
+        assert committed(name)[:8] == b"\x89PNG\r\n\x1a\n"
