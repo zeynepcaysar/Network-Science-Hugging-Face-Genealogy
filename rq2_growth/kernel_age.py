@@ -420,7 +420,9 @@ CAVEAT_TEMPLATES = {
     "null": "Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree "
             "classes in proportion to exposure, so the null's mean beta is about 0 by construction and an observed beta outside "
             "the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas "
-            "and the beta after conditioning on age, with their cluster-bootstrap CIs.",
+            "and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high "
+            "degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, "
+            "not what the kernel is.",
     "cutoff": "Cut-off (D-01): every row of one (group, series) is fitted on the degrees up to the pooled headline k_trunc of the same "
               "group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one "
               "degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no "
