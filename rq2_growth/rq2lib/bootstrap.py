@@ -328,14 +328,18 @@ def class_summary(rd, boot):
     Columns: class, k_lo, k_hi, k_rep, events, exposure_days, n_parents, thin, in_fit (the class lies inside the fitted degrees
     k_min to k_trunc), pi, pi_lo, pi_hi, kappa, kappa_lo, kappa_hi. kappa(k) is the cumulative sum of Pi times class width over
     the classes in order (the kernel mass of all degrees up to the end of the class, in units of Pi(1)); it is NaN from the
-    first class whose Pi is NaN. The limits come from the replicate Pi and replicate kappa.
+    first class whose Pi is NaN. A class that lies wholly below k_min (the rows with k_min = 1 have no exposure at k = 0) carries
+    no mass, so kappa then counts the mass from k_min up. The limits come from the replicate Pi and replicate kappa.
     """
     table, classes = rd["table"], rd["classes"]
     width = (classes["k_hi"] - classes["k_lo"] + 1).to_numpy(np.float64)
     pi = point_estimate(rd)["pi"]
-    kappa = np.cumsum(pi * width)
+    below = (classes["k_hi"] < rd["k_min"]).to_numpy(bool)  # a NaN Pi there would poison the whole cumulative sum (WR-03)
+    mass = np.where(below, 0.0, pi * width)
+    kappa = np.cumsum(mass)
     pi_rep = np.asarray(boot["pi"], np.float64)
-    kappa_rep = np.cumsum(pi_rep * width, axis=1) if pi_rep.shape[1] else pi_rep
+    mass_rep = np.where(below, 0.0, pi_rep * width)
+    kappa_rep = np.cumsum(mass_rep, axis=1) if pi_rep.shape[1] else pi_rep
     index = table["class"].to_numpy(np.int64)
     pi_limits = np.array([_limits(pi_rep[:, c]) for c in index]).reshape(len(index), 2)
     kappa_limits = np.array([_limits(kappa_rep[:, c]) for c in index]).reshape(len(index), 2)

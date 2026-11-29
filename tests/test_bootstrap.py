@@ -268,6 +268,25 @@ def test_class_summary():
         np.testing.assert_allclose([lo, hi], np.percentile(values, [2.5, 97.5]))
 
 
+def test_class_summary_k_min_one_has_a_kappa():
+    """With k_min = 1 class 0 has no Pi, but kappa still counts the mass from k = 1 up instead of being NaN throughout (WR-03)."""
+    from rq2lib import bootstrap
+    net = pa_net(9, n_children=1200)
+    rep, bounds, months, ctx = context(net)
+    rd = bootstrap.row_data(ctx, k_min=1, min_parents=5)
+    boot = bootstrap.run(ctx, [rd], 30)[0]
+    table = bootstrap.class_summary(rd, boot)
+    assert table.loc[table["k_hi"] < 1, "pi"].isna().all()  # the premise: no exposure at k = 0
+    fitted = table[table["pi"].notna()]
+    assert len(fitted) >= 5 and fitted["kappa"].notna().all() and fitted["kappa_lo"].notna().all()
+    classes = rd["classes"]
+    width = (classes["k_hi"] - classes["k_lo"] + 1).to_numpy(float)
+    point = bootstrap.point_estimate(rd)["pi"]
+    first = fitted["class"].iloc[0]
+    assert fitted["kappa"].iloc[0] == pytest.approx(point[first] * width[first])  # mass from k_min up, none from class 0
+    assert (np.diff(fitted["kappa"].to_numpy()) >= 0).all()
+
+
 def test_diag_summary():
     """One-way limits of a and beta (parent only, uploader only) and the mean, sd and skew of the two-way beta."""
     from rq2lib import bootstrap
