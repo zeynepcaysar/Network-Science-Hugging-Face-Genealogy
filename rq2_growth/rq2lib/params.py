@@ -15,7 +15,8 @@ percentile limits (two-way cluster bootstrap) and pi0 = Pi(0)/Pi(1) with its lim
 without a fit; fit_note then says why); k_min, k_trunc, min_parents (the thin-class cut-off), n_classes_fit (classes with hits
 inside the fitted degrees), thin_event_share (events in thin classes over all events of the row), n_thin_below_k_trunc (thin
 classes below k_trunc, the non-monotone case); n_hits (hits in the fit), n_edges_pool (edges whose parent is in the row's
-pool, any date), edge_use_share (their ratio); the bootstrap: n_boot, n_boot_failed, ci_type, beta_mean_boot, beta_sd_boot,
+pool, any date), edge_use_share (their ratio); the bootstrap: n_boot, n_boot_failed, n_boot_unconverged (replicates with a
+finite beta whose fit failed the projected-gradient test; they stay in the limits), ci_type, beta_mean_boot, beta_sd_boot,
 point_outside_iqr; the naive and design-effect-adjusted beta = 1 test: lr_naive, p_naive, deff_beta, lr_adj, p_adj; and the
 stamps window_start, window_end, dates, official_md5, supplement_md5, provisional, is_primary. An empty cell is a missing number.
 
@@ -46,14 +47,14 @@ FLOAT_FORMAT = "%.8g"  # the optimiser's last digits can differ across CPUs, so 
 PARAM_COLUMNS = (
     "version", "group", "series", "fit", "window", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "pi0", "pi0_lo", "pi0_hi",
     "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit", "thin_event_share",
-    "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "ci_type", "beta_mean_boot",
-    "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj", "window_start", "window_end",
-    "dates", "official_md5", "supplement_md5", "provisional", "is_primary")
+    "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "n_boot_unconverged",
+    "ci_type", "beta_mean_boot", "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj",
+    "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary")
 TEXT_COLUMNS = ("version", "group", "series", "fit", "window", "fit_note", "ci_type", "window_start", "window_end", "dates",
                 "official_md5", "supplement_md5")
 BOOL_COLUMNS = ("a_at_bound", "converged", "point_outside_iqr", "provisional", "is_primary")
 INT_COLUMNS = ("k_min", "k_trunc", "min_parents", "n_classes_fit", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "n_boot",
-               "n_boot_failed")
+               "n_boot_failed", "n_boot_unconverged")
 FLOAT_COLUMNS = tuple(c for c in PARAM_COLUMNS if c not in TEXT_COLUMNS + BOOL_COLUMNS + INT_COLUMNS)
 ORDER_COLUMNS = (("group", GROUP_ORDER), ("series", SERIES), ("window", WINDOWS), ("fit", FITS))  # sort keys, in this order
 

@@ -294,14 +294,17 @@ def summarise(rd, point, boot):
     """The estimate columns of one row: point values, percentile limits, bootstrap moments and the naive and adjusted LR.
 
     point is point_estimate(rd), boot the dict of run for this row. Keys: a, a_lo, a_hi, beta, beta_lo, beta_hi, pi0, pi0_lo,
-    pi0_hi, a_at_bound, converged, n_boot, n_boot_failed, beta_mean_boot, beta_sd_boot (ddof 1), point_outside_iqr (the point
-    beta lies outside the 25% to 75% range of the replicates), lr_naive, p_naive (labelled naive: events as independent),
-    deff_beta = var_boot(beta) / profile variance, lr_adj = lr_naive / deff_beta and p_adj = chi-square(1) tail of lr_adj.
+    pi0_hi, a_at_bound, converged, n_boot, n_boot_failed, n_boot_unconverged (replicates with a finite beta whose fit did not
+    pass the projected-gradient test; they stay in the percentile limits and the bootstrap sd), beta_mean_boot, beta_sd_boot
+    (ddof 1), point_outside_iqr (the point beta lies outside the 25% to 75% range of the replicates), lr_naive, p_naive
+    (labelled naive: events as independent), deff_beta = var_boot(beta) / profile variance, lr_adj = lr_naive / deff_beta and
+    p_adj = chi-square(1) tail of lr_adj.
     """
     nan = float("nan")
     fit = point["fit"]
     beta_rep = np.asarray(boot["beta"], np.float64)
     finite = beta_rep[np.isfinite(beta_rep)]
+    n_unconverged = int((~np.asarray(boot["converged"], bool)[np.isfinite(beta_rep)]).sum())
     a_lo, a_hi = _limits(boot["a"])
     beta_lo, beta_hi = _limits(beta_rep)
     pi0_lo, pi0_hi = _limits(boot["pi"][:, 0]) if rd["k_min"] == 0 and boot["pi"].shape[1] else (nan, nan)
@@ -316,6 +319,7 @@ def summarise(rd, point, boot):
             "beta_lo": beta_lo, "beta_hi": beta_hi, "pi0": point["pi0"], "pi0_lo": pi0_lo, "pi0_hi": pi0_hi,
             "a_at_bound": bool(fit["a_at_bound"]) if fit else False, "converged": bool(fit["converged"]) if fit else False,
             "n_boot": int(len(beta_rep)), "n_boot_failed": int((~np.isfinite(beta_rep)).sum()),
+            "n_boot_unconverged": n_unconverged,
             "beta_mean_boot": float(finite.mean()) if len(finite) else nan, "beta_sd_boot": sd, "point_outside_iqr": outside,
             "lr_naive": point["lr"], "p_naive": point["p_value"], "deff_beta": deff, "lr_adj": lr_adj,
             "p_adj": float(stats.chi2.sf(lr_adj, 1)) if np.isfinite(lr_adj) else nan}
@@ -493,7 +497,8 @@ def joint_test(ctx, rds, reps, labels=None, start_rep=0):
     (kernel.joint_info, the log a block), V_boot the covariance of the beta-shared replicates. Replicates come from run_joint, so
     every group sees the same weights. Returns g, labels (as given, else "0", "1", ...), then for beta and for a: lr_beta,
     df_beta, p_beta_naive, delta_beta, lr_adj_beta, p_adj_beta, wald_boot_beta, p_wald_beta and lr_a, df_a, p_a_naive, delta_a,
-    lr_adj_a, p_adj_a, wald_boot_a, p_wald_a (rao_scott); note_a, n_boot, n_boot_failed. When a group's a sits on A_MIN in the
+    lr_adj_a, p_adj_a, wald_boot_a, p_wald_a (rao_scott); note_a, n_boot, n_boot_failed, n_boot_unconverged (usable replicates in
+    which the shared fit or a free fit did not pass the projected-gradient test). When a group's a sits on A_MIN in the
     beta-shared fit the information has no log a for it: note_a is "a on bound", lr_a and the Wald check are reported, delta_a,
     lr_adj_a and p_adj_a are NaN. The adjusted LR decides a group difference, the naive LR is only reported (D-06, D-10, D-12).
     ValueError for fewer than two rows or an unfitted row.
@@ -529,5 +534,6 @@ def joint_test(ctx, rds, reps, labels=None, start_rep=0):
         out.update({f"lr_{name}": lr[f"lr_{name}"], f"df_{name}": lr[f"df_{name}"], f"p_{name}_naive": lr[f"p_{name}_naive"],
                     f"delta_{name}": test["delta"], f"lr_adj_{name}": test["lr_adj"], f"p_adj_{name}": test["p_adj"],
                     f"wald_boot_{name}": test["wald_boot"], f"p_wald_{name}": test["p_wald"]})
-    out.update({"note_a": note_a, "n_boot": int(len(ok)), "n_boot_failed": int((~ok).sum())})
+    out.update({"note_a": note_a, "n_boot": int(len(ok)), "n_boot_failed": int((~ok).sum()),
+                "n_boot_unconverged": int((~boot["converged"][ok]).sum())})
     return out

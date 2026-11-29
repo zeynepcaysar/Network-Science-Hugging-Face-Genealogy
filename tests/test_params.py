@@ -1,7 +1,7 @@
 """Tests of the parameter-file contract in rq2lib.params (D-04; T-05-06): the writer, the typed reader and the primary-row rule.
 
 Phases 6 to 8 read results/rq2/params_{version}.csv through read_params and primary_row only. The tests write small files into a
-temporary HFG_RESULTS folder and check what the reader gives back: the 44 columns in order, text, booleans (the text "False"
+temporary HFG_RESULTS folder and check what the reader gives back: the 45 columns in order, text, booleans (the text "False"
 is never True), integers, floats equal to the 8 written significant digits and NaN for an empty cell; a file with a missing or
 extra column is refused; exactly one primary row is required to write and to read one.
 
@@ -16,7 +16,7 @@ TEXT = {"version": "full", "group": "pooled", "series": "all", "fit": "headline"
         "dates": "supplement", "official_md5": "a" * 32, "supplement_md5": "b" * 32}
 BOOLS = {"a_at_bound": False, "converged": True, "point_outside_iqr": False, "provisional": True, "is_primary": False}
 INTS = {"k_min": 0, "k_trunc": 3077, "min_parents": 30, "n_classes_fit": 25, "n_thin_below_k_trunc": 0, "n_hits": 430492,
-        "n_edges_pool": 433551, "n_boot": 200, "n_boot_failed": 0}
+        "n_edges_pool": 433551, "n_boot": 200, "n_boot_failed": 0, "n_boot_unconverged": 0}
 
 
 def make_row(**over):
@@ -49,7 +49,7 @@ def test_round_trip_typed(results):
     path = params.write_params(frame, "full")
     assert path == results / "params_full.csv"
     back = params.read_params("full")
-    assert list(back.columns) == list(params.PARAM_COLUMNS) and len(params.PARAM_COLUMNS) == 44
+    assert list(back.columns) == list(params.PARAM_COLUMNS) and len(params.PARAM_COLUMNS) == 45
     for column in params.BOOL_COLUMNS:
         assert back[column].dtype == bool
     for column in params.INT_COLUMNS:

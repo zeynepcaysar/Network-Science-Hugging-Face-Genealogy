@@ -146,7 +146,8 @@ def fit_rows(ctx, run_name, entries, reps, version, stamps, with_bins=False):
             frame.insert(0, "version", version)
         out.append({"run": name, "row": row, "events": int(rd["cells"]["hits"].sum()), "bins": frame})
         print(f"note: {version} {name} {e['group']} {e['series']}: beta = {stats['beta']:.4g} [{stats['beta_lo']:.4g}, "
-              f"{stats['beta_hi']:.4g}], k_trunc = {rd['k_trunc']}, {rd['n_hits']:,} hits, {stats['n_boot_failed']} failed replicates"
+              f"{stats['beta_hi']:.4g}], k_trunc = {rd['k_trunc']}, {rd['n_hits']:,} hits, "
+              f"{stats['n_boot_failed']} failed and {stats['n_boot_unconverged']} unconverged replicates"
               f"{', ' + rd['fit_note'] if rd['fit_note'] else ''}", flush=True)
     return out
 

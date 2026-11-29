@@ -81,12 +81,12 @@ POINT_COLUMNS = ("a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_m
 JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the D-10 joint tests
 TEST_KINDS = (("bases_beta_equal", "beta"), ("bases_a_equal", "a"))  # test name, which parameter the contrast is about
 TESTS_COLUMNS = ("version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj",
-                 "wald_boot", "p_wald", "note", "n_boot", "n_boot_failed", "n_overlap_nodes", "n_hits", "n_edges_pool",
-                 "edge_use_share", "verdict")
-TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_overlap_nodes", "n_hits", "n_edges_pool")
+                 "wald_boot", "p_wald", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits",
+                 "n_edges_pool", "edge_use_share", "verdict")
+TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits", "n_edges_pool")
 VERDICT_ALPHA = 0.05  # a joint test says "differ" when the adjusted p is below this
 HEADLINE_NUMBERS = ("a", "beta", "beta_lo", "beta_hi", "k_trunc", "thin_event_share", "edge_use_share", "lr_naive", "p_naive",
-                    "deff_beta", "p_adj", "n_boot_failed")
+                    "deff_beta", "p_adj", "n_boot_failed", "n_boot_unconverged")
 
 
 # ---------------------------------------------------------------- helpers
@@ -198,7 +198,7 @@ def fit_entries(ctx, entries, spec):
             if fit == "headline":
                 print(f"note: {version} {e['group']} {e['series']} {e['window']} headline: a = {stats['a']:.3g}, "
                       f"beta = {stats['beta']:.4g} [{stats['beta_lo']:.4g}, {stats['beta_hi']:.4g}], k_trunc = {rd['k_trunc']}, "
-                      f"{rd['n_hits']:,} hits, {stats['n_boot_failed']} failed replicates"
+                      f"{rd['n_hits']:,} hits, {stats['n_boot_failed']} failed and {stats['n_boot_unconverged']} unconverged replicates"
                       f"{', ' + rd['fit_note'] if rd['fit_note'] else ''}", flush=True)
                 if not rd["fit_note"] and not stats["converged"]:
                     print(f"warning: {version} {e['group']} {e['series']} {e['window']}: the fit did not converge", flush=True)
@@ -246,14 +246,15 @@ def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
         row = {"version": version, "test": test, "series": series, "window": window, "groups": ";".join(labels),
                "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan, "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan,
                "p_wald": nan, "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None,
-               "n_boot_failed": None, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits, "n_edges_pool": n_pool,
+               "n_boot_failed": None, "n_boot_unconverged": None, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits,
+               "n_edges_pool": n_pool,
                "edge_use_share": n_hits / n_pool if n_pool else nan}
         if result is not None:
             row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
                         "delta": result[f"delta_{name}"], "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
                         "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
-                        "n_boot_failed": result["n_boot_failed"]})
+                        "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
         row["verdict"] = verdict_of(row["p_adj"])
         rows.append(row)
     return rows

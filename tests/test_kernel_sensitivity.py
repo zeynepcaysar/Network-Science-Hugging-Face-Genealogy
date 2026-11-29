@@ -51,9 +51,9 @@ EXPECTED_OUTPUTS = tuple(sorted(["kernel_sensitivity.csv", "kernel_sensitivity_s
 PARAM_COLUMNS = [
     "version", "group", "series", "fit", "window", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "pi0", "pi0_lo", "pi0_hi",
     "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit", "thin_event_share",
-    "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "ci_type", "beta_mean_boot",
-    "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj", "window_start", "window_end",
-    "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
+    "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "n_boot_unconverged",
+    "ci_type", "beta_mean_boot", "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj",
+    "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
 EXPECTED_COLUMNS = PARAM_COLUMNS + ["run", "hits_removed", "hits_removed_share", "delta_beta", "reference_n_boot"]
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
 REPS = 10

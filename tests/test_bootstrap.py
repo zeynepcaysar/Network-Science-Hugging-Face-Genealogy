@@ -232,6 +232,7 @@ def test_empty_and_failed_replicates(monkeypatch):
         assert np.isnan(boot["a"]).all() and np.isnan(boot["beta"]).all()
         row = bootstrap.summarise(rd, point, boot)
         assert np.isnan(row["a"]) and np.isnan(row["beta"]) and row["n_boot"] == 3 and row["n_boot_failed"] == 3
+        assert row["n_boot_unconverged"] == 0  # a failed replicate is counted once, as failed
     rd = bootstrap.row_data(ctx, min_parents=5)  # a fitted row whose every replicate has zero weights
     assert rd["fit_note"] == ""
     monkeypatch.setattr(bootstrap, "draw_weights", lambda c, r, mode="two_way": (np.zeros(c["n_nodes"]), np.ones(c["n_uploaders"])))
@@ -239,6 +240,22 @@ def test_empty_and_failed_replicates(monkeypatch):
     assert np.isnan(boot["beta"]).all()
     row = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
     assert row["n_boot"] == 4 and row["n_boot_failed"] == 4 and np.isfinite(row["beta"]) and np.isnan(row["beta_lo"])
+    assert row["n_boot_unconverged"] == 0
+
+
+def test_unconverged_replicates_are_counted():
+    """summarise counts replicates with a finite beta whose converged flag is False; a failed (NaN) replicate is not counted twice (WR-02)."""
+    from rq2lib import bootstrap
+    net = pa_net(9, n_children=1200)
+    rep, bounds, months, ctx = context(net)
+    rd = bootstrap.row_data(ctx, min_parents=5)
+    boot = bootstrap.run(ctx, [rd], 6)[0]
+    boot["converged"][:] = True
+    boot["converged"][1] = boot["converged"][3] = False
+    boot["beta"][3] = np.nan  # replicate 3 failed outright, replicate 1 is finite but stopped short
+    row = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
+    assert row["n_boot_failed"] == 1 + int(np.isnan(boot["beta"][[0, 1, 2, 4, 5]]).sum())
+    assert row["n_boot_unconverged"] == 1 + int((~boot["converged"][[0, 2, 4, 5]]).sum())
 
 
 # ---------------------------------------------------------------- Pi(k), kappa(k), Pi(0), diagnostics

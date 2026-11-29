@@ -7,7 +7,7 @@ copies, merges, a non-family world), freezes an official list for it and runs th
 that is neither the repo root nor rq2_growth/, with HFG_DATA at the dataset and HFG_RESULTS at a temporary folder, 10 provisional
 replicates: runs 1 and 2 with --max-workers 1, run 3 with --max-workers 2. The tests read the written files: the exact file names,
 byte identity of the three runs (the output must not depend on the number of worker processes), the D-04 layout of the parameter
-files (44 columns, one primary row per version) and its grid (every group x series x window x fit), the whole-network rows
+files (45 columns, one primary row per version) and its grid (every group x series x window x fit), the whole-network rows
 (k >= 1, no Pi(0), D-03), the base rows on full and no_swarm, the per-class Pi(k)/kappa(k) tables, the diagnostics table, the rule
 for rows that cannot be fitted, the rule that partial or short runs need --provisional, and the refusal of data the frozen list does
 not belong to. Nothing is written to the repo.
@@ -43,9 +43,9 @@ EXPECTED_OUTPUTS = tuple(sorted(
 EXPECTED_COLUMNS = [
     "version", "group", "series", "fit", "window", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "pi0", "pi0_lo", "pi0_hi",
     "a_at_bound", "converged", "fit_note", "k_min", "k_trunc", "min_parents", "n_classes_fit", "thin_event_share",
-    "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "ci_type", "beta_mean_boot",
-    "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj", "window_start", "window_end",
-    "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
+    "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "n_boot_unconverged",
+    "ci_type", "beta_mean_boot", "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj",
+    "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
 BINS_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "class", "k_lo", "k_hi", "k_rep", "events", "exposure_days", "n_parents",
                 "thin", "in_fit", "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi"]
 DIAG_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "a_lo_parent", "a_hi_parent", "beta_lo_parent", "beta_hi_parent",
@@ -56,8 +56,8 @@ POINT_COLUMNS = ["a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_m
                  "thin_event_share", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "lr_naive", "p_naive",
                  "window_start", "window_end"]
 TESTS_COLUMNS = ["version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj", "wald_boot",
-                 "p_wald", "note", "n_boot", "n_boot_failed", "n_overlap_nodes", "n_hits", "n_edges_pool", "edge_use_share",
-                 "verdict"]
+                 "p_wald", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits", "n_edges_pool",
+                 "edge_use_share", "verdict"]
 JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the joint base tests
 TEST_KINDS = ("bases_beta_equal", "bases_a_equal")
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
@@ -149,7 +149,7 @@ def test_outputs_and_byte_identity(runs):
 
 
 def test_params_contract(runs):
-    """D-04: the 44 columns in a fixed order, one primary row (pooled, all, headline, family), the stamps of the run."""
+    """D-04: the 45 columns in a fixed order, one primary row (pooled, all, headline, family), the stamps of the run."""
     sidecar = json.loads((runs.official_csv.parent / "official_list.provenance.json").read_text(encoding="utf-8"))
     for version in VERSIONS:
         params = table(runs, f"params_{version}")
@@ -435,7 +435,7 @@ def test_joint_rows_computed():
         assert (row["version"], row["series"], row["window"], row["groups"], row["df"]) == ("full", "all", "base_25m", labels, 3)
         assert (row["n_overlap_nodes"], row["n_hits"], row["n_edges_pool"]) == (2, hits, pool)
         assert row["edge_use_share"] == pytest.approx(hits / pool)
-        assert row["n_boot"] == 30 and 0 <= row["n_boot_failed"] < 30
+        assert row["n_boot"] == 30 and 0 <= row["n_boot_failed"] < 30 and 0 <= row["n_boot_unconverged"] <= 30
         assert row["delta"] > 0 and row["lr_adj"] == pytest.approx(row["lr_naive"] / row["delta"])
         assert 0 <= row["p_adj"] <= 1 and 0 <= row["p_naive"] <= 1 and np.isfinite(row["wald_boot"])
         assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference")

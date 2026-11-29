@@ -84,8 +84,8 @@ OFFICIAL_COLUMNS = tuple(params.PARAM_COLUMNS) + EXTRA_COLUMNS
 JOINT_LABELS = ("official", "community")
 TEST_KINDS = (("official_vs_community_beta", "beta"), ("official_vs_community_a", "a"))  # test name, which parameter the contrast is about
 TESTS_COLUMNS = ("version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "lr_adj", "p_adj", "wald_boot", "p_wald", "note",
-                 "n_boot", "n_boot_failed", "n_hits", "n_edges_pool", "edge_use_share", "verdict")
-TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_hits", "n_edges_pool")
+                 "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool", "edge_use_share", "verdict")
+TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool")
 QUOTED = ("beta", "beta_lo", "beta_hi", "edge_use_share")  # the numbers file quotes these of every row
 ROOT_READING = (  # D-11
     "Reading of KERN-05 (D-11): 'each root's release' is read as each official node's release, because the largest launch "
@@ -136,7 +136,8 @@ def fit_series(ctx, run_name, units, flags, reps, spec):
         out["events"][key], out["heads"][key], out["boots"][key] = int(rd["table"]["events"].sum()), rd, boot
         print(f"note: {version} {run_name} {e['group']} {e['series']}: a = {stats['a']:.3g}, beta = {stats['beta']:.4g} "
               f"[{stats['beta_lo']:.4g}, {stats['beta_hi']:.4g}], k_trunc = {rd['k_trunc']}, {rd['n_hits']:,} hits, "
-              f"{stats['n_boot_failed']} failed replicates{', ' + rd['fit_note'] if rd['fit_note'] else ''}", flush=True)
+              f"{stats['n_boot_failed']} failed and {stats['n_boot_unconverged']} unconverged replicates"
+              f"{', ' + rd['fit_note'] if rd['fit_note'] else ''}", flush=True)
     return out
 
 
@@ -158,13 +159,14 @@ def joint_rows_official(version, ctx, rds, reps):
         row = {"version": version, "test": test, "groups": ";".join(labels), "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan,
                "delta": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan,
                "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None, "n_boot_failed": None,
-               "n_hits": n_hits, "n_edges_pool": n_pool, "edge_use_share": n_hits / n_pool if n_pool else nan}
+               "n_boot_unconverged": None, "n_hits": n_hits, "n_edges_pool": n_pool,
+               "edge_use_share": n_hits / n_pool if n_pool else nan}
         if result is not None:
             row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
                         "delta": result[f"delta_{name}"], "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
                         "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
-                        "n_boot_failed": result["n_boot_failed"]})
+                        "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
         row["verdict"] = families.verdict_of(row["p_adj"])
         rows.append(row)
     return rows
