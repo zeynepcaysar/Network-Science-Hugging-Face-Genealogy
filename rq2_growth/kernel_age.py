@@ -35,7 +35,8 @@ Output (results/rq2/, HFG_RESULTS replaces results/): kernel_age_fits_{version}.
        and kernel_age.md (a complete run only: both groups, all three versions). Written only through load.save_table and
        load.save_fig; floats carry 8 significant digits and no file holds a date or time of the run, so a rerun gives the same
        bytes, whatever --max-workers is. fit_note is empty on a fitted row; a row that cannot be fitted keeps empty a and beta and the
-       reason (never dropped).
+       reason (never dropped). a_at_bound and converged are False on such a row, which is "not fitted" and not a failed fit:
+       read them only where fit_note is empty (IN-04).
 Coverage: pooled and the four matched bases x all parents and community x three versions, five age bins and the conditioned fit.
 Runtime and memory: one task per (version, group set) in its own worker process (max_tasks_per_child=1): pooled in one task, the
        four bases in another, so six tasks run at --max-workers 6. The cost is the replicates and the null draws: about 0.1 s per

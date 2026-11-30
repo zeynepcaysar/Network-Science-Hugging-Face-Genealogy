@@ -12,8 +12,9 @@ sensitivity fits" and is shown to the user for confirmation at the plan 05-12 ch
 
 Columns (PARAM_COLUMNS, this order): the identifiers version, group, series, fit, window; the point estimates a, beta with their
 percentile limits (two-way cluster bootstrap) and pi0 = Pi(0)/Pi(1) with its limits; a_at_bound and converged (False on a row
-without a fit; fit_note then says why); k_min, k_trunc, min_parents (the thin-class cut-off), n_classes_fit (classes with hits
-inside the fitted degrees), thin_event_share (events in thin classes over all events of the row), n_thin_below_k_trunc (thin
+without a fit, which is not a failed fit: read them only where fit_note is empty, and filter on fit_note before counting
+converged == False; fit_note says why a row has no fit, IN-04); k_min, k_trunc, min_parents (the thin-class cut-off),
+n_classes_fit (classes with hits inside the fitted degrees), thin_event_share (events in thin classes over all events of the row), n_thin_below_k_trunc (thin
 classes below k_trunc, the non-monotone case); n_hits (hits in the fit), n_edges_pool (edges whose parent is in the row's
 pool, any date), edge_use_share (their ratio); the bootstrap: n_boot, n_boot_failed, n_boot_unconverged (replicates with a
 finite beta whose fit failed the projected-gradient test; they stay in the limits), ci_type, beta_mean_boot, beta_sd_boot,
