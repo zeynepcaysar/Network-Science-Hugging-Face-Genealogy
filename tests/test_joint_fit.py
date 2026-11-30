@@ -282,6 +282,10 @@ def test_rao_scott_multi_df():
     out = bootstrap.rao_scott(6.0, theta, np.eye(4), np.eye(4), different)
     assert out["delta"] == pytest.approx(2.5) and out["delta_spread"] == pytest.approx(4.0)  # eigenvalues 1 to 4 (WR-06)
 
+    indefinite = bootstrap.rao_scott(6.0, theta[:2], np.eye(2), np.diag([1.0, -1.0]), np.diag([3.0, 1.0]))  # eigenvalues 3 and -1
+    assert indefinite["delta"] == pytest.approx(1.0) and indefinite["delta_spread"] == float("inf")  # the row stands out (IN-02)
+    assert np.isfinite(indefinite["lr_adj"]) and np.isfinite(indefinite["p_wald"])
+
     singular = bootstrap.rao_scott(12.0, theta, contrast, v_naive, np.ones((4, 4)))
     assert all(np.isnan(singular[key]) for key in ("delta", "delta_spread", "lr_adj", "p_adj", "wald_boot", "p_wald")) and singular["df"] == 3
 

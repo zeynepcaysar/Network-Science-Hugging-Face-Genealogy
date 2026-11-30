@@ -400,7 +400,8 @@ def rao_scott(lr, theta, C, v_naive, v_boot):
     (assumption A2: Rao and Scott 1981 adjust a Pearson or likelihood-ratio statistic by the mean generalised design effect);
     lr_adj = lr / delta is compared with chi-square(df). With one degree of freedom delta = var_boot / var_naive, the design effect of
     the beta = 1 test (D-06). delta_spread is the largest over the smallest of those eigenvalues (1 with one degree of freedom):
-    the first-order adjustment is reliable only near 1, so a large spread marks a rough adjusted p (WR-06). wald_boot =
+    the first-order adjustment is reliable only near 1, so a large spread marks a rough adjusted p (WR-06); it is inf when an
+    eigenvalue is not positive or the eigenvalues are complex (IN-02), and NaN only when delta itself is missing. wald_boot =
     (C theta)' (C V_boot C')^-1 (C theta) uses the bootstrap covariance alone and is what "agrees
     with the bootstrap CI" means for more than one degree of freedom. A matrix that is singular or not finite gives NaN for what
     needs it (a singular v_boot: everything; a bad v_naive: delta, lr_adj and p_adj), never an exception.
@@ -421,9 +422,12 @@ def rao_scott(lr, theta, C, v_naive, v_boot):
         design = np.linalg.solve(naive, boot)
         delta = float(np.trace(design) / df)
         if np.isfinite(delta) and delta > 0:
-            eigenvalues = np.linalg.eigvals(design).real
-            if eigenvalues.min() > 0:
-                out["delta_spread"] = float(eigenvalues.max() / eigenvalues.min())
+            eigenvalues = np.linalg.eigvals(design)
+            real = eigenvalues.real
+            # a complex pair or a non-positive eigenvalue means the design-effect matrix is not positive definite (an indefinite
+            # naive information): delta_spread is inf, so the row stands out instead of passing as NaN (IN-02)
+            complex_part = bool(np.abs(eigenvalues.imag).max() > 1e-8 * np.abs(real).max())
+            out["delta_spread"] = float("inf") if (complex_part or real.min() <= 0) else float(real.max() / real.min())
         if np.isfinite(delta) and delta > 0 and np.isfinite(lr):
             out["delta"], out["lr_adj"] = delta, float(lr) / delta
             out["p_adj"] = float(stats.chi2.sf(out["lr_adj"], df))

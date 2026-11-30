@@ -320,11 +320,16 @@ def crosscheck_tail(tests, untested_text, show_spread=True):
                      f"{BORDERLINE_RATIO} times the smaller ({top}); the p_ratio column of the tests table holds the ratio of "
                      "every row.")
     parts.append(f"{count_text} and no correction for multiple testing was applied, so each verdict stands for its own test.")
-    spread = pd.to_numeric(tests["delta_spread"]).dropna()
+    spread_all = pd.to_numeric(tests["delta_spread"])
+    spread = spread_all[np.isfinite(spread_all)]
     if show_spread and len(spread):
         parts.append(f"delta_spread is the largest over the smallest eigenvalue of the design-effect matrix whose mean is delta "
                      f"(largest here {note.g3(spread.max())}); it is 1 for one degree of freedom, and a large spread means the "
                      "adjusted p of that row is a rough one.")
+    unusable = int((pd.to_numeric(tests["p_adj"]).notna() & ~np.isfinite(spread_all)).sum())
+    if unusable:  # inf: an eigenvalue that is not positive; NaN on a tested row: no spread was computed (IN-02)
+        parts.append(f"In {unusable} of {m_tested} tested rows the design-effect matrix has no usable eigenvalue spread (delta_spread "
+                     "is inf or missing: an eigenvalue is not positive), so the adjusted p of those rows is not reliable.")
     return " ".join(parts)
 
 

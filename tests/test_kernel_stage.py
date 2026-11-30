@@ -512,6 +512,11 @@ def test_is_verdict_split_and_tail():
     assert "delta_spread" not in stage.crosscheck_tail(tests, "none", show_spread=False)  # one degree of freedom (IN-01)
     split = pd.DataFrame({"p_adj": [0.049, 0.3], "p_wald": [0.084, 0.2], "delta_spread": [1.0, 1.0], "p_ratio": [1.71, 1.5]})
     assert "borderline" in stage.crosscheck_tail(split, "none") and "more than 10 times" not in stage.crosscheck_tail(split, "none")
+    broken = pd.DataFrame({"p_adj": [0.2, 0.3, np.nan], "p_wald": [0.3, 0.2, np.nan], "delta_spread": [1.5, np.inf, np.nan],
+                           "p_ratio": [1.5, 1.5, np.nan]})  # an inf spread on a tested row, a NaN one on an untested row (IN-02)
+    tail = stage.crosscheck_tail(broken, "none")
+    assert "largest here 1.5" in tail and "In 1 of 2 tested rows the design-effect matrix has no usable eigenvalue spread" in tail
+    assert "no usable eigenvalue spread" not in stage.crosscheck_tail(tests, "none")
     nothing = pd.DataFrame({"p_adj": [np.nan], "p_wald": [np.nan], "delta_spread": [np.nan], "p_ratio": [np.nan]})
     assert "none" in stage.crosscheck_tail(nothing, "none") and "1 tests were run in this table (0 could be tested)" in stage.crosscheck_tail(nothing, "none")
 
