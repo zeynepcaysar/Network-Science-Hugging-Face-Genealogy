@@ -369,13 +369,14 @@ def beta_cell(row):
 
 def tests_table(tests):
     """Markdown lines of the joint tests, the naive columns labelled as such."""
-    lines = ["| version | test | naive LR (naive) | naive p (naive) | delta | delta spread | adjusted LR | adjusted p | Wald p "
+    # no delta spread column: both tests have one degree of freedom, so it is 1 on every row (IN-01); the CSV keeps the column
+    lines = ["| version | test | naive LR (naive) | naive p (naive) | delta | adjusted LR | adjusted p | Wald p "
              "| verdict split | p ratio | verdict | note |",
-             "|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|---|"]
+             "|---|---|---:|---:|---:|---:|---:|---:|---|---:|---|---|"]
     for r in tests.to_dict("records"):
         lines.append(f"| {r['version']} | {r['test']} | {families.or_dash(r['lr_naive'], note.g3)} | "
                      f"{families.or_dash(r['p_naive'], note.g3)} | {families.or_dash(r['delta'], note.g3)} | "
-                     f"{families.or_dash(r['delta_spread'], note.g3)} | {families.or_dash(r['lr_adj'], note.g3)} | "
+                     f"{families.or_dash(r['lr_adj'], note.g3)} | "
                      f"{families.or_dash(r['p_adj'], note.g3)} | {families.or_dash(r['p_wald'], note.g3)} | "
                      f"{r['verdict_split']} | {families.ratio_text(r['p_ratio'])} | {r['verdict']} | {r['note']} |")
     return lines
@@ -406,7 +407,8 @@ def render_note(ctx):
                               for r in split.to_dict("records")) + ")") if len(split) else ""
     crosscheck = CAVEAT_TEMPLATES["crosscheck"].format(
         n=len(split), m=m_tested, which=which,
-        tail=families.crosscheck_tail(tests, "No pair of series could be fitted."))
+        tail=families.crosscheck_tail(tests, "No pair of series could be fitted.",
+                                      show_spread=bool((pd.to_numeric(tests["df"]) > 1).any())))
 
     lines = ["# Official versus community kernels and the launch-window runs (KERN-05)", "",
              "Pi(k)/Pi(1) and the fit A_k = (k + a)^beta of the official parents (the frozen list), the community parents and all "

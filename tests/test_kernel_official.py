@@ -304,6 +304,7 @@ def test_note_wording(runs):
     assert "does not name the official series" in text and "no row is reclassified" in text
     assert "only the joint test supports a difference statement" in text
     assert "provisional" in text
+    assert "delta spread" not in text and "delta_spread" not in text  # one degree of freedom: the spread is always 1 (IN-01)
     for version in VERSIONS:
         frame = table(runs, f"kernel_official_{version}")
         for series in ("official", "community"):

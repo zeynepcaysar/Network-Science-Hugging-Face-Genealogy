@@ -509,6 +509,7 @@ def test_is_verdict_split_and_tail():
     assert "same side of 0.05" in tail and "agree" not in tail and "borderline" not in tail
     assert "1 of 2 tested rows" in tail and "up to 2.04e+04 times" in tail and "p_ratio column" in tail
     assert "3 tests were run in this table (2 could be tested)" in tail and "no correction for multiple testing" in tail and "largest here 5" in tail
+    assert "delta_spread" not in stage.crosscheck_tail(tests, "none", show_spread=False)  # one degree of freedom (IN-01)
     split = pd.DataFrame({"p_adj": [0.049, 0.3], "p_wald": [0.084, 0.2], "delta_spread": [1.0, 1.0], "p_ratio": [1.71, 1.5]})
     assert "borderline" in stage.crosscheck_tail(split, "none") and "more than 10 times" not in stage.crosscheck_tail(split, "none")
     nothing = pd.DataFrame({"p_adj": [np.nan], "p_wald": [np.nan], "delta_spread": [np.nan], "p_ratio": [np.nan]})

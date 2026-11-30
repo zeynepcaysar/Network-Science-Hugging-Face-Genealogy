@@ -298,11 +298,13 @@ def verdict_split_rows(tests):
     return tests[np.array(split, dtype=bool)]
 
 
-def crosscheck_tail(tests, untested_text):
+def crosscheck_tail(tests, untested_text, show_spread=True):
     """The closing sentences of the cross-check caveat of a tests table, every number read from it (WR-06).
 
     Same side of 0.05 or not, how many rows have a p_ratio above BORDERLINE_RATIO and the largest ratio, how many tests were run
-    with no correction for multiple testing, and the largest eigenvalue spread of the design-effect matrix.
+    with no correction for multiple testing, and the largest eigenvalue spread of the design-effect matrix. show_spread=False
+    leaves the spread sentence out for a table whose every test has one degree of freedom: the spread is then exactly 1, says
+    nothing about the adjusted p, and could read as reassurance (IN-01).
     """
     m_tested = int(pd.to_numeric(tests["p_adj"]).notna().sum())
     count_text = f"{len(tests)} tests were run in this table" + (f" ({m_tested} could be tested)" if m_tested < len(tests) else "")
@@ -319,7 +321,7 @@ def crosscheck_tail(tests, untested_text):
                      "every row.")
     parts.append(f"{count_text} and no correction for multiple testing was applied, so each verdict stands for its own test.")
     spread = pd.to_numeric(tests["delta_spread"]).dropna()
-    if len(spread):
+    if show_spread and len(spread):
         parts.append(f"delta_spread is the largest over the smallest eigenvalue of the design-effect matrix whose mean is delta "
                      f"(largest here {note.g3(spread.max())}); it is 1 for one degree of freedom, and a large spread means the "
                      "adjusted p of that row is a rough one.")
