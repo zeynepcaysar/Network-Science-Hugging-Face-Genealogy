@@ -42,7 +42,7 @@ EXPECTED_OUTPUTS = tuple(sorted([f"kernel_age_{kind}_{v}.csv" for kind in ("fits
                                 + ["kernel_age_pi_k.png", "numbers_kernel_age.csv", "kernel_age.md"]))
 FITS_COLUMNS = ["version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "a_at_bound",
                 "converged", "k_max", "n_hits", "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean", "null_beta_lo", "null_beta_hi",
-                "outside_null", "n_boot", "n_boot_failed", "n_null", "fit_note", "official_md5", "provisional"]
+                "outside_null", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null", "fit_note", "official_md5", "provisional"]
 TABLE_COLUMNS = ["version", "group", "series", "window", "n_edges_pool", "edge_use_share", "class", "k_lo", "k_hi", "age_bin", "events",
                  "exposure_days", "n_parents", "pi_given_age", "age_profile"]
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
@@ -147,6 +147,13 @@ def test_outputs_and_byte_identity(runs):
     assert (runs.res1 / "rq2" / "kernel_age_pi_k.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def test_age_note_lines_report_unconverged_replicates(runs):
+    """Every per-row note line of the stage counts the failed and the unconverged replicates (WR-02)."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    lines = [line for line in runs.first.stdout.splitlines() if line.startswith("note:") and " beta = " in line]
+    assert lines and all(" failed and " in line and " unconverged replicates" in line for line in lines)
+
+
 def test_age_rows(runs):
     """Per version, group and series: the five age-bin rows and the conditioned row; k_max is the headline k_trunc; null band rules."""
     seen_fit = seen_na = False
@@ -156,6 +163,8 @@ def test_age_rows(runs):
         assert (frame.version == version).all() and set(frame.n_boot) == {str(REPS)} and set(frame.n_null) == {str(NULLS)}
         assert set(frame.provisional) == {"True"}
         assert set(frame.a_at_bound) <= {"True", "False"} and set(frame.converged) <= {"True", "False"}  # the fit flags (WR-04)
+        assert (frame.n_boot_unconverged.str.isdigit()).all()  # the replicate quality of every row (WR-02)
+        assert ((frame.n_boot_unconverged.astype(int) + frame.n_boot_failed.astype(int)) <= REPS).all()
         want = [(g, s, f) for g in GROUPS for s in SERIES for f in FITS]
         assert list(zip(frame.group, frame.series, frame.fit)) == want, version
         assert set(frame.window[frame.group == "pooled"]) == {"family"} and set(frame.window[frame.group != "pooled"]) == {"base_25m"}

@@ -74,9 +74,10 @@ OUTPUTS = (tuple(f"kernel_age_{kind}_{version}.csv" for kind in ("fits", "table"
            + ("kernel_age_pi_k.png", "numbers_kernel_age.csv", "kernel_age.md"))
 FITS_COLUMNS = ("version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "a_at_bound",
                 "converged", "k_max", "n_hits", "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean",
-                "null_beta_lo", "null_beta_hi", "outside_null", "n_boot", "n_boot_failed", "n_null", "fit_note", "official_md5", "provisional")
+                "null_beta_lo", "null_beta_hi", "outside_null", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null", "fit_note",
+                "official_md5", "provisional")
 FITS_TEXT = ("version", "group", "series", "window", "fit", "fit_note", "official_md5")
-FITS_INT = ("k_max", "n_hits", "n_edges_pool", "n_boot", "n_boot_failed", "n_null")
+FITS_INT = ("k_max", "n_hits", "n_edges_pool", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null")
 FITS_BOOL = ("a_at_bound", "converged", "outside_null", "provisional")
 TABLE_COLUMNS = ("version", "group", "series", "window", "n_edges_pool", "edge_use_share", "class", "k_lo", "k_hi", "age_bin", "events",
                  "exposure_days", "n_parents", "pi_given_age", "age_profile")
@@ -253,11 +254,14 @@ def age_unit(ctx, delayed, node_mask, month_mask, version, group, series, window
             "edge_use_share": rd["n_hits"] / rd["n_edges_pool"] if rd["n_edges_pool"] else float("nan"), "delayed_hit_share": share,
             "null_beta_mean": mean, "null_beta_lo": lo, "null_beta_hi": hi,
             "outside_null": bool(np.isfinite(beta) and np.isfinite(lo) and (beta < lo or beta > hi)),
-            "n_boot": stats["n_boot"], "n_boot_failed": stats["n_boot_failed"], "n_null": n_null, "fit_note": fit_note,
+            "n_boot": stats["n_boot"], "n_boot_failed": stats["n_boot_failed"], "n_boot_unconverged": stats["n_boot_unconverged"],
+            "n_null": n_null, "fit_note": fit_note,
             "official_md5": spec["stamps"]["official_md5"], "provisional": spec["stamps"]["provisional"]})
         print(f"note: {version} {group} {series} {fit}: beta = {beta:.4g} [{stats['beta_lo']:.4g}, {stats['beta_hi']:.4g}], "
-              f"null [{lo:.3g}, {hi:.3g}], k_max = {k_max}, {rd['n_hits']:,} hits, {stats['n_boot_failed']} failed replicates"
-              f"{', ' + fit_note if fit_note else ''}", flush=True)
+              f"null [{lo:.3g}, {hi:.3g}], k_max = {k_max}, {rd['n_hits']:,} hits, {stats['n_boot_failed']} failed and "
+              f"{stats['n_boot_unconverged']} unconverged replicates{', ' + fit_note if fit_note else ''}", flush=True)
+        if not fit_note and not stats["converged"]:
+            print(f"warning: {version} {group} {series} {fit}: the fit did not converge", flush=True)
     table, events_total = age_table_rows(ctx, cond, node_mask, masks[-1], version, group, series, window, cond["n_edges_pool"])
     point, lo, hi, (d_null, d_rank1, d_sat) = separability_of(ctx, cond, reps)
     cond_row = rows[-1]
