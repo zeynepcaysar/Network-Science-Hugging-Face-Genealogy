@@ -11,6 +11,7 @@ frozen real files.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_groups.py
 """
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -78,6 +79,15 @@ def test_family_masks(fx):
     assert int((total == 2).sum()) == 1 and total.sum() == net.n_nodes + 1  # the merge child is in two families, once in pooled
     with pytest.raises(ValueError, match="Narnia"):
         groups.family_mask(net, "Narnia")
+
+
+def test_module_invariants_are_not_asserts():
+    """The BASE_PAIRS / BASE_LABELS guard survives python -O: no module-level assert statement, a ValueError instead (IN-10)."""
+    import ast
+    from rq2lib import groups
+    tree = ast.parse(Path(groups.__file__).read_text(encoding="utf-8"))
+    assert not [node for node in tree.body if isinstance(node, ast.Assert)]
+    assert [node for node in tree.body if isinstance(node, ast.If) and any(isinstance(n, ast.Raise) for n in node.body)]
 
 
 def test_subtree_masks(fx):

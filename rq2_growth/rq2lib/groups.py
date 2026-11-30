@@ -53,7 +53,8 @@ BASE_PAIRS = (
     ("Qwen2.5-7B", "Qwen/Qwen2.5-7B", "Qwen/Qwen2.5-7B-Instruct"),
     ("Gemma-2-9B", "google/gemma-2-9b", "google/gemma-2-9b-it"),
 )
-assert tuple(pair[0] for pair in BASE_PAIRS) == params.BASE_LABELS, "BASE_PAIRS must follow params.BASE_LABELS"
+if tuple(pair[0] for pair in BASE_PAIRS) != params.BASE_LABELS:  # not an assert: python -O would drop it (IN-10)
+    raise ValueError("BASE_PAIRS must follow params.BASE_LABELS")
 BASE_HORIZON_MONTHS = 25  # D-09, assumption A8: calendar months from the first of the release month (the release month included)
 SERIES_RULES = ("all", "community", "official")
 SWARM_MONTHS = ("2024-08", "2024-09", "2024-10")  # KERN-08: the calendar months (UTC) of the adapter-swarm uploads, removed in one run
