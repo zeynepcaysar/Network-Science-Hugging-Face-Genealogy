@@ -197,7 +197,11 @@ def ipf_prepared(p, strict=True):
 
 # ---------------------------------------------------------------- Poisson ML
 def profile_loglik(cells, cls_of_k, a, beta):
-    """Log-likelihood at (a, beta) with the month factors profiled out (constants dropped consistently)."""
+    """Log-likelihood at (a, beta) with the month factors profiled out (constants dropped consistently).
+
+    No stage calls it; it is the reference likelihood of the tests (profiles, offsets, grid checks of the fit), kept in the module
+    so they evaluate the same function the fit maximises (IN-08).
+    """
     return _loglik(prepare(cells, cls_of_k), float(a), float(beta))
 
 

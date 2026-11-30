@@ -42,6 +42,8 @@ captures; 1 means the kernel has the same shape in every age bin up to a factor 
 """
 import numpy as np
 
+from rq2lib import exposure
+
 SECONDS_PER_DAY = 86400
 AGE_EDGES_DAYS = (30, 90, 180, 365)  # days since pool entry at which the age bins change (discretion, D-13)
 AGE_BINS = ("0-30d", "30-90d", "90-180d", "180-365d", "365d+")
@@ -64,8 +66,6 @@ def age_pieces(net, rep, bounds, months, edges_days=AGE_EDGES_DAYS, seconds_per_
     t - 1 - entry_sec[parent], so it sits in a stratum with exposure (ValueError from exposure.aggregate_pieces otherwise).
     ValueError for edges that are not positive and strictly increasing, and whatever kernel_pieces raises.
     """
-    from rq2lib import exposure
-
     edges = np.rint(np.asarray(edges_days, np.float64) * seconds_per_day).astype(np.int64)
     if len(edges) == 0 or (edges <= 0).any() or (np.diff(edges) <= 0).any():
         raise ValueError(f"age edges must be positive and strictly increasing, not {list(edges_days)}")

@@ -83,7 +83,6 @@ BOOLS = ("a_at_bound", "beta_at_bound", "a_weak", "converged", "provisional")
 INTS = ("n_nodes", "n_hits", "n_edges_pool", "k_trunc", "seed")
 FLAGS = ("a_at_bound", "beta_at_bound", "a_weak", "converged")
 NET_KEY = families.NET_KEY_POOLED  # stream label of the pooled four-family net (the real rows draw no random numbers)
-STATS = (("mean", None), ("sd", None), ("p2_5", 2.5), ("p50", 50.0), ("p97_5", 97.5))
 SIM_TASK_ROWS = ("fe_beta", "pooled_beta")  # the columns whose distribution over the seeds is quoted
 
 
@@ -376,7 +375,7 @@ def count_of(numbers, version, rule, series, name):
     return rows["value"].iloc[0] if len(rows) else ""
 
 
-def flag_text(real, sim, versions):
+def flag_text(real, sim):
     """One sentence on how often the simulated FE beta sits on the lower bound, and whether the real pooled value does."""
     sit = int(sim["beta_at_bound"].sum())
     pooled = real[real["group"] == "pooled"]
@@ -386,7 +385,7 @@ def flag_text(real, sim, versions):
             f"{len(pooled)} real pooled rows sit on a beta bound.")
 
 
-def rows_table(real, versions, series_shown):
+def rows_table(real, versions):
     """Markdown lines of the real rows, per version, for the groups in the table."""
     lines = []
     for version in versions:
@@ -441,7 +440,7 @@ def render_note(ctx):
     lines += ["## Real rows", "", "FE a and beta of the within-node fit next to the pooled truncated point beta of the same row "
               "(degrees up to k_trunc, no bootstrap). The quantile of the real pooled FE beta in the simulated M1 and M2 distributions is "
               "in the table below.", ""]
-    lines += rows_table(real, versions, SERIES_RUN)
+    lines += rows_table(real, versions)
     lines += ["| version | series | real FE beta | quantile in M1 | quantile in M2 |", "|---|---|---:|---:|---:|"]
     for version in versions:
         for series in SERIES_RUN:
@@ -457,7 +456,7 @@ def render_note(ctx):
             lines.append(f"- {version}, series {series}: edge-use share of the FE row {families.or_dash(r['edge_use_share'], note.percent)}; "
                          f"of the pooled truncated fit {families.or_dash(r['pooled_edge_use_share'], note.percent)}.")
     provisional = bool(real["provisional"].any())
-    lines += ["", "## Caveats", "", f"- {CAVEAT_TEMPLATES['statistic'].format(flag_text=flag_text(real, sim, versions))}",
+    lines += ["", "## Caveats", "", f"- {CAVEAT_TEMPLATES['statistic'].format(flag_text=flag_text(real, sim))}",
               f"- {CAVEAT_TEMPLATES['aging']}",
               f"- {CAVEAT_TEMPLATES['threshold'].format(min_hits=fekernel.FE_MIN_HITS, a_weak=f'{fekernel.A_WEAK:g}')}",
               f"- {CAVEAT_TEMPLATES['bases']}", f"- {CAVEAT_TEMPLATES['share']}", f"- {CAVEAT_TEMPLATES['decision']}",
