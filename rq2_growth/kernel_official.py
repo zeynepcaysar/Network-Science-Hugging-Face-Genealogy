@@ -84,10 +84,11 @@ OFFICIAL_COLUMNS = tuple(params.PARAM_COLUMNS) + EXTRA_COLUMNS
 JOINT_LABELS = ("official", "community")
 TEST_KINDS = (("official_vs_community_beta", "beta"), ("official_vs_community_a", "a"))  # test name, which parameter the contrast is about
 TESTS_COLUMNS = ("version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj", "wald_boot",
-                 "p_wald", "borderline", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool",
+                 "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool",
                  "edge_use_share", "verdict")
 TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool")
-TESTS_BOOL_COLUMNS = ("borderline",)
+TESTS_BOOL_COLUMNS = ("verdict_split",)
+TESTS_FLOAT_COLUMNS = ("p_ratio",)
 QUOTED = ("beta", "beta_lo", "beta_hi", "edge_use_share")  # the numbers file quotes these of every row
 ROOT_READING = (  # D-11
     "Reading of KERN-05 (D-11): 'each root's release' is read as each official node's release, because the largest launch "
@@ -170,7 +171,8 @@ def joint_rows_official(version, ctx, rds, reps):
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
                         "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
                         "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
-        row["borderline"] = families.is_borderline(row["p_adj"], row["p_wald"])
+        row["verdict_split"] = families.is_verdict_split(row["p_adj"], row["p_wald"])
+        row["p_ratio"] = families.p_ratio(row["p_adj"], row["p_wald"])
         row["verdict"] = families.verdict_of(row["p_adj"])
         rows.append(row)
     return rows
@@ -368,14 +370,14 @@ def beta_cell(row):
 def tests_table(tests):
     """Markdown lines of the joint tests, the naive columns labelled as such."""
     lines = ["| version | test | naive LR (naive) | naive p (naive) | delta | delta spread | adjusted LR | adjusted p | Wald p "
-             "| borderline | verdict | note |",
-             "|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|"]
+             "| verdict split | p ratio | verdict | note |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|---|"]
     for r in tests.to_dict("records"):
         lines.append(f"| {r['version']} | {r['test']} | {families.or_dash(r['lr_naive'], note.g3)} | "
                      f"{families.or_dash(r['p_naive'], note.g3)} | {families.or_dash(r['delta'], note.g3)} | "
                      f"{families.or_dash(r['delta_spread'], note.g3)} | {families.or_dash(r['lr_adj'], note.g3)} | "
                      f"{families.or_dash(r['p_adj'], note.g3)} | {families.or_dash(r['p_wald'], note.g3)} | "
-                     f"{r['borderline']} | {r['verdict']} | {r['note']} |")
+                     f"{r['verdict_split']} | {families.ratio_text(r['p_ratio'])} | {r['verdict']} | {r['note']} |")
     return lines
 
 
@@ -398,7 +400,7 @@ def render_note(ctx):
         p_beta=families.or_dash(joint(head, TEST_KINDS[0][0])["p_adj"], note.g3), v_beta=joint(head, TEST_KINDS[0][0])["verdict"],
         p_a=families.or_dash(joint(head, TEST_KINDS[1][0])["p_adj"], note.g3), v_a=joint(head, TEST_KINDS[1][0])["verdict"])
 
-    split = families.borderline_rows(tests)
+    split = families.verdict_split_rows(tests)
     m_tested = int(pd.to_numeric(tests["p_adj"]).notna().sum())
     which = (" (" + "; ".join(f"{r['version']} {r['test']}: adjusted p {note.g3(r['p_adj'])}, Wald p {note.g3(r['p_wald'])}"
                               for r in split.to_dict("records")) + ")") if len(split) else ""
@@ -563,6 +565,8 @@ def main():
         tests_df[column] = pd.to_numeric(tests_df[column]).astype("Int64")
     for column in TESTS_BOOL_COLUMNS:
         tests_df[column] = tests_df[column].astype(bool)
+    for column in TESTS_FLOAT_COLUMNS:
+        tests_df[column] = pd.to_numeric(tests_df[column]).astype(float)
     print(f"wrote {load.save_table(tests_df, 'kernel_official_tests', RQ, float_format=params.FLOAT_FORMAT)}")
     numbers_df = numbers_frame([(STAGE, *row) for row in numbers])
     print(f"wrote {load.save_table(numbers_df, 'numbers_kernel_official', RQ, float_format=params.FLOAT_FORMAT)}")

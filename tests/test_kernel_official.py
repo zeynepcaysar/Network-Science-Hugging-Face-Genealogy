@@ -49,7 +49,7 @@ PARAM_COLUMNS = [
     "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
 EXPECTED_COLUMNS = PARAM_COLUMNS + ["run", "skip_days", "hits_removed_share"]
 TESTS_COLUMNS = ["version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj",
-                 "wald_boot", "p_wald", "borderline", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits",
+                 "wald_boot", "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits",
                  "n_edges_pool", "edge_use_share", "verdict"]
 TEST_KINDS = ("official_vs_community_beta", "official_vs_community_a")
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
@@ -249,7 +249,8 @@ def test_joint_rows_computed():
         assert row["delta_spread"] == pytest.approx(1.0)  # one degree of freedom: a single eigenvalue (WR-06)
         assert 0 <= row["p_adj"] <= 1 and 0 <= row["p_naive"] <= 1 and np.isfinite(row["wald_boot"])
         assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference")
-        assert row["borderline"] == families.is_borderline(row["p_adj"], row["p_wald"])
+        assert row["verdict_split"] == families.is_verdict_split(row["p_adj"], row["p_wald"])
+        assert row["p_ratio"] == families.p_ratio(row["p_adj"], row["p_wald"]) and row["p_ratio"] >= 1.0
     broken = [dict(rd) for rd in rds]
     broken[0]["fit_note"] = "no hits"
     for row in stage.joint_rows_official("full", ctx, broken, 30):
