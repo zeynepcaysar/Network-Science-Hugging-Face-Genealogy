@@ -24,8 +24,8 @@ age_profile is the age profile inside each degree class normalised to the 0-30 d
 
 The null. null_hits redistributes the hits of every (month, age bin) stratum over the cells of that stratum in proportion to
 their exposure (one multinomial draw per stratum). The stratum totals are exactly the observed ones, so age and month are kept,
-and the degree is cut loose from the hits: the null's kernel is flat by construction. A refit on a null draw therefore has a mean
-beta of about 0 whatever the data are, and the observed beta lying outside the null band is expected and says little. What the
+and the degree is cut loose from the hits: the null's kernel is flat by construction (the refit sees only the cells up to k_max,
+see null_hits). A refit on a null draw therefore has a mean beta of about 0 whatever the data are, and the observed beta lying outside the null band is expected and says little. What the
 null is for is the scale: the informative quantities are the within-bin betas with their cluster-bootstrap CIs. (A draw is made on
 the cells, so a degree class keeps the within-class degree mix of its exposure; putting a whole class on one degree would move
 beta for reasons that have nothing to do with age.)
@@ -243,6 +243,10 @@ def null_hits(rd, rng):
     the exposure, so the totals are exactly the observed ones, a cell without exposure gets no hit, and the degree has no
     influence on where a hit lands: the mean fitted beta of the draws is about 0 by construction. Returns int64, one value
     per cell in the order of rd["cells"], for kernel.reweight(rd["p_fit"], null[rd["kept_idx"]], expo[rd["kept_idx"]]).
+
+    The totals are exact over all cells of a stratum, those above the row's k_max included. The refit keeps only the cells up to
+    k_max (kept_idx), so the null hits it sees are the share of each stratum's draw that lands at or below k_max, and they do not
+    add up to the observed hits of the row (IN-06). That leaves the mean-zero property, but it changes the variance of the band.
     """
     cells = rd["cells"]
     stratum = cells["month"].to_numpy(np.int64)
