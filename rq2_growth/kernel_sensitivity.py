@@ -566,7 +566,7 @@ def render_note(ctx):
 
     def moved(version, series):
         ref = pooled_row(frame, version, "headline", series)
-        return [r for r in RUN_ORDER[1:] if leaves(pooled_row(frame, version, r, series), ref)]
+        return [r for r in RUN_CHOICES if leaves(pooled_row(frame, version, r, series), ref)]  # the all_k row is a reference, not a run (IN-09)
 
     outside = moved(head_version, "all")
     sentence = (f"**Headline version (D-02): {head_version}, the four families pooled, all parents:** {families.fit_text(head['all'])} "

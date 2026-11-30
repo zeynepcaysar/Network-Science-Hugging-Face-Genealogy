@@ -447,6 +447,10 @@ def test_note_contents(runs):
     assert "no_swarm" in text and "D-02" in text
     assert "start-of-month" in text and "MIN_PARENTS" in text and "min_parents_10" in text and "min_parents_100" in text
     assert "leaves the headline" in text or "inside the headline" in text
+    listed = re.search(r"leaves the headline row's interval: (.*?)\. The headline reads", text).group(1)
+    assert "all_k" not in listed.split(", ") and "headline" not in listed.split(", ")  # the reference rows are not sensitivity runs (IN-09)
+    import kernel_sensitivity as stage
+    assert set(listed.split(", ")) <= (set(stage.RUN_CHOICES) | {"none"})
     assert "kernel_sensitivity_start_of_month.png" in text and "kernel_sensitivity_beta.png" in text
     frame = table(runs)
     for version in VERSIONS:
