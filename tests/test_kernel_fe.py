@@ -207,8 +207,8 @@ def test_sim_rows(runs):
         load.DATA = saved
     row = frame[(frame.version == "full") & (frame.rule == "M1") & (frame.seed == "1") & (frame.series == "all")].iloc[0]
     assert int(row.n_nodes) == fit["n_nodes"] and int(row.n_hits) == fit["n_hits"]
-    if fit["fit_note"] == "":
-        assert num(row.fe_beta) == pytest.approx(fit["beta"], rel=1e-7)
+    assert fit["fit_note"] == "", fit["fit_note"]  # a fit that could not be made must not let the comparison pass silently (IN-11)
+    assert num(row.fe_beta) == pytest.approx(fit["beta"], rel=1e-7)
 
 
 def test_edge_use_share(runs):

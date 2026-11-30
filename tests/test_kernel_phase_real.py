@@ -2,7 +2,9 @@
 
 The six stages (kernel_families, kernel_recovery, kernel_official, kernel_age, kernel_fe, kernel_sensitivity) are tested one by one
 in their own modules; this module reads what they committed under results/rq2 as git blobs (`git show HEAD:results/rq2/<file>`, not
-the working tree, because git on Windows may rewrite line endings in checkouts) and checks that the files agree with each other:
+the working tree, because git on Windows may rewrite line endings in checkouts) and checks that the files agree with each other. Because the files are read at HEAD, a local rerun of a
+stage stays invisible to this module until it is committed, and the module fails without git history (a source export); both are by
+design (IN-11). It checks:
 
   - every table with a version column holds all three versions of load.VERSIONS (a table split by version has one file per version);
   - the four matched base models appear in every stage that fits groups (the project's coverage rule);
