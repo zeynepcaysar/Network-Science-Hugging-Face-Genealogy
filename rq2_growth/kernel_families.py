@@ -318,8 +318,10 @@ def crosscheck_tail(tests, untested_text, show_spread=True):
     if wide:
         finite = [r for r in wide if np.isfinite(r)]
         top = f"up to {note.g3(max(finite))} times" if finite else ""
-        if len(finite) < len(wide):  # a p of exactly 0: its ratio is infinite, and the largest finite one is still reported (IN-03)
-            top = (top + "; " if top else "") + ("in one row" if len(wide) - len(finite) == 1 else f"in {len(wide) - len(finite)} rows")                 + " one of the two is 0"
+        n_zero = len(wide) - len(finite)
+        if n_zero:  # a p of exactly 0: its ratio is infinite, and the largest finite one is still reported (IN-03)
+            zero_text = ("in one row" if n_zero == 1 else f"in {n_zero} rows") + " one of the two is 0"
+            top = f"{top}; {zero_text}" if top else zero_text
         parts.append(f"They can still differ in size: in {len(wide)} of {m_tested} tested rows the larger p is more than "
                      f"{BORDERLINE_RATIO} times the smaller ({top}); the p_ratio column of the tests table holds the ratio of "
                      "every row.")
