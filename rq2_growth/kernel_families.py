@@ -493,7 +493,8 @@ def bases_figure(bins_frame, params_frame, versions):
 
 # ---------------------------------------------------------------- the generated note (D-01, D-02, D-03, D-06, D-08, D-09, D-10)
 HEADLINE_TEMPLATE = (  # D-02: both pooled series on no_swarm, degree-dependent wording, the pointer for the age-conditioned reading
-    "**Headline (no_swarm, the four families pooled):** the fitted kernel is degree-dependent attachment with exponent beta: "
+    "**Headline (no_swarm, the four families pooled):** the fitted kernel A_k = (k + a)^beta as a function of degree alone, "
+    "that is degree-dependent attachment with exponent beta (a description of the fit, not a conclusion on preferential attachment): "
     "all parents {all_text}, community parents {community_text} (95% percentile limits of the two-way cluster bootstrap). "
     "Test of beta = 1, all parents: adjusted p = {all_p} (naive: events treated as independent, LR = {all_lr}, p = {all_pn}); "
     "community parents: adjusted p = {community_p} (naive: events treated as independent, LR = {community_lr}, p = {community_pn}). "

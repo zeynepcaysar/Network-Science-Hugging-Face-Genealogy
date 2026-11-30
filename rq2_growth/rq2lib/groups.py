@@ -199,8 +199,10 @@ def _month_index(text):
 def swarm_month_mask(months):
     """Bool per month (months since 1970-01, as ctx["months"]): False in the SWARM_MONTHS, True elsewhere (True = keep). KERN-08.
 
-    A month mask removes the month from hits and exposure alike (bootstrap.row_data month_mask), so the kept months are fitted as
-    if the swarm months were not in the window. The months are calendar months in UTC.
+    A month mask removes the month from hits and exposure alike (bootstrap.row_data month_mask), so the kept months are fitted on
+    their own hits and exposure. It does not remove the swarm's influence on the degree: a hub's k still counts the swarm leaves
+    that arrived in the masked months (the property window_start_mask states), so this run drops the swarm months' events, not
+    the swarm's children from k (IN-07). The months are calendar months in UTC.
     """
     months = np.asarray(months, np.int64)
     return ~np.isin(months, [_month_index(text) for text in SWARM_MONTHS])

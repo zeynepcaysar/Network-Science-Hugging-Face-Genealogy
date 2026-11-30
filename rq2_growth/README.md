@@ -49,7 +49,7 @@ python rq2_growth/kernel_fe.py --max-workers 8
 python rq2_growth/kernel_sensitivity.py --max-workers 8
 ```
 
-`HFG_DATA` and `HFG_RESULTS` point a run at other data and output folders (unset: `data/` and `results/`). `rq2lib/` holds the RQ2 helpers (event table, exposure, classes, kernel).
+`HFG_DATA` and `HFG_RESULTS` point a run at other data and output folders (unset: `data/` and `results/`). `rq2lib/` holds the RQ2 helpers: `events` (event table), `exposure`, `bins` (degree classes), `kernel` (estimators), `bootstrap` (cluster bootstrap and group tests), `agekernel` (age-conditioned kernel and its null), `fekernel` (within-node kernel), `groups` (node masks), `params` (the parameter file and its reader), `official` (frozen official list), `outside` and `sizes` (outside measures), `sim_stats` (simulator statistics), and `figure`, `note` and `numbers` (figures, notes and numbers files).
 
 Later phases read the size and outside-measure tables through `rq2lib.outside` (`read_size_table`, `read_outside_measures`; both check the md5 first) and the pre-registered primary popularity correlate (`downloads_all_time`) from `outside_measures.provenance.json`.
 

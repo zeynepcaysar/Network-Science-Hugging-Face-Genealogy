@@ -50,7 +50,7 @@ Every start point, tolerance and iteration cap is fixed, so two runs on the same
 import numpy as np
 from scipy import optimize, stats
 
-CI_LABEL = "naive: events treated as independent; cluster bootstrap in Phase 5"  # D-13: the only wording allowed for the pilot CI
+CI_LABEL = "naive: events treated as independent; cluster bootstrap in Phase 5"  # D-13: the only wording allowed for the pilot CI; verbatim in the pilot outputs, so it names Phase 5 as the planned bootstrap
 A_MIN = 1e-6        # lower bound of a (Pitfall 1: an MLE of a at or below 0 is reported as this bound, not as an interior value)
 A_MAX = 1e3         # upper bound of a
 BETA_MIN = -1.0     # lower bound of beta
