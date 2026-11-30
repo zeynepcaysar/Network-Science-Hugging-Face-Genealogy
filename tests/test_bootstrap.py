@@ -268,7 +268,8 @@ def test_class_summary():
     boot = bootstrap.run(ctx, [rd], 100)[0]
     table = bootstrap.class_summary(rd, boot)
     assert list(table.columns) == ["class", "k_lo", "k_hi", "k_rep", "events", "exposure_days", "n_parents", "thin", "in_fit",
-                                   "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi"]
+                                   "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi", "kappa_from_k"]
+    assert (table["kappa_from_k"] == rd["k_min"]).all()  # where the cumulative mass starts: 0 with a Pi(0), 1 for the whole network (IN-05)
     assert (table["class"].to_numpy() == rd["table"]["class"].to_numpy()).all()
     assert (table["in_fit"] == (table["k_hi"] <= rd["k_trunc"])).all()
     finite = table[["pi", "pi_lo", "pi_hi"]].notna().all(axis=1)
@@ -302,6 +303,7 @@ def test_class_summary_k_min_one_has_a_kappa():
     first = fitted["class"].iloc[0]
     assert fitted["kappa"].iloc[0] == pytest.approx(point[first] * width[first])  # mass from k_min up, none from class 0
     assert (np.diff(fitted["kappa"].to_numpy()) >= 0).all()
+    assert (table["kappa_from_k"] == 1).all()  # the origin of that kappa is in the table (IN-05)
 
 
 def test_diag_summary():

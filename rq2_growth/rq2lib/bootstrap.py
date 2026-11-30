@@ -330,10 +330,12 @@ def class_summary(rd, boot):
     """Per degree class with exposure: the class table plus Pi(k)/Pi(1), kappa(k) and their percentile limits.
 
     Columns: class, k_lo, k_hi, k_rep, events, exposure_days, n_parents, thin, in_fit (the class lies inside the fitted degrees
-    k_min to k_trunc), pi, pi_lo, pi_hi, kappa, kappa_lo, kappa_hi. kappa(k) is the cumulative sum of Pi times class width over
-    the classes in order (the kernel mass of all degrees up to the end of the class, in units of Pi(1)); it is NaN from the
-    first class whose Pi is NaN. A class that lies wholly below k_min (the rows with k_min = 1 have no exposure at k = 0) carries
-    no mass, so kappa then counts the mass from k_min up. The limits come from the replicate Pi and replicate kappa.
+    k_min to k_trunc), pi, pi_lo, pi_hi, kappa, kappa_lo, kappa_hi, kappa_from_k. kappa(k) is the cumulative sum of Pi times class
+    width over the classes in order (the kernel mass of all degrees up to the end of the class, in units of Pi(1)); it is NaN
+    from the first class whose Pi is NaN. A class that lies wholly below k_min (the rows with k_min = 1 have no exposure at
+    k = 0) carries no mass, so kappa then counts the mass from k_min up: kappa_from_k is that k_min (0 or 1), so a reader who
+    compares kappa across groups sees that the whole-network rows start at Pi(1) and the others at Pi(0) (IN-05). The limits
+    come from the replicate Pi and replicate kappa.
     """
     table, classes = rd["table"], rd["classes"]
     width = (classes["k_hi"] - classes["k_lo"] + 1).to_numpy(np.float64)
@@ -355,7 +357,8 @@ def class_summary(rd, boot):
         "n_parents": table["n_parents"].to_numpy(np.int64), "thin": table["thin"].to_numpy(bool),
         "in_fit": ((table["k_lo"] >= rd["k_min"]) & (table["k_hi"] <= k_trunc)).to_numpy(bool),
         "pi": pi[index], "pi_lo": pi_limits[:, 0], "pi_hi": pi_limits[:, 1],
-        "kappa": kappa[index], "kappa_lo": kappa_limits[:, 0], "kappa_hi": kappa_limits[:, 1]})
+        "kappa": kappa[index], "kappa_lo": kappa_limits[:, 0], "kappa_hi": kappa_limits[:, 1],
+        "kappa_from_k": np.full(len(index), int(rd["k_min"]), np.int64)})
 
 
 def diag_summary(rd, boot_parent, boot_uploader, boot=None):

@@ -25,7 +25,8 @@ Steps: per version one pooled four-family net (multi-family nodes counted once) 
 Output (results/rq2/, HFG_RESULTS replaces results/): params_{version}.csv (layout and reader: rq2lib.params, D-04; one primary row
        per file: pooled, all, headline, family; base rows are written for full and no_swarm even when identical, D-02),
        kernel_families_bins_{version}.csv (Pi(k), kappa(k) and their limits per degree class of every group, series and window; thin
-       classes kept and flagged, in_fit marks k <= k_trunc), kernel_families_diag_{version}.csv (the one-way limits and the two-way
+       classes kept and flagged, in_fit marks k <= k_trunc; kappa(k) is the cumulative kernel mass from k = kappa_from_k, 0 for
+       the rows with a Pi(0) and 1 for the whole network, so compare kappa across groups only at equal kappa_from_k), kernel_families_diag_{version}.csv (the one-way limits and the two-way
        replicate moments of every headline row), numbers_kernel_families.csv, kernel_families_pi_k.png, kernel_families_tests.csv, kernel_families_bases.png and
        kernel_families.md (bins and diag carry edge_use_share after window, D-15). Written only through
        load.save_table and load.save_fig; floats carry 8 significant digits and no file holds a date or time of the run, so a rerun
@@ -509,6 +510,12 @@ CAVEAT_TEMPLATES = {
               "and the data are described as consistent or not consistent with a value, nothing more.",
     "crosscheck": "Cross-check: in {n} of {m} tested rows of the joint base tests the bootstrap Wald p and the adjusted p fall on "
                   "different sides of 0.05{which}. {tail}",
+    "unconverged": "Replicates: the headline row with the most bootstrap replicates that failed the convergence check is {where}, "
+                   "{n} of {n_boot} ({share}); those replicates stay in the limits, and the count of every row is the "
+                   "n_boot_unconverged column of the params files.",
+    "kappa": "kappa(k) in the bins tables is the cumulative kernel mass in units of Pi(1); it starts at Pi(0) for the rows that "
+             "have one and at Pi(1) for the whole network (fitted on k >= 1), which the kappa_from_k column records, so compare it "
+             "across groups only at equal kappa_from_k.",
     "mistral": "Mistral (D-08): the Mistral base unit joins two roots, Mistral-7B-v0.1 and Mistral-7B-Instruct-v0.2, which is a "
                "separate root; the other three units join a base and its instruct child. Nodes below two units (merge children) "
                "count in both: {overlap}.",
@@ -571,6 +578,16 @@ def ratio_text(value):
     if pd.isna(value):
         return "n/a"
     return "inf" if np.isinf(float(value)) else note.g3(value)
+
+
+def unconverged_text(frame):
+    """The 'unconverged' caveat from a params frame: the headline row with the most unconverged replicates, in numbers read from it."""
+    head = frame[frame["fit"] == "headline"].reset_index(drop=True)
+    counts = pd.to_numeric(head["n_boot_unconverged"]).fillna(0)
+    worst = head.loc[counts.idxmax()]
+    n_boot, n = int(float(worst["n_boot"])), int(counts.max())
+    where = f"{worst['version']} {worst['group']} {worst['series']} {worst['window']}"
+    return CAVEAT_TEMPLATES["unconverged"].format(where=where, n=n, n_boot=n_boot, share=note.percent(n / n_boot) if n_boot else "n/a")
 
 
 def rows_table(frame, versions, groups_shown):
@@ -683,6 +700,8 @@ def render_note(ctx):
               f"- {CAVEAT_TEMPLATES['cutoff'].format(min_parents=number_of(numbers, '', '', 'min_parents'))}",
               f"- {CAVEAT_TEMPLATES['decide']}",
               f"- {crosscheck}",
+              f"- {unconverged_text(frame)}",
+              f"- {CAVEAT_TEMPLATES['kappa']}",
               f"- {CAVEAT_TEMPLATES['mistral'].format(overlap=overlap)}",
               f"- {CAVEAT_TEMPLATES['window']}",
               f"- {CAVEAT_TEMPLATES['identical'].format(identical=identical_text)}",

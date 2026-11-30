@@ -47,7 +47,7 @@ EXPECTED_COLUMNS = [
     "ci_type", "beta_mean_boot", "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj",
     "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
 BINS_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "class", "k_lo", "k_hi", "k_rep", "events", "exposure_days", "n_parents",
-                "thin", "in_fit", "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi"]
+                "thin", "in_fit", "pi", "pi_lo", "pi_hi", "kappa", "kappa_lo", "kappa_hi", "kappa_from_k"]
 DIAG_COLUMNS = ["version", "group", "series", "window", "edge_use_share", "a_lo_parent", "a_hi_parent", "beta_lo_parent", "beta_hi_parent",
                 "a_lo_uploader", "a_hi_uploader", "beta_lo_uploader", "beta_hi_uploader", "beta_mean_two_way",
                 "beta_sd_two_way", "beta_skew_two_way"]
@@ -264,6 +264,7 @@ def test_bins_table(runs):
             assert (lo[both] <= hi[both]).all()
             kappa = pd.to_numeric(rows.kappa).dropna()
             assert (np.diff(kappa.to_numpy()) >= -1e-12).all()  # kappa(k) is a cumulative sum
+            assert set(rows.kappa_from_k) == {head[(head.group == group) & (head.series == series) & (head.window == window)].k_min.iloc[0]}  # IN-05
             one = rows[rows.k_lo.astype(int) == 1]
             if len(one) and pd.notna(pd.to_numeric(one.pi).iloc[0]):
                 assert abs(float(one.pi.iloc[0]) - 1.0) < 1e-6  # normalised at k = 1
@@ -484,6 +485,12 @@ def test_note_contents(runs):
     assert "the adjusted LR decides" in text and "naive" in text
     assert "kernel_families_tests.csv" in text and "only the joint test supports a difference statement" in text
     assert "Cross-check" in text
+    head_rows = pd.concat([table(runs, f"params_{v}").query("fit == 'headline'") for v in VERSIONS])
+    unconverged = head_rows.n_boot_unconverged.astype(int)
+    worst = head_rows[unconverged == unconverged.max()].iloc[0]  # the caveat names the headline row with the most unconverged replicates (IN-05)
+    assert (f"Replicates: the headline row with the most bootstrap replicates that failed the convergence check is {worst.version} "
+            f"{worst.group} {worst.series} {worst.window}, {unconverged.max()} of {worst.n_boot} (") in text
+    assert "kappa_from_k" in text and "compare it across groups only at equal kappa_from_k" in text
     for version in VERSIONS:
         assert any("Pi(2)/Pi(1)" in l and version in l for l in text.splitlines()), version
     assert "a reading to revisit" in text and "edge-type" in text

@@ -112,6 +112,8 @@ def test_committed_params_contract():
                 assert set(rows.edge_use_share) == {ref[key]}, (version, fit, key)
         head = frame[frame.fit == "headline"]
         assert (head.n_boot_failed.astype(int) <= 0.01 * int(N_BOOT)).all(), version
+        # replicates that failed the gradient test stay in the limits; more than 5% of them would make a row's interval rough (IN-05)
+        assert (head.n_boot_unconverged.astype(int) <= 0.05 * int(N_BOOT)).all(), version
 
 
 def test_committed_pooled_values():
