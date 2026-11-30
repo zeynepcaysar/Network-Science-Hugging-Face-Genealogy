@@ -315,7 +315,10 @@ def crosscheck_tail(tests, untested_text, show_spread=True):
     parts = [split if len(verdict_split_rows(tests)) else "The two statistics fall on the same side of 0.05 wherever both exist."]
     wide = [r for r in pd.to_numeric(tests["p_ratio"]).dropna() if r > BORDERLINE_RATIO]
     if wide:
-        top = "one of the two is 0" if np.isinf(max(wide)) else f"up to {note.g3(max(wide))} times"
+        finite = [r for r in wide if np.isfinite(r)]
+        top = f"up to {note.g3(max(finite))} times" if finite else ""
+        if len(finite) < len(wide):  # a p of exactly 0: its ratio is infinite, and the largest finite one is still reported (IN-03)
+            top = (top + "; " if top else "") + ("in one row" if len(wide) - len(finite) == 1 else f"in {len(wide) - len(finite)} rows")                 + " one of the two is 0"
         parts.append(f"They can still differ in size: in {len(wide)} of {m_tested} tested rows the larger p is more than "
                      f"{BORDERLINE_RATIO} times the smaller ({top}); the p_ratio column of the tests table holds the ratio of "
                      "every row.")
