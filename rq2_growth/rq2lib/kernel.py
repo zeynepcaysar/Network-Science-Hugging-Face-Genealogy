@@ -17,7 +17,8 @@ of the fit (D-14: the family pool is complete, so the k = 0 parents are all expo
 is nearly flat in log a close to the bound, so the L-BFGS-B point is compared with the best point on the bound and the better
 one is kept (Pitfall 1); a_at_bound says which happened. converged is the projected-gradient test of the per-hit objective at the
 returned point (max |pg| < GRAD_OK, components that push against an active bound are zeroed), never the optimiser's status (WR-01):
-L-BFGS-B can stop on round-off with the optimum already reached.
+L-BFGS-B can stop on round-off with the optimum already reached. A point on the bound is also compared with the best a at its beta
+(PROFILE_TOL), because the log a gradient there is O(A_MIN) when k = 0 carries no hits.
 
 profile_ci(cells, cls_of_k, fit) gives profile-likelihood limits (twice the log-likelihood drop equals the chi-square(1)
 quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown. It
@@ -205,7 +206,8 @@ def fit_power(cells, cls_of_k):
 
     a_at_bound is True when the MLE sits on A_MIN; the returned a is then the constant A_MIN itself. converged is the projected-
     gradient test at the returned point (WR-01), also when the bound candidate is kept, so a stalled L-BFGS point replaced by a
-    bound point that is not the optimum reads converged False.
+    bound point that is not the optimum reads converged False. On the bound the gradient in log a is O(A_MIN) wherever k >= 1, so
+    a bound point must also match the best a at its beta (_best_over_log_a within PROFILE_TOL), else converged is False.
     n_hits is an int when the cells carry integer hits.
     """
     p = prepare(cells, cls_of_k)
@@ -247,6 +249,10 @@ def fit_prepared(p, start=START):
         # the scalar search's own flag says nothing about log a: test the gradient at the bound point like the interior path
         x_hat = np.array([np.log(a), beta])
         converged = bool(np.max(np.abs(_projected_gradient(x_hat, objective(x_hat)[1], bounds))) < GRAD_OK)
+    if at_bound and converged:
+        # at A_MIN the log a gradient is a / (k + a) = O(A_MIN) for every cell with k >= 1, so it cannot tell a stalled bound point
+        # from the optimum when k = 0 has no hits: compare with the best a at this beta, as profile_ci does (WR-01)
+        converged = bool(_best_over_log_a(p, beta) <= loglik + PROFILE_TOL)
     return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged,
             "n_hits": float(p["n_hits"])}
 
@@ -257,6 +263,15 @@ def _best_over_log_a(p, beta):
     res = optimize.minimize_scalar(lambda la: -_loglik(p, np.exp(la), beta), bounds=(np.log(A_MIN), np.log(A_MAX)), method="bounded",
                                    options={"xatol": XATOL})
     return max(-res.fun, _loglik(p, A_MIN, beta), _loglik(p, A_MAX, beta))
+
+
+def _best_over_log_a_shared(ps, beta):
+    """Largest summed log-likelihood of the groups ps over one common a in [A_MIN, A_MAX] at this beta (bounds checked too)."""
+    def total(a):
+        return sum(_loglik(p, a, beta) for p in ps)
+    res = optimize.minimize_scalar(lambda la: -total(np.exp(la)), bounds=(np.log(A_MIN), np.log(A_MAX)), method="bounded",
+                                   options={"xatol": XATOL})
+    return max(-res.fun, total(A_MIN), total(A_MAX))
 
 
 def _best_over_beta(p, log_a):
@@ -355,7 +370,8 @@ def _joint_search(ps, share, fixed, x0):
 
     The groups in fixed (bool per group) are held at a = A_MIN. Several free parameters go to L-BFGS-B on the per-hit objective
     with the tolerances of fit_prepared, beta alone to the bounded scalar search. converged is the projected-gradient test at
-    the returned point, as in fit_prepared (WR-01).
+    the returned point, as in fit_prepared (WR-01); a group on A_MIN, held or reached, must also match the best a at the shared beta
+    (_best_over_log_a within PROFILE_TOL; the common a of share 'both' is compared as one).
     """
     n_groups, scale = len(ps), float(sum(p["n_hits"] for p in ps))
 
@@ -393,7 +409,15 @@ def _joint_search(ps, share, fixed, x0):
     else:
         x_hat = np.array([beta]) if fixed.all() else np.array([log_a[0], beta])
     converged = bool(np.max(np.abs(_projected_gradient(x_hat, objective(x_hat)[1], bounds))) < GRAD_OK)
-    return {"a": a, "beta": np.full(n_groups, beta), "loglik": loglik, "a_at_bound": at_bound, "converged": converged}
+    if converged and at_bound.any():
+        # the log a gradient of a group on A_MIN is O(A_MIN) wherever k >= 1: compare each such a with the best one at this beta
+        # (fixed groups are in at_bound; with a shared a only the common point counts), as fit_prepared does (WR-01)
+        if share == "both":
+            converged = bool(_best_over_log_a_shared(ps, beta) <= loglik + PROFILE_TOL)
+        else:
+            converged = all(_best_over_log_a(p, beta) <= _loglik(p, A_MIN, beta) + PROFILE_TOL
+                            for g, p in enumerate(ps) if at_bound[g])
+    return {"a": a, "beta": np.full(n_groups, beta), "loglik": loglik, "a_at_bound": at_bound, "converged": bool(converged)}
 
 
 def fit_joint(ps, share="none", start=None):

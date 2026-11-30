@@ -192,6 +192,29 @@ def test_fit_joint_converged_and_bounds():
     assert fit["a"][1] == pytest.approx(1.0, rel=0.05)
 
 
+def test_joint_search_checks_fixed_groups_against_the_profile():
+    """With no k = 0 cells the log a gradient of a group held at A_MIN is O(A_MIN), so the shared fit is converged only when
+    the profile agrees that the group has no better a: a group planted at a = 5 held on the bound is not converged, one
+    planted at a = 0 is, in share 'beta' and in share 'both' with every group held (WR-01)."""
+    from rq2lib import kernel
+
+    def no_k0(cells):
+        return prepared(cells[cells["k"] >= 1])
+
+    interior = [no_k0(expected_cells(4, 10, 5.0, 0.9, 51)), no_k0(expected_cells(4, 10, 0.0, 0.9, 52))]
+    edge = [no_k0(expected_cells(4, 10, 0.0, 0.9, 53)), no_k0(expected_cells(4, 10, 0.0, 0.9, 54))]
+    start = [0.0, 0.9]  # log a of the one free group, beta
+    held = np.array([True, False])
+    fit = kernel._joint_search(interior, "beta", held, start)
+    assert fit["a_at_bound"][0] and not fit["converged"]
+    fit = kernel._joint_search(edge, "beta", held, start)
+    assert fit["a_at_bound"][0] and fit["converged"]
+    fit = kernel._joint_search(interior, "both", np.array([True, True]), [0.9])
+    assert fit["a_at_bound"].all() and not fit["converged"]
+    fit = kernel._joint_search(edge, "both", np.array([True, True]), [0.9])
+    assert fit["a_at_bound"].all() and fit["converged"]
+
+
 def test_fit_joint_rejects_bad_input():
     from rq2lib import kernel
     p = prepared(poisson_cells(3, 8, 1.0, 1.0, 41))

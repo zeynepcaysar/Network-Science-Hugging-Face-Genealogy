@@ -331,6 +331,34 @@ def test_bound_path_not_converged_when_optimum_is_interior(monkeypatch):
     assert fit["converged"] is False
 
 
+@pytest.mark.parametrize("a, beta", [(5.0, 0.8), (0.3, 1.0)])
+def test_bound_point_without_k0_hits_is_not_converged_when_optimum_is_interior(monkeypatch, a, beta):
+    """With the k = 0 cells removed the log a gradient at A_MIN is O(A_MIN), so only the profile can show that the bound point
+    is not the optimum: a stalled bound point reads converged False, a planted interior optimum is found with the full budget (WR-01)."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, a, beta, seed=10)
+    cells = cells[cells["k"] >= 1]
+    p = kernel.prepare(cells, identity_classes(8))
+    good = kernel.fit_prepared(p)
+    assert good["a_at_bound"] is False and good["converged"] is True
+    monkeypatch.setattr(kernel, "LBFGS_MAXITER", 1)
+    fit = kernel.fit_prepared(p)
+    assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
+    assert fit["loglik"] < good["loglik"] - 1.0  # the stalled point is well below the optimum
+    assert fit["converged"] is False
+
+
+def test_bound_point_without_k0_hits_is_converged_at_a_true_bound_optimum(monkeypatch):
+    """A true bound optimum with no k = 0 cells still reads converged True, whatever the L-BFGS status flag says (WR-01)."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, 0.0, 1.2, seed=10)
+    cells = cells[cells["k"] >= 1]
+    flag_false_minimize(monkeypatch, kernel)
+    fit = kernel.fit_power(cells, identity_classes(8))
+    assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
+    assert fit["converged"] is True
+
+
 def test_projected_gradient_zeroes_outward_components():
     """A gradient component that pushes against an active bound is zeroed; an interior component is kept (WR-01)."""
     from rq2lib import kernel
