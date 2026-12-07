@@ -13,6 +13,12 @@ seconds, so the node factor eta (the fitness) drops out. What each group of test
 - the analytic gradient equals central finite differences;
 - flags: a fit that runs to BETA_MIN says so, a fit with a above A_WEAK is flagged weak, and converged is the projected-gradient rule
   of kernel.GRAD_OK, not the optimiser's status;
+- two peaks: the profile over log a can have two peaks (a small a with beta near 0, a large a with a large beta). On planted Poisson
+  panels where the descent from START ends on the lower peak, the fit is at least as good as every point of the test's own exact
+  profile (within kernel.PROFILE_TOL), converged, with the flags of the higher peak; where it ends on the highest peak (one peak, or
+  the higher of two), L-BFGS-B over the full parameter vector runs once and the fit is its end point bit for bit; a restart that
+  maxiter stops short of the higher peak is not converged, and neither is a descent that fails the gradient test, whatever the
+  profile check would say;
 - the chain (slow): a simulated M1 network goes through replay, net_context and fit_fe. The value is recorded, not asserted: the
   estimator is biased when the degree is fed back by the node's own hits (Wooldridge 1997), which kernel_fe.py documents by
   simulation.
@@ -23,6 +29,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_f
 """
 import numpy as np
 import pytest
+from scipy import optimize
 
 from rq2lib import bootstrap, fekernel, kernel
 from test_bootstrap import context, pa_net
@@ -223,6 +230,107 @@ def test_no_qualifying_node_has_no_fit():
     fit = fekernel.fit_fe(fekernel.fe_data(hand_ctx([4, 5])))
     assert fit["n_nodes"] == 0 and fit["n_hits"] == 0 and np.isnan(fit["beta"]) and np.isnan(fit["a"])
     assert fit["fit_note"] and fit["converged"] is False and not fit["beta_at_bound"] and not fit["a_weak"]
+
+
+# ---------------------------------------------------------------- two peaks of the profile over a
+# Planted Poisson panels (planted_ctx with mean_hits 40) whose profile over log a has two peaks. Key: (seed, beta, a, nodes, months).
+# Measured at e5af63a (debug session fe-bound-no-profile-check), the descent from START and the best point of the exact profile:
+#   bound_to_large_a     (3, 4.0, 750, 60, 6)   (A_MIN, -0.0955) converged -> (83.6, BETA_MAX), 1.134 higher
+#   interior_to_large_a  (1, 1.5, 100, 60, 12)  (0.32, -0.0184) converged  -> (168, BETA_MAX), 0.695 higher
+#   large_a_to_bound     (2, 1.5, 300, 30, 12)  (17.1, 0.687) converged    -> (A_MIN, 0.0516), 0.125 higher (the reverse direction)
+#   bound_to_interior    (3, 2.5, 300, 30, 12)  (A_MIN, 0.0548) converged  -> (62.7, BETA_MIN), 0.114 higher
+#   interior_to_interior (2, 2.5, 300, 60, 6)   (0.150, -0.0633) converged -> (61.4, 2.384), 0.372 higher
+# The last two have the higher peak inside [A_MIN, A_MAX], not at its ends: a profile check on 6 or fewer values of a (2: the bounds
+# alone) misses the first, on 5 or fewer the second. The expected flags (a_at_bound, a_weak, beta_at_bound) are those of the higher
+# peak; the lower peak has others.
+LOWER_PEAK = {"bound_to_large_a": ((3, 4.0, 750.0, 60, 6), (False, False, True)),
+              "interior_to_large_a": ((1, 1.5, 100.0, 60, 12), (False, True, True)),
+              "large_a_to_bound": ((2, 1.5, 300.0, 30, 12), (True, False, False)),
+              "bound_to_interior": ((3, 2.5, 300.0, 30, 12), (False, False, True)),
+              "interior_to_interior": ((2, 2.5, 300.0, 60, 6), (False, False, False))}
+# Panels on which the descent from START already ends on the highest peak: one peak (a fit on A_MIN), and two peaks with the fit on the
+# higher one, on the bound (second peak at a = 110, 1.78 lower) and at a large a (second peak on A_MIN, 0.69 lower).
+HIGHEST_PEAK = {"single_peak": (23, 1.0, 1.0, 120, 24, 30.0), "higher_on_bound": (1, 4.0, 100.0, 60, 6, 40.0),
+                "higher_at_large_a": (1, 4.0, 300.0, 60, 12, 40.0)}
+PROFILE_GRID = 29  # log a points of the test's own exact profile (every 0.32 decades over [A_MIN, A_MAX])
+
+
+def peak_fd(seed, beta, a, n_nodes, n_months, mean_hits=40.0):
+    ctx, _ = planted_ctx(seed, beta, a=a, n_nodes=n_nodes, n_months=n_months, mean_hits=mean_hits)
+    return fekernel.fe_data(ctx)
+
+
+def exact_profile(fd, n_grid=PROFILE_GRID):
+    """(log a grid, profile): the conditional log-likelihood maximised over beta and the month factors at each log a of the grid.
+
+    At a fixed a the log-likelihood is concave in (beta, log c) (linear terms minus N_i times a log-sum-exp of linear functions), so one
+    L-BFGS-B run from any start reaches the maximum. The grid and the inner fits are this test's own, not fit_fe's profile check.
+    """
+    grid = np.linspace(np.log(kernel.A_MIN), np.log(kernel.A_MAX), n_grid)
+    profile = np.empty(n_grid)
+    for i, log_a in enumerate(grid):
+        bounds = fekernel.bounds_of(fd)
+        bounds[0] = (log_a, log_a)
+        x0 = np.concatenate([[log_a, 1.0], np.zeros(fd["n_months"] - 1)])
+        res = optimize.minimize(lambda x: fekernel._objective(fd, x), x0, jac=True, method="L-BFGS-B", bounds=bounds,
+                                options={"ftol": kernel.LBFGS_FTOL, "gtol": kernel.LBFGS_GTOL, "maxiter": fekernel.FE_MAXITER})
+        profile[i] = fekernel._loglik_at(fd, *fekernel._point(fd, res.x))
+    return grid, profile
+
+
+@pytest.mark.parametrize("panel, flags", LOWER_PEAK.values(), ids=LOWER_PEAK.keys())
+def test_fit_leaves_the_lower_peak(panel, flags):
+    """A descent from START that ends on the lower of two peaks is not returned: the fit is at least as good as every point of the exact
+    profile (within kernel.PROFILE_TOL), converged by the projected-gradient rule, with the flags of the higher peak."""
+    fd = peak_fd(*panel)
+    fit = fekernel.fit_fe(fd)
+    grid, profile = exact_profile(fd)
+    gap = profile.max() - fit["loglik"]
+    assert fit["converged"] is True
+    assert gap <= kernel.PROFILE_TOL, f"fit (a {fit['a']:.4g}, beta {fit['beta']:.4f}) is {gap:.4g} below the profile at a {np.exp(grid[profile.argmax()]):.3g}"
+    assert (fit["a_at_bound"], fit["a_weak"], fit["beta_at_bound"]) == flags
+
+
+@pytest.mark.parametrize("panel", HIGHEST_PEAK.values(), ids=HIGHEST_PEAK.keys())
+def test_fit_on_the_highest_peak_is_one_descent(panel, monkeypatch):
+    """A descent from START that ends on the highest peak is the fit: L-BFGS-B over the full parameter vector (log a free) runs once and
+    the fit is its end point bit for bit, so a fit that passes the profile check keeps the numbers it had before the check existed."""
+    fd = peak_fd(*panel)
+    minimize, descents = optimize.minimize, []
+
+    def spy(fun, x0, *args, **kwargs):
+        res = minimize(fun, x0, *args, **kwargs)
+        if tuple(kwargs["bounds"][0]) == (np.log(kernel.A_MIN), np.log(kernel.A_MAX)):
+            descents.append(res.x.copy())
+        return res
+
+    monkeypatch.setattr(optimize, "minimize", spy)
+    fit = fekernel.fit_fe(fd)
+    monkeypatch.undo()
+    assert len(descents) == 1
+    x = descents[0]
+    assert fit["beta"] == float(x[1]) and fit["a"] == (kernel.A_MIN if fit["a_at_bound"] else float(np.exp(x[0])))
+    assert np.array_equal(fit["month_factors"], np.exp(np.concatenate([[0.0], x[2:]])))
+    _, profile = exact_profile(fd)
+    assert fit["converged"] is True and profile.max() - fit["loglik"] <= kernel.PROFILE_TOL
+
+
+def test_restart_stopped_short_is_not_converged():
+    """A restart that maxiter stops short of the higher peak is kept (it is better) but is not converged: the restarted point is put
+    through the gradient test again. Panel (3, 2.5, 100, 60, 12): the descent from START converges on the lower peak, a = 0.84, in 35
+    iterations; the restart from the grid needs 50 to reach (225, BETA_MAX), so with maxiter 42 it stops on the way (measured at a 224)."""
+    fd = peak_fd(3, 2.5, 100.0, 60, 12)
+    short = fekernel.fit_fe(fd, maxiter=42)
+    assert short["converged"] is False and short["a"] > fekernel.A_WEAK
+    assert fekernel.fit_fe(fd)["converged"] is True
+
+
+def test_gradient_test_comes_before_the_profile_check():
+    """A descent stopped a few iterations short of an interior optimum is not converged, although no value of the profile check beats
+    it: the profile check runs only on a point that passes the gradient test. Panel higher_at_large_a: the descent from START takes 64
+    iterations to (170, BETA_MAX); after 52 its projected gradient is about 1e-4 (100 x GRAD_OK) and the grid is 0.07 below it."""
+    fd = peak_fd(*HIGHEST_PEAK["higher_at_large_a"])
+    assert fekernel.fit_fe(fd, maxiter=52)["converged"] is False
 
 
 # ---------------------------------------------------------------- the chain on a simulated network

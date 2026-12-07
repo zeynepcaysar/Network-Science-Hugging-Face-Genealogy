@@ -15,7 +15,16 @@ month factors are free; the likelihood is invariant to multiplying all of them b
 nodes (at least FE_MIN_HITS counted hits in the row's months, the threshold the fitness work of Phase 6 uses) and lays the pieces of
 the selected nodes out as arrays; fit_fe maximises over (log a, beta, log c_2 .. log c_M) with L-BFGS-B and an analytic gradient. The
 convergence rule is that of kernel.fit_prepared: the projected gradient of the per-hit objective below kernel.GRAD_OK, components that
-push against an active bound zeroed. Every start point and tolerance is fixed, so two runs on the same data return the same numbers.
+push against an active bound zeroed, and a profile check. The profile over log a can have two peaks: one at a small a with beta near 0
+(there (k + a)^beta hardly depends on a, and the fit reads the contrast of k = 0 against k >= 1) and one at a large a with a large
+beta (a kernel that rises slowly over the observed degrees). The descent from START can end on the lower one, and the gradient test
+cannot tell it from the higher one. So a point that passes the gradient test is compared with the exact profile on PROFILE_GRID
+log-spaced values of a over [A_MIN, A_MAX] (at a fixed a the log-likelihood is concave in (beta, log c), so one L-BFGS-B run per value
+gives the profile there); a profile value above the point's loglik by more than kernel.PROFILE_TOL puts the point on a lower peak, and
+L-BFGS-B is restarted from that grid point, the better point kept and both tests run again at it, at most kernel.RESTARTS times while
+the point improves. A point that passes both tests at once is never restarted, so its numbers are those it had before the check
+existed. A peak narrower than the grid spacing (1.3 decades of a) can be missed. Every start point, grid and tolerance is fixed, so two
+runs on the same data return the same numbers.
 
     ctx = bootstrap.net_context(net, rep, bounds, months, "full", "pooled4")
     fd = fekernel.fe_data(ctx, node_mask, month_mask)
@@ -44,6 +53,9 @@ FE_MIN_HITS = 10
 A_WEAK = 100.0     # an FE a above this is flagged weakly identified (research Pitfall 1: the real data return about 264)
 FE_MAXITER = 2000  # L-BFGS-B iteration cap (kernel.LBFGS_MAXITER is 500: the month factors add parameters)
 START = (0.0, 1.0)  # start point (log a, beta): a = 1, beta = 1, every month factor 1
+# log a values of fit_fe's profile check, every 1.3 decades over [A_MIN, A_MAX]: on the real rows it finds all 8 two-peak fits that
+# end on the lower peak (gaps 23 to 1,051), and its largest value on a fit at its highest peak is 0.018 below the fit
+PROFILE_GRID = 8
 
 
 # ---------------------------------------------------------------- data
@@ -182,26 +194,14 @@ def _no_fit(fd, note):
             "n_nodes": int(fd["n_nodes"]), "n_hits": int(fd["n_hits"]), "month_factors": np.zeros(0), "fit_note": note}
 
 
-def fit_fe(fd, start=None, maxiter=FE_MAXITER):
-    """Maximum-likelihood (a, beta) and month factors of the conditional likelihood: a dict of the estimate, its flags and its counts.
+def _descend(fd, x0, bounds, maxiter):
+    """End point of L-BFGS-B on the per-hit objective from x0 within bounds."""
+    return optimize.minimize(lambda x: _objective(fd, x), x0, jac=True, method="L-BFGS-B", bounds=bounds,
+                             options={"ftol": kernel.LBFGS_FTOL, "gtol": kernel.LBFGS_GTOL, "maxiter": int(maxiter)}).x
 
-    Keys: a, beta, loglik (fe_loglik at the estimate), a_at_bound (a on kernel.A_MIN), beta_at_bound (beta on BETA_MIN or BETA_MAX),
-    a_weak (a above A_WEAK), converged (max |projected gradient| of the per-hit objective below kernel.GRAD_OK at the returned
-    point, never the optimiser's status), n_nodes, n_hits, month_factors (c_m per compact month, the first is 1.0) and fit_note
-    ("" for a fit). start is a parameter vector (log a, beta, log c_2 .. log c_M) for a warm start (default: a = 1, beta = 1, factors
-    1); maxiter caps the L-BFGS-B iterations. A table with no selected node, or in which no node has more than one piece, has NaN
-    estimates, empty month_factors and the reason in fit_note.
-    """
-    if fd["n_nodes"] == 0:
-        return _no_fit(fd, f"no node with at least {fd['min_hits']} hits")
-    if len(fd["node"]) == fd["n_nodes"]:
-        return _no_fit(fd, "not identified: no selected node has more than one piece")
-    n_par = 2 + max(fd["n_months"] - 1, 0)
-    x0 = np.concatenate([START, np.zeros(n_par - 2)]) if start is None else np.asarray(start, np.float64)
-    bounds = bounds_of(fd)
-    res = optimize.minimize(lambda x: _objective(fd, x), x0, jac=True, method="L-BFGS-B", bounds=bounds,
-                            options={"ftol": kernel.LBFGS_FTOL, "gtol": kernel.LBFGS_GTOL, "maxiter": int(maxiter)})
-    x = res.x
+
+def _estimate(fd, x, bounds):
+    """The dict of fit_fe at the parameter vector x, converged by the projected-gradient test alone (no profile check)."""
     converged = bool(np.max(np.abs(kernel._projected_gradient(x, _objective(fd, x)[1], bounds))) < kernel.GRAD_OK)
     a, beta = float(np.exp(x[0])), float(x[1])
     a_at_bound = a <= kernel.A_MIN * (1 + kernel.BOUND_RTOL)
@@ -213,3 +213,66 @@ def fit_fe(fd, start=None, maxiter=FE_MAXITER):
     return {"a": a, "beta": beta, "loglik": fe_loglik(fd, a, beta, factors), "a_at_bound": bool(a_at_bound),
             "beta_at_bound": beta_at_bound, "a_weak": bool(a > A_WEAK), "converged": converged, "n_nodes": int(fd["n_nodes"]),
             "n_hits": int(fd["n_hits"]), "month_factors": factors, "fit_note": ""}
+
+
+def _profile_best(fd, x, maxiter):
+    """(largest value, its parameter vector) of the exact profile over log a on PROFILE_GRID log-spaced values of [A_MIN, A_MAX].
+
+    At each value L-BFGS-B runs over (beta, log c) with log a held there, from x with its log a replaced; the log-likelihood is
+    concave in (beta, log c) at a fixed a, so the end point is the profile value. The first maximum of the grid is kept.
+    """
+    best, x_best = -np.inf, None
+    for log_a in np.linspace(np.log(kernel.A_MIN), np.log(kernel.A_MAX), PROFILE_GRID):
+        bounds = bounds_of(fd)
+        bounds[0] = (log_a, log_a)
+        x0 = np.array(x, np.float64)
+        x0[0] = log_a
+        x_a = _descend(fd, x0, bounds, maxiter)
+        value = _loglik_at(fd, *_point(fd, x_a))
+        if value > best:
+            best, x_best = value, x_a
+    return best, x_best
+
+
+def fit_fe(fd, start=None, maxiter=FE_MAXITER):
+    """Maximum-likelihood (a, beta) and month factors of the conditional likelihood: a dict of the estimate, its flags and its counts.
+
+    Keys: a, beta, loglik (fe_loglik at the estimate), a_at_bound (a on kernel.A_MIN), beta_at_bound (beta on BETA_MIN or BETA_MAX),
+    a_weak (a above A_WEAK), converged, n_nodes, n_hits, month_factors (c_m per compact month, the first is 1.0) and fit_note ("" for
+    a fit). converged is True when, at the returned point, max |projected gradient| of the per-hit objective is below
+    kernel.GRAD_OK (never the optimiser's status) and no value of the profile check (_profile_best) beats loglik by more than
+    kernel.PROFILE_TOL. A point that passes the gradient test but not the profile check sits on the lower of two peaks of the
+    profile over log a: L-BFGS-B is restarted from the grid's best point, the better point is kept and both tests run again at it,
+    at most kernel.RESTARTS times while the point improves. A point that passes both tests at once is the end point of the one
+    descent, unchanged. start is a parameter vector (log a, beta, log c_2 .. log c_M) for a warm start (default: a = 1, beta = 1,
+    factors 1); maxiter caps the iterations of every L-BFGS-B run. A table with no selected node, or in which no node has more than
+    one piece, has NaN estimates, empty month_factors and the reason in fit_note.
+    """
+    if fd["n_nodes"] == 0:
+        return _no_fit(fd, f"no node with at least {fd['min_hits']} hits")
+    if len(fd["node"]) == fd["n_nodes"]:
+        return _no_fit(fd, "not identified: no selected node has more than one piece")
+    n_par = 2 + max(fd["n_months"] - 1, 0)
+    x0 = np.concatenate([START, np.zeros(n_par - 2)]) if start is None else np.asarray(start, np.float64)
+    bounds = bounds_of(fd)
+    x = _descend(fd, x0, bounds, maxiter)
+    fit = _estimate(fd, x, bounds)
+    if fit["converged"]:
+        # the profile over log a can have two peaks, and the gradient test cannot tell the lower from the higher: compare the point
+        # with the exact profile on the grid, as kernel.fit_prepared compares its point with the best a at its beta
+        best, x_best = _profile_best(fd, x, maxiter)
+        fit["converged"] = bool(best <= fit["loglik"] + kernel.PROFILE_TOL)
+        for _ in range(kernel.RESTARTS):
+            if fit["converged"]:
+                break
+            # on the lower peak: restart from the grid's best point, keep the better point and test it again
+            x_r = _descend(fd, x_best, bounds, maxiter)
+            refit = _estimate(fd, x_r, bounds)
+            if not refit["loglik"] > fit["loglik"]:
+                break
+            x, fit = x_r, refit
+            if not fit["converged"]:
+                break
+            best, x_best = _profile_best(fd, x, maxiter)
+            fit["converged"] = bool(best <= fit["loglik"] + kernel.PROFILE_TOL)
+    return fit
