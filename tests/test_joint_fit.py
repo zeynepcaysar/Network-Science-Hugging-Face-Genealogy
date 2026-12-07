@@ -8,7 +8,11 @@ shared beta (beta against both). The Rao-Scott step divides the naive LR by the 
 (C V_boot C') (assumption A2) and a bootstrap Wald statistic is the cross-check. What each group of tests proves:
 
 - fit_joint: 'none' is exactly the separate fits; equal truths give LRs of zero, different betas or different a give a large LR
-  in the right test only; share 'beta' and 'both' converge, and a group planted at a = 0 reports a_at_bound;
+  in the right test only; share 'beta' and 'both' converge, and a group planted at a = 0 reports a_at_bound; a joint fit
+  that stalls on the plateau (on the bound or a hair above it, cold or warm-started on the bound) is restarted from the
+  profile's best a and converges, again when a still-held group fails at the moved beta (G rounds on top of RESTARTS) and for
+  as many rounds as a small interior a needs (more than G + 1); a restart that does not improve is discarded and the fit stays
+  flagged; a joint fit that passes the converged rule on its own makes the same searches as before the restart existed;
 - joint_info: its inverse reproduces the naive profile variance of beta of one group, and parameters on a bound are left out;
 - rao_scott: one degree of freedom gives delta = var_boot / var_naive, more degrees of freedom the mean eigenvalue, the Wald
   form is the numpy quadratic form, a singular matrix gives NaN;
@@ -213,6 +217,177 @@ def test_joint_search_checks_fixed_groups_against_the_profile():
     assert fit["a_at_bound"].all() and not fit["converged"]
     fit = kernel._joint_search(edge, "both", np.array([True, True]), [0.9])
     assert fit["a_at_bound"].all() and fit["converged"]
+
+
+def count_joint_searches(monkeypatch, kernel):
+    """Record the (share, held groups) of every kernel._joint_search call; the calls themselves are unchanged."""
+    real = kernel._joint_search
+    calls = []
+
+    def wrapper(ps, share, fixed, x0):
+        calls.append((share, np.asarray(fixed, bool).tolist()))
+        return real(ps, share, fixed, x0)
+
+    monkeypatch.setattr(kernel, "_joint_search", wrapper)
+    return calls
+
+
+@pytest.mark.parametrize("share", ["beta", "both"])
+def test_fit_joint_restarts_a_stalled_bound_group(monkeypatch, share):
+    """fit_joint warm-started with every a on the bound (a bootstrap replicate of a point joint fit on the bound) on tables without
+    k = 0 cells planted at a = 2: the free search stalls on the plateau and the held candidate fails the profile. fit_joint then
+    restarts the free search once from the profile's best a at the stalled beta and keeps the better point, which is the planted
+    optimum, converged (WR-01 follow-up: before the restart both shares came back on A_MIN, converged False)."""
+    from rq2lib import kernel
+
+    def no_k0(cells):
+        return prepared(cells[cells["k"] >= 1])
+
+    ps = [no_k0(expected_cells(4, 10, 2.0, 0.9, 55)), no_k0(expected_cells(4, 10, 2.0, 0.9, 56))]
+    start = {"a": np.full(2, kernel.A_MIN), "beta": np.full(2, 0.9), "a_at_bound": np.ones(2, bool)}
+    calls = count_joint_searches(monkeypatch, kernel)
+    fit = kernel.fit_joint(ps, share, start=start)
+    assert len(calls) == 3 and calls[-1] == (share, [False, False])  # free search, held candidate, restart with every a free
+    assert fit["converged"] and not fit["a_at_bound"].any() and fit["share"] == share
+    assert set(fit) == {"a", "beta", "loglik", "a_at_bound", "converged", "share"}
+    np.testing.assert_allclose(fit["a"], 2.0, rtol=1e-4)
+    np.testing.assert_allclose(fit["beta"], 0.9, atol=1e-5)
+
+
+def test_fit_joint_restart_repeats_when_a_held_group_fails_at_the_new_beta(monkeypatch):
+    """A cold share 'beta' fit of three tables without k = 0 cells whose single fits all sit on the bound: the held candidate
+    fails the profile for the second group. Restarting with that group free moves the shared beta, and at the new beta the
+    first group, still held, fails too, so a second restart frees it. The result passes the profile check for every group."""
+    from rq2lib import kernel
+
+    def no_k0(cells):
+        return prepared(cells[cells["k"] >= 1])
+
+    ps = [no_k0(poisson_cells(5, 8, 0.0, 1.0, 10)), no_k0(poisson_cells(5, 8, 0.05, 0.8, 12)),
+          no_k0(poisson_cells(5, 8, 0.05, 1.2, 10))]
+    calls = count_joint_searches(monkeypatch, kernel)
+    fit = kernel.fit_joint(ps, "beta")
+    assert [held for _, held in calls] == [[False] * 3, [True] * 3, [True, False, True], [False, False, True]]
+    assert fit["converged"] and fit["a_at_bound"].tolist() == [False, False, True]
+    beta = float(fit["beta"][0])
+    for p, a in zip(ps, fit["a"]):
+        assert kernel._best_over_log_a(p, beta) <= kernel._loglik(p, a, beta) + kernel.PROFILE_TOL
+
+
+def test_fit_joint_restarts_a_group_stalled_just_above_the_bound():
+    """The second form of the plateau stall in the joint fits: a group whose a ends a hair above A_MIN (not on the bound) passes
+    the gradient test although its profile at the shared beta is better, so the profile check runs for every group. A cold share
+    'beta' fit whose first group's single fit sits on the bound, and warm starts a hair above the bound in shares 'beta' and
+    'both', each came back converged with a profile gap of 0.16 to 3.9 before the check covered every group; now they pass it."""
+    from rq2lib import kernel
+
+    def no_k0(cells):
+        return prepared(cells[cells["k"] >= 1])
+
+    def profile_ok(ps, fit, share):
+        beta = float(fit["beta"][0])
+        if share == "both":
+            return kernel._best_over_log_a_shared(ps, beta) <= fit["loglik"] + kernel.PROFILE_TOL
+        return all(kernel._best_over_log_a(p, beta) <= kernel._loglik(p, a, beta) + kernel.PROFILE_TOL
+                   for p, a in zip(ps, fit["a"]))
+
+    ps = [no_k0(expected_cells(4, 10, 0.0, 0.8, 63)), no_k0(expected_cells(4, 10, 2.0, 1.0, 64))]
+    fit = kernel.fit_joint(ps, "beta")
+    assert fit["converged"] and profile_ok(ps, fit, "beta")
+    ps = [no_k0(expected_cells(4, 10, 2.0, 0.9, 55)), no_k0(expected_cells(4, 10, 2.0, 0.9, 56))]
+    start = {"a": np.full(2, kernel.A_MIN * (1 + 1e-8)), "beta": np.full(2, 0.9), "a_at_bound": np.zeros(2, bool)}
+    for share in ("beta", "both"):
+        fit = kernel.fit_joint(ps, share, start=start)
+        assert fit["converged"] and profile_ok(ps, fit, share) and not fit["a_at_bound"].any(), share
+        np.testing.assert_allclose(fit["a"], 2.0, rtol=1e-4)
+        np.testing.assert_allclose(fit["beta"], 0.9, atol=1e-5)
+
+
+@pytest.mark.parametrize("share, a, seeds", [("beta", (0.003, 0.006), (65, 66)), ("beta", (0.003, 0.006), (57, 58)),
+                                             ("both", (0.003, 0.003), (61, 62))])
+def test_fit_joint_plateau_restarts_are_not_capped_at_g_plus_1(monkeypatch, share, a, seeds):
+    """Small interior a (0.003, 0.006) from the bootstrap warm start on the bound: after the held groups are released, each round
+    moves the groups' a to their profile's best value and the free search then moves the shared beta, so the plateau ridge takes
+    more rounds than the G + 1 that releasing held groups needs. These two-group fits need 4 to 7 rounds and then reach the
+    planted values."""
+    from rq2lib import kernel
+    ps = [prepared(c[c["k"] >= 1]) for c in (expected_cells(4, 10, a[0], 1.0, seeds[0]), expected_cells(4, 10, a[1], 1.0, seeds[1]))]
+    calls = count_joint_searches(monkeypatch, kernel)
+    fit = kernel.fit_joint(ps, share, start={"a": np.full(2, kernel.A_MIN), "beta": np.full(2, 1.0)})
+    assert len(calls) - 2 > 3  # two first searches (free, held at the bound), then more restart rounds than G + 1 = 3
+    assert fit["converged"] and not fit["a_at_bound"].any()
+    beta = float(fit["beta"][0])
+    if share == "both":
+        assert kernel._best_over_log_a_shared(ps, beta) <= fit["loglik"] + kernel.PROFILE_TOL
+    else:
+        for p, a_g in zip(ps, fit["a"]):
+            assert kernel._best_over_log_a(p, beta) <= kernel._loglik(p, a_g, beta) + kernel.PROFILE_TOL
+    np.testing.assert_allclose(fit["a"], a, rtol=1e-3)
+    np.testing.assert_allclose(fit["beta"], 1.0, atol=1e-6)
+
+
+def test_fit_joint_held_group_rounds_do_not_count_against_restarts(monkeypatch):
+    """fit_joint allows G rounds for releasing held groups on top of RESTARTS: with RESTARTS = 0 the cold three-group share
+    'beta' fit of test_fit_joint_restart_repeats_when_a_held_group_fails_at_the_new_beta still frees the two held groups that
+    fail the profile, one per round, and converges."""
+    from rq2lib import kernel
+
+    def no_k0(cells):
+        return prepared(cells[cells["k"] >= 1])
+
+    ps = [no_k0(poisson_cells(5, 8, 0.0, 1.0, 10)), no_k0(poisson_cells(5, 8, 0.05, 0.8, 12)),
+          no_k0(poisson_cells(5, 8, 0.05, 1.2, 10))]
+    monkeypatch.setattr(kernel, "RESTARTS", 0)
+    calls = count_joint_searches(monkeypatch, kernel)
+    fit = kernel.fit_joint(ps, "beta")
+    assert [held for _, held in calls] == [[False] * 3, [True] * 3, [True, False, True], [False, False, True]]
+    assert fit["converged"] and fit["a_at_bound"].tolist() == [False, False, True]
+    beta = float(fit["beta"][0])
+    for p, a in zip(ps, fit["a"]):
+        assert kernel._best_over_log_a(p, beta) <= kernel._loglik(p, a, beta) + kernel.PROFILE_TOL
+
+
+@pytest.mark.parametrize("share", ["beta", "both"])
+def test_fit_joint_discards_a_restart_that_does_not_improve(monkeypatch, share):
+    """The joint restarts also run only while the point improves: when the restart search ends no higher than the stalled point
+    (forced here by giving it the stalled loglik), fit_joint keeps the stalled point with converged False and stops."""
+    from rq2lib import kernel
+
+    def no_k0(cells):
+        return prepared(cells[cells["k"] >= 1])
+
+    ps = [no_k0(expected_cells(4, 10, 2.0, 0.9, 55)), no_k0(expected_cells(4, 10, 2.0, 0.9, 56))]
+    start = {"a": np.full(2, kernel.A_MIN), "beta": np.full(2, 0.9), "a_at_bound": np.ones(2, bool)}
+    real = kernel._joint_search
+    found = []
+
+    def no_better(ps_, share_, fixed, x0):
+        fit = real(ps_, share_, fixed, x0)
+        if len(found) >= 2:  # a restart: no higher than the stalled point the first two searches kept
+            fit = dict(fit, loglik=max(f["loglik"] for f in found[:2]))
+        found.append(fit)
+        return fit
+
+    monkeypatch.setattr(kernel, "_joint_search", no_better)
+    fit = kernel.fit_joint(ps, share, start=start)
+    assert len(found) == 3  # free search, held candidate, one restart that did not improve
+    assert fit["converged"] is False and fit["loglik"] == max(f["loglik"] for f in found[:2])
+    assert set(fit) == {"a", "beta", "loglik", "a_at_bound", "converged", "share"}
+
+
+def test_fit_joint_restart_only_runs_for_a_stalled_group(monkeypatch):
+    """A joint fit that passes the converged rule (gradient test and every group's profile check) on its own makes the
+    _joint_search calls it made before the restart existed: one for share 'beta' without a group near the bound, two for share
+    'beta' with a group on its true bound optimum (the held candidate) and two for share 'both' (free and all held), so its
+    numbers are unchanged."""
+    from rq2lib import kernel
+    calls = count_joint_searches(monkeypatch, kernel)
+    interior = [prepared(expected_cells(months, 12, 0.8, 1.1, seed)) for months, seed in ((3, 31), (4, 32), (5, 33))]
+    bounded = [prepared(expected_cells(4, 12, 0.0, 1.0, 34)), prepared(expected_cells(4, 12, 1.0, 1.0, 35))]
+    for ps, share, want in ((interior, "beta", 1), (interior, "both", 2), (bounded, "beta", 2)):
+        calls.clear()
+        fit = kernel.fit_joint(ps, share)
+        assert fit["converged"] and len(calls) == want, (share, calls)
 
 
 def test_fit_joint_rejects_bad_input():

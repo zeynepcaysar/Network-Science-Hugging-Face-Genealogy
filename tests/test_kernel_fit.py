@@ -10,6 +10,11 @@ The model is hits[m, c] ~ Poisson(c_m * A_c * exposure[m, c]) on (month x degree
   checked against an independent scipy optimisation written in this file;
 - boundary: when the MLE of a sits on the lower bound A_MIN, fit_power says so (a_at_bound), returns the constant A_MIN and the
   CI's lower a limit is the bound (the profile is nearly flat in log a there, so a plain L-BFGS-B stops short of the bound);
+- stalled plateau restart: a fit started on A_MIN without k = 0 cells (the bootstrap warm start of a bound point estimate) stalls
+  on the plateau, on the bound or a hair above it; the profile check, which runs on every point that passes the gradient test,
+  catches it and the restart reaches the planted optimum, repeated while the point improves (a small interior a needs five
+  restarts, within RESTARTS); a restart that does not improve ends the restarts and leaves the fit flagged; a fit that passes
+  the converged rule on its own runs L-BFGS-B once, so its numbers do not change;
 - coverage and deviance: the naive CI covers the planted values in at least 17 of 20 seeded Poisson tables, and at each
   finite limit twice the log-likelihood drop equals the chi-square(1) 95% quantile;
 - determinism: the same cells give bit-identical numbers (fixed start point, tolerances and caps);
@@ -334,7 +339,9 @@ def test_bound_path_not_converged_when_optimum_is_interior(monkeypatch):
 @pytest.mark.parametrize("a, beta", [(5.0, 0.8), (0.3, 1.0)])
 def test_bound_point_without_k0_hits_is_not_converged_when_optimum_is_interior(monkeypatch, a, beta):
     """With the k = 0 cells removed the log a gradient at A_MIN is O(A_MIN), so only the profile can show that the bound point
-    is not the optimum: a stalled bound point reads converged False, a planted interior optimum is found with the full budget (WR-01)."""
+    is not the optimum: a stalled bound point is caught by the profile (which restarts L-BFGS-B), and with a one-iteration budget
+    the restart cannot reach the optimum either, so the fit reads converged False; a planted interior optimum is found with the
+    full budget (WR-01)."""
     from rq2lib import kernel
     cells = expected_cells(5, 8, a, beta, seed=10)
     cells = cells[cells["k"] >= 1]
@@ -342,9 +349,10 @@ def test_bound_point_without_k0_hits_is_not_converged_when_optimum_is_interior(m
     good = kernel.fit_prepared(p)
     assert good["a_at_bound"] is False and good["converged"] is True
     monkeypatch.setattr(kernel, "LBFGS_MAXITER", 1)
+    starts = count_minimize(monkeypatch, kernel)
     fit = kernel.fit_prepared(p)
-    assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
-    assert fit["loglik"] < good["loglik"] - 1.0  # the stalled point is well below the optimum
+    assert len(starts) == 2  # the first run stalled on A_MIN, passed the gradient test and failed the profile: one restart
+    assert fit["loglik"] < good["loglik"] - 1.0  # the one-iteration restart is still well below the optimum
     assert fit["converged"] is False
 
 
@@ -357,6 +365,123 @@ def test_bound_point_without_k0_hits_is_converged_at_a_true_bound_optimum(monkey
     fit = kernel.fit_power(cells, identity_classes(8))
     assert fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
     assert fit["converged"] is True
+
+
+def count_minimize(monkeypatch, kernel):
+    """Record the start point of every kernel.optimize.minimize call (one per L-BFGS-B run); the calls themselves are unchanged."""
+    real = optimize.minimize
+    starts = []
+
+    def wrapper(fun, x0, *args, **kwargs):
+        starts.append(np.array(x0, dtype=np.float64))
+        return real(fun, x0, *args, **kwargs)
+
+    monkeypatch.setattr(kernel.optimize, "minimize", wrapper)
+    return starts
+
+
+@pytest.mark.parametrize("a, beta", [(5.0, 0.8), (0.3, 1.0)])
+def test_bound_start_stall_is_restarted(monkeypatch, a, beta):
+    """A fit started on the a bound (the bootstrap warm start of a point estimate on the bound) with no k = 0 cells stalls there:
+    the log a gradient is O(A_MIN), so the gradient test passes and only the profile shows that the point is not the optimum.
+    fit_prepared then restarts L-BFGS-B once from the profile's best a at the stalled beta and keeps the better point, which is
+    the planted interior optimum, converged (WR-01 follow-up: before the restart this fit came back on A_MIN, converged False)."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, a, beta, seed=10)
+    p = kernel.prepare(cells[cells["k"] >= 1], identity_classes(8))
+    good = kernel.fit_prepared(p)
+    starts = count_minimize(monkeypatch, kernel)
+    fit = kernel.fit_prepared(p, start=(float(np.log(kernel.A_MIN)), beta))
+    assert len(starts) == 2 and starts[1][0] > np.log(kernel.A_MIN) + 1.0  # the stall was caught and the restart left the bound
+    assert fit["converged"] is True and fit["a_at_bound"] is False
+    assert abs(fit["a"] - a) < 1e-4 and abs(fit["beta"] - beta) < 1e-4
+    assert fit["loglik"] == pytest.approx(good["loglik"], abs=1e-6)
+
+
+@pytest.mark.parametrize("a, beta, seed, nudge", [(5.0, 0.8, 10, 1e-8), (0.3, 1.0, 10, 1e-8), (1.0, 1.0, 11, 0.0)])
+def test_stall_just_above_the_bound_is_restarted(monkeypatch, a, beta, seed, nudge):
+    """The second form of the plateau stall: L-BFGS-B stops with a a hair above A_MIN, outside BOUND_RTOL, so the point is not
+    on the bound, and the log a gradient there is O(a), so it passes the gradient test. Only the profile at its beta shows that
+    the point is far below the optimum (gaps 0.2 to 1.1 on these tables), so the profile check runs on every point that passes
+    the gradient test, and the restart from the profile's best a reaches the planted optimum. The starts are a hair above the
+    bound and, in the last case, exactly on it (the bootstrap warm start), from where L-BFGS-B also ends a hair above it."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, a, beta, seed=seed)
+    p = kernel.prepare(cells[cells["k"] >= 1], identity_classes(8))
+    good = kernel.fit_prepared(p)
+    starts = count_minimize(monkeypatch, kernel)
+    fit = kernel.fit_prepared(p, start=(float(np.log(kernel.A_MIN * (1 + nudge))), beta))
+    assert len(starts) >= 2 and starts[1][0] > np.log(kernel.A_MIN) + 1.0  # the stall was caught and the restart left the plateau
+    assert fit["converged"] is True and fit["a_at_bound"] is False
+    assert kernel._best_over_log_a(p, fit["beta"]) <= fit["loglik"] + kernel.PROFILE_TOL
+    assert abs(fit["a"] - a) < 1e-4 and abs(fit["beta"] - beta) < 1e-4
+    assert fit["loglik"] == pytest.approx(good["loglik"], abs=1e-6)
+
+
+@pytest.mark.parametrize("kmax, seed", [(8, 12), (10, 10)])
+def test_stall_needing_several_restarts_converges(monkeypatch, kmax, seed):
+    """On a small interior a (0.003) the plateau is a long ridge in (log a, beta): each restart moves a to the profile's best value,
+    L-BFGS-B then moves beta and stops, and the profile at the new beta finds a better a again. These tables need five restarts
+    from the bootstrap warm start on the bound, so a cap of three or four left them flagged although they reach the planted
+    optimum; the restarts go on while the point improves, up to RESTARTS."""
+    from rq2lib import kernel
+    cells = expected_cells(5, kmax, 0.003, 0.8, seed=seed)
+    p = kernel.prepare(cells[cells["k"] >= 1], identity_classes(kmax))
+    good = kernel.fit_prepared(p)
+    starts = count_minimize(monkeypatch, kernel)
+    fit = kernel.fit_prepared(p, start=(float(np.log(kernel.A_MIN)), 0.8))
+    assert len(starts) > 4  # more than three restarts
+    assert fit["converged"] is True and fit["a_at_bound"] is False
+    assert kernel._best_over_log_a(p, fit["beta"]) <= fit["loglik"] + kernel.PROFILE_TOL
+    assert fit["a"] == pytest.approx(0.003, rel=1e-3) and fit["beta"] == pytest.approx(0.8, abs=1e-6)
+    assert fit["loglik"] == pytest.approx(good["loglik"], abs=1e-6)
+
+
+def test_restart_that_does_not_improve_ends_the_restarts(monkeypatch):
+    """The restarts run only while the point improves: when a restart ends no higher than the stalled point (forced here by
+    returning the stalled point from the second L-BFGS-B run), fit_prepared keeps the stalled point, stops restarting and
+    reports converged False, so a stall that the restart cannot repair stays flagged."""
+    from rq2lib import kernel
+    cells = expected_cells(5, 8, 5.0, 0.8, seed=10)
+    p = kernel.prepare(cells[cells["k"] >= 1], identity_classes(8))
+    real = optimize.minimize
+    runs = []
+
+    def stuck(fun, x0, *args, **kwargs):
+        res = real(fun, x0, *args, **kwargs)
+        if runs:
+            res.x = runs[0].x.copy()  # every restart ends where the first run stalled
+        runs.append(res)
+        return res
+
+    monkeypatch.setattr(kernel.optimize, "minimize", stuck)
+    fit = kernel.fit_prepared(p, start=(float(np.log(kernel.A_MIN)), 0.8))
+    assert len(runs) == 2  # the first run and one restart that did not improve
+    assert fit["converged"] is False and fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
+    assert kernel._best_over_log_a(p, fit["beta"]) > fit["loglik"] + kernel.PROFILE_TOL
+
+
+def test_restart_only_runs_for_a_stalled_point(monkeypatch):
+    """A fit that passes the converged rule (gradient test and profile check) on its own runs L-BFGS-B once, so its numbers are
+    those it had before the restart existed: interior optima from the default start (an exact table, a Poisson table and the
+    seeded linear-PA chain) and true bound optima reached from the bound start, with and without k = 0 cells. A bound point that
+    fails the gradient test (one iteration, k = 0 present) is not restarted either."""
+    from rq2lib import kernel
+    on_bound = (float(np.log(kernel.A_MIN)), 1.2)
+    bound_table = expected_cells(5, 8, 0.0, 1.2, seed=10)
+    chain, chain_cls = chain_cells(101)
+    starts = count_minimize(monkeypatch, kernel)
+    for cells, cls_of_k, start in ((expected_cells(5, 8, 0.7, 1.2, seed=8), identity_classes(8), kernel.START),
+                                   (poisson_cells(4, 8, 0.7, 1.2, seed=13, total=15000.0), identity_classes(8), kernel.START),
+                                   (chain, chain_cls, kernel.START), (bound_table, identity_classes(8), on_bound),
+                                   (bound_table[bound_table["k"] >= 1], identity_classes(8), on_bound)):
+        starts.clear()
+        fit = kernel.fit_prepared(kernel.prepare(cells, cls_of_k), start=start)
+        assert fit["converged"] is True and len(starts) == 1
+    monkeypatch.setattr(kernel, "LBFGS_MAXITER", 1)
+    starts.clear()
+    fit = kernel.fit_power(expected_cells(5, 8, 5.0, 0.8, seed=10), identity_classes(8))
+    assert fit["a_at_bound"] is True and fit["converged"] is False and len(starts) == 1
 
 
 def test_projected_gradient_zeroes_outward_components():
