@@ -27,7 +27,7 @@ Confidence intervals are 95% percentile limits of the two-way cluster bootstrap.
 | all | age_bin:90-180d | 1.21 [1.16, 1.31] | [-0.494, 0.41] | yes | 3,077 | 53,990 | 12.5% | 5.3% |
 | all | age_bin:180-365d | 1.31 [1.22, 1.4] | [-0.131, 0.105] | yes | 3,077 | 75,223 | 17.4% | 5.8% |
 | all | age_bin:365d+ | 1.29 [1.22, 1.35] | [-0.186, 0.156] | yes | 3,077 | 68,385 | 15.8% | 7.0% |
-| all | conditioned | 1.25 [1.18, 1.34] | [-0.0951, 0.0612] | yes | 3,077 | 319,247 | 73.6% | 5.9% |
+| all | conditioned | 1.25 [1.18, 1.34] | [-0.128, 0.0612] | yes | 3,077 | 319,247 | 73.6% | 5.9% |
 | community | age_bin:0-30d | 1.1 [0.624, 1.4] | [-1, 3.66] | no | 607 | 61,236 | 40.7% | 1.8% |
 | community | age_bin:30-90d | 1.39 [1.29, 1.5] | [-1, 3.46] | no | 607 | 19,593 | 13.0% | 2.7% |
 | community | age_bin:90-180d | 1.35 [1.26, 1.45] | [-1, 2.57] | no | 607 | 18,319 | 12.2% | 0.9% |
@@ -71,7 +71,7 @@ Confidence intervals are 95% percentile limits of the two-way cluster bootstrap.
 
 ## Null and separability
 
-Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure, so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is.
+Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is.
 
 Separability: (D_null - D_rank1) / (D_null - D_saturated) from Poisson deviances of the month-factor model, the rank-1 model c_m f(k) g(age) and the model with a free value per (degree class, age bin), on the degree classes up to k_trunc; 1 means the kernel has the same shape in every age bin up to one factor per bin. Its limits are percentiles of the same bootstrap replicates.
 
@@ -164,7 +164,7 @@ The edge-use share of the conditioned pooled rows (hits in the fit over the edge
 
 ## Caveats
 
-- Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure, so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is.
+- Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is.
 - Cut-off (D-01): every row of one (group, series) is fitted on the degrees up to the pooled headline k_trunc of the same group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no fit and shows n/a with the reason; it stays in the tables.
 - Replicates (D-07): 200 two-way bootstrap replicates per row with the shared weights of the version (a sensitivity count, so the limits are rough) and 200 null draws per row.
 - Wording: results are what the data are consistent with under this model, not statements about why models gain children; a and beta describe the attachment kernel as a function of degree inside an age bin or after conditioning on age.

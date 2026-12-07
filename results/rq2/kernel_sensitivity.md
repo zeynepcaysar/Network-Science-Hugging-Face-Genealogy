@@ -147,7 +147,7 @@ beta with 95% percentile limits, delta_beta against the headline point beta, the
 
 ## Does any run leave the headline interval?
 
-- full: 1 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: start_of_month_degree (community).
+- full: 2 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: start_of_month_degree (community).
 - no_swarm: 2 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: start_of_month_degree (all), start_of_month_degree (community).
 - quant_collapsed: 12 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), min_parents_100 (all), min_parents_100 (community).
 

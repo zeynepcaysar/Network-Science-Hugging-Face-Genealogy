@@ -49,8 +49,8 @@ FE a and beta of the within-node fit next to the pooled truncated point beta of 
 |---|---|---|---:|---:|---|---:|---:|---:|---:|---:|
 | Llama | all | family | 990 | 1.76 | a_weak | 439 | 62,652 | 83.9% | 1.06 | 49.4% |
 | Llama | community | family | 21.1 | 0.635 | - | 403 | 27,953 | 70.2% | 1.12 | 65.8% |
-| Mistral | all | family | 4.87e-05 | -0.0249 | - | 381 | 28,110 | 76.9% | 1.03 | 55.2% |
-| Mistral | community | family | 1e-06 | -0.0167 | a_at_bound | 326 | 12,919 | 60.7% | 0.899 | 74.7% |
+| Mistral | all | family | 303 | 1.6 | a_weak | 381 | 28,110 | 76.9% | 1.03 | 55.2% |
+| Mistral | community | family | 749 | 4 | beta_at_bound, a_weak | 326 | 12,919 | 60.7% | 0.899 | 74.7% |
 | Qwen | all | family | 5.75 | 0.836 | - | 973 | 219,066 | 88.8% | 1.02 | 56.2% |
 | Qwen | community | family | 129 | 1.21 | a_weak | 789 | 43,612 | 62.8% | 0.998 | 82.2% |
 | Gemma | all | family | 13.5 | 0.633 | - | 288 | 67,875 | 89.6% | 1.09 | 37.7% |
@@ -64,7 +64,7 @@ FE a and beta of the within-node fit next to the pooled truncated point beta of 
 | base:Qwen2.5-7B | all | base_25m | 34.9 | 1.3 | - | 87 | 20,469 | 85.0% | 0.676 | 18.8% |
 | base:Qwen2.5-7B | community | base_25m | 25.2 | 1.35 | - | 78 | 8,139 | 72.0% | 0.516 | 35.6% |
 | base:Gemma-2-9B | all | base_25m | 242 | 4 | beta_at_bound, a_weak | 53 | 3,840 | 65.0% | 1.15 | 48.7% |
-| base:Gemma-2-9B | community | base_25m | 0.387 | -0.0924 | - | 51 | 2,255 | 53.3% | 1.14 | 66.9% |
+| base:Gemma-2-9B | community | base_25m | 370 | 3.48 | a_weak | 51 | 2,255 | 53.3% | 1.14 | 66.9% |
 
 **no_swarm**
 
@@ -72,11 +72,11 @@ FE a and beta of the within-node fit next to the pooled truncated point beta of 
 |---|---|---|---:|---:|---|---:|---:|---:|---:|---:|
 | Llama | all | family | 990 | 1.76 | a_weak | 439 | 62,652 | 83.9% | 1.06 | 49.4% |
 | Llama | community | family | 21.1 | 0.635 | - | 403 | 27,953 | 70.2% | 1.12 | 65.8% |
-| Mistral | all | family | 4.87e-05 | -0.0249 | - | 381 | 28,110 | 76.9% | 1.03 | 55.2% |
-| Mistral | community | family | 1e-06 | -0.0167 | a_at_bound | 326 | 12,919 | 60.7% | 0.899 | 74.7% |
+| Mistral | all | family | 303 | 1.6 | a_weak | 381 | 28,110 | 76.9% | 1.03 | 55.2% |
+| Mistral | community | family | 749 | 4 | beta_at_bound, a_weak | 326 | 12,919 | 60.7% | 0.899 | 74.7% |
 | Qwen | all | family | 114 | 0.72 | a_weak | 973 | 149,653 | 84.4% | 1.02 | 76.0% |
 | Qwen | community | family | 129 | 1.21 | a_weak | 789 | 43,612 | 62.8% | 1.02 | 82.2% |
-| Gemma | all | family | 1e-06 | 0.0869 | a_at_bound | 288 | 34,653 | 81.5% | 1.09 | 57.8% |
+| Gemma | all | family | 674 | 1.4 | a_weak | 288 | 34,653 | 81.5% | 1.09 | 57.8% |
 | Gemma | community | family | 92.7 | 0.945 | - | 223 | 12,126 | 61.5% | 0.971 | 63.5% |
 | pooled | all | family | 264 | 0.908 | a_weak | 2,081 | 275,068 | 83.1% | 1.01 | 85.7% |
 | pooled | community | family | 86.2 | 1.01 | - | 1,741 | 96,610 | 64.3% | 1 | 86.1% |
@@ -87,7 +87,7 @@ FE a and beta of the within-node fit next to the pooled truncated point beta of 
 | base:Qwen2.5-7B | all | base_25m | 34.9 | 1.3 | - | 87 | 20,469 | 85.0% | 0.676 | 18.8% |
 | base:Qwen2.5-7B | community | base_25m | 25.2 | 1.35 | - | 78 | 8,139 | 72.0% | 0.516 | 35.6% |
 | base:Gemma-2-9B | all | base_25m | 242 | 4 | beta_at_bound, a_weak | 53 | 3,840 | 65.0% | 1.15 | 48.7% |
-| base:Gemma-2-9B | community | base_25m | 0.387 | -0.0924 | - | 51 | 2,255 | 53.3% | 1.14 | 66.9% |
+| base:Gemma-2-9B | community | base_25m | 370 | 3.48 | a_weak | 51 | 2,255 | 53.3% | 1.14 | 66.9% |
 
 **quant_collapsed**
 
@@ -110,7 +110,7 @@ FE a and beta of the within-node fit next to the pooled truncated point beta of 
 | base:Qwen2.5-7B | all | base_25m | 84.5 | 1.51 | - | 45 | 18,803 | 91.4% | 0.702 | 7.7% |
 | base:Qwen2.5-7B | community | base_25m | 69.5 | 1.76 | - | 37 | 6,580 | 83.5% | 0.69 | 18.7% |
 | base:Gemma-2-9B | all | base_25m | 284 | 4 | beta_at_bound, a_weak | 36 | 3,110 | 73.4% | 2.8 | 36.3% |
-| base:Gemma-2-9B | community | base_25m | 1e-06 | 0.0996 | a_at_bound | 34 | 919 | 47.0% | 2.83 | 77.2% |
+| base:Gemma-2-9B | community | base_25m | 200 | 4 | beta_at_bound, a_weak | 34 | 919 | 47.0% | 2.83 | 77.2% |
 
 | version | series | real FE beta | quantile in M1 | quantile in M2 |
 |---|---|---:|---:|---:|

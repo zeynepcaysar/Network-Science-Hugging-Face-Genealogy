@@ -645,7 +645,7 @@ kernel_sensitivity,quant_collapsed,pooled,community,headline_beta_lo,0.95300584
 kernel_sensitivity,quant_collapsed,pooled,community,headline_delta_beta,0
 kernel_sensitivity,quant_collapsed,pooled,community,headline_edge_use_share,0.77562857
 kernel_sensitivity,quant_collapsed,pooled,community,k_ge_1_beta,1.0109375
-kernel_sensitivity,quant_collapsed,pooled,community,k_ge_1_beta_hi,1.0778586
+kernel_sensitivity,quant_collapsed,pooled,community,k_ge_1_beta_hi,1.0811011
 kernel_sensitivity,quant_collapsed,pooled,community,k_ge_1_beta_lo,0.95057302
 kernel_sensitivity,quant_collapsed,pooled,community,k_ge_1_delta_beta,-0.002126
 kernel_sensitivity,quant_collapsed,pooled,community,k_ge_1_edge_use_share,0.63616866
