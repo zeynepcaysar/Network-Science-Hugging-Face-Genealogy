@@ -8,7 +8,7 @@ One row per run, group and series, each next to the headline and all-k rows of t
 
 ## Headline
 
-**Headline version (D-02): no_swarm, the four families pooled, all parents:** beta = 1.01 [0.919, 1.09] (95% percentile limits of the two-way cluster bootstrap); community parents: beta = 1 [0.84, 1.14]. Pooled all-parents runs whose point beta leaves the headline row's interval: start_of_month_degree. The headline reads no_swarm per D-02; no row below is a headline.
+**Headline version (D-02): no_swarm, the four families pooled, all parents:** beta = 1.01 [0.919, 1.09] (95% percentile limits of the two-way cluster bootstrap); community parents: beta = 1 [0.84, 1.14]. Pooled all-parents runs whose paired delta_beta interval excludes 0 (the run moved beta): merges_excluded, window_2024_01, start_of_month_degree. The headline reads no_swarm per D-02; no row below is a headline.
 
 ## The runs
 
@@ -18,8 +18,6 @@ One row per run, group and series, each next to the headline and all-k rows of t
 - `swarm_months_excluded`: KERN-08: the calendar months 2024-08, 2024-09 and 2024-10 (UTC) leave hits and exposure.
 - `dedupe_uploader_parent_day`: KERN-08, D-17: k still counts all children; only the hits are deduped: of each (uploader, parent, UTC day) group of counted hits the one first in the documented event order (t, child id, parent id) is kept and the others are removed from the hit counts; the exposure is unchanged.
 - `merges_excluded`: D-19: merge edges are removed from the hits only; k still counts them and the exposure is unchanged.
-- `v1_dates`: D-15: no date supplement; parents undated in v1 stay undated and enter at their first child.
-- `placeholder_date`: D-15: the date supplement with the Hub placeholder date (2022-03-02) taken as a date.
 - `k_ge_1`: D-15: cells with k = 0 are dropped, so there is no Pi(0) (fit k_ge_1).
 - `window_2024_01`: D-16: months before 2024-01 leave hits and exposure; degrees still count all earlier children.
 - `start_of_month_degree`: D-16: k is fixed at the parent's degree at the start of each month, the naive degree clock (Pitfall 2).
@@ -30,114 +28,104 @@ One row per run, group and series, each next to the headline and all-k rows of t
 
 The KERN-08 runs cover the whole grid (four families, pooled, the four matched bases on base_25m, the whole network); the merges run the four families and pooled; the other runs the pooled kernel only; every run on three versions and both series (all parents and community).
 
+The date supplement does not reach the four-family net: the nodes of the pooled net it dates are full 0, no_swarm 0, quant_collapsed 0, so a run without the supplement, or with the Hub placeholder date taken as a date, would repeat the headline rows cell for cell and is not a row of this table. On the whole network, where a date run could matter, it dates full 38,278, no_swarm 38,278, quant_collapsed 38,278 nodes (the parents outside the four families); that run is not part of the grid.
+
 ## Pooled rows
 
-beta with 95% percentile limits, delta_beta against the headline point beta, the hits removed and the share of edges used.
+beta with 95% percentile limits, delta_beta against the headline point beta with the percentile limits of the paired difference on the same replicates, the hits removed and the share of edges used.
 
 **full**
 
-| run | series | beta [lo, hi] | delta_beta | hits removed | share of hits | edge_use_share |
+| run | series | beta [lo, hi] | delta_beta [lo, hi] | hits removed | share of hits | edge_use_share |
 |---|---|---|---:|---:|---:|---:|
-| headline | all | 1.01 [0.922, 1.09] | 0 | 0 | 0.0% | 73.6% |
-| headline | community | 0.993 [0.812, 1.13] | 0 | 0 | 0.0% | 86.1% |
-| all_k | all | 0.884 [0.822, 0.956] | -0.128 | 0 | 0.0% | 99.3% |
-| all_k | community | 0.967 [0.823, 1.11] | -0.0258 | 0 | 0.0% | 99.0% |
-| undated_excluded | all | 1.01 [0.918, 1.09] | -2.82e-05 | 18 | 0.0% | 73.6% |
-| undated_excluded | community | 0.993 [0.811, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| swarm_months_excluded | all | 1.01 [0.921, 1.09] | 0.00202 | 107,816 | 25.0% | 68.1% |
-| swarm_months_excluded | community | 0.993 [0.803, 1.14] | 3.84e-05 | 7,868 | 5.3% | 81.3% |
-| dedupe_uploader_parent_day | all | 0.974 [0.904, 1.03] | -0.0383 | 206,367 | 47.9% | 47.4% |
-| dedupe_uploader_parent_day | community | 1.01 [0.869, 1.12] | 0.015 | 44,836 | 30.1% | 63.2% |
-| merges_excluded | all | 1.04 [0.94, 1.13] | 0.0321 | 25,017 | 5.8% | 68.0% |
-| merges_excluded | community | 1.04 [0.814, 1.21] | 0.045 | 20,095 | 13.5% | 72.7% |
-| v1_dates | all | 1.01 [0.918, 1.09] | 0 | 0 | 0.0% | 73.6% |
-| v1_dates | community | 0.993 [0.811, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| placeholder_date | all | 1.01 [0.918, 1.09] | 0 | 0 | 0.0% | 73.6% |
-| placeholder_date | community | 0.993 [0.811, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| k_ge_1 | all | 1.02 [0.982, 1.09] | 0.00811 | 25,085 | 5.8% | 67.8% |
-| k_ge_1 | community | 1.08 [1.04, 1.18] | 0.0888 | 24,579 | 16.5% | 69.7% |
-| window_2024_01 | all | 1.01 [0.919, 1.09] | 0.000484 | 2,514 | 0.6% | 73.1% |
-| window_2024_01 | community | 0.994 [0.811, 1.14] | 0.000293 | 708 | 0.5% | 85.6% |
-| start_of_month_degree | all | 1.09 [1.04, 1.14] | 0.075 | 0 | 0.0% | 70.1% |
-| start_of_month_degree | community | 1.16 [1.1, 1.23] | 0.162 | 0 | 0.0% | 88.0% |
-| half_month | all | 1.01 [0.918, 1.09] | -0.000723 | 0 | 0.0% | 73.6% |
-| half_month | community | 0.993 [0.81, 1.14] | -0.000473 | 0 | 0.0% | 86.1% |
-| quarter | all | 1.01 [0.919, 1.09] | -1.93e-05 | 0 | 0.0% | 73.6% |
-| quarter | community | 0.993 [0.81, 1.14] | 1.74e-05 | 0 | 0.0% | 86.1% |
-| min_parents_10 | all | 0.996 [0.914, 1.07] | -0.0162 | 0 | 0.0% | 82.8% |
-| min_parents_10 | community | 0.981 [0.817, 1.1] | -0.0125 | 0 | 0.0% | 92.8% |
-| min_parents_100 | all | 1.04 [0.908, 1.14] | 0.0314 | 0 | 0.0% | 54.9% |
-| min_parents_100 | community | 1.05 [0.75, 1.29] | 0.0547 | 0 | 0.0% | 72.8% |
+| headline | all | 1.01 [0.922, 1.09] | 0 [0, 0] | 0 | 0.0% | 73.6% |
+| headline | community | 0.993 [0.812, 1.13] | 0 [0, 0] | 0 | 0.0% | 86.1% |
+| all_k | all | 0.884 [0.822, 0.956] | -0.128 [n/a, n/a] | 0 | 0.0% | 99.3% |
+| all_k | community | 0.967 [0.823, 1.11] | -0.0258 [n/a, n/a] | 0 | 0.0% | 99.0% |
+| undated_excluded | all | 1.01 [0.918, 1.09] | -2.82e-05 [-0.000177, 4.71e-05] | 18 | 0.0% | 73.6% |
+| undated_excluded | community | 0.993 [0.811, 1.14] | 0 [0, 0] | 0 | 0.0% | 86.1% |
+| swarm_months_excluded | all | 1.01 [0.921, 1.09] | 0.00202 [-0.0122, 0.0109] | 107,816 | 25.0% | 68.1% |
+| swarm_months_excluded | community | 0.993 [0.803, 1.14] | 3.84e-05 [-0.00872, 0.00814] | 7,868 | 5.3% | 81.3% |
+| dedupe_uploader_parent_day | all | 0.974 [0.904, 1.03] | -0.0383 [-0.0674, -0.00664] | 206,367 | 47.9% | 47.4% |
+| dedupe_uploader_parent_day | community | 1.01 [0.869, 1.12] | 0.015 [-0.0284, 0.0609] | 44,836 | 30.1% | 63.2% |
+| merges_excluded | all | 1.04 [0.94, 1.13] | 0.0321 [0.019, 0.0487] | 25,017 | 5.8% | 68.0% |
+| merges_excluded | community | 1.04 [0.814, 1.21] | 0.045 [0.00812, 0.0893] | 20,095 | 13.5% | 72.7% |
+| k_ge_1 | all | 1.02 [0.982, 1.09] | 0.00811 [-0.00312, 0.107] | 25,085 | 5.8% | 67.8% |
+| k_ge_1 | community | 1.08 [1.04, 1.18] | 0.0888 [-0.00834, 0.32] | 24,579 | 16.5% | 69.7% |
+| window_2024_01 | all | 1.01 [0.919, 1.09] | 0.000484 [-3.06e-05, 0.00113] | 2,514 | 0.6% | 73.1% |
+| window_2024_01 | community | 0.994 [0.811, 1.14] | 0.000293 [-0.000427, 0.00131] | 708 | 0.5% | 85.6% |
+| start_of_month_degree | all | 1.09 [1.04, 1.14] | 0.075 [0.0193, 0.148] | 0 | 0.0% | 70.1% |
+| start_of_month_degree | community | 1.16 [1.1, 1.23] | 0.162 [0.0573, 0.298] | 0 | 0.0% | 88.0% |
+| half_month | all | 1.01 [0.918, 1.09] | -0.000723 [-0.00417, 0.000156] | 0 | 0.0% | 73.6% |
+| half_month | community | 0.993 [0.81, 1.14] | -0.000473 [-0.00137, -2.62e-05] | 0 | 0.0% | 86.1% |
+| quarter | all | 1.01 [0.919, 1.09] | -1.93e-05 [-0.00153, 0.00253] | 0 | 0.0% | 73.6% |
+| quarter | community | 0.993 [0.81, 1.14] | 1.74e-05 [-0.00169, 0.00111] | 0 | 0.0% | 86.1% |
+| min_parents_10 | all | 0.996 [0.914, 1.07] | -0.0162 [-0.0707, 0.0263] | 0 | 0.0% | 82.8% |
+| min_parents_10 | community | 0.981 [0.817, 1.1] | -0.0125 [-0.0576, 0.0265] | 0 | 0.0% | 92.8% |
+| min_parents_100 | all | 1.04 [0.908, 1.14] | 0.0314 [-0.0182, 0.0842] | 0 | 0.0% | 54.9% |
+| min_parents_100 | community | 1.05 [0.75, 1.29] | 0.0547 [-0.0627, 0.177] | 0 | 0.0% | 72.8% |
 
 **no_swarm**
 
-| run | series | beta [lo, hi] | delta_beta | hits removed | share of hits | edge_use_share |
+| run | series | beta [lo, hi] | delta_beta [lo, hi] | hits removed | share of hits | edge_use_share |
 |---|---|---|---:|---:|---:|---:|
-| headline | all | 1.01 [0.919, 1.09] | 0 | 0 | 0.0% | 85.7% |
-| headline | community | 1 [0.84, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| all_k | all | 0.994 [0.911, 1.07] | -0.0145 | 0 | 0.0% | 99.1% |
-| all_k | community | 0.972 [0.857, 1.12] | -0.0296 | 0 | 0.0% | 99.0% |
-| undated_excluded | all | 1.01 [0.923, 1.09] | -2.71e-05 | 18 | 0.0% | 85.7% |
-| undated_excluded | community | 1 [0.826, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| swarm_months_excluded | all | 1.02 [0.928, 1.1] | 0.00753 | 18,212 | 5.6% | 80.4% |
-| swarm_months_excluded | community | 1 [0.827, 1.14] | 3.13e-05 | 7,868 | 5.3% | 81.3% |
-| dedupe_uploader_parent_day | all | 0.989 [0.918, 1.06] | -0.0202 | 113,635 | 34.7% | 58.4% |
-| dedupe_uploader_parent_day | community | 1.02 [0.889, 1.13] | 0.0177 | 44,836 | 30.1% | 63.2% |
-| merges_excluded | all | 1.04 [0.949, 1.14] | 0.0359 | 25,017 | 7.6% | 78.5% |
-| merges_excluded | community | 1.05 [0.835, 1.23] | 0.0495 | 20,095 | 13.5% | 72.7% |
-| v1_dates | all | 1.01 [0.923, 1.09] | 0 | 0 | 0.0% | 85.7% |
-| v1_dates | community | 1 [0.826, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| placeholder_date | all | 1.01 [0.923, 1.09] | 0 | 0 | 0.0% | 85.7% |
-| placeholder_date | community | 1 [0.826, 1.14] | 0 | 0 | 0.0% | 86.1% |
-| k_ge_1 | all | 1.02 [0.971, 1.09] | 0.00642 | 25,085 | 7.7% | 78.2% |
-| k_ge_1 | community | 1.08 [1.02, 1.19] | 0.0808 | 24,579 | 16.5% | 69.7% |
-| window_2024_01 | all | 1.01 [0.923, 1.09] | 0.000631 | 2,514 | 0.8% | 85.0% |
-| window_2024_01 | community | 1 [0.827, 1.14] | 0.000411 | 708 | 0.5% | 85.6% |
-| start_of_month_degree | all | 1.09 [1.04, 1.16] | 0.0847 | 0 | 0.0% | 88.0% |
-| start_of_month_degree | community | 1.17 [1.12, 1.25] | 0.171 | 0 | 0.0% | 88.0% |
-| half_month | all | 1.01 [0.923, 1.09] | -3.83e-05 | 0 | 0.0% | 85.7% |
-| half_month | community | 1 [0.826, 1.14] | -0.000499 | 0 | 0.0% | 86.1% |
-| quarter | all | 1.01 [0.923, 1.09] | -0.000534 | 0 | 0.0% | 85.7% |
-| quarter | community | 1 [0.826, 1.14] | 0.000137 | 0 | 0.0% | 86.1% |
-| min_parents_10 | all | 0.991 [0.91, 1.07] | -0.0179 | 0 | 0.0% | 95.8% |
-| min_parents_10 | community | 0.988 [0.838, 1.11] | -0.0133 | 0 | 0.0% | 92.8% |
-| min_parents_100 | all | 1.04 [0.93, 1.14] | 0.0328 | 0 | 0.0% | 70.7% |
-| min_parents_100 | community | 1.07 [0.795, 1.28] | 0.0674 | 0 | 0.0% | 72.8% |
+| headline | all | 1.01 [0.919, 1.09] | 0 [0, 0] | 0 | 0.0% | 85.7% |
+| headline | community | 1 [0.84, 1.14] | 0 [0, 0] | 0 | 0.0% | 86.1% |
+| all_k | all | 0.994 [0.911, 1.07] | -0.0145 [n/a, n/a] | 0 | 0.0% | 99.1% |
+| all_k | community | 0.972 [0.857, 1.12] | -0.0296 [n/a, n/a] | 0 | 0.0% | 99.0% |
+| undated_excluded | all | 1.01 [0.923, 1.09] | -2.71e-05 [-0.000119, 8.48e-05] | 18 | 0.0% | 85.7% |
+| undated_excluded | community | 1 [0.826, 1.14] | 0 [0, 0] | 0 | 0.0% | 86.1% |
+| swarm_months_excluded | all | 1.02 [0.928, 1.1] | 0.00753 [-0.00133, 0.014] | 18,212 | 5.6% | 80.4% |
+| swarm_months_excluded | community | 1 [0.827, 1.14] | 3.13e-05 [-0.0101, 0.00736] | 7,868 | 5.3% | 81.3% |
+| dedupe_uploader_parent_day | all | 0.989 [0.918, 1.06] | -0.0202 [-0.0488, 0.00658] | 113,635 | 34.7% | 58.4% |
+| dedupe_uploader_parent_day | community | 1.02 [0.889, 1.13] | 0.0177 [-0.0362, 0.0699] | 44,836 | 30.1% | 63.2% |
+| merges_excluded | all | 1.04 [0.949, 1.14] | 0.0359 [0.0227, 0.0535] | 25,017 | 7.6% | 78.5% |
+| merges_excluded | community | 1.05 [0.835, 1.23] | 0.0495 [0.00503, 0.0946] | 20,095 | 13.5% | 72.7% |
+| k_ge_1 | all | 1.02 [0.971, 1.09] | 0.00642 [-0.00545, 0.096] | 25,085 | 7.7% | 78.2% |
+| k_ge_1 | community | 1.08 [1.02, 1.19] | 0.0808 [-0.0144, 0.318] | 24,579 | 16.5% | 69.7% |
+| window_2024_01 | all | 1.01 [0.923, 1.09] | 0.000631 [6.87e-05, 0.00145] | 2,514 | 0.8% | 85.0% |
+| window_2024_01 | community | 1 [0.827, 1.14] | 0.000411 [-0.000292, 0.00145] | 708 | 0.5% | 85.6% |
+| start_of_month_degree | all | 1.09 [1.04, 1.16] | 0.0847 [0.0255, 0.164] | 0 | 0.0% | 88.0% |
+| start_of_month_degree | community | 1.17 [1.12, 1.25] | 0.171 [0.0658, 0.331] | 0 | 0.0% | 88.0% |
+| half_month | all | 1.01 [0.923, 1.09] | -3.83e-05 [-0.000222, 0.000257] | 0 | 0.0% | 85.7% |
+| half_month | community | 1 [0.826, 1.14] | -0.000499 [-0.00157, -3.41e-05] | 0 | 0.0% | 86.1% |
+| quarter | all | 1.01 [0.923, 1.09] | -0.000534 [-0.00179, 0.000736] | 0 | 0.0% | 85.7% |
+| quarter | community | 1 [0.826, 1.14] | 0.000137 [-0.00193, 0.0015] | 0 | 0.0% | 86.1% |
+| min_parents_10 | all | 0.991 [0.91, 1.07] | -0.0179 [-0.056, 0.0196] | 0 | 0.0% | 95.8% |
+| min_parents_10 | community | 0.988 [0.838, 1.11] | -0.0133 [-0.0671, 0.0293] | 0 | 0.0% | 92.8% |
+| min_parents_100 | all | 1.04 [0.93, 1.14] | 0.0328 [-0.00338, 0.0783] | 0 | 0.0% | 70.7% |
+| min_parents_100 | community | 1.07 [0.795, 1.28] | 0.0674 [-0.0498, 0.171] | 0 | 0.0% | 72.8% |
 
 **quant_collapsed**
 
-| run | series | beta [lo, hi] | delta_beta | hits removed | share of hits | edge_use_share |
+| run | series | beta [lo, hi] | delta_beta [lo, hi] | hits removed | share of hits | edge_use_share |
 |---|---|---|---:|---:|---:|---:|
-| headline | all | 1 [0.955, 1.06] | 0 | 0 | 0.0% | 67.0% |
-| headline | community | 1.01 [0.953, 1.08] | 0 | 0 | 0.0% | 77.6% |
-| all_k | all | 0.858 [0.808, 0.939] | -0.144 | 0 | 0.0% | 99.4% |
-| all_k | community | 1.06 [0.963, 1.15] | 0.0429 | 0 | 0.0% | 99.2% |
-| undated_excluded | all | 1 [0.959, 1.05] | -3.5e-05 | 13 | 0.0% | 67.0% |
-| undated_excluded | community | 1.01 [0.953, 1.08] | 0 | 0 | 0.0% | 77.6% |
-| swarm_months_excluded | all | 1 [0.962, 1.04] | -0.00113 | 102,758 | 29.7% | 61.6% |
-| swarm_months_excluded | community | 1.02 [0.956, 1.09] | 0.00395 | 2,355 | 3.2% | 74.4% |
-| dedupe_uploader_parent_day | all | 0.948 [0.911, 0.998] | -0.0535 | 184,412 | 53.3% | 40.8% |
-| dedupe_uploader_parent_day | community | 1.01 [0.96, 1.08] | 0.00166 | 25,922 | 35.2% | 56.6% |
-| merges_excluded | all | 1.07 [1.02, 1.12] | 0.0644 | 24,960 | 7.2% | 59.9% |
-| merges_excluded | community | 1.18 [1.12, 1.25] | 0.17 | 19,938 | 27.1% | 50.8% |
-| v1_dates | all | 1 [0.959, 1.05] | 0 | 0 | 0.0% | 67.0% |
-| v1_dates | community | 1.01 [0.953, 1.08] | 0 | 0 | 0.0% | 77.6% |
-| placeholder_date | all | 1 [0.959, 1.05] | 0 | 0 | 0.0% | 67.0% |
-| placeholder_date | community | 1.01 [0.953, 1.08] | 0 | 0 | 0.0% | 77.6% |
-| k_ge_1 | all | 1 [0.959, 1.05] | -0.000891 | 10,707 | 3.1% | 63.9% |
-| k_ge_1 | community | 1.01 [0.951, 1.08] | -0.00213 | 10,339 | 14.1% | 63.6% |
-| window_2024_01 | all | 1 [0.96, 1.05] | 0.000768 | 2,245 | 0.6% | 66.3% |
-| window_2024_01 | community | 1.01 [0.953, 1.08] | 0.000906 | 415 | 0.6% | 77.0% |
-| start_of_month_degree | all | 1.02 [0.968, 1.07] | 0.0153 | 0 | 0.0% | 62.8% |
-| start_of_month_degree | community | 1.07 [1.01, 1.15] | 0.0603 | 0 | 0.0% | 81.7% |
-| half_month | all | 1 [0.957, 1.05] | -0.00117 | 0 | 0.0% | 67.0% |
-| half_month | community | 1.01 [0.952, 1.08] | -0.00108 | 0 | 0.0% | 77.6% |
-| quarter | all | 1 [0.959, 1.06] | 4.78e-05 | 0 | 0.0% | 67.0% |
-| quarter | community | 1.01 [0.951, 1.08] | -0.00197 | 0 | 0.0% | 77.6% |
-| min_parents_10 | all | 0.979 [0.926, 1.06] | -0.0228 | 0 | 0.0% | 78.7% |
-| min_parents_10 | community | 1.03 [0.959, 1.11] | 0.0168 | 0 | 0.0% | 91.0% |
-| min_parents_100 | all | 1.07 [1.02, 1.13] | 0.0727 | 0 | 0.0% | 38.1% |
-| min_parents_100 | community | 1.09 [0.997, 1.17] | 0.0732 | 0 | 0.0% | 55.9% |
+| headline | all | 1 [0.955, 1.06] | 0 [0, 0] | 0 | 0.0% | 67.0% |
+| headline | community | 1.01 [0.953, 1.08] | 0 [0, 0] | 0 | 0.0% | 77.6% |
+| all_k | all | 0.858 [0.808, 0.939] | -0.144 [n/a, n/a] | 0 | 0.0% | 99.4% |
+| all_k | community | 1.06 [0.963, 1.15] | 0.0429 [n/a, n/a] | 0 | 0.0% | 99.2% |
+| undated_excluded | all | 1 [0.959, 1.05] | -3.5e-05 [-0.000146, 7.74e-05] | 13 | 0.0% | 67.0% |
+| undated_excluded | community | 1.01 [0.953, 1.08] | 0 [0, 0] | 0 | 0.0% | 77.6% |
+| swarm_months_excluded | all | 1 [0.962, 1.04] | -0.00113 [-0.0199, 0.00875] | 102,758 | 29.7% | 61.6% |
+| swarm_months_excluded | community | 1.02 [0.956, 1.09] | 0.00395 [-0.000531, 0.009] | 2,355 | 3.2% | 74.4% |
+| dedupe_uploader_parent_day | all | 0.948 [0.911, 0.998] | -0.0535 [-0.0835, -0.0288] | 184,412 | 53.3% | 40.8% |
+| dedupe_uploader_parent_day | community | 1.01 [0.96, 1.08] | 0.00166 [-0.0298, 0.0262] | 25,922 | 35.2% | 56.6% |
+| merges_excluded | all | 1.07 [1.02, 1.12] | 0.0644 [0.049, 0.0867] | 24,960 | 7.2% | 59.9% |
+| merges_excluded | community | 1.18 [1.12, 1.25] | 0.17 [0.135, 0.214] | 19,938 | 27.1% | 50.8% |
+| k_ge_1 | all | 1 [0.959, 1.05] | -0.000891 [-0.00189, -9.66e-05] | 10,707 | 3.1% | 63.9% |
+| k_ge_1 | community | 1.01 [0.951, 1.08] | -0.00213 [-0.00603, 0.00469] | 10,339 | 14.1% | 63.6% |
+| window_2024_01 | all | 1 [0.96, 1.05] | 0.000768 [0.000194, 0.0015] | 2,245 | 0.6% | 66.3% |
+| window_2024_01 | community | 1.01 [0.953, 1.08] | 0.000906 [0.000139, 0.00235] | 415 | 0.6% | 77.0% |
+| start_of_month_degree | all | 1.02 [0.968, 1.07] | 0.0153 [-0.0164, 0.0435] | 0 | 0.0% | 62.8% |
+| start_of_month_degree | community | 1.07 [1.01, 1.15] | 0.0603 [0.0253, 0.107] | 0 | 0.0% | 81.7% |
+| half_month | all | 1 [0.957, 1.05] | -0.00117 [-0.00542, 0.000288] | 0 | 0.0% | 67.0% |
+| half_month | community | 1.01 [0.952, 1.08] | -0.00108 [-0.00201, -0.000225] | 0 | 0.0% | 77.6% |
+| quarter | all | 1 [0.959, 1.06] | 4.78e-05 [-0.0018, 0.00293] | 0 | 0.0% | 67.0% |
+| quarter | community | 1.01 [0.951, 1.08] | -0.00197 [-0.00588, 0.000797] | 0 | 0.0% | 77.6% |
+| min_parents_10 | all | 0.979 [0.926, 1.06] | -0.0228 [-0.0774, 0.0319] | 0 | 0.0% | 78.7% |
+| min_parents_10 | community | 1.03 [0.959, 1.11] | 0.0168 [-0.0263, 0.0733] | 0 | 0.0% | 91.0% |
+| min_parents_100 | all | 1.07 [1.02, 1.13] | 0.0727 [0.0132, 0.123] | 0 | 0.0% | 38.1% |
+| min_parents_100 | community | 1.09 [0.997, 1.17] | 0.0732 [-0.00309, 0.151] | 0 | 0.0% | 55.9% |
 
 ## Hits removed
 
@@ -145,11 +133,11 @@ beta with 95% percentile limits, delta_beta against the headline point beta, the
 - no_swarm: pooled all parents, the dedupe run removes 113,635 hits (34.7%); the merges run removes 25,017 hits (7.6%); the swarm-months run removes 18,212 hits (5.6%); the undated run removes 18 hits (0.0%).
 - quant_collapsed: pooled all parents, the dedupe run removes 184,412 hits (53.3%); the merges run removes 24,960 hits (7.2%); the swarm-months run removes 102,758 hits (29.7%); the undated run removes 13 hits (0.0%).
 
-## Does any run leave the headline interval?
+## Does any run move beta?
 
-- full: 2 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: start_of_month_degree (community).
-- no_swarm: 2 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: start_of_month_degree (all), start_of_month_degree (community).
-- quant_collapsed: 12 of 88 fitted sensitivity rows have a point beta that leaves the headline row's interval of the same group and series; pooled: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), min_parents_100 (all), min_parents_100 (community).
+- full: 18 of 84 sensitivity rows with a paired interval have one that excludes 0 (the run moved beta against the headline row of the same group and series on the same replicates); pooled: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), start_of_month_degree (all), start_of_month_degree (community), half_month (community).
+- no_swarm: 15 of 84 sensitivity rows with a paired interval have one that excludes 0 (the run moved beta against the headline row of the same group and series on the same replicates); pooled: merges_excluded (all), merges_excluded (community), window_2024_01 (all), start_of_month_degree (all), start_of_month_degree (community), half_month (community).
+- quant_collapsed: 24 of 84 sensitivity rows with a paired interval have one that excludes 0 (the run moved beta against the headline row of the same group and series on the same replicates); pooled: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), k_ge_1 (all), window_2024_01 (all), window_2024_01 (community), start_of_month_degree (community), half_month (community), min_parents_100 (all).
 
 Largest absolute delta_beta of any row (any group and series) per run:
 
@@ -157,8 +145,6 @@ Largest absolute delta_beta of any row (any group and series) per run:
 - full swarm_months_excluded: 0.132 (base:Qwen2.5-7B/all)
 - full dedupe_uploader_parent_day: 0.221 (base:Llama-3.1-8B/community)
 - full merges_excluded: 0.156 (Mistral/community)
-- full v1_dates: 0 (pooled/all)
-- full placeholder_date: 0 (pooled/all)
 - full k_ge_1: 0.0888 (pooled/community)
 - full window_2024_01: 0.000485 (pooled/all)
 - full start_of_month_degree: 0.162 (pooled/community)
@@ -170,8 +156,6 @@ Largest absolute delta_beta of any row (any group and series) per run:
 - no_swarm swarm_months_excluded: 0.132 (base:Qwen2.5-7B/all)
 - no_swarm dedupe_uploader_parent_day: 0.221 (base:Llama-3.1-8B/community)
 - no_swarm merges_excluded: 0.156 (Mistral/community)
-- no_swarm v1_dates: 0 (pooled/all)
-- no_swarm placeholder_date: 0 (pooled/all)
 - no_swarm k_ge_1: 0.0808 (pooled/community)
 - no_swarm window_2024_01: 0.000631 (pooled/all)
 - no_swarm start_of_month_degree: 0.171 (pooled/community)
@@ -183,8 +167,6 @@ Largest absolute delta_beta of any row (any group and series) per run:
 - quant_collapsed swarm_months_excluded: 1.2 (base:Gemma-2-9B/all)
 - quant_collapsed dedupe_uploader_parent_day: 1.2 (base:Gemma-2-9B/all)
 - quant_collapsed merges_excluded: 0.336 (Llama/community)
-- quant_collapsed v1_dates: 0 (pooled/all)
-- quant_collapsed placeholder_date: 0 (pooled/all)
 - quant_collapsed k_ge_1: 0.00213 (pooled/community)
 - quant_collapsed window_2024_01: 0.000906 (pooled/community)
 - quant_collapsed start_of_month_degree: 0.0603 (pooled/community)
@@ -197,9 +179,9 @@ Largest absolute delta_beta of any row (any group and series) per run:
 
 The start-of-month row fixes k at the parent's degree at the start of each month, so every child that arrives in one month sees the same k. The figure `kernel_sensitivity_start_of_month.png` shows both kernels as the method-section illustration of the naive degree clock (Pitfall 2).
 
-- full: event-time beta = 1.01 [0.922, 1.09]; start-of-month beta = 1.09 [1.04, 1.14]; delta_beta 0.075.
-- no_swarm: event-time beta = 1.01 [0.919, 1.09]; start-of-month beta = 1.09 [1.04, 1.16]; delta_beta 0.0847.
-- quant_collapsed: event-time beta = 1 [0.955, 1.06]; start-of-month beta = 1.02 [0.968, 1.07]; delta_beta 0.0153.
+- full: event-time beta = 1.01 [0.922, 1.09]; start-of-month beta = 1.09 [1.04, 1.14]; delta_beta 0.075 [0.0193, 0.148].
+- no_swarm: event-time beta = 1.01 [0.919, 1.09]; start-of-month beta = 1.09 [1.04, 1.16]; delta_beta 0.0847 [0.0255, 0.164].
+- quant_collapsed: event-time beta = 1 [0.955, 1.06]; start-of-month beta = 1.02 [0.968, 1.07]; delta_beta 0.0153 [-0.0164, 0.0435].
 
 ## MIN_PARENTS rows (D-15)
 
@@ -211,7 +193,7 @@ The headline cut-off is MIN_PARENTS 30; the rows at 10 and 100 move k_trunc and 
 
 ## Caveats
 
-- Replicates (D-07): the sensitivity rows use 200 bootstrap replicates (rough percentile limits); the reference rows keep the replicates of the headline stage (1000). delta_beta compares a point beta with the headline point beta on the same replicate weights.
+- Replicates (D-07): the sensitivity rows use 200 bootstrap replicates (rough percentile limits); the reference rows keep the replicates of the headline stage (1000). delta_beta is the point beta minus the headline point beta; delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of the paired difference beta_run[r] - beta_headline[r] over the replicates r, both fits on the same replicate weights; a replicate where either fit failed drops its pair and an unconverged one stays, as in the limits of beta. A run counts as moved when that interval excludes 0; the limits are rough at 200 replicates.
 - hits_removed is the number of hits of the row's pool in the all-k reference row minus the hits of the run, before the k_trunc cut (negative when a run has more hits); hits_removed_share is its ratio to the reference hits. edge_use_share is n_hits / n_edges_pool of the row.
 - Wording: results are what the data are consistent with under this model, not statements about why models gain children; a sensitivity row that moves beta shows how much the headline depends on that choice, nothing more.
 

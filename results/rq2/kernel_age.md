@@ -6,7 +6,7 @@ Pi(k)/Pi(1) inside five age bins, the fit A_k = (k + a)^beta inside each bin and
 
 ## Headline
 
-**Headline (no_swarm, the four families pooled, all parents), after conditioning on age:** one kernel across the five age bins with a factor per calendar month and age bin has beta = 1.26 [1.19, 1.33] (95% percentile limits of the two-way cluster bootstrap, 200 replicates). Inside the age bins: 0-30d beta = 1.1 [0.853, 1.26]; 30-90d beta = 1.3 [1.24, 1.38]; 90-180d beta = 1.25 [1.19, 1.31]; 180-365d beta = 1.3 [1.22, 1.39]; 365d+ beta = 1.29 [1.23, 1.38]. The age-only null (a mean beta of -0.00887, 95% band [-0.21, 0.162] for the conditioned row) is described below. Separability of the rank-1 model against the model saturated in degree and age: share 0.949 [0.93, 0.958] against a month-and-degree model; interaction deviance 2e+04 on 88 df, scaled 16.9 (design effect 1.19e+03), p = 1.
+**Headline (no_swarm, the four families pooled, all parents), after conditioning on age:** one kernel across the five age bins with a factor per calendar month and age bin has beta = 1.26 [1.19, 1.33] (95% percentile limits of the two-way cluster bootstrap, 200 replicates). Inside the age bins: 0-30d beta = 1.1 [0.853, 1.26]; 30-90d beta = 1.3 [1.24, 1.38]; 90-180d beta = 1.25 [1.19, 1.31]; 180-365d beta = 1.3 [1.22, 1.39]; 365d+ beta = 1.29 [1.23, 1.38]. Separability of the rank-1 model against the model saturated in degree and age: share 0.949 [0.93, 0.958] against a month-and-degree model; interaction deviance 2e+04 on 88 df, scaled 16.9 (design effect 1.19e+03), p = 1.
 
 ## Age bins and delayed entry
 
@@ -16,62 +16,62 @@ Delayed entry: a parent that is undated, or was created after its first child, e
 
 ## Pooled rows
 
-Confidence intervals are 95% percentile limits of the two-way cluster bootstrap. The null band is the 2.5% and 97.5% percentiles of the beta of the age-only null refits; outside is whether the row's beta lies outside it. The edge-use share is n_hits / n_edges_pool of the row.
+Confidence intervals are 95% percentile limits of the two-way cluster bootstrap. The null band is the 2.5% and 97.5% percentiles of the beta of the age-only null refits, a precision diagnostic and no test (see Null and separability). The edge-use share is n_hits / n_edges_pool of the row.
 
 **full**
 
-| series | fit | beta [lo, hi] | null band | outside null | k_max | n_hits | edge_use_share | delayed_hit_share |
-|---|---|---|---|---|---:|---:|---:|---:|
-| all | age_bin:0-30d | 1.1 [0.871, 1.26] | [-1, 1.21] | no | 3,077 | 78,490 | 18.1% | 4.4% |
-| all | age_bin:30-90d | 1.26 [1.2, 1.35] | [-1, 0.924] | yes | 3,077 | 43,159 | 10.0% | 7.9% |
-| all | age_bin:90-180d | 1.21 [1.16, 1.31] | [-0.713, 0.602] | yes | 3,077 | 53,990 | 12.5% | 5.3% |
-| all | age_bin:180-365d | 1.31 [1.22, 1.4] | [-0.241, 0.136] | yes | 3,077 | 75,223 | 17.4% | 5.8% |
-| all | age_bin:365d+ | 1.29 [1.22, 1.35] | [-0.23, 0.198] | yes | 3,077 | 68,385 | 15.8% | 7.0% |
-| all | conditioned | 1.25 [1.18, 1.34] | [-0.134, 0.104] | yes | 3,077 | 319,247 | 73.6% | 5.9% |
-| community | age_bin:0-30d | 1.1 [0.624, 1.4] | [-1, 4] | no | 607 | 61,236 | 40.7% | 1.8% |
-| community | age_bin:30-90d | 1.39 [1.29, 1.5] | [-1, 3.48] | no | 607 | 19,593 | 13.0% | 2.7% |
-| community | age_bin:90-180d | 1.35 [1.26, 1.45] | [-1, 3.25] | no | 607 | 18,319 | 12.2% | 0.9% |
-| community | age_bin:180-365d | 1.37 [1.23, 1.49] | [-1, 1.86] | no | 607 | 17,824 | 11.9% | 0.5% |
-| community | age_bin:365d+ | 1.31 [1.21, 1.4] | [-1, 1.52] | no | 607 | 12,405 | 8.3% | 0.2% |
-| community | conditioned | 1.34 [1.19, 1.45] | [-1, 1.06] | yes | 607 | 129,377 | 86.1% | 1.5% |
+| series | fit | beta [lo, hi] | null band | k_max | n_hits | edge_use_share | delayed_hit_share |
+|---|---|---|---|---:|---:|---:|---:|
+| all | age_bin:0-30d | 1.1 [0.871, 1.26] | [-1, 1.21] | 3,077 | 78,490 | 18.1% | 4.4% |
+| all | age_bin:30-90d | 1.26 [1.2, 1.35] | [-1, 0.924] | 3,077 | 43,159 | 10.0% | 7.9% |
+| all | age_bin:90-180d | 1.21 [1.16, 1.31] | [-0.713, 0.602] | 3,077 | 53,990 | 12.5% | 5.3% |
+| all | age_bin:180-365d | 1.31 [1.22, 1.4] | [-0.241, 0.136] | 3,077 | 75,223 | 17.4% | 5.8% |
+| all | age_bin:365d+ | 1.29 [1.22, 1.35] | [-0.23, 0.198] | 3,077 | 68,385 | 15.8% | 7.0% |
+| all | conditioned | 1.25 [1.18, 1.34] | [-0.134, 0.104] | 3,077 | 319,247 | 73.6% | 5.9% |
+| community | age_bin:0-30d | 1.1 [0.624, 1.4] | [-1, 4] | 607 | 61,236 | 40.7% | 1.8% |
+| community | age_bin:30-90d | 1.39 [1.29, 1.5] | [-1, 3.48] | 607 | 19,593 | 13.0% | 2.7% |
+| community | age_bin:90-180d | 1.35 [1.26, 1.45] | [-1, 3.25] | 607 | 18,319 | 12.2% | 0.9% |
+| community | age_bin:180-365d | 1.37 [1.23, 1.49] | [-1, 1.86] | 607 | 17,824 | 11.9% | 0.5% |
+| community | age_bin:365d+ | 1.31 [1.21, 1.4] | [-1, 1.52] | 607 | 12,405 | 8.3% | 0.2% |
+| community | conditioned | 1.34 [1.19, 1.45] | [-1, 1.06] | 607 | 129,377 | 86.1% | 1.5% |
 
 **no_swarm**
 
-| series | fit | beta [lo, hi] | null band | outside null | k_max | n_hits | edge_use_share | delayed_hit_share |
-|---|---|---|---|---|---:|---:|---:|---:|
-| all | age_bin:0-30d | 1.1 [0.853, 1.26] | [-1, 1.1] | no | 2,051 | 78,435 | 23.7% | 4.4% |
-| all | age_bin:30-90d | 1.3 [1.24, 1.38] | [-1, 0.847] | yes | 2,051 | 41,679 | 12.6% | 6.6% |
-| all | age_bin:90-180d | 1.25 [1.19, 1.31] | [-0.483, 0.572] | yes | 2,051 | 47,851 | 14.5% | 6.0% |
-| all | age_bin:180-365d | 1.3 [1.22, 1.39] | [-0.343, 0.288] | yes | 2,051 | 61,520 | 18.6% | 7.0% |
-| all | age_bin:365d+ | 1.29 [1.23, 1.38] | [-0.289, 0.291] | yes | 2,051 | 54,231 | 16.4% | 3.7% |
-| all | conditioned | 1.26 [1.19, 1.33] | [-0.21, 0.162] | yes | 2,051 | 283,716 | 85.7% | 5.4% |
-| community | age_bin:0-30d | 1.1 [0.595, 1.42] | [-1, 3.3] | no | 607 | 61,236 | 40.7% | 1.8% |
-| community | age_bin:30-90d | 1.39 [1.28, 1.52] | [-1, 2.86] | no | 607 | 19,593 | 13.0% | 2.7% |
-| community | age_bin:90-180d | 1.35 [1.25, 1.46] | [-1, 2.25] | no | 607 | 18,319 | 12.2% | 0.9% |
-| community | age_bin:180-365d | 1.37 [1.25, 1.5] | [-1, 1.58] | no | 607 | 17,824 | 11.9% | 0.5% |
-| community | age_bin:365d+ | 1.31 [1.22, 1.44] | [-1, 1.17] | yes | 607 | 12,405 | 8.3% | 0.2% |
-| community | conditioned | 1.33 [1.17, 1.46] | [-0.958, 0.861] | yes | 607 | 129,377 | 86.1% | 1.5% |
+| series | fit | beta [lo, hi] | null band | k_max | n_hits | edge_use_share | delayed_hit_share |
+|---|---|---|---|---:|---:|---:|---:|
+| all | age_bin:0-30d | 1.1 [0.853, 1.26] | [-1, 1.1] | 2,051 | 78,435 | 23.7% | 4.4% |
+| all | age_bin:30-90d | 1.3 [1.24, 1.38] | [-1, 0.847] | 2,051 | 41,679 | 12.6% | 6.6% |
+| all | age_bin:90-180d | 1.25 [1.19, 1.31] | [-0.483, 0.572] | 2,051 | 47,851 | 14.5% | 6.0% |
+| all | age_bin:180-365d | 1.3 [1.22, 1.39] | [-0.343, 0.288] | 2,051 | 61,520 | 18.6% | 7.0% |
+| all | age_bin:365d+ | 1.29 [1.23, 1.38] | [-0.289, 0.291] | 2,051 | 54,231 | 16.4% | 3.7% |
+| all | conditioned | 1.26 [1.19, 1.33] | [-0.21, 0.162] | 2,051 | 283,716 | 85.7% | 5.4% |
+| community | age_bin:0-30d | 1.1 [0.595, 1.42] | [-1, 3.3] | 607 | 61,236 | 40.7% | 1.8% |
+| community | age_bin:30-90d | 1.39 [1.28, 1.52] | [-1, 2.86] | 607 | 19,593 | 13.0% | 2.7% |
+| community | age_bin:90-180d | 1.35 [1.25, 1.46] | [-1, 2.25] | 607 | 18,319 | 12.2% | 0.9% |
+| community | age_bin:180-365d | 1.37 [1.25, 1.5] | [-1, 1.58] | 607 | 17,824 | 11.9% | 0.5% |
+| community | age_bin:365d+ | 1.31 [1.22, 1.44] | [-1, 1.17] | 607 | 12,405 | 8.3% | 0.2% |
+| community | conditioned | 1.33 [1.17, 1.46] | [-0.958, 0.861] | 607 | 129,377 | 86.1% | 1.5% |
 
 **quant_collapsed**
 
-| series | fit | beta [lo, hi] | null band | outside null | k_max | n_hits | edge_use_share | delayed_hit_share |
-|---|---|---|---|---|---:|---:|---:|---:|
-| all | age_bin:0-30d | 1.14 [1.09, 1.24] | [-1, 1.86] | no | 3,077 | 31,495 | 9.1% | 2.5% |
-| all | age_bin:30-90d | 1.19 [1.15, 1.28] | [-1, 1.02] | yes | 3,077 | 30,811 | 8.9% | 3.3% |
-| all | age_bin:90-180d | 1.14 [1.08, 1.26] | [-0.647, 0.442] | yes | 3,077 | 45,178 | 13.0% | 2.7% |
-| all | age_bin:180-365d | 1.26 [1.18, 1.36] | [-0.169, 0.217] | yes | 3,077 | 65,161 | 18.7% | 4.0% |
-| all | age_bin:365d+ | 1.26 [1.18, 1.34] | [-0.297, 0.23] | yes | 3,077 | 60,120 | 17.3% | 2.3% |
-| all | conditioned | 1.22 [1.17, 1.3] | [-0.128, 0.115] | yes | 3,077 | 232,765 | 67.0% | 3.0% |
-| community | age_bin:0-30d | 1.26 [1.1, 1.39] | [-1, 4] | no | 404 | 20,709 | 27.9% | 1.5% |
-| community | age_bin:30-90d | 1.32 [1.21, 1.4] | [-1, 4] | no | 404 | 10,552 | 14.2% | 0.6% |
-| community | age_bin:90-180d | 1.27 [1.2, 1.36] | [-1, 4] | no | 404 | 12,012 | 16.2% | 0.2% |
-| community | age_bin:180-365d | 1.36 [1.27, 1.47] | [-1, 2.98] | no | 404 | 9,230 | 12.5% | 0.5% |
-| community | age_bin:365d+ | 1.18 [1.06, 1.32] | [-1, 2.14] | no | 404 | 4,999 | 6.7% | 0.3% |
-| community | conditioned | 1.33 [1.27, 1.39] | [-1, 1.4] | no | 404 | 57,502 | 77.6% | 0.8% |
+| series | fit | beta [lo, hi] | null band | k_max | n_hits | edge_use_share | delayed_hit_share |
+|---|---|---|---|---:|---:|---:|---:|
+| all | age_bin:0-30d | 1.14 [1.09, 1.24] | [-1, 1.86] | 3,077 | 31,495 | 9.1% | 2.5% |
+| all | age_bin:30-90d | 1.19 [1.15, 1.28] | [-1, 1.02] | 3,077 | 30,811 | 8.9% | 3.3% |
+| all | age_bin:90-180d | 1.14 [1.08, 1.26] | [-0.647, 0.442] | 3,077 | 45,178 | 13.0% | 2.7% |
+| all | age_bin:180-365d | 1.26 [1.18, 1.36] | [-0.169, 0.217] | 3,077 | 65,161 | 18.7% | 4.0% |
+| all | age_bin:365d+ | 1.26 [1.18, 1.34] | [-0.297, 0.23] | 3,077 | 60,120 | 17.3% | 2.3% |
+| all | conditioned | 1.22 [1.17, 1.3] | [-0.128, 0.115] | 3,077 | 232,765 | 67.0% | 3.0% |
+| community | age_bin:0-30d | 1.26 [1.1, 1.39] | [-1, 4] | 404 | 20,709 | 27.9% | 1.5% |
+| community | age_bin:30-90d | 1.32 [1.21, 1.4] | [-1, 4] | 404 | 10,552 | 14.2% | 0.6% |
+| community | age_bin:90-180d | 1.27 [1.2, 1.36] | [-1, 4] | 404 | 12,012 | 16.2% | 0.2% |
+| community | age_bin:180-365d | 1.36 [1.27, 1.47] | [-1, 2.98] | 404 | 9,230 | 12.5% | 0.5% |
+| community | age_bin:365d+ | 1.18 [1.06, 1.32] | [-1, 2.14] | 404 | 4,999 | 6.7% | 0.3% |
+| community | conditioned | 1.33 [1.27, 1.39] | [-1, 1.4] | 404 | 57,502 | 77.6% | 0.8% |
 
 ## Null and separability
 
-Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is.
+Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism, so the table has no outside-null column and the band is kept only as a precision diagnostic of the refit. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is. A null that keeps the degree structure (for example age labels permuted within degree class and calendar month) would test the age effect itself; it is deferred to Phase 7.
 
 Separability: Poisson deviances of the month-factor model (D_null), the degree model c_m f(k) (D_degree, no age effect), the rank-1 model c_m f(k) g(age) (D_rank1) and the model with a free value per (degree class, age bin) (D_sat), on the degree classes up to k_trunc. The interaction deviance D_rank1 - D_sat, on the degrees of freedom of the (class, bin) cells the rank-1 model cannot reach, is divided by the design effect deff_beta of the conditioned row (the quasi-Poisson dispersion D_sat / df_sat where it was not usable; the scale column says which) and compared with a chi-square distribution: a first-order approximation, because the design effect is that of the conditioned beta, a one-parameter statistic, and not of this contrast. The share 1 - (D_rank1 - D_sat) / (D_degree - D_sat) is the part of what age adds to a month-and-degree model that one age profile accounts for: 1 means the kernel has the same shape in every age bin up to one factor per bin, 0 that all of the age effect is interaction. Its limits are percentiles of the same bootstrap replicates; the Poisson weights add overdispersion, which moves the replicate shares, so a row whose limits exclude its own point share is flagged in the table (2 of 30 rows are flagged).
 
@@ -164,7 +164,7 @@ The edge-use share of the conditioned pooled rows (hits in the fit over the edge
 
 ## Caveats
 
-- Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is.
+- Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism, so the table has no outside-null column and the band is kept only as a precision diagnostic of the refit. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is. A null that keeps the degree structure (for example age labels permuted within degree class and calendar month) would test the age effect itself; it is deferred to Phase 7.
 - Cut-off (D-01): every row of one (group, series) is fitted on the degrees up to the pooled headline k_trunc of the same group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no fit and shows n/a with the reason; it stays in the tables. A (group, series) whose every degree class is thin has no k_trunc: all its rows show that reason and 0 hits, because no estimate uses them.
 - Replicates (D-07): 200 two-way bootstrap replicates per row with the shared weights of the version (a sensitivity count, so the limits are rough) and 200 null draws per row.
 - Wording: results are what the data are consistent with under this model, not statements about why models gain children; a and beta describe the attachment kernel as a function of degree inside an age bin or after conditioning on age.

@@ -92,7 +92,7 @@ Pooled four families, official and all-parents series. hits_removed_share is the
 
 ## Per family and per matched base (main run)
 
-A series with fewer non-thin degree classes than the fit needs has no a and beta and shows n/a with the reason; it stays in the tables. Bases run on their base_25m window.
+A series with fewer non-thin degree classes than the fit needs has no a and beta and shows n/a with the reason; it stays in the tables. Bases run on their base_25m window. In a base pool the official parents are the base, its instruct release and any other official model in its subtree (2 to 17 official nodes per base, over the 4 bases and 3 versions), so the base official series is empty by construction: all 12 of its main-run rows have no fit, because no degree class reaches 30 parents. The official-versus-community comparison is therefore made per family and pooled, not per base.
 
 **full**
 

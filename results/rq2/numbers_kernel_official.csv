@@ -157,6 +157,7 @@ kernel_official,full,Qwen,official,main_beta_lo,0.78067561
 kernel_official,full,Qwen,official,main_edge_use_share,0.42505857
 kernel_official,full,Qwen,official,main_events,175798
 kernel_official,full,Qwen,official,official_share_of_hits,0.7197108
+kernel_official,full,base:Gemma-2-9B,,n_official_nodes,2
 kernel_official,full,base:Gemma-2-9B,all,launch_30d_beta,1.1431318
 kernel_official,full,base:Gemma-2-9B,all,launch_30d_beta_hi,2.3384908
 kernel_official,full,base:Gemma-2-9B,all,launch_30d_beta_lo,0.19170887
@@ -193,6 +194,7 @@ kernel_official,full,base:Gemma-2-9B,official,main_beta_lo,
 kernel_official,full,base:Gemma-2-9B,official,main_edge_use_share,0
 kernel_official,full,base:Gemma-2-9B,official,main_events,1585
 kernel_official,full,base:Gemma-2-9B,official,official_share_of_hits,0.27450641
+kernel_official,full,base:Llama-3.1-8B,,n_official_nodes,3
 kernel_official,full,base:Llama-3.1-8B,all,launch_30d_beta,0.824745
 kernel_official,full,base:Llama-3.1-8B,all,launch_30d_beta_hi,1.3484682
 kernel_official,full,base:Llama-3.1-8B,all,launch_30d_beta_lo,0.36307941
@@ -229,6 +231,7 @@ kernel_official,full,base:Llama-3.1-8B,official,main_beta_lo,
 kernel_official,full,base:Llama-3.1-8B,official,main_edge_use_share,0
 kernel_official,full,base:Llama-3.1-8B,official,main_events,9376
 kernel_official,full,base:Llama-3.1-8B,official,official_share_of_hits,0.45329723
+kernel_official,full,base:Mistral-7B,,n_official_nodes,3
 kernel_official,full,base:Mistral-7B,all,launch_30d_beta,0.97454039
 kernel_official,full,base:Mistral-7B,all,launch_30d_beta_hi,1.4333436
 kernel_official,full,base:Mistral-7B,all,launch_30d_beta_lo,0.6823284
@@ -265,6 +268,7 @@ kernel_official,full,base:Mistral-7B,official,main_beta_lo,
 kernel_official,full,base:Mistral-7B,official,main_edge_use_share,0
 kernel_official,full,base:Mistral-7B,official,main_events,6935
 kernel_official,full,base:Mistral-7B,official,official_share_of_hits,0.46969184
+kernel_official,full,base:Qwen2.5-7B,,n_official_nodes,17
 kernel_official,full,base:Qwen2.5-7B,all,launch_30d_beta,0.5231314
 kernel_official,full,base:Qwen2.5-7B,all,launch_30d_beta_hi,1.1243491
 kernel_official,full,base:Qwen2.5-7B,all,launch_30d_beta_lo,0.17739304
@@ -490,6 +494,7 @@ kernel_official,no_swarm,Qwen,official,main_beta_lo,0.74091914
 kernel_official,no_swarm,Qwen,official,main_edge_use_share,0.66191104
 kernel_official,no_swarm,Qwen,official,main_events,106385
 kernel_official,no_swarm,Qwen,official,official_share_of_hits,0.60843928
+kernel_official,no_swarm,base:Gemma-2-9B,,n_official_nodes,2
 kernel_official,no_swarm,base:Gemma-2-9B,all,launch_30d_beta,1.1431318
 kernel_official,no_swarm,base:Gemma-2-9B,all,launch_30d_beta_hi,2.4459443
 kernel_official,no_swarm,base:Gemma-2-9B,all,launch_30d_beta_lo,0.19441186
@@ -526,6 +531,7 @@ kernel_official,no_swarm,base:Gemma-2-9B,official,main_beta_lo,
 kernel_official,no_swarm,base:Gemma-2-9B,official,main_edge_use_share,0
 kernel_official,no_swarm,base:Gemma-2-9B,official,main_events,1585
 kernel_official,no_swarm,base:Gemma-2-9B,official,official_share_of_hits,0.27450641
+kernel_official,no_swarm,base:Llama-3.1-8B,,n_official_nodes,3
 kernel_official,no_swarm,base:Llama-3.1-8B,all,launch_30d_beta,0.824745
 kernel_official,no_swarm,base:Llama-3.1-8B,all,launch_30d_beta_hi,1.4291456
 kernel_official,no_swarm,base:Llama-3.1-8B,all,launch_30d_beta_lo,0.39887188
@@ -562,6 +568,7 @@ kernel_official,no_swarm,base:Llama-3.1-8B,official,main_beta_lo,
 kernel_official,no_swarm,base:Llama-3.1-8B,official,main_edge_use_share,0
 kernel_official,no_swarm,base:Llama-3.1-8B,official,main_events,9376
 kernel_official,no_swarm,base:Llama-3.1-8B,official,official_share_of_hits,0.45329723
+kernel_official,no_swarm,base:Mistral-7B,,n_official_nodes,3
 kernel_official,no_swarm,base:Mistral-7B,all,launch_30d_beta,0.97454039
 kernel_official,no_swarm,base:Mistral-7B,all,launch_30d_beta_hi,1.3924042
 kernel_official,no_swarm,base:Mistral-7B,all,launch_30d_beta_lo,0.6778939
@@ -598,6 +605,7 @@ kernel_official,no_swarm,base:Mistral-7B,official,main_beta_lo,
 kernel_official,no_swarm,base:Mistral-7B,official,main_edge_use_share,0
 kernel_official,no_swarm,base:Mistral-7B,official,main_events,6935
 kernel_official,no_swarm,base:Mistral-7B,official,official_share_of_hits,0.46969184
+kernel_official,no_swarm,base:Qwen2.5-7B,,n_official_nodes,17
 kernel_official,no_swarm,base:Qwen2.5-7B,all,launch_30d_beta,0.5231314
 kernel_official,no_swarm,base:Qwen2.5-7B,all,launch_30d_beta_hi,1.1334196
 kernel_official,no_swarm,base:Qwen2.5-7B,all,launch_30d_beta_lo,0.18004476
@@ -823,6 +831,7 @@ kernel_official,quant_collapsed,Qwen,official,main_beta_lo,0.73680465
 kernel_official,quant_collapsed,Qwen,official,main_edge_use_share,0.4071861
 kernel_official,quant_collapsed,Qwen,official,main_events,163505
 kernel_official,quant_collapsed,Qwen,official,official_share_of_hits,0.81970542
+kernel_official,quant_collapsed,base:Gemma-2-9B,,n_official_nodes,2
 kernel_official,quant_collapsed,base:Gemma-2-9B,all,launch_30d_beta,2.8292959
 kernel_official,quant_collapsed,base:Gemma-2-9B,all,launch_30d_beta_hi,4
 kernel_official,quant_collapsed,base:Gemma-2-9B,all,launch_30d_beta_lo,1.4581623
@@ -859,6 +868,7 @@ kernel_official,quant_collapsed,base:Gemma-2-9B,official,main_beta_lo,
 kernel_official,quant_collapsed,base:Gemma-2-9B,official,main_edge_use_share,0
 kernel_official,quant_collapsed,base:Gemma-2-9B,official,main_events,2191
 kernel_official,quant_collapsed,base:Gemma-2-9B,official,official_share_of_hits,0.52973888
+kernel_official,quant_collapsed,base:Llama-3.1-8B,,n_official_nodes,3
 kernel_official,quant_collapsed,base:Llama-3.1-8B,all,launch_30d_beta,0.91945288
 kernel_official,quant_collapsed,base:Llama-3.1-8B,all,launch_30d_beta_hi,1.2941026
 kernel_official,quant_collapsed,base:Llama-3.1-8B,all,launch_30d_beta_lo,0.60540395
@@ -895,6 +905,7 @@ kernel_official,quant_collapsed,base:Llama-3.1-8B,official,main_beta_lo,
 kernel_official,quant_collapsed,base:Llama-3.1-8B,official,main_edge_use_share,0
 kernel_official,quant_collapsed,base:Llama-3.1-8B,official,main_events,10365
 kernel_official,quant_collapsed,base:Llama-3.1-8B,official,official_share_of_hits,0.65734399
+kernel_official,quant_collapsed,base:Mistral-7B,,n_official_nodes,3
 kernel_official,quant_collapsed,base:Mistral-7B,all,launch_30d_beta,1.2374784
 kernel_official,quant_collapsed,base:Mistral-7B,all,launch_30d_beta_hi,1.6037123
 kernel_official,quant_collapsed,base:Mistral-7B,all,launch_30d_beta_lo,0.95934616
@@ -931,6 +942,7 @@ kernel_official,quant_collapsed,base:Mistral-7B,official,main_beta_lo,
 kernel_official,quant_collapsed,base:Mistral-7B,official,main_edge_use_share,0
 kernel_official,quant_collapsed,base:Mistral-7B,official,main_events,7460
 kernel_official,quant_collapsed,base:Mistral-7B,official,official_share_of_hits,0.58953691
+kernel_official,quant_collapsed,base:Qwen2.5-7B,,n_official_nodes,9
 kernel_official,quant_collapsed,base:Qwen2.5-7B,all,launch_30d_beta,0.69988791
 kernel_official,quant_collapsed,base:Qwen2.5-7B,all,launch_30d_beta_hi,0.92116364
 kernel_official,quant_collapsed,base:Qwen2.5-7B,all,launch_30d_beta_lo,0.47344088
