@@ -21,10 +21,11 @@ beta (a kernel that rises slowly over the observed degrees). The descent from ST
 cannot tell it from the higher one. So a point that passes the gradient test is compared with the exact profile on PROFILE_GRID
 log-spaced values of a over [A_MIN, A_MAX] (at a fixed a the log-likelihood is concave in (beta, log c), so one L-BFGS-B run per value
 gives the profile there); a profile value above the point's loglik by more than kernel.PROFILE_TOL puts the point on a lower peak, and
-L-BFGS-B is restarted from that grid point, the better point kept and both tests run again at it, at most kernel.RESTARTS times while
-the point improves. A point that passes both tests at once is never restarted, so its numbers are those it had before the check
-existed. A peak narrower than the grid spacing (1.3 decades of a) can be missed. Every start point, grid and tolerance is fixed, so two
-runs on the same data return the same numbers.
+L-BFGS-B is restarted from that grid point. A point that fails the gradient test is restarted from itself (L-BFGS-B stopped short;
+fresh quasi-Newton memory resumes it), as in kernel.fit_prepared. Either way the better point is kept and both tests run again at it,
+at most kernel.RESTARTS times while the point improves. A point that passes both tests at once is never restarted, so its numbers are
+those it had before the restarts existed. A peak narrower than the grid spacing (1.3 decades of a) can be missed. Every start point,
+grid and tolerance is fixed, so two runs on the same data return the same numbers.
 
     ctx = bootstrap.net_context(net, rep, bounds, months, "full", "pooled4")
     fd = fekernel.fe_data(ctx, node_mask, month_mask)
@@ -242,11 +243,12 @@ def fit_fe(fd, start=None, maxiter=FE_MAXITER):
     a fit). converged is True when, at the returned point, max |projected gradient| of the per-hit objective is below
     kernel.GRAD_OK (never the optimiser's status) and no value of the profile check (_profile_best) beats loglik by more than
     kernel.PROFILE_TOL. A point that passes the gradient test but not the profile check sits on the lower of two peaks of the
-    profile over log a: L-BFGS-B is restarted from the grid's best point, the better point is kept and both tests run again at it,
-    at most kernel.RESTARTS times while the point improves. A point that passes both tests at once is the end point of the one
-    descent, unchanged. start is a parameter vector (log a, beta, log c_2 .. log c_M) for a warm start (default: a = 1, beta = 1,
-    factors 1); maxiter caps the iterations of every L-BFGS-B run. A table with no selected node, or in which no node has more than
-    one piece, has NaN estimates, empty month_factors and the reason in fit_note.
+    profile over log a: L-BFGS-B is restarted from the grid's best point. A point that fails the gradient test (L-BFGS-B stopped
+    short of the optimum, or hit maxiter) is restarted from itself, as in kernel.fit_prepared. Either way the better point is kept
+    and both tests run again at it, at most kernel.RESTARTS times while the point improves. A point that passes both tests at once
+    is the end point of the one descent, unchanged. start is a parameter vector (log a, beta, log c_2 .. log c_M) for a warm start
+    (default: a = 1, beta = 1, factors 1); maxiter caps the iterations of every L-BFGS-B run. A table with no selected node, or in
+    which no node has more than one piece, has NaN estimates, empty month_factors and the reason in fit_note.
     """
     if fd["n_nodes"] == 0:
         return _no_fit(fd, f"no node with at least {fd['min_hits']} hits")
@@ -257,22 +259,24 @@ def fit_fe(fd, start=None, maxiter=FE_MAXITER):
     bounds = bounds_of(fd)
     x = _descend(fd, x0, bounds, maxiter)
     fit = _estimate(fd, x, bounds)
-    if fit["converged"]:
+    gradient_passed = fit["converged"]
+    if gradient_passed:
         # the profile over log a can have two peaks, and the gradient test cannot tell the lower from the higher: compare the point
         # with the exact profile on the grid, as kernel.fit_prepared compares its point with the best a at its beta
         best, x_best = _profile_best(fd, x, maxiter)
         fit["converged"] = bool(best <= fit["loglik"] + kernel.PROFILE_TOL)
-        for _ in range(kernel.RESTARTS):
-            if fit["converged"]:
-                break
-            # on the lower peak: restart from the grid's best point, keep the better point and test it again
-            x_r = _descend(fd, x_best, bounds, maxiter)
-            refit = _estimate(fd, x_r, bounds)
-            if not refit["loglik"] > fit["loglik"]:
-                break
-            x, fit = x_r, refit
-            if not fit["converged"]:
-                break
+    for _ in range(kernel.RESTARTS):
+        if fit["converged"]:
+            break
+        # on the lower peak: restart from the grid's best point; stopped short of the gradient test: restart from the point itself
+        # (fresh quasi-Newton memory), as kernel.fit_prepared does. Either way keep the better point and run both tests again at it
+        x_r = _descend(fd, x_best if gradient_passed else x, bounds, maxiter)
+        refit = _estimate(fd, x_r, bounds)
+        if not refit["loglik"] > fit["loglik"]:
+            break
+        x, fit = x_r, refit
+        gradient_passed = fit["converged"]
+        if gradient_passed:
             best, x_best = _profile_best(fd, x, maxiter)
             fit["converged"] = bool(best <= fit["loglik"] + kernel.PROFILE_TOL)
     return fit

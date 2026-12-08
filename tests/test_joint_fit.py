@@ -12,7 +12,9 @@ shared beta (beta against both). The Rao-Scott step divides the naive LR by the 
   that stalls on the plateau (on the bound or a hair above it, cold or warm-started on the bound) is restarted from the
   profile's best a and converges, again when a still-held group fails at the moved beta (G rounds on top of RESTARTS) and for
   as many rounds as a small interior a needs (more than G + 1); a restart that does not improve is discarded and the fit stays
-  flagged; a joint fit that passes the converged rule on its own makes the same searches as before the restart existed;
+  flagged; a joint fit that passes the converged rule on its own makes the same searches as before the restart existed; a
+  search that fails the gradient test is restarted from its own end point with the same held groups and converges at the
+  profile maximum;
 - joint_info: its inverse reproduces the naive profile variance of beta of one group, and parameters on a bound are left out;
 - rao_scott: one degree of freedom gives delta = var_boot / var_naive, more degrees of freedom the mean eigenvalue, the Wald
   form is the numpy quadratic form, a singular matrix gives NaN;
@@ -388,6 +390,49 @@ def test_fit_joint_restart_only_runs_for_a_stalled_group(monkeypatch):
         calls.clear()
         fit = kernel.fit_joint(ps, share)
         assert fit["converged"] and len(calls) == want, (share, calls)
+
+
+def record_joint_searches(monkeypatch, kernel):
+    """Record (held groups, start, end point in the same free parameters) of every share 'beta' kernel._joint_search call."""
+    real = kernel._joint_search
+    calls = []
+
+    def wrapper(ps, share, fixed, x0):
+        fit = real(ps, share, fixed, x0)
+        held = np.asarray(fixed, bool)
+        calls.append((held.tolist(), np.array(x0, np.float64), np.append(np.log(fit["a"])[~held], fit["beta"][0])))
+        return fit
+
+    monkeypatch.setattr(kernel, "_joint_search", wrapper)
+    return calls
+
+
+@pytest.mark.parametrize("months, kmax, a, beta, seeds, cold", [(12, 10, 0.3, 0.3, (56, 57), True),
+                                                              (12, 10, 1.0, 0.3, (55, 56), False),
+                                                              (12, 10, 5.0, 1.5, (56, 57), False)])
+def test_fit_joint_restarts_a_search_that_fails_the_gradient_test(monkeypatch, months, kmax, a, beta, seeds, cold):
+    """A joint search can stop short of the optimum (L-BFGS-B's relative-reduction stop) and fail the gradient test, and the
+    profile check never runs on it. Share 'beta' on Poisson pairs without k = 0 cells: a cold fit, and two fits warm-started with
+    every a on the bound (a bootstrap replicate of a point joint fit on the bound). fit_joint restarts such a search from its own
+    end point with the same held groups, keeps the better point and tests it again, as fit_prepared does: the result passes the
+    gradient test and every group's profile check at the shared beta, no beta of a grid over [BETA_MIN, BETA_MAX] has a better
+    profile, and some search starts where an earlier one with the same held groups ended. Before the restart covered gradient
+    failures these fits came back converged False, 0.24 to 60 below that profile (the 7 to 19 unconverged joint replicates per
+    setup on the Mistral quant_collapsed tables)."""
+    from rq2lib import kernel
+    ps = [prepared(c[c["k"] >= 1]) for c in (poisson_cells(months, kmax, a, beta, seed) for seed in seeds)]
+    start = None if cold else {"a": np.full(2, kernel.A_MIN), "beta": np.full(2, beta), "a_at_bound": np.ones(2, bool)}
+    calls = record_joint_searches(monkeypatch, kernel)
+    fit = kernel.fit_joint(ps, "beta", start=start)
+    assert fit["converged"] is True
+    shared = float(fit["beta"][0])
+    for p, a_g in zip(ps, fit["a"]):
+        assert kernel._best_over_log_a(p, shared) <= kernel._loglik(p, a_g, shared) + kernel.PROFILE_TOL
+    profile = [sum(kernel._best_over_log_a(p, b) for p in ps) for b in np.linspace(kernel.BETA_MIN, kernel.BETA_MAX, 51)]
+    assert max(profile) <= fit["loglik"] + kernel.PROFILE_TOL
+    resumed = [i for i, (held, x0, _) in enumerate(calls)
+               if any(held == held_j and np.allclose(x0, end_j, rtol=0, atol=1e-12) for held_j, _, end_j in calls[:i])]
+    assert resumed, calls  # a restart from the failing search's own end point
 
 
 def test_fit_joint_rejects_bad_input():

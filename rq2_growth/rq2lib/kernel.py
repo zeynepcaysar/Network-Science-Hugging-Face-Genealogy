@@ -21,9 +21,14 @@ L-BFGS-B can stop on round-off with the optimum already reached. Every point tha
 the best a at its beta (PROFILE_TOL), because the log a gradient is O(a) when k = 0 carries no hits, so on the bound or a hair
 above it the gradient cannot tell a stalled point from the optimum. A point that fails that comparison has stalled on the plateau
 (a start on the bound, such as the bootstrap warm start of a bound point estimate, leaves L-BFGS-B there): the fit is restarted
-from the best a at that beta, the better point is kept and tested again, and this repeats while the point improves, at most
-RESTARTS times (on a small interior a the plateau is a ridge in (log a, beta): each restart moves a, L-BFGS-B then moves beta and
-stops, so it can take several). The joint fits do the same for every group.
+from the best a at that beta. A point that fails the gradient test is restarted from itself: L-BFGS-B can stop on a relative
+reduction of f short of the optimum (a fresh descent resumes it), and a kept bound candidate can have its log a gradient pointing
+inward. Either way the better point is kept and tested again, and this repeats while the point improves, at most RESTARTS times
+(on a small interior a the plateau is a ridge in (log a, beta): each restart moves a, L-BFGS-B then moves beta and stops, so it
+can take several). The joint fits do the same for every group. A point that passes both tests at once is never restarted. The
+profile check holds beta fixed, so it cannot see a second peak of the profile over log a at another beta: a fit can pass both
+tests on the lower of two peaks (fekernel.fit_fe scans the exact profile for this; the measured bootstrap cases are in
+rq2_growth/README.md, "Bootstrap replicates").
 
 profile_ci(cells, cls_of_k, fit) gives profile-likelihood limits (twice the log-likelihood drop equals the chi-square(1)
 quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown. It
@@ -74,7 +79,7 @@ BRENT_XTOL = 1e-10  # tolerance of the CI limits
 START = (0.0, 1.0)  # start point of the fit: (log a, beta), that is a = 1 and beta = 1
 BOUND_RTOL = 1e-9   # an L-BFGS-B a within this relative distance of A_MIN counts as on the bound
 PROFILE_TOL = 1e-6  # profile_ci refuses a fit when the profile at its own parameters beats its loglik by more than this (WR-02)
-RESTARTS = 10       # cap on the profile-guided restarts of one fit_prepared call; fit_joint allows G more rounds for held groups
+RESTARTS = 10       # cap on the restarts of one fit_prepared call (after either test fails); fit_joint allows G more rounds for held groups
 PROFILE_STEP = 1e-3  # step in beta of the second central difference behind profile_var_beta
 JOINT_STEP = 1e-4   # step in log a and beta of the central differences of the gradient behind joint_info
 SHARES = ("none", "beta", "both")  # which shape parameters the groups of fit_joint have in common
@@ -215,11 +220,11 @@ def fit_power(cells, cls_of_k):
     """Maximum-likelihood (a, beta) of A_k = (k + a)^beta: {"a", "beta", "loglik", "a_at_bound", "converged", "n_hits"}.
 
     a_at_bound is True when the MLE sits on A_MIN; the returned a is then the constant A_MIN itself. converged is the projected-
-    gradient test at the returned point (WR-01), also when the bound candidate is kept, so a stalled L-BFGS point replaced by a
-    bound point that is not the optimum reads converged False. The gradient in log a is O(a) wherever k >= 1, so on the bound or a
-    hair above it the test cannot see a stall: every point that passes it must also match the best a at its beta (_best_over_log_a
-    within PROFILE_TOL), else it is restarted from that a (see fit_prepared) and converged is the test at the better point. n_hits
-    is an int when the cells carry integer hits.
+    gradient test at the returned point (WR-01), also when the bound candidate is kept; a point that fails it is restarted from
+    itself (see fit_prepared), so converged False means the restarts did not reach a point that passes. The gradient in log a is
+    O(a) wherever k >= 1, so on the bound or a hair above it the test cannot see a stall: every point that passes it must also
+    match the best a at its beta (_best_over_log_a within PROFILE_TOL), else it is restarted from that a and converged is the test
+    at the better point. n_hits is an int when the cells carry integer hits.
     """
     p = prepare(cells, cls_of_k)
     fit = fit_prepared(p)
@@ -234,9 +239,12 @@ def fit_prepared(p, start=START):
     Same dict and same meaning of every key as fit_power. ValueError when the table has no hits. A point that passes the gradient
     test but whose beta has a better a (the profile check) has stalled on the plateau, on A_MIN or a hair above it, which is
     where a start on the bound leaves L-BFGS-B (the bootstrap warm start of a point estimate on the bound): L-BFGS-B is then
-    restarted from the profile's best a at that beta, the better point is kept and both tests run again at it, at most RESTARTS
-    times while the point improves. A fit that passes both tests at once is never restarted, so its numbers are those it had
-    before the restart existed.
+    restarted from the profile's best a at that beta. A point that fails the gradient test is restarted from itself: L-BFGS-B
+    stopped short of the optimum (a relative-reduction stop, which a descent with fresh quasi-Newton memory resumes), or the
+    bound candidate was kept with its log a gradient pointing inward. L-BFGS-B only descends, so the restart from the point never
+    trades it for a worse one (a restart from START could land on the lower of two peaks, and cannot repair a fit whose start is
+    START). Either way the better point is kept and both tests run again at it, at most RESTARTS times while the point improves.
+    A fit that passes both tests at once is never restarted, so its numbers are those it had before the restarts existed.
     """
     if not p["n_hits"] > 0:
         raise ValueError("no hits to fit")
@@ -274,24 +282,27 @@ def fit_prepared(p, start=START):
         a, beta, loglik, at_bound = A_MIN, float(on_bound.x), float(-on_bound.fun), True
         # the scalar search's own flag says nothing about log a: test the gradient at the bound point like the interior path
         converged = gradient_ok(a, beta)
+    gradient_passed = converged
     if converged:
         # the log a gradient is a beta / (k + a) = O(a) for every cell with k >= 1, so on A_MIN or a hair above it the test
         # cannot tell a stalled point from the optimum when k = 0 has no hits: compare with the best a at this beta, as
         # profile_ci does (WR-01)
         best, log_a_best = _best_log_a(lambda a_: _loglik(p, a_, beta))
         converged = bool(best <= loglik + PROFILE_TOL)
-        for _ in range(RESTARTS):
-            if converged:
-                break
-            # stalled on the plateau: restart from the best a at this beta, keep the better point and test it again (L-BFGS-B
-            # moves mostly beta from there, so a ridge in (log a, beta) takes several rounds)
-            a_r, beta_r, loglik_r, at_bound_r = descend((log_a_best, beta))
-            if not loglik_r > loglik:
-                break
-            a, beta, loglik, at_bound = a_r, beta_r, loglik_r, at_bound_r
-            converged = gradient_ok(a, beta)
-            if not converged:
-                break
+    for _ in range(RESTARTS):
+        if converged:
+            break
+        # failed the profile check: stalled on the plateau, restart from the best a at this beta (L-BFGS-B moves mostly beta
+        # from there, so a ridge in (log a, beta) takes several rounds). Failed the gradient test: L-BFGS-B stopped short (a
+        # relative-reduction stop) or the bound candidate was kept with its log a gradient pointing inward, restart from the
+        # point itself with fresh quasi-Newton memory. Either way keep the better point and run both tests again at it
+        x0 = (log_a_best, beta) if gradient_passed else (float(np.log(a)), beta)
+        a_r, beta_r, loglik_r, at_bound_r = descend(x0)
+        if not loglik_r > loglik:
+            break
+        a, beta, loglik, at_bound = a_r, beta_r, loglik_r, at_bound_r
+        gradient_passed = converged = gradient_ok(a, beta)
+        if converged:
             best, log_a_best = _best_log_a(lambda a_: _loglik(p, a_, beta))
             converged = bool(best <= loglik + PROFILE_TOL)
     return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged,
@@ -414,8 +425,10 @@ def _joint_search(ps, share, fixed, x0):
     with the tolerances of fit_prepared, beta alone to the bounded scalar search. converged is the projected-gradient test at
     the returned point, as in fit_prepared (WR-01); when it passes, every group, held, on A_MIN or not, must also match the best a
     at the shared beta (_best_over_log_a within PROFILE_TOL; the common a of share 'both' is compared as one). The dict has one
-    more key for fit_joint, _restart: None, or when that profile check fails (log a per group with each failing group's a moved to
-    its best a at this beta, bool per group: the groups that failed), the start of fit_joint's restart.
+    more key for fit_joint, _restart, the start of fit_joint's restart as (log a per group, bool per group: the groups to free):
+    None when both tests pass; when the profile check fails, each failing group's a moved to its best a at this beta and those
+    groups marked; when the gradient test fails, the returned point itself with no group marked (fit_joint restarts the search
+    from where it stopped, the same groups held).
     """
     n_groups, scale = len(ps), float(sum(p["n_hits"] for p in ps))
 
@@ -472,6 +485,10 @@ def _joint_search(ps, share, fixed, x0):
             converged = not stalled.any()
             if stalled.any():
                 restart = (log_a_restart, stalled)
+    else:
+        # the search stopped short of the optimum (an L-BFGS-B relative-reduction stop): restart from this point with fresh
+        # quasi-Newton memory, as fit_prepared does
+        restart = (log_a.copy(), np.zeros(n_groups, bool))
     return {"a": a, "beta": np.full(n_groups, beta), "loglik": loglik, "a_at_bound": at_bound, "converged": bool(converged),
             "_restart": restart}
 
@@ -493,11 +510,14 @@ def fit_joint(ps, share="none", start=None):
     the better point is kept. When the kept point passes the gradient test but a group, held, on A_MIN or a hair above it, has a
     better a at the shared beta (the profile check of _joint_search), the search has stalled on the plateau: it is restarted
     with those groups free from their best a (share 'both': the common a from the best common a), the other held groups still
-    held, and the better point is kept with its own converged test, as in fit_prepared. The shared beta moves, so a group still
-    held can fail at the new beta, and on a small interior a the plateau ridge takes several rounds: the restart repeats while
-    the point improves, at most G + RESTARTS times. Start points: the hits-weighted mean of the per-group fit_prepared betas and
-    their log a; a dict start (a fit_joint result, for a warm-started bootstrap replicate) replaces the per-group fits by its own
-    a and beta. ValueError for no group, an unknown share, or a group without hits.
+    held, and the better point is kept with its own converged test, as in fit_prepared. When the kept point fails the gradient
+    test, the search is restarted from that point itself with the same groups held (share 'both': with the common a free, from
+    A_MIN when the kept point was the one on the bound), and the better point is kept the same way. The shared beta moves, so a
+    group still held can fail at the new beta, and on a small interior a the plateau ridge takes several rounds: the restart
+    repeats while the point improves, at most G + RESTARTS times. A point that passes both tests at once is never restarted.
+    Start points: the hits-weighted mean of the per-group fit_prepared betas and their log a; a dict start (a fit_joint result,
+    for a warm-started bootstrap replicate) replaces the per-group fits by its own a and beta. ValueError for no group, an
+    unknown share, or a group without hits.
     """
     _check_joint(ps, share)
     n_groups = len(ps)
@@ -531,11 +551,12 @@ def fit_joint(ps, share="none", start=None):
         cand = _joint_search(ps, "both", ~none, [beta_start])
         best = cand if cand["loglik"] >= best["loglik"] else best
     for _ in range(n_groups + RESTARTS):
-        # _restart is set only when a group (held, on A_MIN or a hair above it) has a better a at the shared beta: the search
-        # stalled on the plateau (a start on the bound leaves it there), so restart it with those groups free from their best a
-        # and keep the better point, as fit_prepared does. The shared beta moves, so a group still held can fail at the new beta,
-        # and the plateau ridge takes several rounds: repeat while the point improves, at most G + RESTARTS times (up to G rounds
-        # release held groups). A fit that passed the converged rule breaks out at once, unchanged.
+        # _restart is set when a group (held, on A_MIN or a hair above it) has a better a at the shared beta: the search stalled
+        # on the plateau (a start on the bound leaves it there), so restart it with those groups free from their best a; or when
+        # the point failed the gradient test: restart from the point itself, no group freed. Keep the better point, as
+        # fit_prepared does. The shared beta moves, so a group still held can fail at the new beta, and the plateau ridge takes
+        # several rounds: repeat while the point improves, at most G + RESTARTS times (up to G rounds release held groups). A
+        # fit that passed both tests breaks out at once, unchanged.
         if best["_restart"] is None:
             break
         log_a_restart, stalled = best["_restart"]

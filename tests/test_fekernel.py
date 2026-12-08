@@ -17,8 +17,11 @@ seconds, so the node factor eta (the fitness) drops out. What each group of test
   panels where the descent from START ends on the lower peak, the fit is at least as good as every point of the test's own exact
   profile (within kernel.PROFILE_TOL), converged, with the flags of the higher peak; where it ends on the highest peak (one peak, or
   the higher of two), L-BFGS-B over the full parameter vector runs once and the fit is its end point bit for bit; a restart that
-  maxiter stops short of the higher peak is not converged, and neither is a descent that fails the gradient test, whatever the
-  profile check would say;
+  maxiter stops short of the higher peak is put through the gradient test again (not converged when no restart is left, else
+  restarted from its own end), and a descent that fails the gradient test is never profile-checked: it is restarted from its own end
+  (not converged when no restart is left), whatever the profile check would say;
+- gradient-failure restart: a descent that fails the gradient test is restarted from its own end point and both tests run again at
+  the better point (a warm start that stops short reaches the maximum of the exact profile, converged);
 - the chain (slow): a simulated M1 network goes through replay, net_context and fit_fe. The value is recorded, not asserted: the
   estimator is biased when the degree is fed back by the node's own hits (Wooldridge 1997), which kernel_fe.py documents by
   simulation.
@@ -315,22 +318,96 @@ def test_fit_on_the_highest_peak_is_one_descent(panel, monkeypatch):
     assert fit["converged"] is True and profile.max() - fit["loglik"] <= kernel.PROFILE_TOL
 
 
-def test_restart_stopped_short_is_not_converged():
-    """A restart that maxiter stops short of the higher peak is kept (it is better) but is not converged: the restarted point is put
-    through the gradient test again. Panel (3, 2.5, 100, 60, 12): the descent from START converges on the lower peak, a = 0.84, in 35
-    iterations; the restart from the grid needs 50 to reach (225, BETA_MAX), so with maxiter 42 it stops on the way (measured at a 224)."""
+def spy_fit_fe(monkeypatch):
+    """Record, in order, every full-bounds L-BFGS-B descent of fit_fe as ("descent", start, end) and every profile check as
+    ("profile",); the calls themselves are unchanged (the profile check's own runs hold log a fixed, so they are not descents)."""
+    minimize, profile_best, events = optimize.minimize, fekernel._profile_best, []
+
+    def descent(fun, x0, *args, **kwargs):
+        res = minimize(fun, x0, *args, **kwargs)
+        if tuple(kwargs["bounds"][0]) == (np.log(kernel.A_MIN), np.log(kernel.A_MAX)):
+            events.append(("descent", np.array(x0, np.float64), res.x.copy()))
+        return res
+
+    def profile(*args, **kwargs):
+        events.append(("profile",))
+        return profile_best(*args, **kwargs)
+
+    monkeypatch.setattr(optimize, "minimize", descent)
+    monkeypatch.setattr(fekernel, "_profile_best", profile)
+    return events
+
+
+def test_restart_stopped_short_is_tested_again(monkeypatch):
+    """A restart that maxiter stops short of the higher peak is kept (it is better) and put through the gradient test again. Panel
+    (3, 2.5, 100, 60, 12): the descent from START converges on the lower peak, a = 0.84, in 35 iterations; the restart from the grid
+    needs 50 to reach (225, BETA_MAX), so with maxiter 42 it stops on the way (measured at a 224). With that one restart only
+    (RESTARTS = 1) the stopped point is returned, converged False; with the default RESTARTS it fails the gradient test and is
+    restarted from its own end, which reaches the higher peak, converged, the fit of the full budget."""
     fd = peak_fd(3, 2.5, 100.0, 60, 12)
-    short = fekernel.fit_fe(fd, maxiter=42)
+    full = fekernel.fit_fe(fd)
+    assert full["converged"] is True
+    events = spy_fit_fe(monkeypatch)
+    with monkeypatch.context() as m:
+        m.setattr(kernel, "RESTARTS", 1)
+        short = fekernel.fit_fe(fd, maxiter=42)
     assert short["converged"] is False and short["a"] > fekernel.A_WEAK
-    assert fekernel.fit_fe(fd)["converged"] is True
+    assert [e[0] for e in events] == ["descent", "profile", "descent"]
+    events.clear()
+    again = fekernel.fit_fe(fd, maxiter=42)
+    assert [e[0] for e in events] == ["descent", "profile", "descent", "descent", "profile"]
+    assert np.array_equal(events[3][1], events[2][2])  # the third descent starts where the stopped restart ended
+    assert again["converged"] is True and again["loglik"] > short["loglik"]
+    assert again["loglik"] == pytest.approx(full["loglik"], abs=1e-6)
 
 
-def test_gradient_test_comes_before_the_profile_check():
-    """A descent stopped a few iterations short of an interior optimum is not converged, although no value of the profile check beats
-    it: the profile check runs only on a point that passes the gradient test. Panel higher_at_large_a: the descent from START takes 64
-    iterations to (170, BETA_MAX); after 52 its projected gradient is about 1e-4 (100 x GRAD_OK) and the grid is 0.07 below it."""
+def test_gradient_test_comes_before_the_profile_check(monkeypatch):
+    """A descent stopped a few iterations short of an interior optimum fails the gradient test, although no value of the profile check
+    beats it: the profile check runs only on a point that passes the gradient test, so the stopped point is restarted from its own
+    end, not from a grid point. Panel higher_at_large_a: the descent from START takes 64 iterations to (170, BETA_MAX); after 52 its
+    projected gradient is about 1e-4 (100 x GRAD_OK) and the grid is 0.07 below it. Without restarts (RESTARTS = 0) it is returned,
+    converged False, and the profile check never runs; with them the restart from the stopped point reaches (170, BETA_MAX), and only
+    that point goes through the profile check, converged, the fit of the full budget."""
     fd = peak_fd(*HIGHEST_PEAK["higher_at_large_a"])
-    assert fekernel.fit_fe(fd, maxiter=52)["converged"] is False
+    full = fekernel.fit_fe(fd)
+    events = spy_fit_fe(monkeypatch)
+    with monkeypatch.context() as m:
+        m.setattr(kernel, "RESTARTS", 0)
+        stopped = fekernel.fit_fe(fd, maxiter=52)
+    assert stopped["converged"] is False and [e[0] for e in events] == ["descent"]
+    events.clear()
+    fit = fekernel.fit_fe(fd, maxiter=52)
+    assert [e[0] for e in events] == ["descent", "descent", "profile"]
+    assert np.array_equal(events[1][1], events[0][2])  # the restart starts where the stopped descent ended
+    assert fit["converged"] is True
+    assert fit["loglik"] == pytest.approx(full["loglik"], abs=1e-6)
+
+
+def test_gradient_failure_is_restarted_from_its_own_point(monkeypatch):
+    """A descent that fails the gradient test is restarted from its own end point, the better point is kept and both tests run again
+    at it, as for a point on the lower peak. Panel (2, 0.5, 1, 30, 12) from the warm start (log 30, 2.5, factors 1): the descent
+    stops on A_MAX with beta -0.99 and a projected gradient of 1.3e-5 (13 x GRAD_OK), 1.96 below the exact profile, and before the
+    restart covered gradient failures it was returned there, converged False. The restart reaches the maximum of the exact profile,
+    on A_MIN with beta 0.203, the value of the fit from START. (No production fit_fe fit fails the gradient test; this is the
+    same gap as in kernel.fit_prepared, closed the same way.)"""
+    fd = peak_fd(2, 0.5, 1.0, 30, 12)
+    warm = np.concatenate([[np.log(30.0), 2.5], np.zeros(fd["n_months"] - 1)])
+    minimize, descents = optimize.minimize, []
+
+    def spy(fun, x0, *args, **kwargs):
+        res = minimize(fun, x0, *args, **kwargs)
+        if tuple(kwargs["bounds"][0]) == (np.log(kernel.A_MIN), np.log(kernel.A_MAX)):
+            descents.append((np.array(x0, np.float64), res.x.copy()))
+        return res
+
+    monkeypatch.setattr(optimize, "minimize", spy)
+    fit = fekernel.fit_fe(fd, start=warm)
+    monkeypatch.undo()
+    assert fit["converged"] is True
+    assert len(descents) >= 2 and np.array_equal(descents[1][0], descents[0][1])  # the second descent starts where the first ended
+    _, profile = exact_profile(fd)
+    assert profile.max() - fit["loglik"] <= kernel.PROFILE_TOL
+    assert fit["loglik"] == pytest.approx(fekernel.fit_fe(fd)["loglik"], abs=1e-6)
 
 
 # ---------------------------------------------------------------- the chain on a simulated network
