@@ -243,6 +243,28 @@ def test_empty_and_failed_replicates(monkeypatch):
     assert row["n_boot_unconverged"] == 0
 
 
+def test_all_thin_pool_with_hits_is_not_reported_as_no_hits():
+    """A pool whose every class is thin has hits: its note names the cause, n_hits is the cut-free count and the share is not 0 (WR-01)."""
+    from rq2lib import bootstrap, bins
+    net = top_heavy_net(3, 1)  # 3 parents with 5 or 6 children: no class reaches MIN_PARENTS distinct parents
+    rep, bounds, months, ctx = context(net)
+    rd = bootstrap.row_data(ctx)
+    assert rd["k_trunc"] is None and rd["thin_event_share"] == 1.0
+    assert rd["fit_note"] == f"no non-thin class (every class has fewer than {bins.MIN_PARENTS} parents)"
+    assert rd["n_hits_all"] == int(rd["cells"]["hits"].sum()) > 0
+    assert rd["n_hits"] == rd["n_hits_all"]  # the hits a fit would have used if it had a cut
+    assert rd["n_hits"] / rd["n_edges_pool"] > 0
+    assert rd["p_fit"] is None and bootstrap.point_estimate(rd)["fit"] is None
+    boot = bootstrap.run(ctx, [rd], 2)[0]
+    assert np.isnan(boot["beta"]).all()
+    # the same pool with a cap or without truncation is a different row: its note is not the all-thin one
+    assert "no non-thin class" not in bootstrap.row_data(ctx, k_max=0)["fit_note"]
+    assert "no non-thin class" not in bootstrap.row_data(ctx, truncate=False)["fit_note"]
+    # a childless pool keeps "no hits" and a zero count
+    empty = bootstrap.row_data(ctx, ctx["edges_per_node"] == 0)
+    assert empty["fit_note"] == "no hits" and empty["n_hits"] == 0 and empty["n_hits_all"] == 0
+
+
 def test_unconverged_replicates_are_counted():
     """summarise counts replicates with a finite beta whose converged flag is False; a failed (NaN) replicate is not counted twice (WR-02)."""
     from rq2lib import bootstrap

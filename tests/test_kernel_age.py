@@ -47,7 +47,8 @@ TABLE_COLUMNS = ["version", "group", "series", "window", "n_edges_pool", "edge_u
                  "exposure_days", "n_parents", "pi_given_age", "age_profile"]
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
 REPS, NULLS = 10, 10
-REASONS = ("no hits", "no hit in the class of k = 1", "fewer than 5 non-thin classes", "no headline k_trunc")
+REASONS = ("no hits", "no hit in the class of k = 1", "fewer than 5 non-thin classes",
+           "no non-thin class (every class has fewer than 30 parents)")  # bins.MIN_PARENTS
 
 
 # ---------------------------------------------------------------- helpers

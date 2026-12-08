@@ -27,8 +27,9 @@ Steps: per version one pooled four-family net and its age pieces (rq2lib.agekern
        c_m f(k) g(age) against the model saturated in (k, age), with a bootstrap CI from the same replicate weights.
 Edge-use share (SC4, D-15): both tables carry n_edges_pool (edges whose parent is in the (group, series) pool, any date or use
        code: the denominator of params_{version}.csv) and edge_use_share. A fits row's share is n_hits / n_edges_pool, n_hits being the
-       hits in its fit (degrees up to k_max, its age bin or all bins); the five age-bin rows' n_hits add up to the conditioned row's, and
-       that row's share equals the plain headline row's. A table row's share is the summed events of its (group, series) over all
+       hits in its fit (degrees up to k_max, its age bin or all bins; with no headline k_trunc, because every degree class is thin, the
+       hits its pool has without a cut, shown next to the reason in fit_note); the five age-bin rows' n_hits add up to the conditioned
+       row's, and that row's share equals the plain headline row's. A table row's share is the summed events of its (group, series) over all
        classes and bins (every hit the Pi(k, age) IPF uses) over n_edges_pool, repeated on every row of that (group, series).
 Output (results/rq2/, HFG_RESULTS replaces results/): kernel_age_fits_{version}.csv, kernel_age_table_{version}.csv,
        kernel_age_pi_k.png (pooled, all parents, one panel per version, Pi(k | age bin) for the five bins), numbers_kernel_age.csv
@@ -242,24 +243,27 @@ def age_unit(ctx, delayed, node_mask, month_mask, version, group, series, window
     for i, (fit, rd, boot, mask) in enumerate(zip(FITS, rds, boots, masks)):
         stats = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
         share, n_delayed_base = delayed_share(ctx, delayed, node_mask, mask, k_max)
-        if n_delayed_base != rd["n_hits"]:
+        if k_max is not None and n_delayed_base != rd["n_hits"]:
             raise ValueError(f"{version} {group} {series} {fit}: {n_delayed_base} hits in the delayed-share mask, {rd['n_hits']} in the row")
         mean, lo, hi = percentile_band(nulls[i])
         beta = stats["beta"]
-        fit_note = rd["fit_note"] if k_max is not None else "no headline k_trunc"
+        # no headline k_trunc: every row shows the reason of the conditioned row (all-thin pool, or no hits), and the hits its pool
+        # would have given without a cut, so the five bins still add up to the conditioned row (D-15)
+        fit_note = rd["fit_note"] if k_max is not None else cond["fit_note"]
+        n_hits = rd["n_hits"] if k_max is not None else rd["n_hits_all"]
         rows.append({
             "version": version, "group": group, "series": series, "window": window, "fit": fit, "a": stats["a"], "a_lo": stats["a_lo"],
             "a_hi": stats["a_hi"], "beta": beta, "beta_lo": stats["beta_lo"], "beta_hi": stats["beta_hi"],
             "a_at_bound": stats["a_at_bound"], "converged": stats["converged"],
-            "k_max": float("nan") if k_max is None else k_max, "n_hits": rd["n_hits"], "n_edges_pool": rd["n_edges_pool"],
-            "edge_use_share": rd["n_hits"] / rd["n_edges_pool"] if rd["n_edges_pool"] else float("nan"), "delayed_hit_share": share,
+            "k_max": float("nan") if k_max is None else k_max, "n_hits": n_hits, "n_edges_pool": rd["n_edges_pool"],
+            "edge_use_share": n_hits / rd["n_edges_pool"] if rd["n_edges_pool"] else float("nan"), "delayed_hit_share": share,
             "null_beta_mean": mean, "null_beta_lo": lo, "null_beta_hi": hi,
             "outside_null": bool(np.isfinite(beta) and np.isfinite(lo) and (beta < lo or beta > hi)),
             "n_boot": stats["n_boot"], "n_boot_failed": stats["n_boot_failed"], "n_boot_unconverged": stats["n_boot_unconverged"],
             "n_null": n_null, "fit_note": fit_note,
             "official_md5": spec["stamps"]["official_md5"], "provisional": spec["stamps"]["provisional"]})
         print(f"note: {version} {group} {series} {fit}: beta = {beta:.4g} [{stats['beta_lo']:.4g}, {stats['beta_hi']:.4g}], "
-              f"null [{lo:.3g}, {hi:.3g}], k_max = {k_max}, {rd['n_hits']:,} hits, {stats['n_boot_failed']} failed and "
+              f"null [{lo:.3g}, {hi:.3g}], k_max = {k_max}, {n_hits:,} hits, {stats['n_boot_failed']} failed and "
               f"{stats['n_boot_unconverged']} unconverged replicates{', ' + fit_note if fit_note else ''}", flush=True)
         if not fit_note and not stats["converged"]:
             print(f"warning: {version} {group} {series} {fit}: the fit did not converge", flush=True)
@@ -435,7 +439,8 @@ CAVEAT_TEMPLATES = {
     "cutoff": "Cut-off (D-01): every row of one (group, series) is fitted on the degrees up to the pooled headline k_trunc of the same "
               "group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one "
               "degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no "
-              "fit and shows n/a with the reason; it stays in the tables.",
+              "fit and shows n/a with the reason; it stays in the tables. A (group, series) whose every degree class is thin has no "
+              "k_trunc: all its rows show that reason and the hits the pool has without a cut.",
     "separability": "Separability: (D_null - D_rank1) / (D_null - D_saturated) from Poisson deviances of the month-factor model, the "
                     "rank-1 model c_m f(k) g(age) and the model with a free value per (degree class, age bin), on the degree classes "
                     "up to k_trunc; 1 means the kernel has the same shape in every age bin up to one factor per bin. Its limits are "

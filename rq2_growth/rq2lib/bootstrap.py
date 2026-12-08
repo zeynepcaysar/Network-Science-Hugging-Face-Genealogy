@@ -121,7 +121,11 @@ def row_data(ctx, node_mask=None, truncate=True, hit_mask=None, month_mask=None,
     with k <= k_trunc for the fit, without it every cell is fitted. p_fit is the prepared fit table (kept cells), p_all the
     prepared table of every cell (for IPF, thin classes included), xt the sparse (cells x nodes) exposure matrix in seconds,
     hit_cell the cell of every counted hit of the row. fit_note is "" when the row can be fitted and else says why not: "no hits",
-    "no hit in the class of k = 1" or "fewer than 5 non-thin classes" (the row then has no a and beta; it never raises).
+    "no non-thin class (every class has fewer than {min_parents} parents)", "no hit in the class of k = 1" or "fewer than 5
+    non-thin classes" (the row then has no a and beta; it never raises). The all-thin row (the pool has hits, but no degree class
+    has min_parents distinct parents, so k_trunc is None and no cut is given) is the one unfitted row whose n_hits is not the hits
+    of a fit: it is the cut-free count (n_hits_all, every counted hit of the row), so that n_hits / n_edges_pool shows the share a
+    fit would have used (D-15). n_hits_all is also kept apart for callers that need it whatever the cut.
     """
     pieces = ctx["pieces"]
     piece_keep = hit_keep = None
@@ -175,11 +179,16 @@ def row_data(ctx, node_mask=None, truncate=True, hit_mask=None, month_mask=None,
     kept_idx = np.flatnonzero(kept)
     kept_cells = cells.iloc[kept_idx]
     n_hits = int(kept_cells["hits"].sum())
+    n_hits_all = int(cells["hits"].sum())
+    all_thin = k_trunc is None and truncate and k_max is None and n_hits_all > 0  # hits, but no class with min_parents parents
 
     fit_class = table[table["class"].isin(np.unique(cls_of_k[k[kept]])) & (table["events"] > 0)]
     n_nonthin_with_hits = int((~fit_class["thin"]).sum())
     one = int(cls_of_k[1]) if len(cls_of_k) > 1 else -1
-    if n_hits == 0:
+    if all_thin:
+        fit_note = f"no non-thin class (every class has fewer than {min_parents} parents)"
+        n_hits = n_hits_all
+    elif n_hits == 0:
         fit_note = "no hits"
     elif int(kept_cells.loc[cls_of_k[kept_cells["k"].to_numpy(np.int64)] == one, "hits"].sum()) == 0:
         fit_note = "no hit in the class of k = 1"
@@ -192,7 +201,7 @@ def row_data(ctx, node_mask=None, truncate=True, hit_mask=None, month_mask=None,
     return {"version": ctx["version"], "net_key": ctx["net_key"], "cells": cells, "node_k": node_k, "cls_of_k": cls_of_k,
             "classes": classes, "table": table, "k_trunc": k_trunc, "k_min": int(k_min), "min_parents": int(min_parents),
             "truncate": bool(truncate), "k_max": k_max, "thin_event_share": thin_event_share, "n_thin_below_k_trunc": n_thin_below,
-            "kept": kept, "kept_idx": kept_idx, "n_hits": n_hits, "n_classes_fit": int(len(fit_class)),
+            "kept": kept, "kept_idx": kept_idx, "n_hits": n_hits, "n_hits_all": n_hits_all, "n_classes_fit": int(len(fit_class)),
             "n_edges_pool": n_edges_pool, "fit_note": fit_note, "hit_cell": hit_cell, "hit_parent": hit_parent,
             "hit_uploader": hit_uploader, "xt": xt,
             "p_fit": kernel.prepare(kept_cells, cls_of_k) if len(kept_cells) else None,
