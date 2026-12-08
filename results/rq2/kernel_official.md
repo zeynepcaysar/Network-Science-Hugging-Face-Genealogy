@@ -99,28 +99,28 @@ A series with fewer non-thin degree classes than the fit needs has no a and beta
 | group | official | community | all |
 |---|---|---|---|
 | Llama | 0.804 [0.443, 3.11] | 1.12 [0.82, 1.37] | 1.06 [0.899, 1.21] |
-| Mistral | 0.249 [0.103, 0.749] | 0.899 [0.566, 1.22] | 1.03 [0.758, 1.27] |
+| Mistral | 0.249 [0.103, 0.753] | 0.899 [0.566, 1.22] | 1.03 [0.758, 1.27] |
 | Qwen | 0.892 [0.781, 1.04] | 0.998 [0.798, 1.17] | 1.02 [0.921, 1.11] |
 | Gemma | 0.759 [0.499, 1.57] | 0.938 [0.543, 1.32] | 1.09 [0.916, 1.26] |
 | pooled | 0.775 [0.7, 0.875] | 0.993 [0.812, 1.13] | 1.01 [0.922, 1.09] |
-| base:Llama-3.1-8B | n/a (no hits) | 0.826 [0.365, 1.41] | 0.829 [0.383, 1.38] |
-| base:Mistral-7B | n/a (no hits) | 0.975 [0.691, 1.45] | 0.981 [0.693, 1.43] |
-| base:Qwen2.5-7B | n/a (no hits) | 0.516 [0.178, 1.13] | 0.676 [0.191, 1.2] |
-| base:Gemma-2-9B | n/a (no hits) | 1.14 [0.191, 2.47] | 1.15 [0.194, 2.48] |
+| base:Llama-3.1-8B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.826 [0.365, 1.41] | 0.829 [0.383, 1.38] |
+| base:Mistral-7B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.975 [0.691, 1.45] | 0.981 [0.693, 1.43] |
+| base:Qwen2.5-7B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.516 [0.178, 1.13] | 0.676 [0.191, 1.2] |
+| base:Gemma-2-9B | n/a (no non-thin class (every class has fewer than 30 parents)) | 1.14 [0.191, 2.47] | 1.15 [0.194, 2.48] |
 
 **no_swarm**
 
 | group | official | community | all |
 |---|---|---|---|
 | Llama | 0.804 [0.429, 2.22] | 1.12 [0.856, 1.37] | 1.06 [0.915, 1.22] |
-| Mistral | 0.249 [0.0985, 0.673] | 0.899 [0.589, 1.22] | 1.03 [0.775, 1.27] |
+| Mistral | 0.249 [0.0985, 0.745] | 0.899 [0.589, 1.22] | 1.03 [0.775, 1.27] |
 | Qwen | 0.849 [0.741, 0.97] | 1.02 [0.828, 1.19] | 1.02 [0.921, 1.12] |
 | Gemma | 0.661 [0.403, 1.52] | 0.971 [0.568, 1.42] | 1.09 [0.917, 1.28] |
 | pooled | 0.754 [0.688, 0.84] | 1 [0.84, 1.14] | 1.01 [0.919, 1.09] |
-| base:Llama-3.1-8B | n/a (no hits) | 0.826 [0.399, 1.42] | 0.829 [0.409, 1.4] |
-| base:Mistral-7B | n/a (no hits) | 0.975 [0.7, 1.42] | 0.981 [0.708, 1.42] |
-| base:Qwen2.5-7B | n/a (no hits) | 0.516 [0.18, 1.16] | 0.676 [0.197, 1.19] |
-| base:Gemma-2-9B | n/a (no hits) | 1.14 [0.192, 2.47] | 1.15 [0.196, 2.46] |
+| base:Llama-3.1-8B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.826 [0.399, 1.42] | 0.829 [0.409, 1.4] |
+| base:Mistral-7B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.975 [0.7, 1.42] | 0.981 [0.708, 1.42] |
+| base:Qwen2.5-7B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.516 [0.18, 1.16] | 0.676 [0.197, 1.19] |
+| base:Gemma-2-9B | n/a (no non-thin class (every class has fewer than 30 parents)) | 1.14 [0.192, 2.47] | 1.15 [0.196, 2.46] |
 
 **quant_collapsed**
 
@@ -131,10 +131,10 @@ A series with fewer non-thin degree classes than the fit needs has no a and beta
 | Qwen | 0.849 [0.737, 0.97] | 0.995 [0.909, 1.09] | 0.994 [0.937, 1.05] |
 | Gemma | 0.713 [0.468, 2.47] | 1.12 [0.973, 1.25] | 1.21 [1.11, 1.37] |
 | pooled | 0.752 [0.671, 0.85] | 1.01 [0.953, 1.08] | 1 [0.955, 1.06] |
-| base:Llama-3.1-8B | n/a (no hits) | 0.919 [0.643, 1.29] | 0.944 [0.664, 1.3] |
-| base:Mistral-7B | n/a (no hits) | 1.24 [0.944, 1.64] | 1.2 [0.979, 1.53] |
-| base:Qwen2.5-7B | n/a (no hits) | 0.69 [0.467, 0.933] | 0.702 [0.496, 0.936] |
-| base:Gemma-2-9B | n/a (no hits) | 2.83 [1.41, 4] | 2.8 [1.45, 4] |
+| base:Llama-3.1-8B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.919 [0.643, 1.29] | 0.944 [0.664, 1.3] |
+| base:Mistral-7B | n/a (no non-thin class (every class has fewer than 30 parents)) | 1.24 [0.944, 1.64] | 1.2 [0.979, 1.53] |
+| base:Qwen2.5-7B | n/a (no non-thin class (every class has fewer than 30 parents)) | 0.69 [0.467, 0.933] | 0.702 [0.496, 0.936] |
+| base:Gemma-2-9B | n/a (no non-thin class (every class has fewer than 30 parents)) | 2.83 [1.41, 4] | 2.8 [1.45, 4] |
 
 ## Edge-use share (D-15)
 
