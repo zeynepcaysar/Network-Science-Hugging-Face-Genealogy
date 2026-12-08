@@ -22,8 +22,6 @@ Steps: per version the pooled four-family net and the whole net, each fitted exa
        the merges run over the four families and pooled (D-19):
          merges_excluded             merge edges leave the hits only; k still counts them and the exposure is unchanged;
        and the pooled-only runs (D-15, D-16, D-18; pooled, all parents and community):
-         v1_dates                    no date supplement (the v1 dates only);
-         placeholder_date            the supplement with the Hub placeholder date (2022-03-02) used as a date;
          k_ge_1                      no Pi(0): cells with k = 0 are dropped (fit k_ge_1);
          window_2024_01              months before 2024-01 leave hits and exposure, degrees still count every earlier child;
          start_of_month_degree       k fixed at the parent's degree at each month start (the naive degree clock, Pitfall 2);
@@ -31,6 +29,10 @@ Steps: per version the pooled four-family net and the whole net, each fitted exa
                                      (D-15's "fortnight" and D-18's "half-month" are this one run, research Open Question 3);
          quarter                     the normalising factor per calendar quarter;
          min_parents_10, _100        the thin-class cut-off MIN_PARENTS 10 and 100 instead of 30 (k_trunc moves with it).
+       The date supplement is not varied here (D-15's v1-dates and placeholder-date runs were dropped, WR-06): it fills dates only for
+       nodes outside the four families, so on the pooled net a run without it, or with the Hub placeholder taken as a date, gives the
+       headline rows cell for cell, and neither run exists on the whole net. The number of nodes the supplement dates is counted per
+       net (n_supplement_dated_nodes in the numbers file) and the note says so.
        The reference rows are the headline and all-k rows of params_{version}.csv for every group, series and window of the grid
        (family window, base_25m for the bases; the lifetime rows are not part of the grid). Every sensitivity row on one net shares
        the replicate weights of the headline row of the same version (labels ('kernel_boot', version, net_key, r)), so the
@@ -75,7 +77,7 @@ SERIES_RUN = families.SERIES_RUN
 REFERENCE_RUNS = ("headline", "all_k")  # the rows read from params_{version}.csv
 RUNS_GRID = ("undated_excluded", "swarm_months_excluded", "dedupe_uploader_parent_day")  # KERN-08, D-15: the whole grid
 RUNS_FAMILY = ("merges_excluded",)  # D-19: the family grid
-RUNS_POOLED = ("v1_dates", "placeholder_date", "k_ge_1", "window_2024_01", "start_of_month_degree", "half_month", "quarter",
+RUNS_POOLED = ("k_ge_1", "window_2024_01", "start_of_month_degree", "half_month", "quarter",
                "min_parents_10", "min_parents_100")  # D-15, D-16, D-18: the pooled kernel only
 RUN_CHOICES = RUNS_GRID + RUNS_FAMILY + RUNS_POOLED
 RUN_ORDER = REFERENCE_RUNS + RUN_CHOICES
@@ -83,10 +85,9 @@ BASE_GROUPS = tuple("base:" + label for label in params.BASE_LABELS)
 FAMILY_GROUPS = params.FAMILIES + ("pooled",)
 GRID_GROUPS = FAMILY_GROUPS + BASE_GROUPS + ("whole",)
 MAIN_CTX_POOLED_RUNS = RUNS_FAMILY + ("k_ge_1", "window_2024_01", "min_parents_10", "min_parents_100")  # one context, one bootstrap pass
-OTHER_CTX_RUNS = ("v1_dates", "placeholder_date", "start_of_month_degree", "half_month", "quarter")  # each builds its own context
+OTHER_CTX_RUNS = ("start_of_month_degree", "half_month", "quarter")  # each builds its own context
 MIN_PARENTS_OF = {"min_parents_10": 10, "min_parents_100": 100}
 PERIOD_OF = {"half_month": "half_month", "quarter": "quarter"}
-DATES_V1, DATES_PLACEHOLDER = "v1", "supplement_placeholder_date"  # the dates column of the two date runs (the others say supplement)
 OUTPUTS = ("kernel_sensitivity.csv", "kernel_sensitivity_start_of_month.png", "kernel_sensitivity_beta.png",
            "numbers_kernel_sensitivity.csv", "kernel_sensitivity.md")
 EXTRA_COLUMNS = ("run", "hits_removed", "hits_removed_share", "delta_beta", "reference_n_boot")
@@ -196,14 +197,8 @@ def main_entries(run_names, units, flags, ctx, net, supplied):
 
 
 def other_context(run_name, net, rep, start, end, months, bounds, version):
-    """(context, dates label) of a run that changes the replay or the exposure pieces: v1 or placeholder dates, start-of-month, periods."""
+    """(context, dates label) of a run that changes the exposure pieces: start-of-month degrees and the normalising periods."""
     key = NET_KEY_POOLED
-    if run_name == "v1_dates":  # no supplement: the v1 dates only
-        return bootstrap.net_context(net, events.replay(net, start, end, node_sec=None), bounds, months, version, key), DATES_V1
-    if run_name == "placeholder_date":  # the supplement with the Hub placeholder date taken as a date
-        node_sec = load.supplement_sec(net, placeholder="date")
-        return (bootstrap.net_context(net, events.replay(net, start, end, node_sec=node_sec), bounds, months, version, key),
-                DATES_PLACEHOLDER)
     if run_name == "start_of_month_degree":
         pieces = exposure.start_of_month_pieces(net, rep, bounds, months)
         return bootstrap.net_context(net, rep, bounds, months, version, key, pieces=pieces), families.DATES
@@ -227,10 +222,13 @@ def pooled_units(net, rep, bounds, months, window, with_bases):
 
 
 def net_numbers(version, group, net, ctx, supplied):
-    """The numbers-file rows that describe one net of a version: nodes, edges, counted hits, undated nodes, uploaders."""
+    """The numbers-file rows that describe one net of a version: nodes, edges, counted hits, undated nodes, uploaders, and the nodes
+    the date supplement dates (supplied differs from the v1 seconds exactly there)."""
     return [(version, group, "", name, value) for name, value in (
         ("n_nodes", net.n_nodes), ("n_edges", net.n_edges), ("n_counted_hits", len(ctx["hit_edge"])),
-        ("n_undated_nodes", int((~groups.undated_node_mask(supplied)).sum())), ("n_uploaders", ctx["n_uploaders"]))]
+        ("n_undated_nodes", int((~groups.undated_node_mask(supplied)).sum())),
+        ("n_supplement_dated_nodes", int((np.asarray(supplied, np.int64) != np.asarray(net.node_sec, np.int64)).sum())),
+        ("n_uploaders", ctx["n_uploaders"]))]
 
 
 def pooled_task(spec):
@@ -521,8 +519,6 @@ RUN_TEXT = {
                                   "group of counted hits the one first in the documented event order (t, child id, parent id) is kept and "
                                   "the others are removed from the hit counts; the exposure is unchanged",
     "merges_excluded": "D-19: merge edges are removed from the hits only; k still counts them and the exposure is unchanged",
-    "v1_dates": "D-15: no date supplement; parents undated in v1 stay undated and enter at their first child",
-    "placeholder_date": "D-15: the date supplement with the Hub placeholder date (2022-03-02) taken as a date",
     "k_ge_1": "D-15: cells with k = 0 are dropped, so there is no Pi(0) (fit k_ge_1)",
     "window_2024_01": "D-16: months before 2024-01 leave hits and exposure; degrees still count all earlier children",
     "start_of_month_degree": "D-16: k is fixed at the parent's degree at the start of each month, the naive degree clock (Pitfall 2)",
@@ -555,6 +551,24 @@ def leaves(row, head):
     return bool(all(np.isfinite(values)) and (values[0] < values[1] or values[0] > values[2]))
 
 
+def date_supplement_text(numbers, versions):
+    """Why the table has no date-supplement run: the supplement dated n nodes of the pooled net, counted per version (WR-06)."""
+    pooled_n = {v: int(families.number_of(numbers, v, "pooled", "n_supplement_dated_nodes")) for v in versions}
+    whole_n = {v: int(families.number_of(numbers, v, "whole", "n_supplement_dated_nodes")) for v in versions}
+    count = lambda n: {v: f"{n[v]:,}" for v in versions}
+    per_version = lambda n: ", ".join(f"{v} {text}" for v, text in count(n).items())
+    if any(pooled_n.values()):
+        head = f"The date supplement dates {per_version(pooled_n)} nodes of the pooled four-family net"
+        tail = " so it is not varied as a run here."
+    else:
+        head = (f"The date supplement does not reach the four-family net: it dates {per_version(pooled_n)} of its nodes, so a run "
+                "without the supplement, or with the Hub placeholder date taken as a date, would repeat the headline rows cell for cell"
+                " and is not a row of this table.")
+        tail = ""
+    return (f"{head}{tail} On the whole network it dates {per_version(whole_n)} nodes (the parents outside the four families), which is "
+            "where a date run would matter; it is not part of the grid.")
+
+
 def render_note(ctx):
     """The note as text (LF line ends, final newline) from ctx: table, numbers (frames) and versions."""
     frame, numbers, versions = ctx["table"], ctx["numbers"], ctx["versions"]
@@ -582,7 +596,7 @@ def render_note(ctx):
     lines += [f"- `{name}`: {RUN_TEXT[name].format(version='{version}')}." for name in RUN_ORDER]
     lines += ["", "The KERN-08 runs cover the whole grid (four families, pooled, the four matched bases on base_25m, the whole network); the "
               "merges run the four families and pooled; the other runs the pooled kernel only; every run on three versions and both "
-              "series (all parents and community).", ""]
+              "series (all parents and community).", "", date_supplement_text(numbers, versions), ""]
     lines += ["## Pooled rows", "",
               "beta with 95% percentile limits, delta_beta against the headline point beta, the hits removed and the share of edges used.", ""]
     for version in versions:

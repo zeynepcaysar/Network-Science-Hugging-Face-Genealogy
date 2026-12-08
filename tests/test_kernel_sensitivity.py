@@ -42,8 +42,8 @@ GRID_GROUPS = FAMILIES + ("pooled",) + BASES + ("whole",)
 SERIES = ("all", "community")
 RUNS_GRID = ("undated_excluded", "swarm_months_excluded", "dedupe_uploader_parent_day")
 RUNS_FAMILY = ("merges_excluded",)
-RUNS_POOLED = ("v1_dates", "placeholder_date", "k_ge_1", "window_2024_01", "start_of_month_degree", "half_month", "quarter",
-               "min_parents_10", "min_parents_100")
+RUNS_POOLED = ("k_ge_1", "window_2024_01", "start_of_month_degree", "half_month", "quarter", "min_parents_10", "min_parents_100")
+DROPPED_RUNS = ("v1_dates", "placeholder_date")  # WR-06: the date supplement cannot reach the pooled net, so these rows are gone
 REFERENCE = ("headline", "all_k")
 RUN_ORDER = REFERENCE + RUNS_GRID + RUNS_FAMILY + RUNS_POOLED
 EXPECTED_OUTPUTS = tuple(sorted(["kernel_sensitivity.csv", "kernel_sensitivity_start_of_month.png", "kernel_sensitivity_beta.png",
@@ -213,7 +213,7 @@ def test_robustness_grid(runs):
     versions_seen = list(dict.fromkeys(frame.version))
     assert versions_seen == list(VERSIONS)  # load.VERSIONS order
     want = expected_keys()
-    assert len(want) == 40 + 60 + 10 + 18
+    assert len(want) == 40 + 60 + 10 + 14
     group_order = {g: i for i, g in enumerate(FAMILIES + ("pooled",) + BASES + ("whole",))}
     for version in VERSIONS:
         sub = frame[frame.version == version]
@@ -232,7 +232,8 @@ def test_robustness_grid(runs):
             assert fits == ({"k_ge_1"} if run_name == "k_ge_1" else {"all_k"} if run_name == "all_k" else {"headline"}), run_name
         assert set(sub[sub.run == "k_ge_1"].k_min) == {"1"} and set(sub[sub.run == "min_parents_10"].min_parents) == {"10"}
         assert set(sub[sub.run == "min_parents_100"].min_parents) == {"100"}
-        assert set(sub[sub.run == "v1_dates"].dates) == {"v1"} and set(sub[sub.run == "dedupe_uploader_parent_day"].dates) == {"supplement"}
+        assert not set(sub.run) & set(DROPPED_RUNS), version
+        assert set(sub[sub.run == "dedupe_uploader_parent_day"].dates) == {"supplement"}
         assert set(sub[sub.run == "window_2024_01"].window_start) == {"2024-01-01T00:00:00Z"}
         assert set(sub[sub.group == "whole"].k_min) == {"1"}
         assert set(sub[sub.run.isin(REFERENCE)].n_boot) == {str(REPS)}  # the reference rows keep the replicates of the headline stage's run
@@ -369,8 +370,8 @@ def test_window_mismatches_flags_a_moved_base_window():
 
     same = [item("min_parents_10", "2023-01-01T00:00:00Z"), item("window_2024_01", "2024-01-01T00:00:00Z")]
     assert stage.window_mismatches(ref, same) == []
-    moved = [item("min_parents_10", "2023-02-01T00:00:00Z"), item("v1_dates", "2023-01-01T00:00:00Z", "2025-02-01T00:00:00Z")]
-    assert stage.window_mismatches(ref, moved) == ["min_parents_10 base:Mistral-7B all", "v1_dates base:Mistral-7B all"]
+    moved = [item("min_parents_10", "2023-02-01T00:00:00Z"), item("k_ge_1", "2023-01-01T00:00:00Z", "2025-02-01T00:00:00Z")]
+    assert stage.window_mismatches(ref, moved) == ["min_parents_10 base:Mistral-7B all", "k_ge_1 base:Mistral-7B all"]
 
 
 def test_sensitivity_rows_share_the_headline_weights(runs, monkeypatch):
@@ -420,6 +421,8 @@ def test_numbers_file(runs):
     assert whole["n_boot_sens"] == str(REPS) and whole["provisional"] == "True"
     frame = table(runs)
     for version in VERSIONS:
+        for group in ("pooled", "whole"):  # the supplement dating count behind the note's date-supplement sentence (WR-06)
+            assert int(number(runs, version, group, "n_supplement_dated_nodes")) >= 0
         for run_name in RUN_ORDER:
             for series in SERIES:
                 row = pooled(frame, run_name, series, version)
@@ -457,6 +460,9 @@ def test_note_contents(runs):
         share = pooled(frame, "dedupe_uploader_parent_day", "all", version).hits_removed_share
         assert any(version in line and f"{float(share):.1%}" in line and "dedupe" in line for line in text.splitlines()), version
     assert "provisional" in text
+    assert "date supplement" in text and not set(DROPPED_RUNS) & set(re.findall(r"^- `(\w+)`:", text, re.MULTILINE))
+    for version in VERSIONS:  # the generated count of nodes the supplement dated on the pooled net, per version
+        assert f"{version} {int(number(runs, version, 'pooled', 'n_supplement_dated_nodes')):,}" in text, version
 
 
 # ---------------------------------------------------------------- the stage never edits what it reads
