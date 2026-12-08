@@ -25,8 +25,10 @@ warm-started at the point fit, and kernel.fit_prepared restarts it while it impr
 the profile check or the scan of the profile over a (SCAN_GRID log-spaced values, beta maximised at each; WR-05: the profile
 check holds beta fixed, so alone it cannot see a second peak at another beta, as on the 16 of 1,000 replicates of the
 quant_collapsed Mistral official headline row that had converged on the lower peak); one that still fails is counted in
-n_boot_unconverged and stays in the limits. A peak narrower than the scan grid can still be missed, and the joint fits of the
-group tests are not scanned (rq2_growth/README.md, "Bootstrap replicates").
+n_boot_unconverged and stays in the limits. A peak narrower than the scan grid can still be missed. The point fits of the group
+tests (kernel.fit_joint with a shared beta or a shared a and beta) scan the sums of the groups' grids (WR-03), so the free and the
+shared fits are compared on equal terms; the warm-started replicate fits of the shared beta are not scanned (rq2_growth/README.md,
+"Bootstrap replicates").
 
 D-06: the naive likelihood-ratio test of beta = 1 treats the events as independent. summarise divides it by the design effect
 deff_beta = var_boot(beta) / var_naive(beta) (the naive variance is the curvature of the profile log-likelihood,

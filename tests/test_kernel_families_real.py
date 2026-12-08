@@ -157,6 +157,7 @@ def test_committed_note():
     assert "naive: events treated as independent" in headline[0]
     assert FORBIDDEN.findall(text) == []
     assert "MIN_PARENTS 30" in text and "two roots" in text and "only the joint test supports a difference statement" in text
+    assert "point fits of the group tests (free, shared beta, shared a and beta) are scanned" in text  # WR-03
     assert committed("kernel_families_pi_k.png")[:8] == b"\x89PNG\r\n\x1a\n"
     assert committed("kernel_families_bases.png")[:8] == b"\x89PNG\r\n\x1a\n"
 

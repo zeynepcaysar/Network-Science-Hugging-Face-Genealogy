@@ -541,8 +541,10 @@ CAVEAT_TEMPLATES = {
                    "projected-gradient test, the profile check at its own beta and a scan of the profile over a on {grid} log-spaced "
                    "values (every {decades:.1f} decades) with beta maximised at each; a fit that fails one is restarted, at most "
                    "{restarts} times. A replicate that still fails stays in the limits, and the count of every row is the "
-                   "n_boot_unconverged column of the params files. A second peak narrower than the scan grid can be missed, and the "
-                   "joint fits of the group tests are not scanned.",
+                   "n_boot_unconverged column of the params files. A second peak narrower than the scan grid can be missed. The point "
+                   "fits of the group tests (free, shared beta, shared a and beta) are scanned the same way, the shared ones on the "
+                   "grids of the groups summed at a common beta or a common a and beta, so the likelihood ratios compare fits on "
+                   "equal terms; the warm-started replicate fits of the shared beta are not scanned.",
     "kappa": "kappa(k) in the bins tables is the cumulative kernel mass in units of Pi(1); it starts at Pi(0) for the rows that "
              "have one and at Pi(1) for the whole network (fitted on k >= 1), which the kappa_from_k column records, so compare it "
              "across groups only at equal kappa_from_k.",

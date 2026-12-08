@@ -193,6 +193,117 @@ def test_negative_lr_is_a_failed_fit_not_zero(monkeypatch):
     assert np.isfinite(out["lr_beta"]) and out["lr_beta"] >= 0 and out["note_beta"] == ""
 
 
+# ---------------------------------------------------------------- WR-03: the shared fits scan like the free ones
+def boosted_group(a, beta, boost, seed, total=3000.0):
+    """A group of exact expected counts of (a, beta) whose k = 0 cells run at `boost` times their rate (the profile gets two peaks)."""
+    cells = expected_cells(5, 25, a, beta, seed, total)
+    mean = cells["hits"].to_numpy() * np.where(cells["k"].to_numpy() == 0, boost, 1.0)
+    cells["hits"] = mean * (total / mean.sum())
+    return prepared(cells)
+
+
+def two_peaked_groups():
+    """Two groups, (a, beta) = (5, 1) and (300, 3.5) with a boosted k = 0: the shared-beta search from the default start, without
+    the scan, settles on a lower peak than the best shared beta (about 227 log-likelihood units below it)."""
+    return [boosted_group(5.0, 1.0, 1.0, 3), boosted_group(300.0, 3.5, 3.0, 5)]
+
+
+def two_peaked_both_groups():
+    """Two groups, (a, beta) = (5, 1) and (60, 2.2) with a boosted k = 0: the shared (a, beta) search from the default start, without
+    the scan, settles on a lower peak than the best common grid point (about 150 log-likelihood units below it)."""
+    return [boosted_group(5.0, 1.0, 1.0, 3), boosted_group(60.0, 2.2, 6.0, 5)]
+
+
+def brute_shared_beta(ps):
+    """Largest summed log-likelihood of the groups at one common beta, each group at its own best a: a fine beta grid, then a bounded search."""
+    from scipy import optimize
+    from rq2lib import kernel
+    def f(beta):
+        return -sum(kernel._best_over_log_a(p, beta) for p in ps)
+    grid = np.linspace(kernel.BETA_MIN, kernel.BETA_MAX, 161)
+    values = [f(b) for b in grid]
+    i = int(np.argmin(values))
+    res = optimize.minimize_scalar(f, bounds=(grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)]), method="bounded", options={"xatol": 1e-9})
+    return -min(res.fun, values[i])
+
+
+def no_scan(monkeypatch, kernel):
+    """The joint fits as they were before WR-03: a scan that never finds a better grid point."""
+    monkeypatch.setattr(kernel, "_joint_scan", lambda mats, share: (-np.inf, np.zeros(len(mats)), 0.0))
+
+
+def test_shared_beta_fit_reaches_the_best_shared_beta_on_two_peaked_groups(monkeypatch):
+    """Without the scan the shared-beta fit passes every test on the lower peak; with it the fit is the brute-force shared-beta optimum, and
+    the LR of equal beta is the gain of the free fit over that optimum, not over a fit that sat on the lower peak (WR-03)."""
+    from rq2lib import kernel
+    ps = two_peaked_groups()
+    best = brute_shared_beta(ps)
+    no_scan(monkeypatch, kernel)
+    low = kernel.fit_joint(ps, "beta")
+    low_lr = kernel.joint_lr(ps)
+    monkeypatch.undo()
+    assert low["converged"] and low["loglik"] < best - 100  # nothing flagged it
+    fit = kernel.fit_joint(ps, "beta")
+    assert fit["converged"] and fit["loglik"] == pytest.approx(best, abs=1e-3)
+    out = kernel.joint_lr(ps)
+    free = kernel.fit_joint(ps, "none")["loglik"]
+    assert out["lr_beta"] == pytest.approx(2 * (free - best), abs=0.02) and out["fits"]["beta"]["converged"]
+    assert low_lr["lr_beta"] > out["lr_beta"] + 100  # the inflated LR of the unscanned shared fit
+    assert out["lr_a"] >= 0 and out["fits"]["both"]["converged"]
+
+
+def test_shared_both_fit_scans_a_common_a_and_beta(monkeypatch):
+    """share 'both' restarts from the best common grid (a, beta) in the same way, and the three fits stay nested by their log-likelihoods."""
+    from rq2lib import kernel
+    ps = two_peaked_both_groups()
+    no_scan(monkeypatch, kernel)
+    low = kernel.fit_joint(ps, "both")
+    monkeypatch.undo()
+    fit = kernel.fit_joint(ps, "both")
+    assert low["converged"] and fit["loglik"] > low["loglik"] + 100 and fit["converged"]
+    fits = kernel.joint_lr(ps)["fits"]
+    assert fits["none"]["loglik"] >= fits["beta"]["loglik"] - kernel.PROFILE_TOL >= fits["both"]["loglik"] - 2 * kernel.PROFILE_TOL
+
+
+def test_converged_requires_the_shared_fit_to_pass_the_scan(monkeypatch):
+    """With no restart allowed a shared fit left on the lower peak is flagged not converged (the scan, not the other tests, flags it)."""
+    from rq2lib import kernel
+    ps = [boosted_group(60.0, 2.2, 3.0, 3)] * 2  # the two-peaked table of the WR-05 scan tests, twice
+    start = {"a": [1e-3, 1e-3], "beta": [0.3, 0.3]}  # a start on the lower peak
+    grids = [kernel._scan_matrix(p) for p in ps]
+    assert kernel.fit_joint(ps, "beta", start=start)["converged"] is True  # without the scan the point passes
+    monkeypatch.setattr(kernel, "RESTARTS", 0)
+    assert kernel.fit_joint(ps, "beta", start=start, grids=grids)["converged"] is False
+    monkeypatch.undo()
+    assert kernel.fit_joint(ps, "beta", start=start, grids=grids)["converged"] is True
+
+
+def test_warm_started_replicate_fits_do_not_scan(monkeypatch):
+    """A fit_joint with a start (a bootstrap replicate) builds no scan grids: the cost of the replicates is unchanged (WR-03)."""
+    from rq2lib import kernel
+    ps = two_peaked_groups()
+    point = kernel.fit_joint(ps, "beta")
+
+    def refuse(p):
+        raise AssertionError("a warm-started fit must not scan")
+    monkeypatch.setattr(kernel, "_scan_matrix", refuse)
+    again = kernel.fit_joint(ps, "beta", start=point)
+    assert again["loglik"] == pytest.approx(point["loglik"], abs=1e-6)
+
+
+def test_joint_scan_values_are_real_points_of_the_shared_model():
+    """The best grid value of a shared model is the summed log-likelihood at a real point of it, so it never exceeds the best shared value."""
+    from rq2lib import kernel
+    ps = two_peaked_groups()
+    mats = [kernel._scan_matrix(p) for p in ps]
+    value, log_a, beta = kernel._joint_scan(mats, "beta")
+    assert value == pytest.approx(sum(kernel._loglik(p, np.exp(la), beta) for p, la in zip(ps, log_a)), abs=1e-6)
+    assert value <= brute_shared_beta(ps) + 1e-6
+    value_both, log_a_both, beta_both = kernel._joint_scan(mats, "both")
+    assert value_both == pytest.approx(sum(kernel._loglik(p, np.exp(log_a_both[0]), beta_both) for p in ps), abs=1e-6)
+    assert value_both <= value + 1e-9  # a common a is a restriction of an a per group
+
+
 def test_different_beta_large_lr():
     """Different beta gives a large LR of equal beta; equal beta with different a does not, and gives a large LR of equal a."""
     from rq2lib import kernel

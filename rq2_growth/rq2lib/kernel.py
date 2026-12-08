@@ -28,9 +28,12 @@ inward. Either way the better point is kept and tested again, and this repeats w
 can take several). The joint fits do the same for every group. A point that passes both tests at once is never restarted. The
 profile check holds beta fixed, so it cannot see a second peak of the profile over log a at another beta: a fit can pass both
 tests on the lower of two peaks. fit_prepared therefore also scans the profile over a on SCAN_GRID log-spaced values with beta
-maximised at each (as fekernel.fit_fe scans its exact profile) and restarts from a grid point that beats the fit (WR-05); the
-joint fits (fit_joint) do not scan, and a peak narrower than the grid spacing can be missed (rq2_growth/README.md,
-"Bootstrap replicates").
+maximised at each (as fekernel.fit_fe scans its exact profile) and restarts from a grid point that beats the fit (WR-05). The
+point fits of fit_joint with a shared beta or a shared (a, beta) scan the same way (WR-03): the grid values of the groups are
+summed at a common beta (or a common a and beta), which is the log-likelihood at a real point of the shared model, so the
+unrestricted fit, which scans, can no longer beat a shared fit by sitting on a higher peak than the shared search found. The
+warm-started replicate fits of the bootstrap (fit_joint with a start) do not scan, and a peak narrower than the grid spacing
+can be missed (rq2_growth/README.md, "Bootstrap replicates").
 
 profile_ci(cells, cls_of_k, fit) gives profile-likelihood limits (twice the log-likelihood drop equals the chi-square(1)
 quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown. It
@@ -327,6 +330,41 @@ def fit_prepared(p, start=START, scan=True):
             "n_hits": float(p["n_hits"])}
 
 
+def _scan_loglik(p):
+    """loglik_of(w): the log-likelihoods of the columns of w, the cell weights (cells x betas), with the month factors profiled out.
+
+    The sparse sums depend on the cells only, so every reweighted table of one prepare shares them (p["scan_cache"]).
+    """
+    n_cells = len(p["k"])
+    cache = p["scan_cache"]
+    if not cache:
+        cell = np.arange(n_cells)
+        cache["s_mc"] = sparse.csr_matrix((np.ones(n_cells), (p["flat"], cell)), shape=(p["n_months"] * p["n_classes"], n_cells))
+        cache["s_m"] = sparse.csr_matrix((np.ones(n_cells), (p["month"], cell)), shape=(p["n_months"], n_cells))
+    s_mc, s_m = cache["s_mc"], cache["s_m"]
+    pos_mc, pos_m = p["pos_mc"], p["pos_m"]
+    h_mc, h_m = p["h_mc"][pos_mc], p["h_m"][pos_m]
+
+    def loglik_of(w):
+        return h_mc @ np.log((s_mc @ w)[pos_mc]) - h_m @ np.log((s_m @ w)[pos_m])
+
+    return loglik_of
+
+
+def _scan_weights(p, log_a, grid, step):
+    """(w, log_k): the cell weights exp(beta log(k + a)) x exposure for every beta of the equally spaced grid, as a betas x cells array.
+
+    One exp per cell, then a running product by exp(step log_k).
+    """
+    log_k = np.log(p["k"] + np.exp(log_a))
+    w = np.empty((len(grid), len(p["k"])))
+    w[0] = np.exp(grid[0] * log_k) * p["expo"]
+    ratio = np.exp(step * log_k)
+    for j in range(1, len(grid)):
+        np.multiply(w[j - 1], ratio, out=w[j])
+    return w, log_k
+
+
 def _scan_profile(p):
     """(largest value, log a, beta) of the profile over log a on SCAN_GRID log-spaced values of [A_MIN, A_MAX], beta maximised at each.
 
@@ -337,30 +375,12 @@ def _scan_profile(p):
     a lower peak, and no fit at the global maximum is ever flagged. A peak narrower than the grid spacing (1.3 decades of a, 0.5
     in beta) can be missed.
     """
-    n_cells = len(p["k"])
-    cache = p["scan_cache"]  # the sparse sums depend on the cells only, so every reweighted table of one prepare shares them
-    if not cache:
-        cell = np.arange(n_cells)
-        cache["s_mc"] = sparse.csr_matrix((np.ones(n_cells), (p["flat"], cell)), shape=(p["n_months"] * p["n_classes"], n_cells))
-        cache["s_m"] = sparse.csr_matrix((np.ones(n_cells), (p["month"], cell)), shape=(p["n_months"], n_cells))
-    s_mc, s_m = cache["s_mc"], cache["s_m"]
-    pos_mc, pos_m = p["pos_mc"], p["pos_m"]
-    h_mc, h_m = p["h_mc"][pos_mc], p["h_m"][pos_m]
-
-    def loglik_of(w):
-        """Log-likelihoods of the columns of w, the cell weights (cells x betas)."""
-        return h_mc @ np.log((s_mc @ w)[pos_mc]) - h_m @ np.log((s_m @ w)[pos_m])
-
+    loglik_of = _scan_loglik(p)
     grid = np.linspace(BETA_MIN, BETA_MAX, SCAN_BETAS)
     step = grid[1] - grid[0]
     best = (-np.inf, np.log(A_MIN), BETA_MIN)
     for log_a in np.linspace(np.log(A_MIN), np.log(A_MAX), SCAN_GRID):
-        log_k = np.log(p["k"] + np.exp(log_a))
-        w = np.empty((SCAN_BETAS, n_cells))  # equally spaced betas: one exp per cell, then a running product by exp(step log_k)
-        w[0] = np.exp(BETA_MIN * log_k) * p["expo"]
-        ratio = np.exp(step * log_k)
-        for j in range(1, SCAN_BETAS):
-            np.multiply(w[j - 1], ratio, out=w[j])
+        w, log_k = _scan_weights(p, log_a, grid, step)
         values = loglik_of(w.T)
         i = int(np.argmax(values))
         top, beta = float(values[i]), float(grid[i])
@@ -374,6 +394,37 @@ def _scan_profile(p):
         if top > best[0]:
             best = (top, float(log_a), beta)
     return best
+
+
+def _scan_matrix(p):
+    """The log-likelihood of one group on the scan grid: a SCAN_GRID x SCAN_BETAS array (rows log a, columns beta), no refinement.
+
+    The same values _scan_profile evaluates; the joint fits sum them over groups (_joint_scan).
+    """
+    loglik_of = _scan_loglik(p)
+    grid = np.linspace(BETA_MIN, BETA_MAX, SCAN_BETAS)
+    step = grid[1] - grid[0]
+    return np.array([loglik_of(_scan_weights(p, log_a, grid, step)[0].T)
+                     for log_a in np.linspace(np.log(A_MIN), np.log(A_MAX), SCAN_GRID)])
+
+
+def _joint_scan(mats, share):
+    """(largest value, log a per group, beta): the best grid point of a shared model, from the per-group matrices of _scan_matrix.
+
+    share 'beta': every group takes its own best grid a at one common grid beta, and the sum is maximised over beta. share
+    'both': the sum over groups is maximised over one common (a, beta) grid point. Every value is the summed log-likelihood at a
+    real point of the shared model, so none can exceed the model's maximum (the nesting of WR-03).
+    """
+    log_a_grid = np.linspace(np.log(A_MIN), np.log(A_MAX), SCAN_GRID)
+    beta_grid = np.linspace(BETA_MIN, BETA_MAX, SCAN_BETAS)
+    if share == "beta":
+        best_a = np.array([m.argmax(axis=0) for m in mats])  # groups x betas
+        total = sum(m.max(axis=0) for m in mats)
+        j = int(np.argmax(total))
+        return float(total[j]), log_a_grid[best_a[:, j]], float(beta_grid[j])
+    total = sum(mats)
+    i, j = np.unravel_index(int(np.argmax(total)), total.shape)
+    return float(total[i, j]), np.full(len(mats), log_a_grid[i]), float(beta_grid[j])
 
 
 # ---------------------------------------------------------------- profiles
@@ -560,7 +611,7 @@ def _joint_search(ps, share, fixed, x0):
             "_restart": restart}
 
 
-def fit_joint(ps, share="none", start=None):
+def fit_joint(ps, share="none", start=None, grids=None):
     """Joint maximum-likelihood fit of G groups, each with its own profiled month factors: {"a", "beta", "loglik", "a_at_bound", "converged", "share"}.
 
     ps is a list of prepared dicts (prepare or reweight), one per group, each with its own months and degrees. The model of
@@ -585,6 +636,17 @@ def fit_joint(ps, share="none", start=None):
     Start points: the hits-weighted mean of the per-group fit_prepared betas and their log a; a dict start (a fit_joint result,
     for a warm-started bootstrap replicate) replaces the per-group fits by its own a and beta. ValueError for no group, an
     unknown share, or a group without hits.
+
+    Scan (WR-03). share 'none' is the separate fit_prepared fits, which scan the profile over a (WR-05). A shared fit that did
+    not scan could sit on the lower of two peaks while the unrestricted fit sat on the higher one, which makes the likelihood
+    ratio of equal beta too large and flags nothing. So a shared fit without a start also scans: the per-group scan grids
+    (_scan_matrix) are summed at a common beta, or a common a and beta (_joint_scan), the best grid point is a real point of the
+    shared model, and a grid point above the kept fit by more than PROFILE_TOL puts the fit on a lower peak: the search restarts
+    from that grid point (all groups free, polished by the restarts above), the better point is kept, and this repeats while it
+    improves, at most RESTARTS times; converged also requires that the final point passes the scan. The per-group matrices are
+    computed here, or passed as grids (a list of _scan_matrix results in the order of ps, which joint_lr computes once for both
+    shares). A fit with a start (a warm-started bootstrap replicate) does not scan unless grids is given, to keep the replicates
+    cheap. The scan is a grid: a peak narrower than its spacing can be missed.
     """
     _check_joint(ps, share)
     n_groups = len(ps)
@@ -617,25 +679,43 @@ def fit_joint(ps, share="none", start=None):
         best = _joint_search(ps, "both", none, [float(np.average(log_a0, weights=hits)), beta_start])
         cand = _joint_search(ps, "both", ~none, [beta_start])
         best = cand if cand["loglik"] >= best["loglik"] else best
-    for _ in range(n_groups + RESTARTS):
-        # _restart is set when a group (held, on A_MIN or a hair above it) has a better a at the shared beta: the search stalled
-        # on the plateau (a start on the bound leaves it there), so restart it with those groups free from their best a; or when
-        # the point failed the gradient test: restart from the point itself, no group freed. Keep the better point, as
-        # fit_prepared does. The shared beta moves, so a group still held can fail at the new beta, and the plateau ridge takes
-        # several rounds: repeat while the point improves, at most G + RESTARTS times (up to G rounds release held groups). A
-        # fit that passed both tests breaks out at once, unchanged.
-        if best["_restart"] is None:
-            break
-        log_a_restart, stalled = best["_restart"]
-        if share == "beta":
-            still_held = held & ~stalled
-            again = _joint_search(ps, "beta", still_held, np.append(log_a_restart[~still_held], best["beta"][0]))
-        else:
-            still_held = none
-            again = _joint_search(ps, "both", none, [log_a_restart[0], best["beta"][0]])
-        if not again["loglik"] > best["loglik"]:
-            break
-        best, held = again, still_held
+
+    def polish(best, held):
+        """The restarts of the plateau and gradient tests: (the better point, the groups it holds); the _restart key is left in place."""
+        for _ in range(n_groups + RESTARTS):
+            # _restart is set when a group (held, on A_MIN or a hair above it) has a better a at the shared beta: the search stalled
+            # on the plateau (a start on the bound leaves it there), so restart it with those groups free from their best a; or when
+            # the point failed the gradient test: restart from the point itself, no group freed. Keep the better point, as
+            # fit_prepared does. The shared beta moves, so a group still held can fail at the new beta, and the plateau ridge takes
+            # several rounds: repeat while the point improves, at most G + RESTARTS times (up to G rounds release held groups). A
+            # fit that passed both tests breaks out at once, unchanged.
+            if best["_restart"] is None:
+                break
+            log_a_restart, stalled = best["_restart"]
+            if share == "beta":
+                still_held = held & ~stalled
+                again = _joint_search(ps, "beta", still_held, np.append(log_a_restart[~still_held], best["beta"][0]))
+            else:
+                still_held = none
+                again = _joint_search(ps, "both", none, [log_a_restart[0], best["beta"][0]])
+            if not again["loglik"] > best["loglik"]:
+                break
+            best, held = again, still_held
+        return best, held
+
+    best, held = polish(best, held)
+    if start is None or grids is not None:
+        mats = grids if grids is not None else [_scan_matrix(p) for p in ps]
+        for _ in range(RESTARTS):
+            value, log_a_grid, beta_grid = _joint_scan(mats, share)
+            if value <= best["loglik"] + PROFILE_TOL:
+                break
+            x0 = np.append(log_a_grid, beta_grid) if share == "beta" else [log_a_grid[0], beta_grid]
+            again, again_held = polish(_joint_search(ps, share, none, x0), none)
+            if not again["loglik"] > best["loglik"]:
+                break
+            best, held = again, again_held
+        best["converged"] = bool(best["converged"] and _joint_scan(mats, share)[0] <= best["loglik"] + PROFILE_TOL)
     del best["_restart"]
     best["share"] = share
     return best
@@ -654,7 +734,8 @@ def joint_lr(ps):
     """
     if len(ps) < 2:
         raise ValueError("a group comparison needs at least two groups")
-    fits = {share: fit_joint(ps, share) for share in SHARES}
+    grids = [_scan_matrix(p) for p in ps]  # the scan grids of the groups, shared by the two shared fits (WR-03)
+    fits = {share: fit_joint(ps, share, grids=grids) for share in SHARES}
     df = len(ps) - 1
     out = {"fits": fits, "df_beta": df, "df_a": df}
     for name, (large, small) in (("beta", ("none", "beta")), ("a", ("beta", "both"))):  # the model with more free parameters first

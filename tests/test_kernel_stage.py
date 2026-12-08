@@ -527,7 +527,8 @@ def test_note_contents(runs):
     else:  # WR-05: no arbitrary row is named when every count is 0
         assert "Replicates: no row has bootstrap replicates that failed the convergence check." in text
         assert "the headline row with the most bootstrap replicates" not in text
-    assert "scan of the profile over a on 8 log-spaced values" in text and "joint fits of the group tests are not scanned" in text
+    assert "scan of the profile over a on 8 log-spaced values" in text and "point fits of the group tests (free, shared beta, shared a and beta) are scanned" in text
+    assert "the warm-started replicate fits of the shared beta are not scanned" in text
     assert "kappa_from_k" in text and "compare it across groups only at equal kappa_from_k" in text
     for version in VERSIONS:
         assert any("Pi(2)/Pi(1)" in l and version in l for l in text.splitlines()), version
