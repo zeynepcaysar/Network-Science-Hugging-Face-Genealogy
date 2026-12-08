@@ -272,6 +272,8 @@ def test_note_wording(runs):
     assert FORBIDDEN.findall(text) == []
     assert "after conditioning on age" in text
     assert re.search(r"mean beta is about 0 by construction and an observed beta outside the null band is expected", text)
+    from rq2lib import bootstrap
+    assert f"A bin with fewer than {bootstrap.MIN_FIT_CLASSES} non-thin degree classes has no fit" in text  # IN-06: from the constant
     assert "precision diagnostic" in text and "deferred to Phase 7" in text  # IN-01: the band is no test and no column says so
     assert "outside null" not in text and "outside_null" not in text and "age-only null (a mean beta" not in text
     assert "AGE_EDGES_DAYS = (30, 90, 180, 365)" in text and "0-30, 30-90, 90-180, 180-365 and 365 or more" in text

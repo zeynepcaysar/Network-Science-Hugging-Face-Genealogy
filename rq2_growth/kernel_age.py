@@ -463,9 +463,9 @@ CAVEAT_TEMPLATES = {
             "labels permuted within degree class and calendar month) would test the age effect itself; it is deferred to Phase 7.",
     "cutoff": "Cut-off (D-01): every row of one (group, series) is fitted on the degrees up to the pooled headline k_trunc of the same "
               "group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one "
-              "degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no "
-              "fit and shows n/a with the reason; it stays in the tables. A (group, series) whose every degree class is thin has no "
-              "k_trunc: all its rows show that reason and 0 hits, because no estimate uses them.",
+              "degree range; every interval is conditional on that cut-off. A bin with fewer than {min_fit_classes} non-thin degree "
+              "classes has no fit and shows n/a with the reason; it stays in the tables. A (group, series) whose every degree class is "
+              "thin has no k_trunc: all its rows show that reason and 0 hits, because no estimate uses them.",
     "separability": "Separability: Poisson deviances of the month-factor model (D_null), the degree model c_m f(k) (D_degree, no age "
                     "effect), the rank-1 model c_m f(k) g(age) (D_rank1) and the model with a free value per (degree class, age bin) "
                     "(D_sat), on the degree classes up to k_trunc. The interaction deviance D_rank1 - D_sat, on the degrees of freedom "
@@ -612,7 +612,7 @@ def render_note(ctx):
                          f"{families.or_dash(row['edge_use_share'], note.percent)}; of the Pi(k, age) table "
                          f"{families.or_dash(table_share if table_share != '' else float('nan'), note.percent)}.")
     provisional = families.number_of(numbers, "", "", "provisional") == "True"
-    lines += ["", "## Caveats", "", f"- {CAVEAT_TEMPLATES['null']}", f"- {CAVEAT_TEMPLATES['cutoff']}",
+    lines += ["", "## Caveats", "", f"- {CAVEAT_TEMPLATES['null']}", f"- {CAVEAT_TEMPLATES['cutoff'].format(min_fit_classes=bootstrap.MIN_FIT_CLASSES)}",
               f"- {CAVEAT_TEMPLATES['replicates'].format(n_boot=n_boot, n_null=n_null)}", f"- {CAVEAT_TEMPLATES['wording']}",
               "", "## Inputs", "",
               f"- Window: {families.number_of(numbers, '', '', 'window_start')} to {families.number_of(numbers, '', '', 'window_end')} (UTC).",

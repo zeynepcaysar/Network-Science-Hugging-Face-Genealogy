@@ -552,8 +552,7 @@ CAVEAT_TEMPLATES = {
     "window": "Base window (D-09, assumption A8): the headline base comparison covers the first 25 calendar months of each unit, "
               "counted from 00:00 UTC on the first of the release month of the earlier of base and instruct (the release month "
               "included, capped at the window end); the lifetime rows run from the same start to the window end.",
-    "identical": "Full and no_swarm: the base rows are {identical} on every point column, because no swarm node sits in a base "
-                 "subtree; both files carry them (D-02).",
+    "identical": "Full and no_swarm: the base rows are {identical} on every point column{because}; both files carry them (D-02).",
     "bases": "Bases: the side-by-side intervals are descriptive; only the joint test supports a difference statement (equality of "
              "beta first, then of a given a shared beta; tests in kernel_families_tests.csv).",
     "whole": "Whole network (D-03): every node, all parents and community, fitted on degrees k >= 1 only (no Pi(0)), a robustness "
@@ -564,6 +563,15 @@ CAVEAT_TEMPLATES = {
     "wording": "Wording: results are what the data are consistent with under this model, not statements about why models gain "
                "children; a and beta describe the attachment kernel as a function of degree only.",
 }
+
+
+def identical_parts(flags):
+    """The two fields of the 'identical' caveat from the per-base flags 'True' / 'False' (numbers-file text): how many bases agree
+    between full and no_swarm, and the reason, which is only stated when all of them agree (a base that differs has another cause)."""
+    n = sum(v == "True" for v in flags)
+    if n == len(flags):
+        return {"identical": "identical for all four bases" if len(flags) == 4 else f"identical for all {len(flags)} bases", "because": ", because no swarm node sits in a base subtree"}
+    return {"identical": f"identical for {n} of {len(flags)} bases", "because": ""}
 
 
 def number_of(numbers, version, group, name, series=""):
@@ -694,8 +702,6 @@ def render_note(ctx):
         community_lr=or_dash(head["community"]["lr_naive"], note.g3), community_pn=or_dash(head["community"]["p_naive"], note.g3))
     overlap = ", ".join(f"{v} {note.count(number_of(numbers, v, 'bases', 'n_base_overlap_nodes'))}" for v in versions)
     identical = [number_of(numbers, "", "base:" + label, "base_rows_identical_full_no_swarm") for label in params.BASE_LABELS]
-    identical_text = ("identical for all four bases" if all(v == "True" for v in identical)
-                      else f"identical for {sum(v == 'True' for v in identical)} of 4 bases")
     split = verdict_split_rows(tests)
     m_tested = int(pd.to_numeric(tests["p_adj"]).notna().sum())
     which = (" (" + "; ".join(f"{r['version']} {r['series']} {r['window']} {r['test']}: adjusted p {note.g3(r['p_adj'])}, "
@@ -741,7 +747,7 @@ def render_note(ctx):
               f"- {CAVEAT_TEMPLATES['kappa']}",
               f"- {CAVEAT_TEMPLATES['mistral'].format(overlap=overlap)}",
               f"- {CAVEAT_TEMPLATES['window']}",
-              f"- {CAVEAT_TEMPLATES['identical'].format(identical=identical_text)}",
+              f"- {CAVEAT_TEMPLATES['identical'].format(**identical_parts(identical))}",
               f"- {CAVEAT_TEMPLATES['pi2']}"]
     lines += ["  " + line for line in pi2_lines(bins_frame, versions)]
     lines += [f"- {CAVEAT_TEMPLATES['wording']}", "", "## Inputs", "",

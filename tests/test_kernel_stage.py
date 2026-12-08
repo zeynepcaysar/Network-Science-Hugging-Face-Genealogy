@@ -477,6 +477,19 @@ def test_bases_figure(runs):
     assert sorted(p.name for p in (runs.res1 / "rq2").iterdir()) == sorted(EXPECTED_OUTPUTS)
 
 
+def test_identical_caveat_names_its_reason_only_when_every_base_agrees():
+    """IN-06: 'because no swarm node sits in a base subtree' is only said when all four bases are identical in full and no_swarm."""
+    import kernel_families as stage
+    every = stage.identical_parts(["True"] * 4)
+    assert every == {"identical": "identical for all four bases", "because": ", because no swarm node sits in a base subtree"}
+    some = stage.identical_parts(["True", "False", "True", "True"])
+    assert some == {"identical": "identical for 3 of 4 bases", "because": ""}
+    for parts in (every, some):
+        text = stage.CAVEAT_TEMPLATES["identical"].format(**parts)
+        assert text.startswith("Full and no_swarm: the base rows are identical for ") and text.endswith("both files carry them (D-02).")
+        assert ("because" in text) == (parts is every)
+
+
 def test_note_contents(runs):
     """D-02 and the caveats of the CONTEXT: the headline sentence with both pooled betas, CIs and adjusted p values read from the
     params rows; the cut-off, Mistral, window A8, D-03, naive-versus-adjusted and Pi(2)/Pi(1) lines; no claim of proof."""
@@ -502,6 +515,8 @@ def test_note_contents(runs):
     assert f"{runs.expected['n_reset']} parentless non-family roots" in text
     assert "the adjusted LR decides" in text and "naive" in text
     assert "kernel_families_tests.csv" in text and "only the joint test supports a difference statement" in text
+    assert ("the base rows are identical for all four bases on every point column, because no swarm node sits in a base subtree; "
+            "both files carry them (D-02)") in text  # the fixture has no swarm node in a base subtree (IN-06)
     assert "Cross-check" in text
     head_rows = pd.concat([table(runs, f"params_{v}").query("fit == 'headline'") for v in VERSIONS])
     unconverged = head_rows.n_boot_unconverged.astype(int)
