@@ -130,3 +130,65 @@ def test_rows_in_vocabulary_order():
         params.params_frame([make_row(group="pooled4")])
     with pytest.raises(ValueError, match="deff_beta"):
         params.params_frame([{k: v for k, v in make_row().items() if k != "deff_beta"}])
+
+
+# ---------------------------------------------------------------- tables with declared extra columns (WR-02)
+def extras_of(frame, names):
+    """The frame with typed extra columns appended, as the stages write them (run text, counts and shares)."""
+    out = frame.copy()
+    values = {"run": "headline", "skip_days": 7, "hits_removed": 12, "reference_n_boot": 1000, "hits_removed_share": 0.25,
+              "delta_beta": -0.0123456789}
+    for name in names:
+        out[name] = values[name]
+    return out
+
+
+def test_read_params_default_refuses_extra_columns_and_declared_extras_are_typed(results, tmp_path):
+    """read_params(version, path) is unchanged and still refuses extras; naming them in extra= types them and an undeclared one still fails."""
+    from rq2lib import params
+    frame = frame_of(make_row(is_primary=True), make_row(group="Qwen"))
+    path = tmp_path / "with_extra.csv"
+    extras_of(frame, params.SENSITIVITY_EXTRA).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="unknown"):
+        params.read_params("full", path)
+    back = params.read_params("full", path, extra=params.SENSITIVITY_EXTRA)
+    assert list(back.columns) == list(params.PARAM_COLUMNS) + list(params.SENSITIVITY_EXTRA)
+    assert str(back["hits_removed"].dtype) == "Int64" and str(back["reference_n_boot"].dtype) == "Int64"
+    assert back["delta_beta"].dtype == np.float64 and back["run"].iloc[0] == "headline"
+    assert back["hits_removed_share"].iloc[0] == 0.25
+    with pytest.raises(ValueError, match="missing"):
+        params.read_params("full", path, extra=params.SENSITIVITY_EXTRA + ("skip_days",))  # declared but absent
+    with pytest.raises(ValueError, match="EXTRA_TYPES"):
+        params.read_params("full", path, extra=("surprise",))  # a name that is not declared in the module
+    extras_of(frame, params.SENSITIVITY_EXTRA).assign(surprise=1).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="surprise"):
+        params.read_params("full", path, extra=params.SENSITIVITY_EXTRA)
+    plain = results / "params_full.csv"
+    params.write_params(frame, "full")  # the plain route is the same as before
+    assert list(params.read_params("full").columns) == list(params.PARAM_COLUMNS) and plain.is_file()
+    assert list(params.read_params("full", plain, extra=()).columns) == list(params.PARAM_COLUMNS)
+
+
+def test_read_official_and_read_sensitivity(results):
+    """read_official reads kernel_official_{version}.csv and read_sensitivity the multi-version kernel_sensitivity.csv."""
+    from rq2lib import params
+    results.mkdir(parents=True, exist_ok=True)
+    official = extras_of(frame_of(make_row(group="Qwen", series="official"), make_row(group="Qwen")), params.OFFICIAL_EXTRA)
+    official.to_csv(results / "kernel_official_full.csv", index=False)
+    back = params.read_official("full")
+    assert list(back.columns) == list(params.PARAM_COLUMNS) + list(params.OFFICIAL_EXTRA)
+    assert str(back["skip_days"].dtype) == "Int64" and int(back["skip_days"].iloc[0]) == 7
+    with pytest.raises(FileNotFoundError):
+        params.read_official("no_swarm")
+    with pytest.raises(ValueError):
+        params.read_official("../full")
+    rows = [make_row(group="Qwen"), make_row(group="Qwen", version="no_swarm"), make_row(group="Qwen", version="quant_collapsed")]
+    sens = extras_of(pd.concat([frame_of(r) for r in rows], ignore_index=True), params.SENSITIVITY_EXTRA)
+    sens.to_csv(results / "kernel_sensitivity.csv", index=False)
+    both = params.read_sensitivity()
+    assert set(both["version"]) == {"full", "no_swarm", "quant_collapsed"} and len(both) == 3
+    with pytest.raises(ValueError, match="unknown"):
+        params.read_params("full", results / "kernel_sensitivity.csv")  # the plain reader refuses the extras
+    sens.assign(version="elsewhere").to_csv(results / "kernel_sensitivity.csv", index=False)
+    with pytest.raises(ValueError, match="elsewhere"):
+        params.read_sensitivity()

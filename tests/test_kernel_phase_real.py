@@ -249,3 +249,20 @@ def test_edge_use_share_everywhere():
                 assert filled.any(), name
         checked += 1
     assert checked >= 20, checked
+
+
+def test_every_committed_table_reads_through_its_documented_route(tmp_path):
+    """README hand-off (WR-02): params_* through read_params, kernel_official_* through read_official, kernel_sensitivity through read_sensitivity."""
+    for version in load.VERSIONS:
+        for name, reader in ((f"params_{version}.csv", lambda p: params.read_params(version, p)),
+                             (f"kernel_official_{version}.csv", lambda p: params.read_official(version, p))):
+            path = tmp_path / name
+            path.write_bytes(committed(name))
+            table = reader(path)
+            assert len(table) > 0 and set(table["version"]) == {version}, name
+            assert str(table["n_hits"].dtype) == "Int64" and table["beta"].dtype == "float64", name
+    path = tmp_path / "kernel_sensitivity.csv"
+    path.write_bytes(committed("kernel_sensitivity.csv"))
+    sens = params.read_sensitivity(path)
+    assert set(sens["version"]) == set(load.VERSIONS) and str(sens["hits_removed"].dtype) == "Int64"
+    assert sens["delta_beta"].dtype == "float64"
