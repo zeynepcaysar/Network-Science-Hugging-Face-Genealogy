@@ -202,6 +202,9 @@ def version_task(spec):
         ("n_official_nodes", int(flags["is_official"].sum())))]
     for family in params.FAMILIES:
         numbers.append((version, family, "", "n_official_nodes", int(official.node_flags(net, spec["official"], family)["is_official"].sum())))
+    for group, base_mask, _, _, _ in units:  # the official parents inside a base pool: the note says why that series has no fit
+        if group.startswith("base:"):
+            numbers.append((version, group, "", "n_official_nodes", int((flags["is_official"] & base_mask).sum())))
 
     rows, tests, class_tables, events_of = [], [], [], {}
     ctx = bootstrap.net_context(net, rep, bounds, months, version, NET_KEY)
@@ -367,6 +370,25 @@ def beta_cell(row):
     return f"{note.g3(row['beta'])} [{note.g3(row['beta_lo'])}, {note.g3(row['beta_hi'])}]"
 
 
+def base_official_text(frame, numbers, versions):
+    """Why the base official series has no fit, from the data: the official parents of a base pool (range over bases and versions)
+    and how many of the main-run base official rows have no fit. UAT test 6."""
+    bases = [g for g in GROUPS if g.startswith("base:")]
+    counts = [int(families.number_of(numbers, v, g, "n_official_nodes")) for v in versions for g in bases]
+    rows = [families.pick(frame, version=v, run="main", group=g, series="official") for v in versions for g in bases]
+    n_nofit = sum(not np.isfinite(float(r["beta"])) for r in rows)
+    spread = f"{min(counts)} to {max(counts)}" if min(counts) != max(counts) else f"{min(counts)}"
+    # not only the base and its instruct release: a base's subtree can hold other official models, so the range is counted
+    head = (f"In a base pool the official parents are the base, its instruct release and any other official model in its subtree "
+            f"({spread} official nodes per base, over the {len(bases)} bases and {len(versions)} versions)")
+    if n_nofit == len(rows):
+        tail = (f", so the base official series is empty by construction: all {len(rows)} of its main-run rows have no fit, because "
+                f"no degree class reaches {bins.MIN_PARENTS} parents")
+    else:
+        tail = f", so the base official series is thin: {n_nofit} of its {len(rows)} main-run rows have no fit"
+    return f"{head}{tail}. The official-versus-community comparison is therefore made per family and pooled, not per base."
+
+
 def tests_table(tests):
     """Markdown lines of the joint tests, the naive columns labelled as such."""
     # no delta spread column: both tests have one degree of freedom, so it is 1 on every row (IN-01); the CSV keeps the column
@@ -449,7 +471,7 @@ def render_note(ctx):
     lines += moves
     lines += ["", "## Per family and per matched base (main run)", "",
               "A series with fewer non-thin degree classes than the fit needs has no a and beta and shows n/a with the reason; it stays "
-              "in the tables. Bases run on their base_25m window.", ""]
+              "in the tables. Bases run on their base_25m window. " + base_official_text(frame, numbers, versions), ""]
     for version in versions:
         lines += [f"**{version}**", "", "| group | official | community | all |", "|---|---|---|---|"]
         for group in GROUPS:

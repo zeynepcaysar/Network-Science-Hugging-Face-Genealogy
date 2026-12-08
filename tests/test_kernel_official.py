@@ -304,6 +304,14 @@ def test_edge_use_share(runs):
             assert len(share) == 1 and share.value.iloc[0] != "", (version, row.family, row.series, prefix)
 
 
+def numbers_of_bases(runs):
+    """The official nodes of every base pool of every version, from the numbers file (ints)."""
+    numbers = table(runs, "numbers_kernel_official")
+    rows = numbers[numbers.family.str.startswith("base:") & (numbers["name"] == "n_official_nodes")]
+    assert len(rows) == 4 * len(VERSIONS)
+    return [int(v) for v in rows.value]
+
+
 def test_note_wording(runs):
     """The D-11 reading of 'root', the md5, the replicate counts per run, the pooled edge-use shares, the D-07 reading, the rule that
     only the joint test supports a difference statement, and none of the whole words of the wording rule."""
@@ -320,6 +328,9 @@ def test_note_wording(runs):
     assert "does not name the official series" in text and "no row is reclassified" in text
     assert "only the joint test supports a difference statement" in text
     assert "provisional" in text
+    base_counts = numbers_of_bases(runs)  # UAT test 6: why the base official series has no fit, with the counted range
+    assert f"({min(base_counts)} to {max(base_counts)} official nodes per base," in text or f"({min(base_counts)} official nodes per base," in text
+    assert "The official-versus-community comparison is therefore made per family and pooled, not per base." in text
     assert "delta spread" not in text and "delta_spread" not in text  # one degree of freedom: the spread is always 1 (IN-01)
     for version in VERSIONS:
         frame = table(runs, f"kernel_official_{version}")
@@ -463,6 +474,11 @@ def test_committed_official_note():
     assert re.search(rf"launch runs[^.]*\b{N_BOOT_SENS} bootstrap replicates", text)
     assert "does not name the official series" in text and "only the joint test supports a difference statement" in text
     assert "final (provisional: False)" in text
+    numbers = frame_of("numbers_kernel_official.csv")  # UAT test 6: the base official series has no fit, with the counted range
+    base = numbers[numbers.family.str.startswith("base:") & (numbers["name"] == "n_official_nodes")].value.astype(int)
+    assert len(base) == 4 * len(VERSIONS)
+    assert f"({base.min()} to {base.max()} official nodes per base," in text and "empty by construction" in text
+    assert "The official-versus-community comparison is therefore made per family and pooled, not per base." in text
     for version in VERSIONS:
         frame = frame_of(f"kernel_official_{version}.csv")
         for series in ("official", "community"):
