@@ -426,8 +426,8 @@ def test_committed_official_tables():
         assert int(off.n_edges_pool) + int(com.n_edges_pool) == int(allp.n_edges_pool)
         assert (frame.fit_note[frame.fit_note != ""].isin(["no hits", "no hit in the class of k = 1", "fewer than 5 non-thin classes"])
                 | frame.fit_note.str.startswith("no non-thin class (every class has fewer than ")).all()
-        thin = frame[frame.fit_note.str.startswith("no non-thin class")]  # WR-01: all-thin rows show their hits, not 0
-        assert (thin.n_hits.astype(int) > 0).all() and (thin.edge_use_share.astype(float) > 0).all()
+        thin = frame[frame.fit_note.str.startswith("no non-thin class")]  # WR-01: all-thin rows have no estimate, so no hit is used
+        assert (thin.n_hits.astype(int) == 0).all() and (thin.edge_use_share.astype(float) == 0).all()
         assert (frame.a[frame.fit_note != ""] == "").all() and (frame.beta[frame.fit_note != ""] == "").all()
         for series in ("official", "community"):  # the pooled series carry the KERN-05 comparison and must be fitted
             assert row_of(frame, "main", "pooled", series).fit_note == "", (version, series)

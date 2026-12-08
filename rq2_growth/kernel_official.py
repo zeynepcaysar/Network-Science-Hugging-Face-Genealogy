@@ -35,9 +35,10 @@ Replicates (D-07): every main-run row (official, community and all, every group)
        row is reclassified below its D-07 count.
 Edge-use share (SC4, D-15): every row carries n_edges_pool (edges whose parent is in the row's group and series, any date or use
        code) and edge_use_share = n_hits / n_edges_pool, n_hits being the hits that enter the row's fit after the launch clip; so
-       a launch row shows the share left after its clip. A row without a fit shows the share its fit would have used. The joint
-       tests carry n_hits, n_edges_pool and edge_use_share of the pooled main-run official and community rows together (they
-       partition the pooled all-parents pool). hits_removed_share is 1 minus the events (every counted hit of the row, before
+       a launch row shows the share left after its clip. A row without a fit shows the share its fit would have used up to its
+       k_trunc; a row whose every degree class is thin has no k_trunc and no estimate, so it shows 0 hits and a share of 0
+       (fit_note gives the reason). The joint tests carry n_hits, n_edges_pool and edge_use_share of the pooled main-run official
+       and community rows together (they partition the pooled all-parents pool). hits_removed_share is 1 minus the events (every counted hit of the row, before
        the k_trunc cut) of the launch row over those of the same group and series in the main run; 0 for the main run.
 Output (results/rq2/): kernel_official_{version}.csv (params.PARAM_COLUMNS then run, skip_days, hits_removed_share; is_primary False),
        kernel_official_tests.csv, kernel_official_pi_k.png (pooled official filled against community open, per version),

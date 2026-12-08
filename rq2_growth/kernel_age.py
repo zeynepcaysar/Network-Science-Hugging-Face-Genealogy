@@ -31,8 +31,8 @@ Steps: per version one pooled four-family net and its age pieces (rq2lib.agekern
        point share is flagged).
 Edge-use share (SC4, D-15): both tables carry n_edges_pool (edges whose parent is in the (group, series) pool, any date or use
        code: the denominator of params_{version}.csv) and edge_use_share. A fits row's share is n_hits / n_edges_pool, n_hits being the
-       hits in its fit (degrees up to k_max, its age bin or all bins; with no headline k_trunc, because every degree class is thin, the
-       hits its pool has without a cut, shown next to the reason in fit_note); the five age-bin rows' n_hits add up to the conditioned
+       hits in its fit (degrees up to k_max, its age bin or all bins; with no headline k_trunc, because every degree class is thin, no
+       row has a fit and every row shows 0 hits next to the reason in fit_note); the five age-bin rows' n_hits add up to the conditioned
        row's, and that row's share equals the plain headline row's. A table row's share is the summed events of its (group, series) over all
        classes and bins (every hit the Pi(k, age) IPF uses) over n_edges_pool, repeated on every row of that (group, series).
 Output (results/rq2/, HFG_RESULTS replaces results/): kernel_age_fits_{version}.csv, kernel_age_table_{version}.csv,
@@ -260,14 +260,14 @@ def age_unit(ctx, delayed, node_mask, month_mask, version, group, series, window
     for i, (fit, rd, boot, mask) in enumerate(zip(FITS, rds, boots, masks)):
         stats = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
         share, n_delayed_base = delayed_share(ctx, delayed, node_mask, mask, k_max)
-        if k_max is not None and n_delayed_base != rd["n_hits"]:
+        if n_delayed_base != rd["n_hits"]:
             raise ValueError(f"{version} {group} {series} {fit}: {n_delayed_base} hits in the delayed-share mask, {rd['n_hits']} in the row")
         mean, lo, hi = percentile_band(nulls[i])
         beta = stats["beta"]
-        # no headline k_trunc: every row shows the reason of the conditioned row (all-thin pool, or no hits), and the hits its pool
-        # would have given without a cut, so the five bins still add up to the conditioned row (D-15)
+        # no headline k_trunc: every row shows the reason of the conditioned row (all-thin pool, or no hits) and keeps no cell, so
+        # its n_hits and edge-use share are 0 (no estimate uses a hit, D-15) and the five bins still add up to the conditioned row
         fit_note = rd["fit_note"] if k_max is not None else cond["fit_note"]
-        n_hits = rd["n_hits"] if k_max is not None else rd["n_hits_all"]
+        n_hits = rd["n_hits"]
         rows.append({
             "version": version, "group": group, "series": series, "window": window, "fit": fit, "a": stats["a"], "a_lo": stats["a_lo"],
             "a_hi": stats["a_hi"], "beta": beta, "beta_lo": stats["beta_lo"], "beta_hi": stats["beta_hi"],
@@ -461,7 +461,7 @@ CAVEAT_TEMPLATES = {
               "group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one "
               "degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no "
               "fit and shows n/a with the reason; it stays in the tables. A (group, series) whose every degree class is thin has no "
-              "k_trunc: all its rows show that reason and the hits the pool has without a cut.",
+              "k_trunc: all its rows show that reason and 0 hits, because no estimate uses them.",
     "separability": "Separability: Poisson deviances of the month-factor model (D_null), the degree model c_m f(k) (D_degree, no age "
                     "effect), the rank-1 model c_m f(k) g(age) (D_rank1) and the model with a free value per (degree class, age bin) "
                     "(D_sat), on the degree classes up to k_trunc. The interaction deviance D_rank1 - D_sat, on the degrees of freedom "

@@ -124,10 +124,10 @@ def row_data(ctx, node_mask=None, truncate=True, hit_mask=None, month_mask=None,
     prepared table of every cell (for IPF, thin classes included), xt the sparse (cells x nodes) exposure matrix in seconds,
     hit_cell the cell of every counted hit of the row. fit_note is "" when the row can be fitted and else says why not: "no hits",
     "no non-thin class (every class has fewer than {min_parents} parents)", "no hit in the class of k = 1" or "fewer than 5
-    non-thin classes" (the row then has no a and beta; it never raises). The all-thin row (the pool has hits, but no degree class
-    has min_parents distinct parents, so k_trunc is None and no cut is given) is the one unfitted row whose n_hits is not the hits
-    of a fit: it is the cut-free count (n_hits_all, every counted hit of the row), so that n_hits / n_edges_pool shows the share a
-    fit would have used (D-15). n_hits_all is also kept apart for callers that need it whatever the cut.
+    non-thin classes" (the row then has no a and beta; it never raises). n_hits is the hits in the kept cells. The all-thin row
+    (the pool has hits, but no degree class has min_parents distinct parents, so k_trunc is None and no cut is given) keeps no
+    cell, so its n_hits is 0 and n_hits / n_edges_pool is 0: no estimate uses its hits (D-15), and fit_note gives the reason.
+    n_hits_all is every counted hit of the row, whatever the cut.
     """
     pieces = ctx["pieces"]
     piece_keep = hit_keep = None
@@ -189,7 +189,6 @@ def row_data(ctx, node_mask=None, truncate=True, hit_mask=None, month_mask=None,
     one = int(cls_of_k[1]) if len(cls_of_k) > 1 else -1
     if all_thin:
         fit_note = f"no non-thin class (every class has fewer than {min_parents} parents)"
-        n_hits = n_hits_all
     elif n_hits == 0:
         fit_note = "no hits"
     elif int(kept_cells.loc[cls_of_k[kept_cells["k"].to_numpy(np.int64)] == one, "hits"].sum()) == 0:

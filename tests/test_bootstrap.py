@@ -244,7 +244,7 @@ def test_empty_and_failed_replicates(monkeypatch):
 
 
 def test_all_thin_pool_with_hits_is_not_reported_as_no_hits():
-    """A pool whose every class is thin has hits: its note names the cause, n_hits is the cut-free count and the share is not 0 (WR-01)."""
+    """A pool whose every class is thin has hits: its note names the cause, and n_hits is 0 because no estimate uses them (WR-01, D-15)."""
     from rq2lib import bootstrap, bins
     net = top_heavy_net(3, 1)  # 3 parents with 5 or 6 children: no class reaches MIN_PARENTS distinct parents
     rep, bounds, months, ctx = context(net)
@@ -252,8 +252,7 @@ def test_all_thin_pool_with_hits_is_not_reported_as_no_hits():
     assert rd["k_trunc"] is None and rd["thin_event_share"] == 1.0
     assert rd["fit_note"] == f"no non-thin class (every class has fewer than {bins.MIN_PARENTS} parents)"
     assert rd["n_hits_all"] == int(rd["cells"]["hits"].sum()) > 0
-    assert rd["n_hits"] == rd["n_hits_all"]  # the hits a fit would have used if it had a cut
-    assert rd["n_hits"] / rd["n_edges_pool"] > 0
+    assert rd["n_hits"] == 0 and len(rd["kept_idx"]) == 0  # no cut, no kept cell: the edge-use share is 0 (D-15)
     assert rd["p_fit"] is None and bootstrap.point_estimate(rd)["fit"] is None
     boot = bootstrap.run(ctx, [rd], 2)[0]
     assert np.isnan(boot["beta"]).all()

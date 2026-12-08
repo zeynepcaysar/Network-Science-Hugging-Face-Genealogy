@@ -15,8 +15,8 @@ percentile limits (two-way cluster bootstrap) and pi0 = Pi(0)/Pi(1) with its lim
 without a fit, which is not a failed fit: read them only where fit_note is empty, and filter on fit_note before counting
 converged == False; fit_note says why a row has no fit, IN-04); k_min, k_trunc, min_parents (the thin-class cut-off),
 n_classes_fit (classes with hits inside the fitted degrees), thin_event_share (events in thin classes over all events of the row), n_thin_below_k_trunc (thin
-classes below k_trunc, the non-monotone case); n_hits (hits in the fit; on a row whose every degree class is thin, the hits of the pool
-without a cut, fit_note says "no non-thin class ..."), n_edges_pool (edges whose parent is in the row's
+classes below k_trunc, the non-monotone case); n_hits (hits in the fit; 0 on a row whose every degree class is thin, which has no
+estimate, fit_note says "no non-thin class ..."), n_edges_pool (edges whose parent is in the row's
 pool, any date), edge_use_share (their ratio); the bootstrap: n_boot, n_boot_failed, n_boot_unconverged (replicates with a
 finite beta whose fit failed the projected-gradient test; they stay in the limits), ci_type, beta_mean_boot, beta_sd_boot,
 point_outside_iqr; the naive and design-effect-adjusted beta = 1 test: lr_naive, p_naive, deff_beta, lr_adj, p_adj; and the
