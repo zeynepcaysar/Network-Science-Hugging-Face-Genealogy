@@ -345,6 +345,24 @@ def test_excludes_zero_is_the_moved_rule():
     assert not stage.excludes_zero(row(float("nan"), float("nan")))
 
 
+def test_a_tiny_detectable_shift_is_not_material():
+    """WR-02: a run moved beta only when its paired interval excludes 0 and |delta_beta| reaches MATERIAL_SHARE of the headline half-width."""
+    import kernel_sensitivity as stage
+    key = {"version": "no_swarm", "group": "pooled", "series": "all", "window": "family"}
+    frame = pd.DataFrame([{**key, "run": "headline", "beta": 1.0, "beta_lo": 0.9, "beta_hi": 1.1}])  # half-width 0.1
+    half = stage.headline_half_widths(frame)
+    assert half[("no_swarm", "pooled", "all", "family")] == pytest.approx(0.1)
+    row = lambda delta, lo, hi, **over: {**key, "delta_beta": delta, "delta_beta_lo": lo, "delta_beta_hi": hi, **over}
+    floor = stage.MATERIAL_SHARE * 0.1
+    assert not stage.is_material(row(6e-4, 5e-4, 7e-4), half)  # detectable (excludes 0) and tiny: the window_2024_01 case of the review
+    assert stage.excludes_zero(row(6e-4, 5e-4, 7e-4))
+    assert stage.is_material(row(0.17, 0.15, 0.19), half)
+    assert stage.is_material(row(-(floor * 1.01), -0.03, -0.01), half) and not stage.is_material(row(-(floor * 0.99), -0.03, -0.01), half)
+    assert not stage.is_material(row(0.17, -0.1, 0.2), half)  # a big point shift whose interval contains 0 is not a detectable move
+    assert not stage.is_material(row(0.17, 0.15, 0.19, group="base:Mistral-7B"), half)  # no headline row of that group: no floor, no claim
+    assert not stage.is_material(row(0.17, 0.15, 0.19), {("no_swarm", "pooled", "all", "family"): float("nan")})
+
+
 def test_missing_params_refused(runs, tmp_path):
     """Without the params files of the headline stage the stage exits 1 naming kernel_families.py and writes nothing."""
     results = tmp_path / "res"
@@ -509,10 +527,13 @@ def test_note_contents(runs):
     assert "start-of-month" in text and "MIN_PARENTS" in text and "min_parents_10" in text and "min_parents_100" in text
     assert "interval excludes 0" in text and "paired difference" in text and "delta_beta [lo, hi]" in text  # IN-02
     assert "leaves the headline" not in text
-    listed = re.search(r"interval excludes 0 \(the run moved beta\): (.*?)\. The headline reads", text).group(1)
-    assert "all_k" not in listed.split(", ") and "headline" not in listed.split(", ")  # the reference rows are not sensitivity runs (IN-09)
     import kernel_sensitivity as stage
-    assert set(listed.split(", ")) <= (set(stage.RUN_CHOICES) | {"none"})
+    for pattern in (r"runs that moved beta \(the paired delta_beta interval excludes 0 and \|delta_beta\| is at least \d+% of the half-width "
+                    r"of the headline interval\): (.*?)\. Runs with", r"below that floor\): (.*?)\. The headline reads"):  # WR-02: moved and small
+        listed = re.search(pattern, text).group(1)
+        assert "all_k" not in listed.split(", ") and "headline" not in listed.split(", ")  # the reference rows are not sensitivity runs (IN-09)
+        assert set(listed.split(", ")) <= (set(stage.RUN_CHOICES) | {"none"})
+    assert "detectable" in text and "material" in text and f"{stage.MATERIAL_SHARE:.0%}" in text
     assert "kernel_sensitivity_start_of_month.png" in text and "kernel_sensitivity_beta.png" in text
     frame = table(runs)
     for version in VERSIONS:
@@ -603,7 +624,7 @@ def test_committed_sensitivity_note():
     assert "\r" not in text and text.endswith("\n")
     assert FORBIDDEN.findall(text) == []
     for phrase in ("fortnight", "half-month", "half_month", "day 16", "k still counts all children", "(uploader, parent, UTC day)",
-                   "exposure is unchanged", "D-02", "MIN_PARENTS", "interval excludes 0", "start-of-month"):
+                   "exposure is unchanged", "D-02", "MIN_PARENTS", "interval excludes 0", "start-of-month", "detectable", "material"):
         assert phrase in text, phrase
     frame = frame_of("kernel_sensitivity.csv")
     for version in VERSIONS:

@@ -39,7 +39,10 @@ Steps: per version the pooled four-family net and the whole net, each fitted exa
        differences delta_beta are paired: each task also refits the unmasked headline row of every group it covers on the same
        replicates (reference_betas), and delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of beta_run[r] minus
        beta_headline[r] over the replicates where both betas are finite (an unconverged replicate stays, as in the limits of beta;
-       a failed one drops its pair, IN-02). A run counts as moved when that interval excludes 0. Nothing here is a headline: the headline reads no_swarm per D-02 and sits in params.
+       a failed one drops its pair, IN-02). A shift is detectable when that interval excludes 0 and material when, in addition,
+       |delta_beta| is at least MATERIAL_SHARE of the half-width of the headline interval of the same row (WR-02: the replicates of
+       a run and of the headline share nearly all their data, so the paired interval is narrow and a shift of 1e-3 excludes 0); the
+       note counts both and calls a run moved only when its shift is material. Nothing here is a headline: the headline reads no_swarm per D-02 and sits in params.
 Output (results/rq2/, HFG_RESULTS replaces results/): kernel_sensitivity.csv (the one table: params.PARAM_COLUMNS with is_primary
        False, then run, hits_removed, hits_removed_share, delta_beta, delta_beta_lo, delta_beta_hi, reference_n_boot; versions in
        load.VERSIONS order, rows in the fixed run / group / series order; every row carries edge_use_share, every run its hits removed against the all-k
@@ -92,6 +95,7 @@ MAIN_CTX_POOLED_RUNS = RUNS_FAMILY + ("k_ge_1", "window_2024_01", "min_parents_1
 OTHER_CTX_RUNS = ("start_of_month_degree", "half_month", "quarter")  # each builds its own context
 MIN_PARENTS_OF = {"min_parents_10": 10, "min_parents_100": 100}
 PERIOD_OF = {"half_month": "half_month", "quarter": "quarter"}
+MATERIAL_SHARE = 0.25  # a shift of beta is material when |delta_beta| is at least this share of the half-width of the headline 95% interval of the row (WR-02)
 OUTPUTS = ("kernel_sensitivity.csv", "kernel_sensitivity_start_of_month.png", "kernel_sensitivity_beta.png",
            "numbers_kernel_sensitivity.csv", "kernel_sensitivity.md")
 EXTRA_COLUMNS = params.SENSITIVITY_EXTRA
@@ -584,13 +588,17 @@ CAVEAT_TEMPLATES = {
                   "keep the replicates of the headline stage ({n_boot_ref}). delta_beta is the point beta minus the headline point beta; "
                   "delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of the paired difference beta_run[r] - "
                   "beta_headline[r] over the replicates r, both fits on the same replicate weights; a replicate where either fit failed "
-                  "drops its pair and an unconverged one stays, as in the limits of beta. A run counts as moved when that interval "
-                  "excludes 0; the limits are rough at {n_boot_sens} replicates.",
+                  "drops its pair and an unconverged one stays, as in the limits of beta; the limits are rough at {n_boot_sens} "
+                  "replicates. A shift is detectable when that interval excludes 0, and material when in addition |delta_beta| is at "
+                  "least {material_share} of the half-width of the headline interval of the same row (a floor chosen by this project, "
+                  "MATERIAL_SHARE): the run and the headline share nearly all their data, so the paired interval is narrow and a "
+                  "very small consistent shift is detectable. A run counts as moved only when its shift is material.",
     "removed": "hits_removed is the number of hits of the row's pool in the all-k reference row minus the hits of the run, before the "
                "k_trunc cut (negative when a run has more hits); hits_removed_share is its ratio to the reference hits. edge_use_share is "
                "n_hits / n_edges_pool of the row.",
     "wording": "Wording: results are what the data are consistent with under this model, not statements about why models gain children; "
-               "a sensitivity row that moves beta shows how much the headline depends on that choice, nothing more.",
+               "a sensitivity row with a material shift of beta shows how much the headline depends on that choice, nothing more; a "
+               "detectable shift below the floor shows only that the two fits are not identical.",
 }
 
 
@@ -603,6 +611,20 @@ def excludes_zero(row):
     """True when the paired interval [delta_beta_lo, delta_beta_hi] of a row is finite and does not contain 0 (the run moved beta)."""
     lo, hi = float(row["delta_beta_lo"]), float(row["delta_beta_hi"])
     return bool(np.isfinite(lo) and np.isfinite(hi) and (lo > 0 or hi < 0))
+
+
+def headline_half_widths(frame):
+    """{(version, group, series, window): half-width of the headline 95% interval of beta} over the headline rows of the table (NaN when missing)."""
+    head = frame[frame["run"] == "headline"]
+    half = (head["beta_hi"].to_numpy(np.float64) - head["beta_lo"].to_numpy(np.float64)) / 2
+    return dict(zip(zip(head["version"], head["group"], head["series"], head["window"]), half))
+
+
+def is_material(row, half_widths):
+    """True when the paired interval of a row excludes 0 and |delta_beta| is at least MATERIAL_SHARE of the headline half-width of the row."""
+    half = half_widths.get((row["version"], row["group"], row["series"], row["window"]), float("nan"))
+    shift = abs(float(row["delta_beta"]))
+    return bool(excludes_zero(row) and np.isfinite(half) and half > 0 and np.isfinite(shift) and shift >= MATERIAL_SHARE * half)
 
 
 def delta_cell(row):
@@ -639,14 +661,16 @@ def render_note(ctx):
     head_version = "no_swarm" if "no_swarm" in versions else versions[0]
     head = {s: pooled_row(frame, head_version, "headline", s) for s in SERIES_RUN}
 
-    def moved(version, series):
-        return [r for r in RUN_CHOICES if excludes_zero(pooled_row(frame, version, r, series))]  # the all_k row is a reference, not a run (IN-09)
-
-    outside = moved(head_version, "all")
+    half_widths = headline_half_widths(frame)
+    runs_all = [r for r in RUN_CHOICES if excludes_zero(pooled_row(frame, head_version, r, "all"))]  # the all_k row is a reference, not a run (IN-09)
+    outside = [r for r in runs_all if is_material(pooled_row(frame, head_version, r, "all"), half_widths)]
+    small = [r for r in runs_all if r not in outside]
     sentence = (f"**Headline version (D-02): {head_version}, the four families pooled, all parents:** {families.fit_text(head['all'])} "
                 f"(95% percentile limits of the two-way cluster bootstrap); community parents: {families.fit_text(head['community'])}. "
-                f"Pooled all-parents runs whose paired delta_beta interval excludes 0 (the run moved beta): "
-                f"{', '.join(outside) if outside else 'none'}. The headline reads {head_version} per D-02; no row below is a headline.")
+                f"Pooled all-parents runs that moved beta (the paired delta_beta interval excludes 0 and |delta_beta| is at least "
+                f"{MATERIAL_SHARE:.0%} of the half-width of the headline interval): {', '.join(outside) if outside else 'none'}. "
+                f"Runs with a detectable but small shift (the interval excludes 0, |delta_beta| below that floor): "
+                f"{', '.join(small) if small else 'none'}. The headline reads {head_version} per D-02; no row below is a headline.")
     lines = ["# Sensitivity of the headline kernel: the robustness table (KERN-08, SC4)", "",
              "One row per run, group and series, each next to the headline and all-k rows of the parameter files. The figures and every "
              "number below are generated by `rq2_growth/kernel_sensitivity.py` from the frozen v1 data and the params files of "
@@ -681,17 +705,20 @@ def render_note(ctx):
     lines += ["", "## Does any run move beta?", ""]
     for version in versions:
         sub = frame[(frame["version"] == version) & ~frame["run"].isin(REFERENCE_RUNS)]
-        count, total, names = 0, 0, []
+        total, detectable, material, names, small_names = 0, 0, 0, [], []
         for row in sub.to_dict("records"):
             if np.isfinite(float(row["delta_beta_lo"])) and np.isfinite(float(row["delta_beta_hi"])):
                 total += 1
                 if excludes_zero(row):
-                    count += 1
+                    detectable += 1
+                    big = is_material(row, half_widths)
+                    material += big
                     if row["group"] == "pooled":
-                        names.append(f"{row['run']} ({row['series']})")
-        lines.append(f"- {version}: {count} of {total} sensitivity rows with a paired interval have one that excludes 0 (the run moved beta "
-                     f"against the headline row of the same group and series on the same replicates); pooled: "
-                     f"{', '.join(names) if names else 'none'}.")
+                        (names if big else small_names).append(f"{row['run']} ({row['series']})")
+        lines.append(f"- {version}: of {total} sensitivity rows with a paired interval, {detectable} have one that excludes 0 (detectable) and "
+                     f"{material} of those also shift beta by at least {MATERIAL_SHARE:.0%} of the headline half-width (material, the run moved beta "
+                     f"against the headline row of the same group and series on the same replicates); pooled, material: "
+                     f"{', '.join(names) if names else 'none'}; pooled, detectable but small: {', '.join(small_names) if small_names else 'none'}.")
     lines += ["", "Largest absolute delta_beta of any row (any group and series) per run:", ""]
     for version in versions:
         for run_name in RUN_CHOICES:
@@ -716,7 +743,7 @@ def render_note(ctx):
                          f"k_trunc {families.or_dash(row['k_trunc'], note.count)}")
         lines.append(f"- {version}: " + "; ".join(cells) + ".")
     lines += ["", "## Caveats", "",
-              f"- {CAVEAT_TEMPLATES['replicates'].format(n_boot_sens=n_boot_sens, n_boot_ref=n_boot_ref)}",
+              f"- {CAVEAT_TEMPLATES['replicates'].format(n_boot_sens=n_boot_sens, n_boot_ref=n_boot_ref, material_share=f'{MATERIAL_SHARE:.0%}')}",
               f"- {CAVEAT_TEMPLATES['removed']}", f"- {CAVEAT_TEMPLATES['wording']}",
               "", "## Inputs", "",
               f"- Window: {families.number_of(numbers, '', '', 'window_start')} to {families.number_of(numbers, '', '', 'window_end')} (UTC).",
