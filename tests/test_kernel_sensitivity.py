@@ -54,7 +54,8 @@ PARAM_COLUMNS = [
     "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "n_boot", "n_boot_failed", "n_boot_unconverged",
     "ci_type", "beta_mean_boot", "beta_sd_boot", "point_outside_iqr", "lr_naive", "p_naive", "deff_beta", "lr_adj", "p_adj",
     "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
-EXPECTED_COLUMNS = PARAM_COLUMNS + ["run", "hits_removed", "hits_removed_share", "delta_beta", "reference_n_boot"]
+EXPECTED_COLUMNS = PARAM_COLUMNS + ["run", "hits_removed", "hits_removed_share", "delta_beta", "delta_beta_lo", "delta_beta_hi",
+                                    "reference_n_boot"]
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
 REPS = 10
 WINDOW_END = kernel_fixture.sec(2026, 11, 1)
@@ -302,6 +303,48 @@ def test_delta_beta(runs):
         assert (sub[sub.run == "headline"].delta_beta.map(num).dropna() == 0).all()
 
 
+def test_delta_beta_limits_are_the_paired_percentiles(runs):
+    """IN-02: the headline rows differ from themselves by 0 on every replicate; the all-k reference rows have no limits; a run row has
+    ordered limits where it has any; and a row with a fit has a limit pair, empty only when no replicate pair is finite."""
+    frame = table(runs)
+    seen_pair = False
+    for version in VERSIONS:
+        sub = frame[frame.version == version]
+        head = sub[sub.run == "headline"]
+        assert set(head.delta_beta_lo) == {"0"} and set(head.delta_beta_hi) == {"0"}, version
+        assert (sub[sub.run == "all_k"].delta_beta_lo == "").all() and (sub[sub.run == "all_k"].delta_beta_hi == "").all(), version
+        for _, row in sub[~sub.run.isin(REFERENCE)].iterrows():
+            lo, hi = num(row.delta_beta_lo), num(row.delta_beta_hi)
+            assert np.isfinite(lo) == np.isfinite(hi), (version, row.run, row.group, row.series)
+            if np.isfinite(lo):
+                seen_pair = True
+                assert lo <= hi, (version, row.run, row.group, row.series)
+    assert seen_pair
+
+
+def test_paired_delta_drops_pairs_where_either_replicate_failed():
+    """IN-02: the limits are percentiles of beta_run[r] - beta_ref[r] over the replicates where both are finite (a failed one is NaN)."""
+    import kernel_sensitivity as stage
+    run = np.array([1.0, 1.2, np.nan, 1.5, 1.1, 1.3])
+    ref = np.array([1.0, 1.0, 1.0, np.nan, 1.0, 1.0])
+    diff = np.array([0.0, 0.2, 0.1, 0.3])  # pairs 0, 1, 4 and 5
+    lo, hi = stage.paired_delta(run, ref)
+    want = np.percentile(diff, [2.5, 97.5], method="linear")
+    assert (lo, hi) == pytest.approx(tuple(want))
+    assert all(np.isnan(stage.paired_delta(np.array([np.nan, 1.0]), np.array([1.0, np.nan]))))  # no finite pair, no limits
+    same = np.array([1.0, 1.3, 0.9])
+    assert stage.paired_delta(same, same) == (0.0, 0.0)  # a run that is the headline on every replicate
+
+
+def test_excludes_zero_is_the_moved_rule():
+    """IN-02: a run moved beta when the finite interval of delta excludes 0; a missing interval is not a move."""
+    import kernel_sensitivity as stage
+    row = lambda lo, hi: {"delta_beta_lo": lo, "delta_beta_hi": hi}
+    assert stage.excludes_zero(row(0.01, 0.2)) and stage.excludes_zero(row(-0.3, -0.001))
+    assert not stage.excludes_zero(row(-0.1, 0.1)) and not stage.excludes_zero(row(0.0, 0.1)) and not stage.excludes_zero(row(0.0, 0.0))
+    assert not stage.excludes_zero(row(float("nan"), float("nan")))
+
+
 def test_missing_params_refused(runs, tmp_path):
     """Without the params files of the headline stage the stage exits 1 naming kernel_families.py and writes nothing."""
     results = tmp_path / "res"
@@ -464,8 +507,9 @@ def test_note_contents(runs):
     assert "D-19" in text and "merge" in text and "exposure is unchanged" in text
     assert "no_swarm" in text and "D-02" in text
     assert "start-of-month" in text and "MIN_PARENTS" in text and "min_parents_10" in text and "min_parents_100" in text
-    assert "leaves the headline" in text or "inside the headline" in text
-    listed = re.search(r"leaves the headline row's interval: (.*?)\. The headline reads", text).group(1)
+    assert "interval excludes 0" in text and "paired difference" in text and "delta_beta [lo, hi]" in text  # IN-02
+    assert "leaves the headline" not in text
+    listed = re.search(r"interval excludes 0 \(the run moved beta\): (.*?)\. The headline reads", text).group(1)
     assert "all_k" not in listed.split(", ") and "headline" not in listed.split(", ")  # the reference rows are not sensitivity runs (IN-09)
     import kernel_sensitivity as stage
     assert set(listed.split(", ")) <= (set(stage.RUN_CHOICES) | {"none"})
@@ -559,7 +603,7 @@ def test_committed_sensitivity_note():
     assert "\r" not in text and text.endswith("\n")
     assert FORBIDDEN.findall(text) == []
     for phrase in ("fortnight", "half-month", "half_month", "day 16", "k still counts all children", "(uploader, parent, UTC day)",
-                   "exposure is unchanged", "D-02", "MIN_PARENTS", "leaves the headline", "start-of-month"):
+                   "exposure is unchanged", "D-02", "MIN_PARENTS", "interval excludes 0", "start-of-month"):
         assert phrase in text, phrase
     frame = frame_of("kernel_sensitivity.csv")
     for version in VERSIONS:

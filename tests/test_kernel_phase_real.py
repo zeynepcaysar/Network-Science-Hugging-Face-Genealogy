@@ -265,4 +265,4 @@ def test_every_committed_table_reads_through_its_documented_route(tmp_path):
     path.write_bytes(committed("kernel_sensitivity.csv"))
     sens = params.read_sensitivity(path)
     assert set(sens["version"]) == set(load.VERSIONS) and str(sens["hits_removed"].dtype) == "Int64"
-    assert sens["delta_beta"].dtype == "float64"
+    assert sens["delta_beta"].dtype == "float64" and sens["delta_beta_lo"].dtype == "float64" and sens["delta_beta_hi"].dtype == "float64"

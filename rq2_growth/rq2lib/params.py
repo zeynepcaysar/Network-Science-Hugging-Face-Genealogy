@@ -69,9 +69,11 @@ INT_COLUMNS = ("k_min", "k_trunc", "min_parents", "n_classes_fit", "n_thin_below
                "n_boot_failed", "n_boot_unconverged")
 FLOAT_COLUMNS = tuple(c for c in PARAM_COLUMNS if c not in TEXT_COLUMNS + BOOL_COLUMNS + INT_COLUMNS)
 OFFICIAL_EXTRA = ("run", "skip_days", "hits_removed_share")  # after PARAM_COLUMNS in kernel_official_{version}.csv
-SENSITIVITY_EXTRA = ("run", "hits_removed", "hits_removed_share", "delta_beta", "reference_n_boot")  # same, kernel_sensitivity.csv
-EXTRA_TYPES = {"run": "text", "skip_days": "int", "hits_removed": "int", "reference_n_boot": "int",
-               "hits_removed_share": "float", "delta_beta": "float"}  # the extra columns a reader may declare, and their types
+SENSITIVITY_EXTRA = ("run", "hits_removed", "hits_removed_share", "delta_beta", "delta_beta_lo", "delta_beta_hi",
+                     "reference_n_boot")  # same, kernel_sensitivity.csv
+EXTRA_TYPES = {"run": "text", "skip_days": "int", "hits_removed": "int", "reference_n_boot": "int", "hits_removed_share": "float",
+               "delta_beta": "float", "delta_beta_lo": "float",
+               "delta_beta_hi": "float"}  # the extra columns a reader may declare, and their types
 ORDER_COLUMNS = (("group", GROUP_ORDER), ("series", SERIES), ("window", WINDOWS), ("fit", FITS))  # sort keys, in this order
 
 
@@ -183,7 +185,8 @@ def read_official(version, path=None):
 
 
 def read_sensitivity(path=None):
-    """kernel_sensitivity.csv typed: PARAM_COLUMNS then run, hits_removed, hits_removed_share, delta_beta, reference_n_boot.
+    """kernel_sensitivity.csv typed: PARAM_COLUMNS then run, hits_removed, hits_removed_share, delta_beta, delta_beta_lo, delta_beta_hi,
+    reference_n_boot (the last two delta columns are the percentile limits of the paired difference to the headline row; IN-02).
 
     One file holds all three versions, so there is no version argument; ValueError for a version outside load.VERSIONS.
     """

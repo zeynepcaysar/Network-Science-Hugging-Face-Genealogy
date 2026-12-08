@@ -36,10 +36,13 @@ Steps: per version the pooled four-family net and the whole net, each fitted exa
        The reference rows are the headline and all-k rows of params_{version}.csv for every group, series and window of the grid
        (family window, base_25m for the bases; the lifetime rows are not part of the grid). Every sensitivity row on one net shares
        the replicate weights of the headline row of the same version (labels ('kernel_boot', version, net_key, r)), so the
-       differences delta_beta are paired. Nothing here is a headline: the headline reads no_swarm per D-02 and sits in params.
+       differences delta_beta are paired: each task also refits the unmasked headline row of every group it covers on the same
+       replicates (reference_betas), and delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of beta_run[r] minus
+       beta_headline[r] over the replicates where both betas are finite (an unconverged replicate stays, as in the limits of beta;
+       a failed one drops its pair, IN-02). A run counts as moved when that interval excludes 0. Nothing here is a headline: the headline reads no_swarm per D-02 and sits in params.
 Output (results/rq2/, HFG_RESULTS replaces results/): kernel_sensitivity.csv (the one table: params.PARAM_COLUMNS with is_primary
-       False, then run, hits_removed, hits_removed_share, delta_beta, reference_n_boot; versions in load.VERSIONS order, rows in
-       the fixed run / group / series order; every row carries edge_use_share, every run its hits removed against the all-k
+       False, then run, hits_removed, hits_removed_share, delta_beta, delta_beta_lo, delta_beta_hi, reference_n_boot; versions in
+       load.VERSIONS order, rows in the fixed run / group / series order; every row carries edge_use_share, every run its hits removed against the all-k
        reference row of the same group and series: negative when a run has more hits; 0 for the reference rows),
        kernel_sensitivity_start_of_month.png (pooled event-time against start-of-month Pi(k), the method-section illustration),
        kernel_sensitivity_beta.png (pooled beta with its limits per run), numbers_kernel_sensitivity.csv and kernel_sensitivity.md
@@ -47,7 +50,8 @@ Output (results/rq2/, HFG_RESULTS replaces results/): kernel_sensitivity.csv (th
        file holds a date or time of the run, so a rerun gives the same bytes, whatever --max-workers is.
 Coverage: three versions; every run of the grid above; all parents and community.
 Runtime and memory: one task per (version, net, run group) in its own worker process (max_tasks_per_child=1); about 0.1 s per row
-       and replicate on the pooled net, so a pooled version takes about 30 minutes single process; a task needs a few GB.
+       and replicate on the pooled net, so a pooled version takes about 30 minutes single process (the headline refit of the paired
+       differences adds one row per group and series to every task, so a grid task takes up to twice as long); a task needs a few GB.
 """
 import argparse
 import gc
@@ -90,7 +94,7 @@ MIN_PARENTS_OF = {"min_parents_10": 10, "min_parents_100": 100}
 PERIOD_OF = {"half_month": "half_month", "quarter": "quarter"}
 OUTPUTS = ("kernel_sensitivity.csv", "kernel_sensitivity_start_of_month.png", "kernel_sensitivity_beta.png",
            "numbers_kernel_sensitivity.csv", "kernel_sensitivity.md")
-EXTRA_COLUMNS = ("run", "hits_removed", "hits_removed_share", "delta_beta", "reference_n_boot")
+EXTRA_COLUMNS = params.SENSITIVITY_EXTRA
 TABLE_COLUMNS = tuple(params.PARAM_COLUMNS) + EXTRA_COLUMNS
 SOM_COLORS = (("event_time", figure.POOLED_COLOR, True, 1.6, "event-time degree (headline)"),
               ("start_of_month", "#D55E00", False, 1.2, "start-of-month degree"))
@@ -125,19 +129,52 @@ def make_entry(unit, series, flags, **options):
     return entry
 
 
-def fit_rows(ctx, run_name, entries, reps, version, stamps, with_bins=False):
-    """Fit and bootstrap every entry on one context: a list of {"run", "row", "events", "bins"} in the order of entries.
+def entry_data(ctx, e):
+    """The bootstrap.row_data of one entry on a context."""
+    return bootstrap.row_data(ctx, truncate=True, node_mask=families.all_true_to_none(e["node_mask"]), hit_mask=e["hit_mask"],
+                              month_mask=e["month_mask"], k_min=e["k_min"], min_parents=e["min_parents"])
+
+
+def paired_delta(beta_run, beta_ref):
+    """(lo, hi): 2.5% and 97.5% percentiles of beta_run[r] - beta_ref[r] over the replicates where both betas are finite.
+
+    The pairs share the replicate weights. A replicate whose fit failed in either row (NaN beta, no usable hits) drops its pair; an
+    unconverged but finite replicate stays, as in bootstrap.summarise. (NaN, NaN) when no pair is left. IN-02.
+    """
+    diff = np.asarray(beta_run, np.float64) - np.asarray(beta_ref, np.float64)
+    diff = diff[np.isfinite(diff)]
+    if len(diff) == 0:
+        return float("nan"), float("nan")
+    lo, hi = np.percentile(diff, [100 * (1 - bootstrap.CI_LEVEL) / 2, 100 * (1 + bootstrap.CI_LEVEL) / 2], method="linear")
+    return float(lo), float(hi)
+
+
+def reference_betas(ctx, units, flags, reps):
+    """{(group, series, window): replicate betas} of the unmasked headline row of every unit and series, on the weights of ctx.
+
+    These are the replicates the headline row of kernel_families.py has for its first reps replicates (same labels, same fit), the
+    reference of every paired difference of a task. NaN where a replicate has no fit.
+    """
+    entries = [make_entry(unit, series, flags) for unit in units for series in SERIES_RUN]
+    rds = [entry_data(ctx, e) for e in entries]
+    boots = bootstrap.run(ctx, rds, reps)
+    return {(e["group"], e["series"], e["window"]): np.asarray(boot["beta"], np.float64) for e, boot in zip(entries, boots)}
+
+
+def fit_rows(ctx, run_name, entries, reps, version, stamps, with_bins=False, ref=None):
+    """Fit and bootstrap every entry on one context: a list of {"run", "row", "events", "bins", "delta"} in the order of entries.
 
     row is the dict of every PARAM_COLUMNS name (is_primary False, the entry's fit and dates); events counts every hit of the row
-    before the k_trunc cut (the quantity hits_removed is measured on); bins is the class table of the row when with_bins, else None.
+    before the k_trunc cut (the quantity hits_removed is measured on); bins is the class table of the row when with_bins, else None;
+    delta is (delta_beta_lo, delta_beta_hi), the paired limits against ref[(group, series, window)] (reference_betas), NaN without ref.
     One bootstrap.run covers all rows, so they share the weights of every replicate (D-05); an entry's own run replaces run_name.
     """
-    rds = [bootstrap.row_data(ctx, truncate=True, node_mask=families.all_true_to_none(e["node_mask"]), hit_mask=e["hit_mask"],
-                              month_mask=e["month_mask"], k_min=e["k_min"], min_parents=e["min_parents"]) for e in entries]
+    rds = [entry_data(ctx, e) for e in entries]
     boots = bootstrap.run(ctx, rds, reps)
     out = []
     for e, rd, boot in zip(entries, rds, boots):
         stats = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
+        delta = (float("nan"), float("nan")) if ref is None else paired_delta(boot["beta"], ref[(e["group"], e["series"], e["window"])])
         row = families.param_row(version, e, e["fit"], rd, stats, stamps)
         row.update({"dates": e["dates"], "is_primary": False})
         name = e["run"] or run_name
@@ -145,7 +182,7 @@ def fit_rows(ctx, run_name, entries, reps, version, stamps, with_bins=False):
         if with_bins:
             frame = bootstrap.class_summary(rd, boot)
             frame.insert(0, "version", version)
-        out.append({"run": name, "row": row, "events": int(rd["cells"]["hits"].sum()), "bins": frame})
+        out.append({"run": name, "row": row, "events": int(rd["cells"]["hits"].sum()), "bins": frame, "delta": delta})
         print(f"note: {version} {name} {e['group']} {e['series']}: beta = {stats['beta']:.4g} [{stats['beta_lo']:.4g}, "
               f"{stats['beta_hi']:.4g}], k_trunc = {rd['k_trunc']}, {rd['n_hits']:,} hits, "
               f"{stats['n_boot_failed']} failed and {stats['n_boot_unconverged']} unconverged replicates"
@@ -249,8 +286,10 @@ def pooled_task(spec):
     reps, stamps = spec["reps_sens"], spec["stamps"]
     rows, som = [], []
     main_runs = [r for r in wanted if r in RUNS_GRID or r in MAIN_CTX_POOLED_RUNS]
+    covered = {u[0] for r in wanted for u in units_for(r, units)}  # the groups any run of this task touches
+    ref = reference_betas(ctx, [u for u in units if u[0] in covered], flags, reps)  # the paired differences are against these
     if main_runs:
-        rows += fit_rows(ctx, main_runs[0], main_entries(main_runs, units, flags, ctx, net, supplied), reps, version, stamps)
+        rows += fit_rows(ctx, main_runs[0], main_entries(main_runs, units, flags, ctx, net, supplied), reps, version, stamps, ref=ref)
     pooled_unit = next(u for u in units if u[0] == "pooled")
     for run_name in (r for r in wanted if r in OTHER_CTX_RUNS):
         if run_name == "start_of_month_degree":  # the event-time Pi(k) next to it, on the same replicate weights (the figure)
@@ -258,7 +297,7 @@ def pooled_task(spec):
             som.append(event["bins"].assign(kind="event_time"))
         other, dates = other_context(run_name, net, rep, start, end, months, bounds, version)
         entries = [make_entry(pooled_unit, series, flags, run=run_name, dates=dates) for series in SERIES_RUN]
-        done = fit_rows(other, run_name, entries, reps, version, stamps, with_bins=run_name == "start_of_month_degree")
+        done = fit_rows(other, run_name, entries, reps, version, stamps, with_bins=run_name == "start_of_month_degree", ref=ref)
         rows += done
         if run_name == "start_of_month_degree":
             som.append(done[0]["bins"].assign(kind="start_of_month"))
@@ -282,8 +321,9 @@ def whole_task(spec):
     flags = groups.official_flags(net, spec["official"])
     units = [("whole", None, "family", None, (start, end))]
     numbers = net_numbers(version, "whole", net, ctx, supplied) + [(version, "whole", "", "n_nonfamily_roots_kept_delayed", n_reset)]
+    ref = reference_betas(ctx, units, flags, spec["reps_sens"])
     rows = fit_rows(ctx, spec["runs"][0], main_entries(list(spec["runs"]), units, flags, ctx, net, supplied), spec["reps_sens"],
-                    version, spec["stamps"])
+                    version, spec["stamps"], ref=ref)
     return {"rows": rows, "som": [], "numbers": numbers}
 
 
@@ -351,19 +391,27 @@ def window_mismatches(reference, sens_rows):
 
 
 def version_table(version, reference, sens_rows):
-    """The rows of one version in the fixed order, typed: PARAM_COLUMNS, run, hits_removed, hits_removed_share, reference_n_boot."""
+    """The rows of one version in the fixed order, typed: PARAM_COLUMNS, run, hits_removed, hits_removed_share, delta_beta_lo and _hi
+    (delta_beta itself is added by add_delta_beta) and reference_n_boot.
+
+    The headline reference row differs from itself by 0 on every replicate, so its limits are 0 and 0; the all-k reference row has
+    no replicates in this stage and has no limits (it is a reference, not a run).
+    """
     keyed = lambda r: (r["group"], r["series"], r["window"])
     baseline = {keyed(r): int(r["n_hits"]) for r in reference if r["run"] == "all_k"}
     head_boot = {keyed(r): int(r["n_boot"]) for r in reference if r["run"] == "headline"}
     records = []
     for r in reference:
-        records.append({**r, "hits_removed": 0, "hits_removed_share": 0.0, "reference_n_boot": head_boot[keyed(r)]})
+        zero = 0.0 if r["run"] == "headline" else float("nan")
+        records.append({**r, "hits_removed": 0, "hits_removed_share": 0.0, "reference_n_boot": head_boot[keyed(r)],
+                        "delta_beta_lo": zero, "delta_beta_hi": zero})
     for item in sens_rows:
         row = dict(item["row"])
         base = baseline[keyed(row)]
         removed = base - item["events"]
         records.append({**row, "run": item["run"], "hits_removed": removed,
-                        "hits_removed_share": removed / base if base else float("nan"), "reference_n_boot": head_boot[keyed(row)]})
+                        "hits_removed_share": removed / base if base else float("nan"), "reference_n_boot": head_boot[keyed(row)],
+                        "delta_beta_lo": item["delta"][0], "delta_beta_hi": item["delta"][1]})
     parts = []
     for run_name in RUN_ORDER:
         sub = [r for r in records if r["run"] == run_name]
@@ -375,6 +423,8 @@ def version_table(version, reference, sens_rows):
         frame["run"] = run_name
         frame["hits_removed"] = pd.array([int(extra[k]["hits_removed"]) for k in keys], dtype="Int64")
         frame["hits_removed_share"] = [float(extra[k]["hits_removed_share"]) for k in keys]
+        frame["delta_beta_lo"] = [float(extra[k]["delta_beta_lo"]) for k in keys]
+        frame["delta_beta_hi"] = [float(extra[k]["delta_beta_hi"]) for k in keys]
         frame["reference_n_boot"] = pd.array([int(extra[k]["reference_n_boot"]) for k in keys], dtype="Int64")
         parts.append(frame)
     return pd.concat(parts, ignore_index=True)
@@ -401,7 +451,7 @@ def table_numbers(frame, versions):
                     continue
                 row = rows.iloc[0]
                 out += [(version, "pooled", series, f"{run_name}_{name}", row[name])
-                        for name in ("edge_use_share", "beta", "beta_lo", "beta_hi", "delta_beta")]
+                        for name in ("edge_use_share", "beta", "beta_lo", "beta_hi", "delta_beta", "delta_beta_lo", "delta_beta_hi")]
                 if run_name not in REFERENCE_RUNS:
                     out += [(version, "pooled", series, f"{run_name}_{name}", row[name]) for name in ("hits_removed", "hits_removed_share")]
         for run_name in RUN_CHOICES:
@@ -531,8 +581,11 @@ RUN_TEXT = {
 }
 CAVEAT_TEMPLATES = {
     "replicates": "Replicates (D-07): the sensitivity rows use {n_boot_sens} bootstrap replicates (rough percentile limits); the reference rows "
-                  "keep the replicates of the headline stage ({n_boot_ref}). delta_beta compares a point beta with the headline point beta "
-                  "on the same replicate weights.",
+                  "keep the replicates of the headline stage ({n_boot_ref}). delta_beta is the point beta minus the headline point beta; "
+                  "delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of the paired difference beta_run[r] - "
+                  "beta_headline[r] over the replicates r, both fits on the same replicate weights; a replicate where either fit failed "
+                  "drops its pair and an unconverged one stays, as in the limits of beta. A run counts as moved when that interval "
+                  "excludes 0; the limits are rough at {n_boot_sens} replicates.",
     "removed": "hits_removed is the number of hits of the row's pool in the all-k reference row minus the hits of the run, before the "
                "k_trunc cut (negative when a run has more hits); hits_removed_share is its ratio to the reference hits. edge_use_share is "
                "n_hits / n_edges_pool of the row.",
@@ -546,10 +599,16 @@ def pooled_row(frame, version, run_name, series):
     return families.pick(frame, version=version, run=run_name, group="pooled", series=series)
 
 
-def leaves(row, head):
-    """True when the point beta of row lies outside the interval of the headline row head (both fitted)."""
-    values = [float(x) for x in (row["beta"], head["beta_lo"], head["beta_hi"])]
-    return bool(all(np.isfinite(values)) and (values[0] < values[1] or values[0] > values[2]))
+def excludes_zero(row):
+    """True when the paired interval [delta_beta_lo, delta_beta_hi] of a row is finite and does not contain 0 (the run moved beta)."""
+    lo, hi = float(row["delta_beta_lo"]), float(row["delta_beta_hi"])
+    return bool(np.isfinite(lo) and np.isfinite(hi) and (lo > 0 or hi < 0))
+
+
+def delta_cell(row):
+    """'delta [lo, hi]' of a row for a markdown cell, with n/a for a missing number."""
+    cell = lambda name: families.or_dash(row[name], note.g3)
+    return f"{cell('delta_beta')} [{cell('delta_beta_lo')}, {cell('delta_beta_hi')}]"
 
 
 def date_supplement_text(numbers, versions):
@@ -580,13 +639,12 @@ def render_note(ctx):
     head = {s: pooled_row(frame, head_version, "headline", s) for s in SERIES_RUN}
 
     def moved(version, series):
-        ref = pooled_row(frame, version, "headline", series)
-        return [r for r in RUN_CHOICES if leaves(pooled_row(frame, version, r, series), ref)]  # the all_k row is a reference, not a run (IN-09)
+        return [r for r in RUN_CHOICES if excludes_zero(pooled_row(frame, version, r, series))]  # the all_k row is a reference, not a run (IN-09)
 
     outside = moved(head_version, "all")
     sentence = (f"**Headline version (D-02): {head_version}, the four families pooled, all parents:** {families.fit_text(head['all'])} "
                 f"(95% percentile limits of the two-way cluster bootstrap); community parents: {families.fit_text(head['community'])}. "
-                f"Pooled all-parents runs whose point beta leaves the headline row's interval: "
+                f"Pooled all-parents runs whose paired delta_beta interval excludes 0 (the run moved beta): "
                 f"{', '.join(outside) if outside else 'none'}. The headline reads {head_version} per D-02; no row below is a headline.")
     lines = ["# Sensitivity of the headline kernel: the robustness table (KERN-08, SC4)", "",
              "One row per run, group and series, each next to the headline and all-k rows of the parameter files. The figures and every "
@@ -599,15 +657,16 @@ def render_note(ctx):
               "merges run the four families and pooled; the other runs the pooled kernel only; every run on three versions and both "
               "series (all parents and community).", "", date_supplement_text(numbers, versions), ""]
     lines += ["## Pooled rows", "",
-              "beta with 95% percentile limits, delta_beta against the headline point beta, the hits removed and the share of edges used.", ""]
+              "beta with 95% percentile limits, delta_beta against the headline point beta with the percentile limits of the paired "
+             "difference on the same replicates, the hits removed and the share of edges used.", ""]
     for version in versions:
-        lines += [f"**{version}**", "", "| run | series | beta [lo, hi] | delta_beta | hits removed | share of hits | edge_use_share |",
+        lines += [f"**{version}**", "", "| run | series | beta [lo, hi] | delta_beta [lo, hi] | hits removed | share of hits | edge_use_share |",
                   "|---|---|---|---:|---:|---:|---:|"]
         for run_name in RUN_ORDER:
             for series in SERIES_RUN:
                 row = pooled_row(frame, version, run_name, series)
                 lines.append(f"| {run_name} | {series} | {families.fit_text(row).replace('beta = ', '')} | "
-                             f"{families.or_dash(row['delta_beta'], note.g3)} | {note.count(row['hits_removed'])} | "
+                             f"{delta_cell(row)} | {note.count(row['hits_removed'])} | "
                              f"{families.or_dash(row['hits_removed_share'], note.percent)} | {families.or_dash(row['edge_use_share'], note.percent)} |")
         lines.append("")
     lines += ["## Hits removed", ""]
@@ -618,20 +677,20 @@ def render_note(ctx):
             row = pooled_row(frame, version, run_name, "all")
             parts.append(f"{text} removes {note.count(row['hits_removed'])} hits ({families.or_dash(row['hits_removed_share'], note.percent)})")
         lines.append(f"- {version}: pooled all parents, " + "; ".join(parts) + ".")
-    lines += ["", "## Does any run leave the headline interval?", ""]
+    lines += ["", "## Does any run move beta?", ""]
     for version in versions:
         sub = frame[(frame["version"] == version) & ~frame["run"].isin(REFERENCE_RUNS)]
         count, total, names = 0, 0, []
         for row in sub.to_dict("records"):
-            ref = families.pick(frame, version=version, run="headline", group=row["group"], series=row["series"], window=row["window"])
-            if np.isfinite(float(row["beta"])) and np.isfinite(float(ref["beta_lo"])):
+            if np.isfinite(float(row["delta_beta_lo"])) and np.isfinite(float(row["delta_beta_hi"])):
                 total += 1
-                if leaves(row, ref):
+                if excludes_zero(row):
                     count += 1
                     if row["group"] == "pooled":
                         names.append(f"{row['run']} ({row['series']})")
-        lines.append(f"- {version}: {count} of {total} fitted sensitivity rows have a point beta that leaves the headline row's interval of the "
-                     f"same group and series; pooled: {', '.join(names) if names else 'none'}.")
+        lines.append(f"- {version}: {count} of {total} sensitivity rows with a paired interval have one that excludes 0 (the run moved beta "
+                     f"against the headline row of the same group and series on the same replicates); pooled: "
+                     f"{', '.join(names) if names else 'none'}.")
     lines += ["", "Largest absolute delta_beta of any row (any group and series) per run:", ""]
     for version in versions:
         for run_name in RUN_CHOICES:
@@ -645,7 +704,7 @@ def render_note(ctx):
     for version in versions:
         a, b = pooled_row(frame, version, "headline", "all"), pooled_row(frame, version, "start_of_month_degree", "all")
         lines.append(f"- {version}: event-time {families.fit_text(a)}; start-of-month {families.fit_text(b)}; delta_beta "
-                     f"{families.or_dash(b['delta_beta'], note.g3)}.")
+                     f"{delta_cell(b)}.")
     lines += ["", "## MIN_PARENTS rows (D-15)", "",
               "The headline cut-off is MIN_PARENTS 30; the rows at 10 and 100 move k_trunc and with it beta (pooled, all parents).", ""]
     for version in versions:

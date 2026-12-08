@@ -137,7 +137,7 @@ def extras_of(frame, names):
     """The frame with typed extra columns appended, as the stages write them (run text, counts and shares)."""
     out = frame.copy()
     values = {"run": "headline", "skip_days": 7, "hits_removed": 12, "reference_n_boot": 1000, "hits_removed_share": 0.25,
-              "delta_beta": -0.0123456789}
+              "delta_beta": -0.0123456789, "delta_beta_lo": -0.05, "delta_beta_hi": 0.04}
     for name in names:
         out[name] = values[name]
     return out
@@ -156,6 +156,7 @@ def test_read_params_default_refuses_extra_columns_and_declared_extras_are_typed
     assert str(back["hits_removed"].dtype) == "Int64" and str(back["reference_n_boot"].dtype) == "Int64"
     assert back["delta_beta"].dtype == np.float64 and back["run"].iloc[0] == "headline"
     assert back["hits_removed_share"].iloc[0] == 0.25
+    assert back["delta_beta_lo"].dtype == np.float64 and back["delta_beta_hi"].iloc[0] == 0.04
     with pytest.raises(ValueError, match="missing"):
         params.read_params("full", path, extra=params.SENSITIVITY_EXTRA + ("skip_days",))  # declared but absent
     with pytest.raises(ValueError, match="EXTRA_TYPES"):
