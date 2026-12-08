@@ -42,7 +42,7 @@ EXPECTED_OUTPUTS = tuple(sorted([f"kernel_age_{kind}_{v}.csv" for kind in ("fits
                                 + ["kernel_age_pi_k.png", "numbers_kernel_age.csv", "kernel_age.md"]))
 FITS_COLUMNS = ["version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "a_at_bound",
                 "converged", "k_max", "n_hits", "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean", "null_beta_lo", "null_beta_hi",
-                "outside_null", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null", "fit_note", "official_md5", "provisional"]
+                "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null", "fit_note", "official_md5", "provisional"]
 TABLE_COLUMNS = ["version", "group", "series", "window", "n_edges_pool", "edge_use_share", "class", "k_lo", "k_hi", "age_bin", "events",
                  "exposure_days", "n_parents", "pi_given_age", "age_profile"]
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
@@ -176,14 +176,13 @@ def test_age_rows(runs):
             if row.fit_note:
                 seen_na = True
                 assert row.fit_note in REASONS, row.fit_note
-                assert row.a == "" and row.beta == "" and row.null_beta_lo == "" and row.outside_null == "False"
+                assert row.a == "" and row.beta == "" and row.null_beta_lo == ""
             else:
                 seen_fit = True
                 assert np.isfinite(float(row.a)) and np.isfinite(float(row.beta)) and row.delayed_hit_share != ""
                 assert row.a_at_bound == str(float(row.a) <= 1.0e-6 * (1 + 1e-9)), (version, row.group, row.fit)
                 lo, mean, hi = float(row.null_beta_lo), float(row.null_beta_mean), float(row.null_beta_hi)
                 assert lo <= mean <= hi
-                assert row.outside_null == str(float(row.beta) < lo or float(row.beta) > hi)
     assert seen_fit and seen_na  # the grid has fitted rows and rows that cannot be fitted (kept, never dropped)
 
 
@@ -273,6 +272,8 @@ def test_note_wording(runs):
     assert FORBIDDEN.findall(text) == []
     assert "after conditioning on age" in text
     assert re.search(r"mean beta is about 0 by construction and an observed beta outside the null band is expected", text)
+    assert "precision diagnostic" in text and "deferred to Phase 7" in text  # IN-01: the band is no test and no column says so
+    assert "outside null" not in text and "outside_null" not in text and "age-only null (a mean beta" not in text
     assert "AGE_EDGES_DAYS = (30, 90, 180, 365)" in text and "0-30, 30-90, 90-180, 180-365 and 365 or more" in text
     assert "delayed_hit_share" in text and "enters the pool at its first child's second" in text
     assert re.search(rf"{REPS} two-way bootstrap replicates per row", text) and re.search(rf"{NULLS} null draws per row", text)
@@ -398,6 +399,7 @@ def test_committed_age_note():
     assert "\r" not in text and text.endswith("\n") and FORBIDDEN.findall(text) == []
     assert "after conditioning on age" in text and "survive" not in text.lower()
     assert re.search(r"mean beta is about 0 by construction and an observed beta outside the null band is expected", text)
+    assert "precision diagnostic" in text and "outside null" not in text  # IN-01
     assert "AGE_EDGES_DAYS = (30, 90, 180, 365)" in text and "enters the pool at its first child's second" in text
     assert json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"] in text
     assert re.search(rf"{N_BOOT} two-way bootstrap replicates per row", text) and re.search(rf"{N_NULL} null draws per row", text)

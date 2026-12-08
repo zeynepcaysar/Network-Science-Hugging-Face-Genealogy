@@ -22,7 +22,9 @@ Steps: per version one pooled four-family net and its age pieces (rq2lib.agekern
        each with the two-way Poisson(1) pigeonhole bootstrap of rq2lib.bootstrap (--reps-sens replicates, the shared weights of the
        version, net_key pooled4), the age-only null (--n-null draws of agekernel.null_hits from the stream
        load.rng_for('kernel_age_null', version, group, series, j), refitted; the null band is the 2.5% and 97.5% percentiles; the
-       null's mean beta is about 0 by construction) and delayed_hit_share (hits on delayed parents over the row's hits). Pi(k, age)
+       null's mean beta is about 0 by construction, so the band is a precision diagnostic of the refit and no test: the table has no
+       outside-null column, IN-01; a null that keeps the degree structure, for example age labels permuted within degree class and
+       calendar month, is deferred to Phase 7) and delayed_hit_share (hits on delayed parents over the row's hits). Pi(k, age)
        itself is tabulated on degree class x age bin with calendar-month factors. Separability of the rank-1 model c_m f(k) g(age) is
        reported two ways (WR-03): the interaction deviance D_rank1 - D_sat against the saturated model in (k, age), divided by the
        design effect of the conditioned row's beta (a first-order one-parameter approximation; the quasi-Poisson dispersion
@@ -80,11 +82,11 @@ OUTPUTS = (tuple(f"kernel_age_{kind}_{version}.csv" for kind in ("fits", "table"
            + ("kernel_age_pi_k.png", "numbers_kernel_age.csv", "kernel_age.md"))
 FITS_COLUMNS = ("version", "group", "series", "window", "fit", "a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi", "a_at_bound",
                 "converged", "k_max", "n_hits", "n_edges_pool", "edge_use_share", "delayed_hit_share", "null_beta_mean",
-                "null_beta_lo", "null_beta_hi", "outside_null", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null", "fit_note",
+                "null_beta_lo", "null_beta_hi", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null", "fit_note",
                 "official_md5", "provisional")
 FITS_TEXT = ("version", "group", "series", "window", "fit", "fit_note", "official_md5")
 FITS_INT = ("k_max", "n_hits", "n_edges_pool", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_null")
-FITS_BOOL = ("a_at_bound", "converged", "outside_null", "provisional")
+FITS_BOOL = ("a_at_bound", "converged", "provisional")
 TABLE_COLUMNS = ("version", "group", "series", "window", "n_edges_pool", "edge_use_share", "class", "k_lo", "k_hi", "age_bin", "events",
                  "exposure_days", "n_parents", "pi_given_age", "age_profile")
 TABLE_INT = ("n_edges_pool", "class", "k_lo", "k_hi", "events", "n_parents")
@@ -275,7 +277,6 @@ def age_unit(ctx, delayed, node_mask, month_mask, version, group, series, window
             "k_max": float("nan") if k_max is None else k_max, "n_hits": n_hits, "n_edges_pool": rd["n_edges_pool"],
             "edge_use_share": n_hits / rd["n_edges_pool"] if rd["n_edges_pool"] else float("nan"), "delayed_hit_share": share,
             "null_beta_mean": mean, "null_beta_lo": lo, "null_beta_hi": hi,
-            "outside_null": bool(np.isfinite(beta) and np.isfinite(lo) and (beta < lo or beta > hi)),
             "n_boot": stats["n_boot"], "n_boot_failed": stats["n_boot_failed"], "n_boot_unconverged": stats["n_boot_unconverged"],
             "n_null": n_null, "fit_note": fit_note,
             "official_md5": spec["stamps"]["official_md5"], "provisional": spec["stamps"]["provisional"]})
@@ -441,8 +442,7 @@ def age_figure(table, fits, versions):
 HEADLINE_TEMPLATE = (
     "**Headline ({head}, the four families pooled, all parents), after conditioning on age:** one kernel across the five age bins "
     "with a factor per calendar month and age bin has {conditioned_text} (95% percentile limits of the two-way cluster bootstrap, "
-    "{n_boot} replicates). Inside the age bins: {bin_text}. The age-only null (a mean beta of {null_mean}, 95% band "
-    "[{null_lo}, {null_hi}] for the conditioned row) is described below. Separability of the rank-1 model against the model "
+    "{n_boot} replicates). Inside the age bins: {bin_text}. Separability of the rank-1 model against the model "
     "saturated in degree and age: {separability}.")
 CAVEAT_TEMPLATES = {
     "bins": "Age is the time since the parent's own pool entry; a hit at second t is placed by the second before it (t - 1), so a child "
@@ -453,10 +453,12 @@ CAVEAT_TEMPLATES = {
                "share of the row's hits that fall on such parents.",
     "null": "Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree "
             "classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about "
-            "0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism. The informative quantities are the within-bin betas "
-            "and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high "
-            "degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, "
-            "not what the kernel is.",
+            "0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism, so the "
+            "table has no outside-null column and the band is kept only as a precision diagnostic of the refit. The informative "
+            "quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band "
+            "is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide "
+            "band says how precise the refit is, not what the kernel is. A null that keeps the degree structure (for example age "
+            "labels permuted within degree class and calendar month) would test the age effect itself; it is deferred to Phase 7.",
     "cutoff": "Cut-off (D-01): every row of one (group, series) is fitted on the degrees up to the pooled headline k_trunc of the same "
               "group, series and version (the k_max column), fixed from the original sample, so the age bins are compared on one "
               "degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no "
@@ -553,8 +555,7 @@ def render_note(ctx):
         head=head, conditioned_text="beta = " + beta_cell(cond), n_boot=n_boot,
         bin_text="; ".join(f"{label} beta = {beta_cell(pick(head, 'pooled', 'all', fit))}"
                            for label, fit in zip(agekernel.AGE_BINS, AGE_FITS)),
-        null_mean=families.or_dash(cond["null_beta_mean"], note.g3), null_lo=families.or_dash(cond["null_beta_lo"], note.g3),
-        null_hi=families.or_dash(cond["null_beta_hi"], note.g3), separability=sep_headline(numbers, head, "pooled", "all"))
+        separability=sep_headline(numbers, head, "pooled", "all"))
     lines = ["# The attachment kernel after conditioning on age (KERN-06)", "",
              "Pi(k)/Pi(1) inside five age bins, the fit A_k = (k + a)^beta inside each bin and after conditioning on age (one kernel "
              "across the bins with a factor per calendar month and age bin), the age-only null and the separability share, for the "
@@ -564,16 +565,16 @@ def render_note(ctx):
              "## Age bins and delayed entry", "", CAVEAT_TEMPLATES["bins"], "", CAVEAT_TEMPLATES["delayed"],
              "", "## Pooled rows", "",
              "Confidence intervals are 95% percentile limits of the two-way cluster bootstrap. The null band is the 2.5% and 97.5% "
-             "percentiles of the beta of the age-only null refits; outside is whether the row's beta lies outside it. The edge-use "
-             "share is n_hits / n_edges_pool of the row.", ""]
+             "percentiles of the beta of the age-only null refits, a precision diagnostic and no test (see Null and separability). The "
+             "edge-use share is n_hits / n_edges_pool of the row.", ""]
     for version in versions:
-        lines += [f"**{version}**", "", "| series | fit | beta [lo, hi] | null band | outside null | k_max | n_hits | edge_use_share | "
-                  "delayed_hit_share |", "|---|---|---|---|---|---:|---:|---:|---:|"]
+        lines += [f"**{version}**", "", "| series | fit | beta [lo, hi] | null band | k_max | n_hits | edge_use_share | "
+                  "delayed_hit_share |", "|---|---|---|---|---:|---:|---:|---:|"]
         for series in SERIES_RUN:
             for fit in FITS:
                 row = pick(version, "pooled", series, fit)
                 lines.append(f"| {series} | {fit} | {beta_cell(row)} | {band_cell(row)} | "
-                             f"{'yes' if bool(row['outside_null']) else 'no'} | {families.or_dash(row['k_max'], note.count)} | "
+                             f"{families.or_dash(row['k_max'], note.count)} | "
                              f"{note.count(row['n_hits'])} | {families.or_dash(row['edge_use_share'], note.percent)} | "
                              f"{families.or_dash(row['delayed_hit_share'], note.percent)} |")
         lines.append("")
