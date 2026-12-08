@@ -506,8 +506,13 @@ def test_note_contents(runs):
     head_rows = pd.concat([table(runs, f"params_{v}").query("fit == 'headline'") for v in VERSIONS])
     unconverged = head_rows.n_boot_unconverged.astype(int)
     worst = head_rows[unconverged == unconverged.max()].iloc[0]  # the caveat names the headline row with the most unconverged replicates (IN-05)
-    assert (f"Replicates: the headline row with the most bootstrap replicates that failed the convergence check is {worst.version} "
-            f"{worst.group} {worst.series} {worst.window}, {unconverged.max()} of {worst.n_boot} (") in text
+    if unconverged.max() > 0:
+        assert (f"Replicates: the headline row with the most bootstrap replicates that failed the convergence check is {worst.version} "
+                f"{worst.group} {worst.series} {worst.window}, {unconverged.max()} of {worst.n_boot} (") in text
+    else:  # WR-05: no arbitrary row is named when every count is 0
+        assert "Replicates: no row has bootstrap replicates that failed the convergence check." in text
+        assert "the headline row with the most bootstrap replicates" not in text
+    assert "scan of the profile over a on 8 log-spaced values" in text and "joint fits of the group tests are not scanned" in text
     assert "kappa_from_k" in text and "compare it across groups only at equal kappa_from_k" in text
     for version in VERSIONS:
         assert any("Pi(2)/Pi(1)" in l and version in l for l in text.splitlines()), version
@@ -566,3 +571,18 @@ def test_verdict_split_rows():
     assert list(stage.verdict_split_rows(tests).test) == [
         t for t, a, w in zip(tests.test, tests.p_adj, tests.p_wald) if stage.is_verdict_split(a, w)]
     assert len(stage.verdict_split_rows(tests.iloc[:0])) == 0
+
+
+def test_unconverged_text_names_no_row_when_every_count_is_zero():
+    """WR-05: with all counts 0 the caveat says no row has unconverged replicates (idxmax would name the first row); with a count it names the worst."""
+    import kernel_families as stage
+    frame = pd.DataFrame({"version": ["full", "full", "no_swarm"], "group": ["Llama", "Qwen", "Qwen"], "series": ["all"] * 3,
+                          "window": ["family"] * 3, "fit": ["headline"] * 3, "n_boot": ["1000"] * 3, "n_boot_unconverged": ["0", "0", "0"]})
+    text = stage.unconverged_text(frame)
+    assert text.startswith("Replicates: no row has bootstrap replicates that failed the convergence check.")
+    assert "full Llama" not in text and "0 of 1000" not in text
+    assert "scan of the profile over a on 8 log-spaced values (every 1.3 decades)" in text and "at most 10 times" in text
+    frame.loc[2, "n_boot_unconverged"] = "16"
+    text = stage.unconverged_text(frame)
+    assert text.startswith("Replicates: the headline row with the most bootstrap replicates that failed the convergence check is "
+                           "no_swarm Qwen all family, 16 of 1000 (1.6%).")

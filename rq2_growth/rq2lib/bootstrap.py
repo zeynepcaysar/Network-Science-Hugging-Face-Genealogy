@@ -21,10 +21,12 @@ fixed from the original sample and never re-chosen inside a replicate: a replica
 different quantity (beta moves from about 0.99 to 1.13 as the cut moves from 6,900 to 120). The CIs are therefore conditional
 on the cut-off, and rows at other cut-offs are reported next to the headline. CIs are percentile limits (CI_TYPE) of the replicate
 estimates; a replicate with no hits or fewer than two classes with hits is NaN and counted in n_boot_failed. A replicate fit is
-warm-started at the point fit, and kernel.fit_prepared restarts it while it improves when it fails the projected-gradient test
-or the profile check; one that still fails is counted in n_boot_unconverged and stays in the limits. The profile check holds
-beta fixed, so a replicate can converge on the lower of two peaks of the profile over log a: 16 of the 1,000 replicates of the
-quant_collapsed Mistral official headline row do, without moving its limits (rq2_growth/README.md, "Bootstrap replicates").
+warm-started at the point fit, and kernel.fit_prepared restarts it while it improves when it fails the projected-gradient test,
+the profile check or the scan of the profile over a (SCAN_GRID log-spaced values, beta maximised at each; WR-05: the profile
+check holds beta fixed, so alone it cannot see a second peak at another beta, as on the 16 of 1,000 replicates of the
+quant_collapsed Mistral official headline row that had converged on the lower peak); one that still fails is counted in
+n_boot_unconverged and stays in the limits. A peak narrower than the scan grid can still be missed, and the joint fits of the
+group tests are not scanned (rq2_growth/README.md, "Bootstrap replicates").
 
 D-06: the naive likelihood-ratio test of beta = 1 treats the events as independent. summarise divides it by the design effect
 deff_beta = var_boot(beta) / var_naive(beta) (the naive variance is the curvature of the profile log-likelihood,

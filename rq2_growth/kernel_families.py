@@ -64,7 +64,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import bins, bootstrap, events, exposure, figure, groups, note, official, params  # noqa: E402
+from rq2lib import bins, bootstrap, events, exposure, figure, groups, kernel, note, official, params  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "kernel_families"
@@ -537,9 +537,12 @@ CAVEAT_TEMPLATES = {
               "and the data are described as consistent or not consistent with a value, nothing more.",
     "crosscheck": "Cross-check: in {n} of {m} tested rows of the joint base tests the bootstrap Wald p and the adjusted p fall on "
                   "different sides of 0.05{which}. {tail}",
-    "unconverged": "Replicates: the headline row with the most bootstrap replicates that failed the convergence check is {where}, "
-                   "{n} of {n_boot} ({share}); those replicates stay in the limits, and the count of every row is the "
-                   "n_boot_unconverged column of the params files.",
+    "unconverged": "Replicates: {where_text} Every fit of a row, the point fit and each replicate alike, has to pass the "
+                   "projected-gradient test, the profile check at its own beta and a scan of the profile over a on {grid} log-spaced "
+                   "values (every {decades:.1f} decades) with beta maximised at each; a fit that fails one is restarted, at most "
+                   "{restarts} times. A replicate that still fails stays in the limits, and the count of every row is the "
+                   "n_boot_unconverged column of the params files. A second peak narrower than the scan grid can be missed, and the "
+                   "joint fits of the group tests are not scanned.",
     "kappa": "kappa(k) in the bins tables is the cumulative kernel mass in units of Pi(1); it starts at Pi(0) for the rows that "
              "have one and at Pi(1) for the whole network (fitted on k >= 1), which the kappa_from_k column records, so compare it "
              "across groups only at equal kappa_from_k.",
@@ -608,13 +611,20 @@ def ratio_text(value):
 
 
 def unconverged_text(frame):
-    """The 'unconverged' caveat from a params frame: the headline row with the most unconverged replicates, in numbers read from it."""
+    """The 'unconverged' caveat from a params frame: the headline row with the most unconverged replicates, or that no row has any."""
     head = frame[frame["fit"] == "headline"].reset_index(drop=True)
     counts = pd.to_numeric(head["n_boot_unconverged"]).fillna(0)
-    worst = head.loc[counts.idxmax()]
-    n_boot, n = int(float(worst["n_boot"])), int(counts.max())
-    where = f"{worst['version']} {worst['group']} {worst['series']} {worst['window']}"
-    return CAVEAT_TEMPLATES["unconverged"].format(where=where, n=n, n_boot=n_boot, share=note.percent(n / n_boot) if n_boot else "n/a")
+    n = int(counts.max())
+    if n == 0:  # idxmax of equal counts names the first row, which says nothing
+        where_text = "no row has bootstrap replicates that failed the convergence check."
+    else:
+        worst = head.loc[counts.idxmax()]
+        n_boot = int(float(worst["n_boot"]))
+        where = f"{worst['version']} {worst['group']} {worst['series']} {worst['window']}"
+        where_text = (f"the headline row with the most bootstrap replicates that failed the convergence check is {where}, "
+                      f"{n} of {n_boot} ({note.percent(n / n_boot) if n_boot else 'n/a'}).")
+    decades = np.log10(kernel.A_MAX / kernel.A_MIN) / (kernel.SCAN_GRID - 1)
+    return CAVEAT_TEMPLATES["unconverged"].format(where_text=where_text, grid=kernel.SCAN_GRID, decades=decades, restarts=kernel.RESTARTS)
 
 
 def rows_table(frame, versions, groups_shown):

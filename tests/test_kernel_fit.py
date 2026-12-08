@@ -708,3 +708,96 @@ def test_chain_recovery_linear_pa(seed):
     assert abs(fit["a"] - 1.0) <= TOL_A, fit
     assert abs(fit["beta"] - 1.0) <= TOL_BETA, fit
     assert abs(ipf["pi"][2] / ipf["pi"][1] - 1.5) <= PI_21_TOL
+
+
+# ---------------------------------------------------------------- WR-05: the profile scan over a
+LOWER_START = (float(np.log(1e-3)), 0.3)  # a start that lands on the lower of the two peaks of two_peak_cells
+
+
+def two_peak_cells():
+    """Exact expected counts of (a, beta) = (60, 2.2) with the k = 0 cells at three times their rate, 5 months x 26 degrees.
+
+    The profile has two peaks: one on the lower bound of a with beta about 0 (loglik -9420.195) and one at a large a with beta on
+    its upper bound 4 (-9414.206). From LOWER_START the descent ends on the lower one and passes both the gradient test and the
+    profile check at its own beta, which holds beta fixed (the failure mode of the 16 quant_collapsed Mistral replicates)."""
+    cells = expected_cells(5, 25, 60.0, 2.2, 3, 3000.0)
+    mean = cells["hits"].to_numpy() * np.where(cells["k"].to_numpy() == 0, 3.0, 1.0)
+    cells["hits"] = mean * (3000.0 / mean.sum())
+    return kernel_prepare(cells, identity_classes(25))
+
+
+def kernel_prepare(cells, cls_of_k):
+    from rq2lib import kernel
+    return kernel.prepare(cells, cls_of_k)
+
+
+def test_scan_moves_a_fit_on_the_lower_peak_to_the_higher_one():
+    """Without the scan the fit stays on the lower peak and reports converged; with it the fit restarts from the grid point that beats
+    it and ends on the higher peak, converged, the same point as the fit from the default start (WR-05)."""
+    from rq2lib import kernel
+    p = two_peak_cells()
+    low = kernel.fit_prepared(p, start=LOWER_START, scan=False)
+    assert low["converged"] is True and low["loglik"] == pytest.approx(-9420.195, abs=1e-3) and low["beta"] < 0.1
+    high = kernel.fit_prepared(p, start=LOWER_START)
+    assert high["converged"] is True and high["loglik"] == pytest.approx(-9414.206, abs=1e-3)
+    assert high["loglik"] > low["loglik"] + 5 and high["a"] > 100 and high["beta"] == pytest.approx(kernel.BETA_MAX, abs=1e-6)
+    default = kernel.fit_prepared(p)
+    assert default["a"] == pytest.approx(high["a"], rel=1e-5) and default["beta"] == pytest.approx(high["beta"], abs=1e-6)  # the same peak
+    assert default["loglik"] == pytest.approx(high["loglik"], abs=1e-6)
+
+
+def test_scan_value_never_exceeds_the_maximum_and_sees_the_higher_peak():
+    """Every scan value is a log-likelihood at a real point: below the global maximum on a single-peaked table, above the lower peak
+    on the two-peaked one."""
+    from rq2lib import kernel
+    p = two_peak_cells()
+    value, log_a, beta = kernel._scan_profile(p)
+    assert value > -9420.195 + 1.0 and value <= -9414.206 + 1e-9 and np.log(kernel.A_MIN) <= log_a <= np.log(kernel.A_MAX)
+    assert value == pytest.approx(kernel._loglik(p, np.exp(log_a), beta), abs=1e-8)
+    single = kernel.prepare(expected_cells(5, 8, 0.7, 1.2, seed=8), identity_classes(8))
+    fit = kernel.fit_prepared(single, scan=False)
+    assert kernel._scan_profile(single)[0] <= fit["loglik"] + 1e-9
+
+
+def test_scan_leaves_a_fit_on_the_global_maximum_unchanged(monkeypatch):
+    """A fit that already sits on the global profile maximum keeps exactly its (a, beta, loglik, flags) with and without the scan, and
+    runs L-BFGS-B once: interior optima, true bound optima from the bound start, Poisson tables and the seeded linear-PA chain (WR-05)."""
+    from rq2lib import kernel
+    on_bound = (float(np.log(kernel.A_MIN)), 1.2)
+    bound_table = expected_cells(5, 8, 0.0, 1.2, seed=10)
+    chain, chain_cls = chain_cells(101)
+    starts = count_minimize(monkeypatch, kernel)
+    cases = [(expected_cells(5, 8, 0.7, 1.2, seed=8), identity_classes(8), kernel.START),
+             (poisson_cells(4, 8, 0.7, 1.2, seed=13, total=15000.0), identity_classes(8), kernel.START),
+             (poisson_cells(6, 12, 0.5, 1.1, seed=5), identity_classes(12), kernel.START),
+             (chain, chain_cls, kernel.START), (bound_table, identity_classes(8), on_bound),
+             (bound_table[bound_table["k"] >= 1], identity_classes(8), on_bound)]
+    for seed in range(20, 30):
+        cases.append((poisson_cells(5, 10, 1.0 + seed % 3, 0.8 + 0.1 * (seed % 5), seed), identity_classes(10), kernel.START))
+    for cells, cls_of_k, start in cases:
+        p = kernel.prepare(cells, cls_of_k)
+        starts.clear()
+        without = kernel.fit_prepared(p, start=start, scan=False)
+        starts.clear()
+        with_scan = kernel.fit_prepared(p, start=start)
+        assert len(starts) == 1 and with_scan == without
+        assert with_scan["converged"] is True
+
+
+def test_converged_requires_the_final_point_to_pass_the_scan(monkeypatch):
+    """With no restart allowed the lower-peak fit stays where it is and is flagged not converged; the scan, not the other tests, flags it."""
+    from rq2lib import kernel
+    p = two_peak_cells()
+    monkeypatch.setattr(kernel, "RESTARTS", 0)
+    assert kernel.fit_prepared(p, start=LOWER_START, scan=False)["converged"] is True
+    fit = kernel.fit_prepared(p, start=LOWER_START)
+    assert fit["converged"] is False and fit["loglik"] == pytest.approx(-9420.195, abs=1e-3)
+
+
+def test_scan_shares_its_sparse_sums_across_reweighted_tables():
+    """reweight passes the cached sparse sums of prepare on, so a bootstrap run builds them once per row (cost only)."""
+    from rq2lib import kernel
+    p = two_peak_cells()
+    kernel._scan_profile(p)
+    q = kernel.reweight(p, p["h_mc"][p["flat"]] * 0 + 1.0, p["expo"])
+    assert q["scan_cache"] is p["scan_cache"] and set(p["scan_cache"]) == {"s_mc", "s_m"}

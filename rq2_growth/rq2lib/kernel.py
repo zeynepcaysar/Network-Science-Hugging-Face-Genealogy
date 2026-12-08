@@ -27,8 +27,10 @@ inward. Either way the better point is kept and tested again, and this repeats w
 (on a small interior a the plateau is a ridge in (log a, beta): each restart moves a, L-BFGS-B then moves beta and stops, so it
 can take several). The joint fits do the same for every group. A point that passes both tests at once is never restarted. The
 profile check holds beta fixed, so it cannot see a second peak of the profile over log a at another beta: a fit can pass both
-tests on the lower of two peaks (fekernel.fit_fe scans the exact profile for this; the measured bootstrap cases are in
-rq2_growth/README.md, "Bootstrap replicates").
+tests on the lower of two peaks. fit_prepared therefore also scans the profile over a on SCAN_GRID log-spaced values with beta
+maximised at each (as fekernel.fit_fe scans its exact profile) and restarts from a grid point that beats the fit (WR-05); the
+joint fits (fit_joint) do not scan, and a peak narrower than the grid spacing can be missed (rq2_growth/README.md,
+"Bootstrap replicates").
 
 profile_ci(cells, cls_of_k, fit) gives profile-likelihood limits (twice the log-likelihood drop equals the chi-square(1)
 quantile). The CI is naive (D-13): it treats the events as independent, and the label is CI_LABEL wherever it is shown. It
@@ -58,7 +60,7 @@ that the design-effect (Rao-Scott) adjustment of the group tests needs (D-06, D-
 Every start point, tolerance and iteration cap is fixed, so two runs on the same cells return bit-identical numbers.
 """
 import numpy as np
-from scipy import optimize, stats
+from scipy import optimize, sparse, stats
 
 CI_LABEL = "naive: events treated as independent; cluster bootstrap in Phase 5"  # D-13: the only wording allowed for the pilot CI; verbatim in the pilot outputs, so it names Phase 5 as the planned bootstrap
 A_MIN = 1e-6        # lower bound of a (Pitfall 1: an MLE of a at or below 0 is reported as this bound, not as an interior value)
@@ -80,6 +82,8 @@ START = (0.0, 1.0)  # start point of the fit: (log a, beta), that is a = 1 and b
 BOUND_RTOL = 1e-9   # an L-BFGS-B a within this relative distance of A_MIN counts as on the bound
 PROFILE_TOL = 1e-6  # profile_ci refuses a fit when the profile at its own parameters beats its loglik by more than this (WR-02)
 RESTARTS = 10       # cap on the restarts of one fit_prepared call (after either test fails); fit_joint allows G more rounds for held groups
+SCAN_GRID = 8       # log-spaced values of a in the profile scan of fit_prepared (every 1.3 decades over [A_MIN, A_MAX], as fekernel.PROFILE_GRID)
+SCAN_BETAS = 11     # beta values per grid a in the scan, every 0.5 over [BETA_MIN, BETA_MAX], then one parabola vertex
 PROFILE_STEP = 1e-3  # step in beta of the second central difference behind profile_var_beta
 JOINT_STEP = 1e-4   # step in log a and beta of the central differences of the gradient behind joint_info
 SHARES = ("none", "beta", "both")  # which shape parameters the groups of fit_joint have in common
@@ -106,7 +110,7 @@ def prepare(cells, cls_of_k):
     h_m = np.bincount(month_index, weights=hits, minlength=n_months)
     return {"k": k.astype(np.float64), "expo": cells["exposure_s"].to_numpy(np.float64), "flat": flat, "month": month_index,
             "n_months": n_months, "n_classes": n_classes, "h_mc": h_mc, "h_m": h_m, "n_hits": cells["hits"].sum(),
-            "pos_mc": h_mc > 0, "pos_m": h_m > 0, "cls_of_k": cls_of_k}
+            "pos_mc": h_mc > 0, "pos_m": h_m > 0, "cls_of_k": cls_of_k, "scan_cache": {}}
 
 
 def reweight(p, hits, expo):
@@ -120,7 +124,7 @@ def reweight(p, hits, expo):
     h_m = np.bincount(p["month"], weights=hits, minlength=p["n_months"])
     return {"k": p["k"], "expo": expo, "flat": p["flat"], "month": p["month"], "n_months": p["n_months"],
             "n_classes": p["n_classes"], "h_mc": h_mc, "h_m": h_m, "n_hits": hits.sum(), "pos_mc": h_mc > 0, "pos_m": h_m > 0,
-            "cls_of_k": p["cls_of_k"]}
+            "cls_of_k": p["cls_of_k"], "scan_cache": p["scan_cache"]}
 
 
 def _projected_gradient(x, grad, bounds):
@@ -233,7 +237,7 @@ def fit_power(cells, cls_of_k):
     return fit
 
 
-def fit_prepared(p, start=START):
+def fit_prepared(p, start=START, scan=True):
     """fit_power on a prepared dict (prepare or reweight), from the start point (log a, beta); n_hits is a float.
 
     Same dict and same meaning of every key as fit_power. ValueError when the table has no hits. A point that passes the gradient
@@ -245,6 +249,13 @@ def fit_prepared(p, start=START):
     trades it for a worse one (a restart from START could land on the lower of two peaks, and cannot repair a fit whose start is
     START). Either way the better point is kept and both tests run again at it, at most RESTARTS times while the point improves.
     A fit that passes both tests at once is never restarted, so its numbers are those it had before the restarts existed.
+
+    scan (default True, WR-05) adds a third test for the point that passes the other two: the profile over a on SCAN_GRID
+    log-spaced values with beta maximised at each (_scan_profile). The profile check holds beta fixed, so it cannot see a second
+    peak at another beta; a grid value above the point's loglik by more than PROFILE_TOL puts it on the lower of two peaks and
+    L-BFGS-B restarts from that grid point, under the same RESTARTS cap, and converged also requires that the final point passes
+    the scan. A grid value is the log-likelihood at a real point, so a fit that sits on the global maximum is never flagged
+    and keeps exactly the numbers it had without the scan (scan=False reproduces the fit without it, for the tests).
     """
     if not p["n_hits"] > 0:
         raise ValueError("no hits to fit")
@@ -273,40 +284,96 @@ def fit_prepared(p, start=START):
         x_hat = np.array([np.log(a), beta])
         return bool(np.max(np.abs(_projected_gradient(x_hat, objective(x_hat)[1], bounds))) < GRAD_OK)
 
-    a, beta, loglik, at_bound = descend(start)
-    converged = gradient_ok(a, beta)
-    # the profile is nearly flat in log a near the bound, so L-BFGS-B can stop short of it: try the bound itself
-    on_bound = optimize.minimize_scalar(lambda b: -_loglik(p, A_MIN, b), bounds=(BETA_MIN, BETA_MAX), method="bounded",
-                                        options={"xatol": XATOL})
-    if -on_bound.fun >= loglik:
-        a, beta, loglik, at_bound = A_MIN, float(on_bound.x), float(-on_bound.fun), True
-        # the scalar search's own flag says nothing about log a: test the gradient at the bound point like the interior path
-        converged = gradient_ok(a, beta)
-    gradient_passed = converged
-    if converged:
+    def passes(a, beta, loglik):
+        """(converged, restart start): the gradient test, the profile check at this beta and, if scan, the profile scan over a.
+
+        A failed test names where L-BFGS-B restarts: from the point itself after a gradient failure (it stopped short), from the
+        best a at this beta after a failed profile check (stalled on the plateau), from the best grid point after a failed scan
+        (the lower of two peaks). The tests run in that order and the first failure ends the check.
+        """
+        if not gradient_ok(a, beta):
+            return False, (float(np.log(a)), beta)
         # the log a gradient is a beta / (k + a) = O(a) for every cell with k >= 1, so on A_MIN or a hair above it the test
         # cannot tell a stalled point from the optimum when k = 0 has no hits: compare with the best a at this beta, as
         # profile_ci does (WR-01)
         best, log_a_best = _best_log_a(lambda a_: _loglik(p, a_, beta))
-        converged = bool(best <= loglik + PROFILE_TOL)
+        if not best <= loglik + PROFILE_TOL:
+            return False, (log_a_best, beta)
+        if scan:
+            value, log_a_grid, beta_grid = _scan_profile(p)
+            if not value <= loglik + PROFILE_TOL:
+                return False, (log_a_grid, beta_grid)
+        return True, None
+
+    a, beta, loglik, at_bound = descend(start)
+    # the profile is nearly flat in log a near the bound, so L-BFGS-B can stop short of it: try the bound itself
+    on_bound = optimize.minimize_scalar(lambda b: -_loglik(p, A_MIN, b), bounds=(BETA_MIN, BETA_MAX), method="bounded",
+                                        options={"xatol": XATOL})
+    if -on_bound.fun >= loglik:
+        # the scalar search's own flag says nothing about log a: the tests below are run at the bound point like at an interior one
+        a, beta, loglik, at_bound = A_MIN, float(on_bound.x), float(-on_bound.fun), True
+    converged, restart = passes(a, beta, loglik)
     for _ in range(RESTARTS):
         if converged:
             break
-        # failed the profile check: stalled on the plateau, restart from the best a at this beta (L-BFGS-B moves mostly beta
-        # from there, so a ridge in (log a, beta) takes several rounds). Failed the gradient test: L-BFGS-B stopped short (a
-        # relative-reduction stop) or the bound candidate was kept with its log a gradient pointing inward, restart from the
-        # point itself with fresh quasi-Newton memory. Either way keep the better point and run both tests again at it
-        x0 = (log_a_best, beta) if gradient_passed else (float(np.log(a)), beta)
-        a_r, beta_r, loglik_r, at_bound_r = descend(x0)
+        # failed a test: restart from where it points (see passes), keep the better point and run the tests again at it. L-BFGS-B
+        # moves mostly beta from a restart on the plateau, so a ridge in (log a, beta) takes several rounds
+        a_r, beta_r, loglik_r, at_bound_r = descend(restart)
         if not loglik_r > loglik:
             break
         a, beta, loglik, at_bound = a_r, beta_r, loglik_r, at_bound_r
-        gradient_passed = converged = gradient_ok(a, beta)
-        if converged:
-            best, log_a_best = _best_log_a(lambda a_: _loglik(p, a_, beta))
-            converged = bool(best <= loglik + PROFILE_TOL)
+        converged, restart = passes(a, beta, loglik)
     return {"a": a, "beta": beta, "loglik": loglik, "a_at_bound": bool(at_bound), "converged": converged,
             "n_hits": float(p["n_hits"])}
+
+
+def _scan_profile(p):
+    """(largest value, log a, beta) of the profile over log a on SCAN_GRID log-spaced values of [A_MIN, A_MAX], beta maximised at each.
+
+    At every grid a the log-likelihood is evaluated for all SCAN_BETAS values of beta in one matrix operation (the cell weights
+    exp(beta log(k + a)) x exposure as a betas x cells array, summed into the (month, class) and month sums by sparse matrices),
+    and the best of them is refined by the vertex of the parabola through it and its two neighbours, when that is concave. Every
+    value is the log-likelihood at a real point, so none can exceed the maximum: a value above a fit's own loglik puts that fit on
+    a lower peak, and no fit at the global maximum is ever flagged. A peak narrower than the grid spacing (1.3 decades of a, 0.5
+    in beta) can be missed.
+    """
+    n_cells = len(p["k"])
+    cache = p["scan_cache"]  # the sparse sums depend on the cells only, so every reweighted table of one prepare shares them
+    if not cache:
+        cell = np.arange(n_cells)
+        cache["s_mc"] = sparse.csr_matrix((np.ones(n_cells), (p["flat"], cell)), shape=(p["n_months"] * p["n_classes"], n_cells))
+        cache["s_m"] = sparse.csr_matrix((np.ones(n_cells), (p["month"], cell)), shape=(p["n_months"], n_cells))
+    s_mc, s_m = cache["s_mc"], cache["s_m"]
+    pos_mc, pos_m = p["pos_mc"], p["pos_m"]
+    h_mc, h_m = p["h_mc"][pos_mc], p["h_m"][pos_m]
+
+    def loglik_of(w):
+        """Log-likelihoods of the columns of w, the cell weights (cells x betas)."""
+        return h_mc @ np.log((s_mc @ w)[pos_mc]) - h_m @ np.log((s_m @ w)[pos_m])
+
+    grid = np.linspace(BETA_MIN, BETA_MAX, SCAN_BETAS)
+    step = grid[1] - grid[0]
+    best = (-np.inf, np.log(A_MIN), BETA_MIN)
+    for log_a in np.linspace(np.log(A_MIN), np.log(A_MAX), SCAN_GRID):
+        log_k = np.log(p["k"] + np.exp(log_a))
+        w = np.empty((SCAN_BETAS, n_cells))  # equally spaced betas: one exp per cell, then a running product by exp(step log_k)
+        w[0] = np.exp(BETA_MIN * log_k) * p["expo"]
+        ratio = np.exp(step * log_k)
+        for j in range(1, SCAN_BETAS):
+            np.multiply(w[j - 1], ratio, out=w[j])
+        values = loglik_of(w.T)
+        i = int(np.argmax(values))
+        top, beta = float(values[i]), float(grid[i])
+        if 0 < i < SCAN_BETAS - 1:
+            curvature = values[i - 1] - 2 * values[i] + values[i + 1]
+            if curvature < 0:
+                vertex = float(np.clip(grid[i] + step * (values[i - 1] - values[i + 1]) / (2 * curvature), grid[i - 1], grid[i + 1]))
+                refined = float(loglik_of((np.exp(vertex * log_k) * p["expo"])[:, None])[0])
+                if refined > top:
+                    top, beta = refined, vertex
+        if top > best[0]:
+            best = (top, float(log_a), beta)
+    return best
 
 
 # ---------------------------------------------------------------- profiles
