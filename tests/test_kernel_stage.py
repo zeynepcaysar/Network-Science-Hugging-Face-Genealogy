@@ -56,8 +56,8 @@ POINT_COLUMNS = ["a", "beta", "pi0", "a_at_bound", "converged", "fit_note", "k_m
                  "thin_event_share", "n_thin_below_k_trunc", "n_hits", "n_edges_pool", "edge_use_share", "lr_naive", "p_naive",
                  "window_start", "window_end"]
 TESTS_COLUMNS = ["version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj",
-                 "wald_boot", "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes",
-                 "n_hits", "n_edges_pool", "edge_use_share", "verdict"]
+                 "wald_boot", "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "point_converged",
+                 "n_overlap_nodes", "n_hits", "n_edges_pool", "edge_use_share", "verdict"]
 JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"))  # (series, window) of the joint base tests
 TEST_KINDS = ("bases_beta_equal", "bases_a_equal")
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
@@ -412,9 +412,11 @@ def test_tests_table(runs):
         assert row.groups == ";".join(label for label, _, _ in kernel_fixture.SEEDS)
         assert row.n_overlap_nodes == str(runs.expected["overlap"][row.version])
         assert row.verdict in ("differ", "no detected difference", "not tested")
+        assert row.point_converged in ("True", "False")
         if row.p_adj == "":
             assert row.verdict == "not tested" and row.lr_adj == "" and row.note != ""  # the reason is stated
         else:
+            assert row.point_converged == "True"  # WR-04: a test whose point fits did not converge has no adjusted p
             assert row.verdict == ("differ" if float(row.p_adj) < 0.05 else "no detected difference")
         if row.note == "a on bound":
             assert row.lr_adj == ""
@@ -443,13 +445,29 @@ def test_joint_rows_computed():
         assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference")
         assert row["verdict_split"] == stage.is_verdict_split(row["p_adj"], row["p_wald"])
         assert row["p_ratio"] == stage.p_ratio(row["p_adj"], row["p_wald"]) and row["p_ratio"] >= 1.0
+        assert row["point_converged"] is True
     broken = [dict(rd) for rd in rds]
     broken[1]["fit_note"] = "no hits"
     for row in stage.joint_rows("full", ctx, "community", "lifetime", broken, 2, 30):
-        assert row["verdict"] == "not tested" and "no hits" in row["note"] and row["df"] == 3
+        assert row["verdict"] == "not tested" and "no hits" in row["note"] and row["df"] == 3 and row["point_converged"] is False
         assert np.isnan(row["lr_adj"]) and np.isnan(row["p_adj"]) and np.isnan(row["lr_naive"])
         assert row["n_hits"] == hits and row["n_edges_pool"] == pool
         assert row["verdict_split"] is False and np.isnan(row["p_ratio"]) and np.isnan(row["delta_spread"])
+
+
+def test_joint_rows_not_converged_point_fit_is_not_tested(monkeypatch):
+    """WR-04: a joint test whose point fits did not all converge keeps its naive numbers, loses its adjusted p and is 'not tested'."""
+    import kernel_families as stage
+    from rq2lib import bootstrap
+    from test_joint_fit import group_rows, shared_uploader_net
+    net, group = shared_uploader_net(3, n_groups=4, per_group=20)
+    ctx, rds = group_rows(net, group, 4)
+    real = bootstrap.joint_test
+    monkeypatch.setattr(bootstrap, "joint_test", lambda *a, **k: {**real(*a, **k), "point_converged": False})
+    for row in stage.joint_rows("full", ctx, "all", "base_25m", rds, 2, 10):
+        assert row["point_converged"] is False and row["verdict"] == "not tested"
+        assert np.isfinite(row["lr_naive"]) and np.isnan(row["lr_adj"]) and np.isnan(row["p_adj"]) and not row["verdict_split"]
+        assert "did not converge" in row["note"]
 
 
 def test_bases_figure(runs):

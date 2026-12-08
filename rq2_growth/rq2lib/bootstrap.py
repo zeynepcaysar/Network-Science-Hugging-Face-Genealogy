@@ -527,7 +527,10 @@ def joint_test(ctx, rds, reps, labels=None, start_rep=0):
     df_beta, p_beta_naive, delta_beta, delta_spread_beta, lr_adj_beta, p_adj_beta, wald_boot_beta, p_wald_beta and lr_a, df_a,
     p_a_naive, delta_a, delta_spread_a, lr_adj_a, p_adj_a, wald_boot_a, p_wald_a (rao_scott); note_a, n_boot, n_boot_failed,
     n_boot_unconverged (usable replicates in
-    which the shared fit or a free fit did not pass the projected-gradient test). When a group's a sits on A_MIN in the
+    which the shared fit or a free fit did not pass the projected-gradient test). point_converged is True when all three point
+    fits of kernel.joint_lr (none, beta, both) converged (WR-04): a caller must not read a verdict from a test whose point fits
+    did not; note_beta is the note of the beta LR ("" or kernel.joint_lr's note on a negative LR, in which case lr_beta and its p
+    are NaN) and note_a joins "a on bound" and the note of the a LR. When a group's a sits on A_MIN in the
     beta-shared fit the information has no log a for it: note_a is "a on bound", lr_a and the Wald check are reported, delta_a,
     lr_adj_a and p_adj_a are NaN. The adjusted LR decides a group difference, the naive LR is only reported (D-06, D-10, D-12).
     ValueError for fewer than two rows or an unfitted row.
@@ -564,6 +567,7 @@ def joint_test(ctx, rds, reps, labels=None, start_rep=0):
                     f"delta_{name}": test["delta"], f"delta_spread_{name}": test["delta_spread"],
                     f"lr_adj_{name}": test["lr_adj"], f"p_adj_{name}": test["p_adj"],
                     f"wald_boot_{name}": test["wald_boot"], f"p_wald_{name}": test["p_wald"]})
-    out.update({"note_a": note_a, "n_boot": int(len(ok)), "n_boot_failed": int((~ok).sum()),
+    out.update({"note_beta": lr["note_beta"], "note_a": "; ".join(x for x in (note_a, lr["note_a"]) if x),
+                "point_converged": bool(all(f["converged"] for f in lr["fits"].values())), "n_boot": int(len(ok)), "n_boot_failed": int((~ok).sum()),
                 "n_boot_unconverged": int((~boot["converged"][ok]).sum())})
     return out

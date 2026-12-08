@@ -168,6 +168,31 @@ def test_equal_truth_small_lr():
         np.testing.assert_allclose(fit["a"], 0.8, atol=1e-4)
 
 
+def test_negative_lr_is_a_failed_fit_not_zero(monkeypatch):
+    """A larger model with a worse log-likelihood than the nested smaller one beyond PROFILE_TOL gives NaN and a note, not lr = 0 (WR-04);
+    a shortfall within PROFILE_TOL is optimiser noise and stays 0."""
+    from rq2lib import kernel
+    ps = [prepared(expected_cells(months, 12, 0.8, 1.1, seed)) for months, seed in ((3, 11), (4, 12))]
+    real = kernel.fit_joint
+
+    def worse(share, by):
+        def fake(ps_, share_, **kw):
+            fit = real(ps_, share_, **kw)
+            return {**fit, "loglik": fit["loglik"] - by} if share_ == share else fit
+        return fake
+
+    monkeypatch.setattr(kernel, "fit_joint", worse("none", 1.0))  # the free fit (more parameters) is 1 log-likelihood unit worse than the nested one
+    out = kernel.joint_lr(ps)
+    assert np.isnan(out["lr_beta"]) and np.isnan(out["p_beta_naive"]) and "negative LR of beta" in out["note_beta"]
+    assert np.isfinite(out["lr_a"]) and out["note_a"] == ""
+    monkeypatch.setattr(kernel, "fit_joint", worse("beta", 1.0))  # now the a test: share 'beta' is the larger model
+    out = kernel.joint_lr(ps)
+    assert np.isfinite(out["lr_beta"]) and out["note_beta"] == "" and np.isnan(out["lr_a"]) and "negative LR of a" in out["note_a"]
+    monkeypatch.setattr(kernel, "fit_joint", worse("none", 1e-8))  # within PROFILE_TOL: noise, clipped to 0 as before
+    out = kernel.joint_lr(ps)
+    assert np.isfinite(out["lr_beta"]) and out["lr_beta"] >= 0 and out["note_beta"] == ""
+
+
 def test_different_beta_large_lr():
     """Different beta gives a large LR of equal beta; equal beta with different a does not, and gives a large LR of equal a."""
     from rq2lib import kernel
@@ -573,7 +598,8 @@ def test_joint_test_fields(n_groups):
         assert np.isfinite(out[key]), (key, out)
     assert out["delta_beta"] > 0 and out["lr_adj_beta"] == pytest.approx(out["lr_beta"] / out["delta_beta"])
     assert out["p_adj_beta"] == pytest.approx(stats.chi2.sf(out["lr_adj_beta"], n_groups - 1))
-    assert out["n_boot"] == 30 and 0 <= out["n_boot_failed"] < 30 and out["note_a"] == ""
+    assert out["n_boot"] == 30 and 0 <= out["n_boot_failed"] < 30 and out["note_a"] == "" and out["note_beta"] == ""
+    assert out["point_converged"] is True
     assert 0 <= out["n_boot_unconverged"] <= out["n_boot"] - out["n_boot_failed"]
     for key in ("lr_a", "delta_a", "lr_adj_a", "p_adj_a", "wald_boot_a", "p_wald_a", "p_a_naive"):
         assert np.isfinite(out[key]), (key, out)

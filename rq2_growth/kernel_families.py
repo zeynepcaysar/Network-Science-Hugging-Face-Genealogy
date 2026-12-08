@@ -36,7 +36,9 @@ Joint base test (D-10, plan 05-07): the four matched bases are compared by one j
        (rq2lib.bootstrap.joint_test; the replicates share the weights of the four subtrees) and the bootstrap Wald cross-check.
        They run for (all parents, base_25m), (all parents, lifetime) and (community, base_25m), on every version, and go to
        kernel_families_tests.csv with the naive LR labelled as such; the verdict is read from the adjusted p only. A base unit that
-       cannot be fitted makes its rows "not tested" with the reason. kernel_families_bases.png shows the four bases side by side;
+       cannot be fitted makes its rows "not tested" with the reason, and so does a joint test whose point fits did not all converge
+       (the point_converged column is False; the naive numbers stay, the adjusted LR and p do not). A negative joint LR beyond
+       optimiser noise is a failed fit, not zero: its LR is empty and the note says so (WR-04). kernel_families_bases.png shows the four bases side by side;
        kernel_families.md is generated from the tables (a complete run only: all groups and all three versions).
 Coverage: every group, both series, three versions.
 Runtime and memory: one task per (version, net) in its own worker process (max_tasks_per_child=1), so the arrays of a whole-network
@@ -83,9 +85,9 @@ JOINT_SETS = (("all", "base_25m"), ("all", "lifetime"), ("community", "base_25m"
 TEST_KINDS = (("bases_beta_equal", "beta"), ("bases_a_equal", "a"))  # test name, which parameter the contrast is about
 TESTS_COLUMNS = ("version", "test", "series", "window", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj",
                  "p_adj", "wald_boot", "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged",
-                 "n_overlap_nodes", "n_hits", "n_edges_pool", "edge_use_share", "verdict")
+                 "point_converged", "n_overlap_nodes", "n_hits", "n_edges_pool", "edge_use_share", "verdict")
 TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_overlap_nodes", "n_hits", "n_edges_pool")
-TESTS_BOOL_COLUMNS = ("verdict_split",)
+TESTS_BOOL_COLUMNS = ("verdict_split", "point_converged")
 TESTS_FLOAT_COLUMNS = ("p_ratio",)
 VERDICT_ALPHA = 0.05    # a joint test says "differ" when the adjusted p is below this
 BORDERLINE_RATIO = 10   # the note counts the rows whose adjusted p and Wald p are more than this factor apart (p_ratio; WR-06)
@@ -225,9 +227,13 @@ def headline_numbers(version, group, rows):
 
 
 # ---------------------------------------------------------------- joint base tests (D-10)
-def verdict_of(p_adj):
-    """'differ' when the adjusted p is below VERDICT_ALPHA, 'no detected difference' above, 'not tested' without an adjusted p (D-06)."""
-    if not np.isfinite(p_adj):
+def verdict_of(p_adj, point_converged=True):
+    """'differ' when the adjusted p is below VERDICT_ALPHA, 'no detected difference' above, 'not tested' without an adjusted p (D-06).
+
+    'not tested' also when a point fit of the joint test did not converge (point_converged False, WR-04): its LR is not a
+    likelihood-ratio of maxima, so it cannot support a verdict whatever p it gives.
+    """
+    if not point_converged or not np.isfinite(p_adj):
         return "not tested"
     return "differ" if p_adj < VERDICT_ALPHA else "no detected difference"
 
@@ -253,6 +259,27 @@ def is_verdict_split(p_adj, p_wald):
     return bool((p_adj < VERDICT_ALPHA) != (p_wald < VERDICT_ALPHA))
 
 
+def finish_test_row(row, result, name):
+    """Fill the point_converged, note and verdict of a tests-table row from joint_test's result (None: an unfitted unit), WR-04.
+
+    A row whose point fits did not all converge keeps its naive numbers but loses its adjusted LR and p, which are what a verdict
+    reads, and says so in the note; its verdict is 'not tested'. An unfitted unit has point_converged False and its own note.
+    """
+    nan = float("nan")
+    converged = bool(result is not None and result["point_converged"])
+    row["point_converged"] = converged
+    if result is not None:
+        notes = [result["note_a"] if name == "a" else result["note_beta"]]
+        if not converged:
+            row["lr_adj"] = row["p_adj"] = nan
+            notes.append("not tested: a point fit of the joint test did not converge")
+        row["note"] = "; ".join(x for x in notes if x)
+    row["verdict_split"] = is_verdict_split(row["p_adj"], row["p_wald"])
+    row["p_ratio"] = p_ratio(row["p_adj"], row["p_wald"])
+    row["verdict"] = verdict_of(row["p_adj"], converged or result is None)
+    return row
+
+
 def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
     """The two tests-table rows (equal beta, then equal a given a shared beta) of the four base rows rds of one (series, window).
 
@@ -272,19 +299,16 @@ def joint_rows(version, ctx, series, window, rds, n_overlap, reps):
                "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan, "delta": nan, "delta_spread": nan, "lr_adj": nan,
                "p_adj": nan, "wald_boot": nan, "p_wald": nan, "verdict_split": False, "p_ratio": nan,
                "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None, "n_boot_failed": None,
-               "n_boot_unconverged": None, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits, "n_edges_pool": n_pool,
-               "edge_use_share": n_hits / n_pool if n_pool else nan}
+               "n_boot_unconverged": None, "point_converged": False, "n_overlap_nodes": int(n_overlap), "n_hits": n_hits,
+               "n_edges_pool": n_pool, "edge_use_share": n_hits / n_pool if n_pool else nan}
         if result is not None:
             row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
                         "delta": result[f"delta_{name}"], "delta_spread": result[f"delta_spread_{name}"],
                         "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
-                        "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
-                        "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
-        row["verdict_split"] = is_verdict_split(row["p_adj"], row["p_wald"])
-        row["p_ratio"] = p_ratio(row["p_adj"], row["p_wald"])
-        row["verdict"] = verdict_of(row["p_adj"])
-        rows.append(row)
+                        "n_boot": result["n_boot"], "n_boot_failed": result["n_boot_failed"],
+                        "n_boot_unconverged": result["n_boot_unconverged"]})
+        rows.append(finish_test_row(row, result, name))
     return rows
 
 

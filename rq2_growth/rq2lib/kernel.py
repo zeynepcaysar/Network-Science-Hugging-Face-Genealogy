@@ -578,18 +578,28 @@ def joint_lr(ps):
     """Naive likelihood-ratio tests of equal shape between G groups, in the order of D-10: first beta, then a.
 
     Returns {"fits": {"none", "beta", "both"} (the fit_joint results), "lr_beta", "df_beta", "p_beta_naive" (none against
-    beta: equal beta with a free per group), "lr_a", "df_a", "p_a_naive" (beta against both: equal a given a shared beta)}; both
-    LRs are twice the log-likelihood gain, clipped at 0, with G - 1 degrees of freedom. Naive in the sense of D-13: the events are
-    treated as independent, bootstrap.rao_scott divides the LR by the design effect (D-06). ValueError for fewer than two groups.
+    beta: equal beta with a free per group), "lr_a", "df_a", "p_a_naive" (beta against both: equal a given a shared beta),
+    "note_beta", "note_a"}; both LRs are twice the log-likelihood gain with G - 1 degrees of freedom. The three fits are nested,
+    so a gain below zero is optimiser noise when it is within PROFILE_TOL (the LR is then 0) and else means a larger model sits at
+    a worse optimum, a failed fit and not "no difference": that LR and its p are NaN and the note says so (WR-04). The notes are
+    empty otherwise. Naive in the sense of D-13: the events are treated as independent, bootstrap.rao_scott divides the LR by the
+    design effect (D-06). ValueError for fewer than two groups.
     """
     if len(ps) < 2:
         raise ValueError("a group comparison needs at least two groups")
     fits = {share: fit_joint(ps, share) for share in SHARES}
     df = len(ps) - 1
-    lr_beta = max(0.0, 2 * (fits["none"]["loglik"] - fits["beta"]["loglik"]))
-    lr_a = max(0.0, 2 * (fits["beta"]["loglik"] - fits["both"]["loglik"]))
-    return {"fits": fits, "lr_beta": float(lr_beta), "df_beta": df, "p_beta_naive": float(stats.chi2.sf(lr_beta, df)),
-            "lr_a": float(lr_a), "df_a": df, "p_a_naive": float(stats.chi2.sf(lr_a, df))}
+    out = {"fits": fits, "df_beta": df, "df_a": df}
+    for name, (large, small) in (("beta", ("none", "beta")), ("a", ("beta", "both"))):  # the model with more free parameters first
+        raw = 2 * (fits[large]["loglik"] - fits[small]["loglik"])
+        if np.isfinite(raw) and raw >= -PROFILE_TOL:
+            lr, note = float(max(0.0, raw)), ""
+        else:
+            lr, note = float("nan"), (f"negative LR of {name}: the fit with share '{large}' has a lower log-likelihood than the nested "
+                                      f"fit with share '{small}' by {-raw / 2:.3g}, so a fit failed")
+        out.update({f"lr_{name}": lr, f"p_{name}_naive": float(stats.chi2.sf(lr, df)) if np.isfinite(lr) else float("nan"),
+                    f"note_{name}": note})
+    return out
 
 
 def joint_info(ps, fit, share):

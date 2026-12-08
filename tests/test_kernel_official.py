@@ -49,8 +49,8 @@ PARAM_COLUMNS = [
     "window_start", "window_end", "dates", "official_md5", "supplement_md5", "provisional", "is_primary"]
 EXPECTED_COLUMNS = PARAM_COLUMNS + ["run", "skip_days", "hits_removed_share"]
 TESTS_COLUMNS = ["version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj",
-                 "wald_boot", "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits",
-                 "n_edges_pool", "edge_use_share", "verdict"]
+                 "wald_boot", "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "point_converged",
+                 "n_hits", "n_edges_pool", "edge_use_share", "verdict"]
 TEST_KINDS = ("official_vs_community_beta", "official_vs_community_a")
 FORBIDDEN = re.compile(r"\b(confirm|confirms|confirmed|confirmation|prove|proves|proved|proven|proof)\b", re.IGNORECASE)
 REPS, REPS_SENS = 12, 10
@@ -221,9 +221,11 @@ def test_joint_tests(runs):
     assert set(tests.df) == {"1"} and set(tests.groups) == {"official;community"}
     for _, row in tests.iterrows():
         assert row.verdict in ("differ", "no detected difference", "not tested")
+        assert row.point_converged in ("True", "False")
         if row.p_adj == "":
             assert row.verdict == "not tested" and row.lr_adj == "" and row.note != ""  # the reason is stated
         else:
+            assert row.point_converged == "True"  # WR-04
             assert row.n_boot == str(REPS)
             assert row.verdict == ("differ" if float(row.p_adj) < 0.05 else "no detected difference")
 
@@ -248,15 +250,29 @@ def test_joint_rows_computed():
         assert row["delta"] > 0 and row["lr_adj"] == pytest.approx(row["lr_naive"] / row["delta"])
         assert row["delta_spread"] == pytest.approx(1.0)  # one degree of freedom: a single eigenvalue (WR-06)
         assert 0 <= row["p_adj"] <= 1 and 0 <= row["p_naive"] <= 1 and np.isfinite(row["wald_boot"])
-        assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference")
+        assert row["verdict"] == ("differ" if row["p_adj"] < 0.05 else "no detected difference") and row["point_converged"] is True
         assert row["verdict_split"] == families.is_verdict_split(row["p_adj"], row["p_wald"])
         assert row["p_ratio"] == families.p_ratio(row["p_adj"], row["p_wald"]) and row["p_ratio"] >= 1.0
     broken = [dict(rd) for rd in rds]
     broken[0]["fit_note"] = "no hits"
     for row in stage.joint_rows_official("full", ctx, broken, 30):
-        assert row["verdict"] == "not tested" and "no hits" in row["note"] and row["df"] == 1
+        assert row["verdict"] == "not tested" and "no hits" in row["note"] and row["df"] == 1 and row["point_converged"] is False
         assert np.isnan(row["lr_adj"]) and np.isnan(row["p_adj"]) and np.isnan(row["lr_naive"])
         assert (row["n_hits"], row["n_edges_pool"]) == (hits, pool)
+
+
+def test_joint_rows_not_converged_point_fit_is_not_tested(monkeypatch):
+    """WR-04: a point fit that did not converge makes the official-versus-community test 'not tested', whatever its p."""
+    import kernel_official as stage
+    from rq2lib import bootstrap
+    from test_joint_fit import group_rows, shared_uploader_net
+    net, group = shared_uploader_net(3, n_groups=2, per_group=40)
+    ctx, rds = group_rows(net, group, 2)
+    real = bootstrap.joint_test
+    monkeypatch.setattr(bootstrap, "joint_test", lambda *a, **k: {**real(*a, **k), "point_converged": False})
+    for row in stage.joint_rows_official("full", ctx, rds, 10):
+        assert row["point_converged"] is False and row["verdict"] == "not tested" and np.isnan(row["p_adj"])
+        assert np.isfinite(row["lr_naive"]) and "did not converge" in row["note"]
 
 
 def test_edge_use_share(runs):

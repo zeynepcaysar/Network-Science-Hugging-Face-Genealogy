@@ -21,7 +21,8 @@ Steps: per version one pooled four-family net (multi-family nodes counted once; 
 Joint test (D-12): official against community on the pooled net, main run, by one joint likelihood with a group-specific (a, beta):
        equality of beta first, then of a given a shared beta, each with the Rao-Scott-adjusted LR (rq2lib.bootstrap.joint_test; the
        replicates share the weights of the two series) and the bootstrap Wald cross-check. The verdict is read from the adjusted p
-       only; side-by-side intervals are descriptive. A series that cannot be fitted gives "not tested" rows with the reason.
+       only; side-by-side intervals are descriptive. A series that cannot be fitted gives "not tested" rows with the reason, and so does a test whose point fits did
+       not all converge (point_converged False); a negative joint LR beyond optimiser noise has no LR and a note (WR-04).
 Launch windows (D-11): the largest launch spikes sit at generation 1 (Qwen2.5-7B-Instruct, Llama-3.1-8B-Instruct), so KERN-05's
        "each root's release" is read as each official node's release: every node of the frozen list, roots and official non-root
        nodes, loses its own hits and its own exposure in its first 7 days after pool entry in run launch_7d and in its first 30 days
@@ -84,10 +85,11 @@ OFFICIAL_COLUMNS = tuple(params.PARAM_COLUMNS) + EXTRA_COLUMNS
 JOINT_LABELS = ("official", "community")
 TEST_KINDS = (("official_vs_community_beta", "beta"), ("official_vs_community_a", "a"))  # test name, which parameter the contrast is about
 TESTS_COLUMNS = ("version", "test", "groups", "df", "lr_naive", "p_naive", "delta", "delta_spread", "lr_adj", "p_adj", "wald_boot",
-                 "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool",
+                 "p_wald", "verdict_split", "p_ratio", "note", "n_boot", "n_boot_failed", "n_boot_unconverged", "point_converged", "n_hits",
+                 "n_edges_pool",
                  "edge_use_share", "verdict")
 TESTS_INT_COLUMNS = ("df", "n_boot", "n_boot_failed", "n_boot_unconverged", "n_hits", "n_edges_pool")
-TESTS_BOOL_COLUMNS = ("verdict_split",)
+TESTS_BOOL_COLUMNS = ("verdict_split", "point_converged")
 TESTS_FLOAT_COLUMNS = ("p_ratio",)
 QUOTED = ("beta", "beta_lo", "beta_hi", "edge_use_share")  # the numbers file quotes these of every row
 ROOT_READING = (  # D-11
@@ -162,19 +164,16 @@ def joint_rows_official(version, ctx, rds, reps):
         row = {"version": version, "test": test, "groups": ";".join(labels), "df": len(rds) - 1, "lr_naive": nan, "p_naive": nan,
                "delta": nan, "delta_spread": nan, "lr_adj": nan, "p_adj": nan, "wald_boot": nan, "p_wald": nan,
                "note": ("not tested: " + "; ".join(unfitted)) if unfitted else "", "n_boot": None, "n_boot_failed": None,
-               "n_boot_unconverged": None, "n_hits": n_hits, "n_edges_pool": n_pool,
-               "edge_use_share": n_hits / n_pool if n_pool else nan}
+               "n_boot_unconverged": None, "point_converged": False, "n_hits": n_hits,
+               "n_edges_pool": n_pool, "edge_use_share": n_hits / n_pool if n_pool else nan}
         if result is not None:
             row.update({"df": result[f"df_{name}"], "lr_naive": result[f"lr_{name}"], "p_naive": result[f"p_{name}_naive"],
                         "delta": result[f"delta_{name}"], "delta_spread": result[f"delta_spread_{name}"],
                         "lr_adj": result[f"lr_adj_{name}"], "p_adj": result[f"p_adj_{name}"],
                         "wald_boot": result[f"wald_boot_{name}"], "p_wald": result[f"p_wald_{name}"],
-                        "note": result["note_a"] if name == "a" else "", "n_boot": result["n_boot"],
-                        "n_boot_failed": result["n_boot_failed"], "n_boot_unconverged": result["n_boot_unconverged"]})
-        row["verdict_split"] = families.is_verdict_split(row["p_adj"], row["p_wald"])
-        row["p_ratio"] = families.p_ratio(row["p_adj"], row["p_wald"])
-        row["verdict"] = families.verdict_of(row["p_adj"])
-        rows.append(row)
+                        "n_boot": result["n_boot"], "n_boot_failed": result["n_boot_failed"],
+                        "n_boot_unconverged": result["n_boot_unconverged"]})
+        rows.append(families.finish_test_row(row, result, name))
     return rows
 
 
