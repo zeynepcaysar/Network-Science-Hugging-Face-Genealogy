@@ -624,17 +624,21 @@ def ratio_text(value):
 
 
 def unconverged_text(frame):
-    """The 'unconverged' caveat from a params frame: the headline row with the most unconverged replicates, or that no row has any."""
-    head = frame[frame["fit"] == "headline"].reset_index(drop=True)
-    counts = pd.to_numeric(head["n_boot_unconverged"]).fillna(0)
+    """The 'unconverged' caveat from a params frame: the row with the most unconverged replicates, or that no row has any.
+
+    Counted over every row of the frame (headline and all_k alike, IN-04), which is the params files the sentence names; the
+    official, age and sensitivity tables are counted by their own n_boot_unconverged columns and are not part of this sentence.
+    """
+    frame = frame.reset_index(drop=True)
+    counts = pd.to_numeric(frame["n_boot_unconverged"]).fillna(0)
     n = int(counts.max())
     if n == 0:  # idxmax of equal counts names the first row, which says nothing
-        where_text = "no row has bootstrap replicates that failed the convergence check."
+        where_text = "no row of the params files has bootstrap replicates that failed the convergence check."
     else:
-        worst = head.loc[counts.idxmax()]
+        worst = frame.loc[counts.idxmax()]
         n_boot = int(float(worst["n_boot"]))
-        where = f"{worst['version']} {worst['group']} {worst['series']} {worst['window']}"
-        where_text = (f"the headline row with the most bootstrap replicates that failed the convergence check is {where}, "
+        where = f"{worst['version']} {worst['group']} {worst['series']} {worst['window']} {worst['fit']}"
+        where_text = (f"the row of the params files with the most bootstrap replicates that failed the convergence check is {where}, "
                       f"{n} of {n_boot} ({note.percent(n / n_boot) if n_boot else 'n/a'}).")
     decades = np.log10(kernel.A_MAX / kernel.A_MIN) / (kernel.SCAN_GRID - 1)
     return CAVEAT_TEMPLATES["unconverged"].format(where_text=where_text, grid=kernel.SCAN_GRID, decades=decades, restarts=kernel.RESTARTS)

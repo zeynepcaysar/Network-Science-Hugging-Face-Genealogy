@@ -549,15 +549,15 @@ def test_note_contents(runs):
     assert ("the base rows are identical for all four bases on every point column, because no swarm node sits in a base subtree; "
             "both files carry them (D-02)") in text  # the fixture has no swarm node in a base subtree (IN-06)
     assert "Cross-check" in text
-    head_rows = pd.concat([table(runs, f"params_{v}").query("fit == 'headline'") for v in VERSIONS])
-    unconverged = head_rows.n_boot_unconverged.astype(int)
-    worst = head_rows[unconverged == unconverged.max()].iloc[0]  # the caveat names the headline row with the most unconverged replicates (IN-05)
+    all_rows = pd.concat([table(runs, f"params_{v}") for v in VERSIONS], ignore_index=True)  # IN-04: every row of the params files
+    unconverged = all_rows.n_boot_unconverged.astype(int)
+    worst = all_rows.loc[unconverged.idxmax()]  # the caveat names the row with the most unconverged replicates (IN-05, IN-04)
     if unconverged.max() > 0:
-        assert (f"Replicates: the headline row with the most bootstrap replicates that failed the convergence check is {worst.version} "
-                f"{worst.group} {worst.series} {worst.window}, {unconverged.max()} of {worst.n_boot} (") in text
+        assert (f"Replicates: the row of the params files with the most bootstrap replicates that failed the convergence check is "
+                f"{worst.version} {worst.group} {worst.series} {worst.window} {worst.fit}, {unconverged.max()} of {worst.n_boot} (") in text
     else:  # WR-05: no arbitrary row is named when every count is 0
-        assert "Replicates: no row has bootstrap replicates that failed the convergence check." in text
-        assert "the headline row with the most bootstrap replicates" not in text
+        assert "Replicates: no row of the params files has bootstrap replicates that failed the convergence check." in text
+        assert "with the most bootstrap replicates" not in text
     assert "scan of the profile over a on 8 log-spaced values" in text and "point fits of the group tests (free, shared beta, shared a and beta) are scanned" in text
     assert "the warm-started replicate fits of the shared beta are not scanned" in text
     assert "kappa_from_k" in text and "compare it across groups only at equal kappa_from_k" in text
@@ -623,13 +623,17 @@ def test_verdict_split_rows():
 def test_unconverged_text_names_no_row_when_every_count_is_zero():
     """WR-05: with all counts 0 the caveat says no row has unconverged replicates (idxmax would name the first row); with a count it names the worst."""
     import kernel_families as stage
-    frame = pd.DataFrame({"version": ["full", "full", "no_swarm"], "group": ["Llama", "Qwen", "Qwen"], "series": ["all"] * 3,
-                          "window": ["family"] * 3, "fit": ["headline"] * 3, "n_boot": ["1000"] * 3, "n_boot_unconverged": ["0", "0", "0"]})
+    frame = pd.DataFrame({"version": ["full", "full", "no_swarm", "no_swarm"], "group": ["Llama", "Qwen", "Qwen", "Qwen"],
+                          "series": ["all"] * 4, "window": ["family"] * 4, "fit": ["headline"] * 3 + ["all_k"],
+                          "n_boot": ["1000"] * 3 + ["200"], "n_boot_unconverged": ["0", "0", "0", "0"]})
     text = stage.unconverged_text(frame)
-    assert text.startswith("Replicates: no row has bootstrap replicates that failed the convergence check.")
+    assert text.startswith("Replicates: no row of the params files has bootstrap replicates that failed the convergence check.")
     assert "full Llama" not in text and "0 of 1000" not in text
     assert "scan of the profile over a on 8 log-spaced values (every 1.3 decades)" in text and "at most 10 times" in text
     frame.loc[2, "n_boot_unconverged"] = "16"
     text = stage.unconverged_text(frame)
-    assert text.startswith("Replicates: the headline row with the most bootstrap replicates that failed the convergence check is "
-                           "no_swarm Qwen all family, 16 of 1000 (1.6%).")
+    assert text.startswith("Replicates: the row of the params files with the most bootstrap replicates that failed the convergence check "
+                           "is no_swarm Qwen all family headline, 16 of 1000 (1.6%).")
+    frame.loc[3, "n_boot_unconverged"] = "20"  # IN-04: an all_k row counts, the sentence is about every row of the params files
+    text = stage.unconverged_text(frame)
+    assert "is no_swarm Qwen all family all_k, 20 of 200 (10.0%)." in text
