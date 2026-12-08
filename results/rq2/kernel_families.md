@@ -118,7 +118,7 @@ Joint tests of the four bases (D-10): equality of beta, then equality of a given
 | no_swarm | all | lifetime | bases_a_equal | 369 | 1.07e-79 | 46.6 | 6.71 | 7.92 | 0.0477 | 0.0843 | True | 1.77 | differ |  |
 | no_swarm | community | base_25m | bases_beta_equal | 249 | 1.17e-53 | 57.1 | 4.3 | 4.36 | 0.225 | 0.0327 | True | 6.88 | no detected difference |  |
 | no_swarm | community | base_25m | bases_a_equal | 384 | 7.96e-83 | 48.1 | 5.54 | 7.97 | 0.0466 | 0.0731 | True | 1.57 | differ |  |
-| quant_collapsed | all | base_25m | bases_beta_equal | 358 | 2.98e-77 | 13.4 | 1.7 | 26.7 | 6.83e-06 | 0.00255 | False | 373 | differ |  |
+| quant_collapsed | all | base_25m | bases_beta_equal | 358 | 2.98e-77 | 13.4 | 1.7 | 26.7 | 6.85e-06 | 0.00255 | False | 373 | differ |  |
 | quant_collapsed | all | base_25m | bases_a_equal | 661 | 5.87e-143 | 44.5 | 8.9 | 14.9 | 0.00195 | 0.1 | True | 51.3 | differ |  |
 | quant_collapsed | all | lifetime | bases_beta_equal | 365 | 6.73e-79 | 13.2 | 1.65 | 27.7 | 4.2e-06 | 0.00227 | False | 540 | differ |  |
 | quant_collapsed | all | lifetime | bases_a_equal | 663 | 2.02e-143 | 45.2 | 9.33 | 14.7 | 0.00211 | 0.107 | True | 50.5 | differ |  |
@@ -131,10 +131,10 @@ Whole network (D-03): every node, all parents and community, fitted on degrees k
 
 | version | series | fit | k_trunc | edge_use_share | adjusted p (beta = 1) |
 |---|---|---|---:|---:|---:|
-| full | all | beta = 1.01 [0.973, 1.07] | 3,077 | 70.5% | 0.617 |
-| full | community | beta = 0.984 [0.945, 1.05] | 2,051 | 71.8% | 0.617 |
+| full | all | beta = 1.01 [0.973, 1.07] | 3,077 | 70.5% | 0.614 |
+| full | community | beta = 0.984 [0.948, 1.05] | 2,051 | 71.8% | 0.61 |
 | no_swarm | all | beta = 1 [0.967, 1.06] | 3,077 | 77.3% | 0.873 |
-| no_swarm | community | beta = 0.984 [0.947, 1.05] | 2,051 | 71.8% | 0.611 |
+| no_swarm | community | beta = 0.984 [0.948, 1.05] | 2,051 | 71.8% | 0.606 |
 | quant_collapsed | all | beta = 0.999 [0.965, 1.04] | 3,077 | 69.2% | 0.964 |
 | quant_collapsed | community | beta = 0.965 [0.934, 0.999] | 2,051 | 71.8% | 0.0387 |
 
@@ -143,7 +143,7 @@ Whole network (D-03): every node, all parents and community, fitted on degrees k
 - Cut-off (D-01): a degree class with fewer than MIN_PARENTS 30 distinct parents is thin and stays in the tables and the likelihood; the headline fit uses the degrees up to k_trunc, the upper edge of the last class with at least 30 distinct parents. k_trunc and thin_event_share (the share of events in thin classes) are in every table row. The cut-off is fixed from the data, not redrawn in the bootstrap, so every interval here is conditional on the cut-off; the rows at MIN_PARENTS 10 and 100 belong to the sensitivity stage (kernel_sensitivity).
 - Tests (D-06): the naive LR treats every event as independent and is shown for reference only; the adjusted LR (the naive LR divided by the design effect from the two-way bootstrap) is compared with chi-square and the adjusted LR decides. The bootstrap Wald statistic of the joint tests is the cross-check. The adjusted LR decides every verdict, and the data are described as consistent or not consistent with a value, nothing more.
 - Cross-check: in 10 of 18 tested rows of the joint base tests the bootstrap Wald p and the adjusted p fall on different sides of 0.05 (full all base_25m bases_a_equal: adjusted p 0.0483, Wald p 0.0955; full all lifetime bases_a_equal: adjusted p 0.0458, Wald p 0.0948; full community base_25m bases_beta_equal: adjusted p 0.22, Wald p 0.0225; full community base_25m bases_a_equal: adjusted p 0.0468, Wald p 0.0811; no_swarm all base_25m bases_a_equal: adjusted p 0.0493, Wald p 0.0838; no_swarm all lifetime bases_a_equal: adjusted p 0.0477, Wald p 0.0843; no_swarm community base_25m bases_beta_equal: adjusted p 0.225, Wald p 0.0327; no_swarm community base_25m bases_a_equal: adjusted p 0.0466, Wald p 0.0731; quant_collapsed all base_25m bases_a_equal: adjusted p 0.00195, Wald p 0.1; quant_collapsed all lifetime bases_a_equal: adjusted p 0.00211, Wald p 0.107). Read those verdicts as borderline (the verdict_split column of the tests table is True for them); the verdict itself still reads from the adjusted p. They can still differ in size: in 6 of 18 tested rows the larger p is more than 10 times the smaller (up to 540 times); the p_ratio column of the tests table holds the ratio of every row. 18 tests were run in this table and no correction for multiple testing was applied, so each verdict stands for its own test. delta_spread is the largest over the smallest eigenvalue of the design-effect matrix whose mean is delta (largest here 9.33); it is 1 for one degree of freedom, and a large spread means the adjusted p of that row is a rough one.
-- Replicates: the headline row with the most bootstrap replicates that failed the convergence check is full whole community family, 23 of 1000 (2.3%); those replicates stay in the limits, and the count of every row is the n_boot_unconverged column of the params files.
+- Replicates: the headline row with the most bootstrap replicates that failed the convergence check is full Llama all family, 0 of 1000 (0.0%); those replicates stay in the limits, and the count of every row is the n_boot_unconverged column of the params files.
 - kappa(k) in the bins tables is the cumulative kernel mass in units of Pi(1); it starts at Pi(0) for the rows that have one and at Pi(1) for the whole network (fitted on k >= 1), which the kappa_from_k column records, so compare it across groups only at equal kappa_from_k.
 - Mistral (D-08): the Mistral base unit joins two roots, Mistral-7B-v0.1 and Mistral-7B-Instruct-v0.2, which is a separate root; the other three units join a base and its instruct child. Nodes below two units (merge children) count in both: full 10, no_swarm 10, quant_collapsed 7.
 - Base window (D-09, assumption A8): the headline base comparison covers the first 25 calendar months of each unit, counted from 00:00 UTC on the first of the release month of the earlier of base and instruct (the release month included, capped at the window end); the lifetime rows run from the same start to the window end.

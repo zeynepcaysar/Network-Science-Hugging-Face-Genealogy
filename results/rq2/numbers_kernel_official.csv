@@ -782,7 +782,7 @@ kernel_official,quant_collapsed,Mistral,official,launch_7d_edge_use_share,0.0481
 kernel_official,quant_collapsed,Mistral,official,launch_7d_events,15231
 kernel_official,quant_collapsed,Mistral,official,main_beta,2.5537503
 kernel_official,quant_collapsed,Mistral,official,main_beta_hi,4
-kernel_official,quant_collapsed,Mistral,official,main_beta_lo,0.036830262
+kernel_official,quant_collapsed,Mistral,official,main_beta_lo,0.042084747
 kernel_official,quant_collapsed,Mistral,official,main_edge_use_share,0.058392741
 kernel_official,quant_collapsed,Mistral,official,main_events,15409
 kernel_official,quant_collapsed,Mistral,official,official_share_of_hits,0.59931547

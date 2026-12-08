@@ -158,7 +158,7 @@ kernel_age,no_swarm,base:Gemma-2-9B,all,separability_share_lo,0.89773124
 kernel_age,no_swarm,base:Gemma-2-9B,all,table_edge_use_share,0.97715349
 kernel_age,no_swarm,base:Gemma-2-9B,all,table_events,5774
 kernel_age,no_swarm,base:Gemma-2-9B,community,conditioned_beta,1.9840994
-kernel_age,no_swarm,base:Gemma-2-9B,community,conditioned_beta_hi,3.7788588
+kernel_age,no_swarm,base:Gemma-2-9B,community,conditioned_beta_hi,3.779163
 kernel_age,no_swarm,base:Gemma-2-9B,community,conditioned_beta_lo,0.20429187
 kernel_age,no_swarm,base:Gemma-2-9B,community,conditioned_edge_use_share,0.66910723
 kernel_age,no_swarm,base:Gemma-2-9B,community,conditioned_n_hits,2833
