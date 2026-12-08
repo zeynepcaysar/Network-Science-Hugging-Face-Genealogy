@@ -130,7 +130,9 @@ def null_betas(rds, version, group, series, n_null):
     """beta of the age-only null refits: float array (rows x n_null), NaN for a row without a fit or a draw that cannot be fitted.
 
     Draw j uses the stream load.rng_for('kernel_age_null', version, group, series, j); the rows of the (group, series) take
-    their draws from it in the order of rds, whether or not a refit succeeds, so the numbers do not depend on what failed.
+    their draws from it in the order of rds. A row with a fit_note draws nothing, so the stream a later row sees depends on which
+    earlier rows have a fit (fixed by the data and the cut-off, so a rerun is exact); a draw that cannot be refitted still uses its
+    numbers, so a failed refit moves no other row.
     """
     out = np.full((len(rds), n_null), np.nan)
     for j in range(n_null):
@@ -707,7 +709,7 @@ def main():
         fits_frames[version] = typed_fits([row for r in done for row in r["rows"]])
         table_frames[version] = typed_table([t for r in done for t in r["tables"]])
         for r in done:
-            numbers += [(version_, group, series, name, value) for version_, group, series, name, value in r["numbers"]]
+            numbers += r["numbers"]
         print(f"wrote {load.save_table(fits_frames[version], f'kernel_age_fits_{version}', RQ, float_format=params.FLOAT_FORMAT)}")
         print(f"wrote {load.save_table(table_frames[version], f'kernel_age_table_{version}', RQ, float_format=params.FLOAT_FORMAT)}")
     numbers_df = numbers_frame([(STAGE, *row) for row in numbers])
