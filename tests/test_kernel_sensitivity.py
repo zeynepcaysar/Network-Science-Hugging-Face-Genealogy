@@ -345,6 +345,30 @@ def test_excludes_zero_is_the_moved_rule():
     assert not stage.excludes_zero(row(float("nan"), float("nan")))
 
 
+def test_date_supplement_claim_needs_both_counts_to_be_zero():
+    """IN-02: the 'repeat the headline rows cell for cell' claim is made only when the default and the placeholder-as-date counts of every
+    version are 0 on the pooled net; a nonzero count of either variant states the count and no claim."""
+    import kernel_sensitivity as stage
+    versions = ("full", "no_swarm")
+
+    def numbers_of(pooled, pooled_p, whole, whole_p):
+        rows = [(v, g, "", name, str(n[i])) for g, name, n in (("pooled", "n_supplement_dated_nodes", pooled),
+                                                            ("pooled", "n_supplement_dated_nodes_placeholder", pooled_p),
+                                                            ("whole", "n_supplement_dated_nodes", whole),
+                                                            ("whole", "n_supplement_dated_nodes_placeholder", whole_p))
+                for i, v in enumerate(versions)]
+        return pd.DataFrame(rows, columns=["version", "family", "series", "name", "value"]).assign(stage="kernel_sensitivity")
+
+    claim = "would repeat the headline rows cell for cell"
+    text = stage.date_supplement_text(numbers_of((0, 0), (0, 0), (0, 0), (0, 0)), versions)
+    assert claim in text and "parents" not in text
+    text = stage.date_supplement_text(numbers_of((0, 0), (0, 0), (38278, 38278), (38278, 40000)), versions)
+    assert claim in text and "38,278" in text and "40,000" in text and "that run is not part of the grid" in text
+    for pooled, pooled_p in (((0, 3), (0, 3)), ((0, 0), (0, 7))):  # a pooled count above 0 in either variant: counts, no claim
+        text = stage.date_supplement_text(numbers_of(pooled, pooled_p, (0, 0), (0, 0)), versions)
+        assert claim not in text and "no claim is made" in text and str(max(pooled + pooled_p)) in text
+
+
 def test_a_tiny_detectable_shift_is_not_material():
     """WR-02: a run moved beta only when its paired interval excludes 0 and |delta_beta| reaches MATERIAL_SHARE of the headline half-width."""
     import kernel_sensitivity as stage
@@ -499,6 +523,7 @@ def test_numbers_file(runs):
     for version in VERSIONS:
         for group in ("pooled", "whole"):  # the supplement dating count behind the note's date-supplement sentence (WR-06)
             assert int(number(runs, version, group, "n_supplement_dated_nodes")) >= 0
+            assert int(number(runs, version, group, "n_supplement_dated_nodes_placeholder")) >= 0  # IN-02: the second variant is counted too
         for run_name in RUN_ORDER:
             for series in SERIES:
                 row = pooled(frame, run_name, series, version)

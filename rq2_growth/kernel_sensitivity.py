@@ -29,10 +29,11 @@ Steps: per version the pooled four-family net and the whole net, each fitted exa
                                      (D-15's "fortnight" and D-18's "half-month" are this one run, research Open Question 3);
          quarter                     the normalising factor per calendar quarter;
          min_parents_10, _100        the thin-class cut-off MIN_PARENTS 10 and 100 instead of 30 (k_trunc moves with it).
-       The date supplement is not varied here (D-15's v1-dates and placeholder-date runs were dropped, WR-06): it fills dates only for
-       nodes outside the four families, so on the pooled net a run without it, or with the Hub placeholder taken as a date, gives the
+       The date supplement is not varied here (D-15's v1-dates and placeholder-date runs were dropped, WR-06): on the frozen data it
+       dates no node of the four-family net, so there a run without it, or with the Hub placeholder taken as a date, gives the
        headline rows cell for cell, and neither run exists on the whole net. The number of nodes the supplement dates is counted per
-       net (n_supplement_dated_nodes in the numbers file) and the note says so.
+       net, by default and with the placeholder taken as a date (n_supplement_dated_nodes and n_supplement_dated_nodes_placeholder in the
+       numbers file), and the note states the claim only when both are 0 (IN-02).
        The reference rows are the headline and all-k rows of params_{version}.csv for every group, series and window of the grid
        (family window, base_25m for the bases; the lifetime rows are not part of the grid). Every sensitivity row on one net shares
        the replicate weights of the headline row of the same version (labels ('kernel_boot', version, net_key, r)), so the
@@ -265,11 +266,15 @@ def pooled_units(net, rep, bounds, months, window, with_bases):
 
 def net_numbers(version, group, net, ctx, supplied):
     """The numbers-file rows that describe one net of a version: nodes, edges, counted hits, undated nodes, uploaders, and the nodes
-    the date supplement dates (supplied differs from the v1 seconds exactly there)."""
+    the date supplement dates (supplied differs from the v1 seconds exactly there), by default and with the Hub placeholder date
+    taken as a date (the second count is the one a placeholder_date run would change, IN-02)."""
+    v1 = np.asarray(net.node_sec, np.int64)
+    as_date = np.asarray(load.supplement_sec(net, placeholder="date"), np.int64)
     return [(version, group, "", name, value) for name, value in (
         ("n_nodes", net.n_nodes), ("n_edges", net.n_edges), ("n_counted_hits", len(ctx["hit_edge"])),
         ("n_undated_nodes", int((~groups.undated_node_mask(supplied)).sum())),
-        ("n_supplement_dated_nodes", int((np.asarray(supplied, np.int64) != np.asarray(net.node_sec, np.int64)).sum())),
+        ("n_supplement_dated_nodes", int((np.asarray(supplied, np.int64) != v1).sum())),
+        ("n_supplement_dated_nodes_placeholder", int((as_date != v1).sum())),
         ("n_uploaders", ctx["n_uploaders"]))]
 
 
@@ -634,21 +639,27 @@ def delta_cell(row):
 
 
 def date_supplement_text(numbers, versions):
-    """Why the table has no date-supplement run: the supplement dated n nodes of the pooled net, counted per version (WR-06)."""
-    pooled_n = {v: int(families.number_of(numbers, v, "pooled", "n_supplement_dated_nodes")) for v in versions}
-    whole_n = {v: int(families.number_of(numbers, v, "whole", "n_supplement_dated_nodes")) for v in versions}
+    """Why the table has no date-supplement run, from the counts of both variants (default and Hub placeholder taken as a date), IN-02.
+
+    The claim that a run without the supplement, or with the placeholder as a date, would repeat the headline rows is made only when
+    both counts of every version are 0 on the pooled net; otherwise the counts are stated and no claim is made.
+    """
+    count = lambda group, name: {v: int(families.number_of(numbers, v, group, name)) for v in versions}
+    pooled, pooled_p = count("pooled", "n_supplement_dated_nodes"), count("pooled", "n_supplement_dated_nodes_placeholder")
+    whole, whole_p = count("whole", "n_supplement_dated_nodes"), count("whole", "n_supplement_dated_nodes_placeholder")
     per_version = lambda n: ", ".join(f"{v} {n[v]:,}" for v in versions)
-    if any(pooled_n.values()):
-        head = f"The date supplement dates {per_version(pooled_n)} nodes of the pooled four-family net, so it is not varied as a run here."
+    if any(pooled.values()) or any(pooled_p.values()):
+        head = (f"The date supplement dates {per_version(pooled)} nodes of the pooled four-family net ({per_version(pooled_p)} with the "
+                "Hub placeholder date taken as a date), so it is not varied as a run here and no claim is made about its effect.")
     else:
-        head = (f"The date supplement does not reach the four-family net: the nodes of the pooled net it dates are {per_version(pooled_n)}, "
-                "so a run without the supplement, or with the Hub placeholder date taken as a date, would repeat the headline rows "
-                "cell for cell and is not a row of this table.")
-    if any(whole_n.values()):
-        tail = (f" On the whole network, where a date run could matter, it dates {per_version(whole_n)} nodes (the parents outside "
-                "the four families); that run is not part of the grid.")
+        head = (f"The date supplement dates no node of the pooled four-family net, with the Hub placeholder date taken as a date or not "
+                f"(counts per version: {per_version(pooled)} and {per_version(pooled_p)}), so a run without the supplement, or with the "
+                "placeholder as a date, would repeat the headline rows cell for cell and is not a row of this table.")
+    if any(whole.values()) or any(whole_p.values()):
+        tail = (f" On the whole network, where a date run could matter, it dates {per_version(whole)} nodes ({per_version(whole_p)} with "
+                "the placeholder as a date); that run is not part of the grid.")
     else:
-        tail = f" On the whole network it dates {per_version(whole_n)} nodes as well."
+        tail = f" On the whole network it dates {per_version(whole)} nodes as well ({per_version(whole_p)} with the placeholder as a date)."
     return head + tail
 
 
