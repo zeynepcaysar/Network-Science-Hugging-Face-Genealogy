@@ -615,18 +615,19 @@ def date_supplement_text(numbers, versions):
     """Why the table has no date-supplement run: the supplement dated n nodes of the pooled net, counted per version (WR-06)."""
     pooled_n = {v: int(families.number_of(numbers, v, "pooled", "n_supplement_dated_nodes")) for v in versions}
     whole_n = {v: int(families.number_of(numbers, v, "whole", "n_supplement_dated_nodes")) for v in versions}
-    count = lambda n: {v: f"{n[v]:,}" for v in versions}
-    per_version = lambda n: ", ".join(f"{v} {text}" for v, text in count(n).items())
+    per_version = lambda n: ", ".join(f"{v} {n[v]:,}" for v in versions)
     if any(pooled_n.values()):
-        head = f"The date supplement dates {per_version(pooled_n)} nodes of the pooled four-family net"
-        tail = " so it is not varied as a run here."
+        head = f"The date supplement dates {per_version(pooled_n)} nodes of the pooled four-family net, so it is not varied as a run here."
     else:
-        head = (f"The date supplement does not reach the four-family net: it dates {per_version(pooled_n)} of its nodes, so a run "
-                "without the supplement, or with the Hub placeholder date taken as a date, would repeat the headline rows cell for cell"
-                " and is not a row of this table.")
-        tail = ""
-    return (f"{head}{tail} On the whole network it dates {per_version(whole_n)} nodes (the parents outside the four families), which is "
-            "where a date run would matter; it is not part of the grid.")
+        head = (f"The date supplement does not reach the four-family net: the nodes of the pooled net it dates are {per_version(pooled_n)}, "
+                "so a run without the supplement, or with the Hub placeholder date taken as a date, would repeat the headline rows "
+                "cell for cell and is not a row of this table.")
+    if any(whole_n.values()):
+        tail = (f" On the whole network, where a date run could matter, it dates {per_version(whole_n)} nodes (the parents outside "
+                "the four families); that run is not part of the grid.")
+    else:
+        tail = f" On the whole network it dates {per_version(whole_n)} nodes as well."
+    return head + tail
 
 
 def render_note(ctx):
