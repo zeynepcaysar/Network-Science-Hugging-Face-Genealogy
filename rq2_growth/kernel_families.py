@@ -36,8 +36,9 @@ Joint base test (D-10, plan 05-07): the four matched bases are compared by one j
        (rq2lib.bootstrap.joint_test; the replicates share the weights of the four subtrees) and the bootstrap Wald cross-check.
        They run for (all parents, base_25m), (all parents, lifetime) and (community, base_25m), on every version, and go to
        kernel_families_tests.csv with the naive LR labelled as such; the verdict is read from the adjusted p only. A base unit that
-       cannot be fitted makes its rows "not tested" with the reason, and so does a joint test whose point fits did not all converge
-       (the point_converged column is False; the naive numbers stay, the adjusted LR and p do not). A negative joint LR beyond
+       cannot be fitted makes its rows "not tested" with the reason, and so does a joint test whose own point fits did not both
+       converge (equal beta: the free and the shared-beta fit; equal a: the shared-beta and the shared-a fit, IN-03; the
+       point_converged column of that row is False, the naive numbers stay, the adjusted LR and p do not). A negative joint LR beyond
        optimiser noise is a failed fit, not zero: its LR is empty and the note says so (WR-04). kernel_families_bases.png shows the four bases side by side;
        kernel_families.md is generated from the tables (a complete run only: all groups and all three versions).
 Coverage: every group, both series, three versions.
@@ -262,11 +263,13 @@ def is_verdict_split(p_adj, p_wald):
 def finish_test_row(row, result, name):
     """Fill the point_converged, note and verdict of a tests-table row from joint_test's result (None: an unfitted unit), WR-04.
 
-    A row whose point fits did not all converge keeps its naive numbers but loses its adjusted LR and p, which are what a verdict
-    reads, and says so in the note; its verdict is 'not tested'. An unfitted unit has point_converged False and its own note.
+    A row whose own test's point fits did not both converge (point_converged_beta: none and beta; point_converged_a: beta and both,
+    IN-03) keeps its naive numbers but loses its adjusted LR and p, which are what a verdict reads, and says so in the note; its
+    verdict is 'not tested'. The other test of the same unit is judged by its own fits. An unfitted unit has point_converged False
+    and its own note.
     """
     nan = float("nan")
-    converged = bool(result is not None and result["point_converged"])
+    converged = bool(result is not None and result[f"point_converged_{name}"])
     row["point_converged"] = converged
     if result is not None:
         notes = [result["note_a"] if name == "a" else result["note_beta"]]

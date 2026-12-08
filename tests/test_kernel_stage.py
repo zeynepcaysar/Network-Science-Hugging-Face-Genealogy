@@ -455,6 +455,36 @@ def test_joint_rows_computed():
         assert row["verdict_split"] is False and np.isnan(row["p_ratio"]) and np.isnan(row["delta_spread"])
 
 
+def test_a_failed_shared_a_fit_voids_only_the_a_test(monkeypatch):
+    """IN-03: the beta test reads the free and shared-beta fits, the a test the shared-beta and shared-a fits, so a shared-a fit that did
+    not converge makes the a row 'not tested' and leaves the beta verdict standing (and the reverse for a failed free fit)."""
+    import kernel_families as stage
+    from rq2lib import bootstrap, kernel
+    from test_joint_fit import group_rows, shared_uploader_net
+    net, group = shared_uploader_net(3, n_groups=4, per_group=20)
+    ctx, rds = group_rows(net, group, 4)
+    real = kernel.fit_joint
+
+    def failing(share):
+        def fit(ps, share_, **kw):
+            out = real(ps, share_, **kw)
+            return {**out, "converged": False} if share_ == share else out
+        return fit
+
+    monkeypatch.setattr(kernel, "fit_joint", failing("both"))
+    out = bootstrap.joint_test(ctx, rds, 10)
+    assert out["point_converged_beta"] is True and out["point_converged_a"] is False and out["point_converged"] is False
+    rows = {r["test"]: r for r in stage.joint_rows("full", ctx, "all", "base_25m", rds, 2, 10)}
+    beta_row, a_row = rows["bases_beta_equal"], rows["bases_a_equal"]
+    assert beta_row["point_converged"] is True and np.isfinite(beta_row["p_adj"]) and beta_row["verdict"] != "not tested"
+    assert a_row["point_converged"] is False and np.isnan(a_row["p_adj"]) and a_row["verdict"] == "not tested"
+    monkeypatch.setattr(kernel, "fit_joint", failing("none"))
+    out = bootstrap.joint_test(ctx, rds, 10)
+    assert out["point_converged_beta"] is False and out["point_converged_a"] is True
+    rows = {r["test"]: r for r in stage.joint_rows("full", ctx, "all", "base_25m", rds, 2, 10)}
+    assert rows["bases_beta_equal"]["verdict"] == "not tested" and rows["bases_a_equal"]["verdict"] != "not tested"
+
+
 def test_joint_rows_not_converged_point_fit_is_not_tested(monkeypatch):
     """WR-04: a joint test whose point fits did not all converge keeps its naive numbers, loses its adjusted p and is 'not tested'."""
     import kernel_families as stage
@@ -463,7 +493,8 @@ def test_joint_rows_not_converged_point_fit_is_not_tested(monkeypatch):
     net, group = shared_uploader_net(3, n_groups=4, per_group=20)
     ctx, rds = group_rows(net, group, 4)
     real = bootstrap.joint_test
-    monkeypatch.setattr(bootstrap, "joint_test", lambda *a, **k: {**real(*a, **k), "point_converged": False})
+    monkeypatch.setattr(bootstrap, "joint_test", lambda *a, **k: {**real(*a, **k), "point_converged": False,
+                                                                  "point_converged_beta": False, "point_converged_a": False})
     for row in stage.joint_rows("full", ctx, "all", "base_25m", rds, 2, 10):
         assert row["point_converged"] is False and row["verdict"] == "not tested"
         assert np.isfinite(row["lr_naive"]) and np.isnan(row["lr_adj"]) and np.isnan(row["p_adj"]) and not row["verdict_split"]

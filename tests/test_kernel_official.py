@@ -269,7 +269,8 @@ def test_joint_rows_not_converged_point_fit_is_not_tested(monkeypatch):
     net, group = shared_uploader_net(3, n_groups=2, per_group=40)
     ctx, rds = group_rows(net, group, 2)
     real = bootstrap.joint_test
-    monkeypatch.setattr(bootstrap, "joint_test", lambda *a, **k: {**real(*a, **k), "point_converged": False})
+    monkeypatch.setattr(bootstrap, "joint_test", lambda *a, **k: {**real(*a, **k), "point_converged": False,
+                                                                   "point_converged_beta": False, "point_converged_a": False})
     for row in stage.joint_rows_official("full", ctx, rds, 10):
         assert row["point_converged"] is False and row["verdict"] == "not tested" and np.isnan(row["p_adj"])
         assert np.isfinite(row["lr_naive"]) and "did not converge" in row["note"]

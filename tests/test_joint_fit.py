@@ -710,7 +710,7 @@ def test_joint_test_fields(n_groups):
     assert out["delta_beta"] > 0 and out["lr_adj_beta"] == pytest.approx(out["lr_beta"] / out["delta_beta"])
     assert out["p_adj_beta"] == pytest.approx(stats.chi2.sf(out["lr_adj_beta"], n_groups - 1))
     assert out["n_boot"] == 30 and 0 <= out["n_boot_failed"] < 30 and out["note_a"] == "" and out["note_beta"] == ""
-    assert out["point_converged"] is True
+    assert out["point_converged"] is True and out["point_converged_beta"] is True and out["point_converged_a"] is True
     assert 0 <= out["n_boot_unconverged"] <= out["n_boot"] - out["n_boot_failed"]
     for key in ("lr_a", "delta_a", "lr_adj_a", "p_adj_a", "wald_boot_a", "p_wald_a", "p_a_naive"):
         assert np.isfinite(out[key]), (key, out)

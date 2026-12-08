@@ -21,8 +21,9 @@ Steps: per version one pooled four-family net (multi-family nodes counted once; 
 Joint test (D-12): official against community on the pooled net, main run, by one joint likelihood with a group-specific (a, beta):
        equality of beta first, then of a given a shared beta, each with the Rao-Scott-adjusted LR (rq2lib.bootstrap.joint_test; the
        replicates share the weights of the two series) and the bootstrap Wald cross-check. The verdict is read from the adjusted p
-       only; side-by-side intervals are descriptive. A series that cannot be fitted gives "not tested" rows with the reason, and so does a test whose point fits did
-       not all converge (point_converged False); a negative joint LR beyond optimiser noise has no LR and a note (WR-04).
+       only; side-by-side intervals are descriptive. A series that cannot be fitted gives "not tested" rows with the reason, and so does a test whose own point fits did
+       not both converge (point_converged False; the beta test reads the free and shared-beta fits, the a test the shared-beta and
+       shared-a fits, IN-03); a negative joint LR beyond optimiser noise has no LR and a note (WR-04).
 Launch windows (D-11): the largest launch spikes sit at generation 1 (Qwen2.5-7B-Instruct, Llama-3.1-8B-Instruct), so KERN-05's
        "each root's release" is read as each official node's release: every node of the frozen list, roots and official non-root
        nodes, loses its own hits and its own exposure in its first 7 days after pool entry in run launch_7d and in its first 30 days
