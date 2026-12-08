@@ -374,6 +374,21 @@ def test_window_mismatches_flags_a_moved_base_window():
     assert stage.window_mismatches(ref, moved) == ["min_parents_10 base:Mistral-7B all", "k_ge_1 base:Mistral-7B all"]
 
 
+def test_window_2024_01_keeps_the_month_mask_of_its_unit():
+    """IN-04: window_2024_01 intersects the unit's month mask (as swarm_months_excluded does) instead of replacing it."""
+    import kernel_sensitivity as stage
+    from rq2lib import exposure, groups
+    months, _ = exposure.month_bounds(kernel_fixture.sec(2023, 10, 1), kernel_fixture.sec(2024, 4, 1))  # 2023-10 .. 2024-03
+    flags = {"is_official": np.zeros(3, bool)}
+    window = (kernel_fixture.sec(2023, 10, 1), kernel_fixture.sec(2024, 4, 1))
+    own = np.array([False, True, True, True, True, False])  # a unit window that stops before 2024-03
+    for mask, want in ((None, [False, False, False, True, True, True]), (own, [False, False, False, True, True, False])):
+        unit = ("pooled", None, "family", mask, window)
+        entries = stage.main_entries(["window_2024_01"], [unit], flags, {"months": months}, None, np.arange(3))
+        assert len(entries) == 2 and all(list(e["month_mask"]) == want for e in entries), (mask, want)
+        assert all(e["start"] == stage.month_start_of(groups.WINDOW_START_LATE) for e in entries)
+
+
 def test_sensitivity_rows_share_the_headline_weights(runs, monkeypatch):
     """Every sensitivity row on the pooled net uses the replicate weights of the headline row of the same version (labels
     ('kernel_boot', version, 'pooled4', r)): a row fitted without any mask reproduces the headline row of the same replicates."""

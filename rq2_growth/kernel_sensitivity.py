@@ -187,7 +187,8 @@ def main_entries(run_names, units, flags, ctx, net, supplied):
                 elif run_name == "k_ge_1":
                     e["k_min"], e["fit"] = 1, "k_ge_1"
                 elif run_name == "window_2024_01":
-                    e["month_mask"], e["start"] = late_keep, max(e["start"], late_start)
+                    e["month_mask"] = late_keep if e["month_mask"] is None else late_keep & e["month_mask"]  # as swarm_months_excluded
+                    e["start"] = max(e["start"], late_start)
                 elif run_name in MIN_PARENTS_OF:
                     e["min_parents"] = MIN_PARENTS_OF[run_name]
                 else:
