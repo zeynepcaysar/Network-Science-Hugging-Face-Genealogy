@@ -238,7 +238,10 @@ def test_edge_use_share(runs):
 def test_numbers_file(runs):
     """The numbers file quotes the conditioned beta, the separability share and its limits per (version, group, series)."""
     numbers = table(runs, "numbers_kernel_age")
-    names = {"conditioned_beta", "conditioned_edge_use_share", "separability_share", "separability_share_lo", "separability_share_hi"}
+    names = {"conditioned_beta", "conditioned_edge_use_share", "separability_share", "separability_share_lo", "separability_share_hi",
+             "separability_share_outside_ci", "separability_d_degree", "separability_d_rank1", "separability_d_sat",
+             "separability_interaction_df", "separability_interaction_scale", "separability_interaction_scale_source",
+             "separability_interaction_stat", "separability_interaction_p"}
     for version in VERSIONS:
         for group in GROUPS:
             for series in SERIES:
@@ -249,6 +252,17 @@ def test_numbers_file(runs):
     shares = numbers[numbers["name"] == "separability_share"].value
     assert (shares[shares != ""].astype(float).between(-1e-6, 1 + 1e-6)).all()
     assert (shares != "").any()
+    for name in ("separability_interaction_p", "separability_interaction_scale"):  # WR-03: the scaled test is reported with its scale
+        values = numbers[numbers["name"] == name].value
+        assert (values != "").any() and (values[values != ""].astype(float) >= 0).all()
+    source = numbers[numbers["name"] == "separability_interaction_scale_source"].value
+    assert set(source) <= {"design effect", "dispersion", "none"} and (source != "none").any()
+    flag = numbers[numbers["name"] == "separability_share_outside_ci"].value
+    assert set(flag) <= {"True", "False"}
+    d = {n: numbers[numbers["name"] == f"separability_{n}"].set_index(["version", "family", "series"]).value for n in ("d_degree", "d_rank1", "d_sat")}
+    have = d["d_sat"] != ""
+    assert (d["d_degree"][have].astype(float) >= d["d_rank1"][have].astype(float) - 1e-6).all()  # nested models, so ordered deviances
+    assert (d["d_rank1"][have].astype(float) >= d["d_sat"][have].astype(float) - 1e-6).all()
 
 
 def test_note_wording(runs):
@@ -263,6 +277,8 @@ def test_note_wording(runs):
     assert "delayed_hit_share" in text and "enters the pool at its first child's second" in text
     assert re.search(rf"{REPS} two-way bootstrap replicates per row", text) and re.search(rf"{NULLS} null draws per row", text)
     assert "provisional" in text and "KERN-06" in text
+    assert "month-and-degree" in text and "interaction deviance" in text and "first-order approximation" in text  # WR-03
+    assert re.search(r"(no row is flagged|\d+ of \d+ rows are flagged)", text) and "limits exclude the share" in text
     for version in VERSIONS:
         assert version in text
         frame = table(runs, f"kernel_age_fits_{version}")

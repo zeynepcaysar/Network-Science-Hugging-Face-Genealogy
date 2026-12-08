@@ -257,18 +257,35 @@ def test_age_table_undefined_cells_are_nan():
 
 
 def test_separability():
-    """Share 1 on a rank-1 table; below 0.9 with a class x bin interaction; the deviances are ordered null >= rank-1 >= saturated."""
+    """Share 1 on an exactly separable table (D_rank1 = 0 = D_sat), below 1 with a planted class x bin interaction (WR-03).
+
+    The deviances are ordered null >= degree >= rank-1 >= saturated, and the share is 1 - (D_rank1 - D_sat) / (D_degree - D_sat).
+    """
     from rq2lib import agekernel
     expo, c, f, g = dense_inputs()
     hits = planted(f, g, c, expo)
-    d_null, d_rank1, d_sat, share = agekernel.separability(hits, expo, *hits.shape)
-    assert share == pytest.approx(1.0, abs=1e-8) and d_null > 0 and d_rank1 == pytest.approx(0.0, abs=1e-6 * d_null)
+    sep = agekernel.separability(hits, expo, *hits.shape)
+    assert sep["share"] == pytest.approx(1.0, abs=1e-8) and sep["d_null"] > sep["d_degree"] > 0
+    assert sep["d_rank1"] == pytest.approx(0.0, abs=1e-6 * sep["d_null"]) and sep["d_sat"] == pytest.approx(0.0, abs=1e-6 * sep["d_null"])
     interaction = np.exp(1.2 * np.where((np.arange(6)[:, None] + np.arange(5)[None, :]) % 2 == 0, 1.0, -1.0))
     hits = planted(f, g, c, expo, extra=interaction)
-    d_null, d_rank1, d_sat, share = agekernel.separability(hits, expo, *hits.shape)
-    assert d_null > d_rank1 > d_sat >= -1e-9 and d_sat == pytest.approx(0.0, abs=1e-6 * d_null)
-    assert 0 < share < 0.9
-    assert share == pytest.approx((d_null - d_rank1) / (d_null - d_sat))
+    sep = agekernel.separability(hits, expo, *hits.shape)
+    assert sep["d_null"] >= sep["d_degree"] >= sep["d_rank1"] > sep["d_sat"] >= -1e-9
+    assert sep["d_sat"] == pytest.approx(0.0, abs=1e-6 * sep["d_null"])
+    assert 0 < sep["share"] < 0.9
+    assert sep["share"] == pytest.approx(1 - (sep["d_rank1"] - sep["d_sat"]) / (sep["d_degree"] - sep["d_sat"]))
+    assert agekernel.separability(hits, expo, *hits.shape, tol=1e-9)["share"] == pytest.approx(sep["share"], abs=1e-6)  # the tolerance is a parameter, not a second definition
+
+
+def test_separability_share_does_not_hide_the_interaction_behind_the_degree_effect():
+    """A strong degree effect with a small interaction keeps the old share near 1 and the new one clearly below it (WR-03)."""
+    from rq2lib import agekernel
+    expo, c, f, g = dense_inputs()
+    wiggle = np.exp(0.15 * np.where((np.arange(6)[:, None] + np.arange(5)[None, :]) % 2 == 0, 1.0, -1.0))
+    hits = planted(f ** 2.5, g, c, expo, extra=wiggle)
+    sep = agekernel.separability(hits, expo, *hits.shape)
+    old_share = (sep["d_null"] - sep["d_rank1"]) / (sep["d_null"] - sep["d_sat"])
+    assert old_share > 0.99 > sep["share"] + 0.01  # the degree main effect fills the old denominator
 
 
 def test_separability_degenerate_is_nan():
@@ -276,7 +293,54 @@ def test_separability_degenerate_is_nan():
     from rq2lib import agekernel
     expo, c, f, g = dense_inputs()
     hits = c[:, None, None] * expo
-    assert np.isnan(agekernel.separability(hits, expo, *hits.shape)[3])
+    assert np.isnan(agekernel.separability(hits, expo, *hits.shape)["share"])
+
+
+def test_interaction_df_counts_the_support():
+    """df = cells - (classes + bins - connected pieces) on the (class, bin) support; a full 6 x 5 table has 5 x 4 = 20."""
+    from rq2lib import agekernel
+    expo, _, _, _ = dense_inputs()
+    assert agekernel.interaction_df(expo, *expo.shape)[0] == 20
+    cut = expo.copy()
+    cut[:, 5, :4] = 0  # the top class has exposure in the last bin only: still one connected piece
+    assert agekernel.interaction_df(cut, *cut.shape)[0] == 20 - 4
+    split = np.zeros_like(expo)  # two disconnected blocks: classes 0-2 x bins 0-1 and classes 3-5 x bins 2-4
+    split[:, :3, :2] = expo[:, :3, :2]
+    split[:, 3:, 2:] = expo[:, 3:, 2:]
+    df, df_sat = agekernel.interaction_df(split, *split.shape)
+    assert df == (6 + 9) - ((6 + 5) - 2) and df_sat == 4 * (6 + 9) - (4 + 15 - 1)
+
+
+def test_scaled_interaction_uses_the_design_effect_then_the_dispersion():
+    """The statistic is (D_rank1 - D_sat) / deff on df degrees of freedom; a missing deff falls back to D_sat / df_sat; both missing is NaN."""
+    from scipy import stats
+    from rq2lib import agekernel
+    got = agekernel.scaled_interaction(130.0, 30.0, 20, 4.0, 50)
+    assert got["scale_source"] == "design effect" and got["stat"] == pytest.approx(25.0)
+    assert got["p"] == pytest.approx(stats.chi2.sf(25.0, 20))
+    for bad in (float("nan"), 0.0, -1.0):
+        got = agekernel.scaled_interaction(130.0, 30.0, 20, bad, 50)
+        assert got["scale_source"] == "dispersion" and got["scale"] == pytest.approx(30.0 / 50) and got["stat"] == pytest.approx(100.0 / 0.6)
+    got = agekernel.scaled_interaction(130.0, 30.0, 20, float("nan"), 0)
+    assert got["scale_source"] == "none" and np.isnan(got["stat"]) and np.isnan(got["p"])
+
+
+def test_scaled_test_accepts_a_separable_table_and_rejects_a_planted_interaction():
+    """On Poisson counts drawn around a separable mean the scaled test is not rejected; around a planted interaction it is (WR-03)."""
+    from rq2lib import agekernel
+    expo, c, f, g = dense_inputs()
+    rng = np.random.default_rng(11)
+    df, df_sat = agekernel.interaction_df(expo, *expo.shape)
+    scale = 2e3  # more hits per cell, so the deviance is close to its chi-square limit
+    separable = rng.poisson(planted(f, g, c * scale, expo)).astype(float)
+    sep = agekernel.separability(separable, expo, *expo.shape)
+    test = agekernel.scaled_interaction(sep["d_rank1"], sep["d_sat"], df, 1.0, df_sat)
+    assert test["p"] > 0.01 and sep["share"] > 0.97
+    interaction = np.exp(0.8 * np.where((np.arange(6)[:, None] + np.arange(5)[None, :]) % 2 == 0, 1.0, -1.0))
+    planted_hits = rng.poisson(planted(f, g, c * scale, expo, extra=interaction)).astype(float)
+    sep = agekernel.separability(planted_hits, expo, *expo.shape)
+    test = agekernel.scaled_interaction(sep["d_rank1"], sep["d_sat"], df, 1.0, df_sat)
+    assert test["p"] < 1e-6 and sep["share"] < 0.9
 
 
 # ---------------------------------------------------------------- the age-only null

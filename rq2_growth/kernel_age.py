@@ -23,8 +23,12 @@ Steps: per version one pooled four-family net and its age pieces (rq2lib.agekern
        version, net_key pooled4), the age-only null (--n-null draws of agekernel.null_hits from the stream
        load.rng_for('kernel_age_null', version, group, series, j), refitted; the null band is the 2.5% and 97.5% percentiles; the
        null's mean beta is about 0 by construction) and delayed_hit_share (hits on delayed parents over the row's hits). Pi(k, age)
-       itself is tabulated on degree class x age bin with calendar-month factors, and the separability share of the rank-1 model
-       c_m f(k) g(age) against the model saturated in (k, age), with a bootstrap CI from the same replicate weights.
+       itself is tabulated on degree class x age bin with calendar-month factors. Separability of the rank-1 model c_m f(k) g(age) is
+       reported two ways (WR-03): the interaction deviance D_rank1 - D_sat against the saturated model in (k, age), divided by the
+       design effect of the conditioned row's beta (a first-order one-parameter approximation; the quasi-Poisson dispersion
+       D_sat / df_sat where that is not usable) with its chi-square p-value; and the share 1 - (D_rank1 - D_sat) / (D_degree - D_sat)
+       against a month-and-degree model, with percentile limits from the same replicate weights (a row whose limits exclude its own
+       point share is flagged).
 Edge-use share (SC4, D-15): both tables carry n_edges_pool (edges whose parent is in the (group, series) pool, any date or use
        code: the denominator of params_{version}.csv) and edge_use_share. A fits row's share is n_hits / n_edges_pool, n_hits being the
        hits in its fit (degrees up to k_max, its age bin or all bins; with no headline k_trunc, because every degree class is thin, the
@@ -86,7 +90,6 @@ TABLE_COLUMNS = ("version", "group", "series", "window", "n_edges_pool", "edge_u
 TABLE_INT = ("n_edges_pool", "class", "k_lo", "k_hi", "events", "n_parents")
 DEFAULT_REPS = bootstrap.N_BOOT_SENS  # D-07: a sensitivity run, 200 replicates
 DEFAULT_NULL = 200
-SEP_TOL = 1e-9  # IPF tolerance of the separability replicates (the point estimate uses the module default)
 NULL_START = (0.0, 0.0)  # (log a, beta) start of a null refit: the null's beta is about 0
 SECONDS_PER_DAY = bootstrap.SECONDS_PER_DAY
 
@@ -144,24 +147,32 @@ def null_betas(rds, version, group, series, n_null):
     return out
 
 
-def separability_of(ctx, rd, reps):
-    """(point, lo, hi, deviances): the separability share of the conditioned row on its kept degrees, and its bootstrap limits.
+def separability_of(ctx, rd, reps, deff):
+    """The separability of the conditioned row on its kept degrees: share with bootstrap limits, deviances, and the scaled interaction test.
 
     The table is the row's cells with k <= k_trunc on (calendar month, degree class, age bin); every replicate reweights hits and
-    exposure with the weights of replicate r of the version (bootstrap.draw_weights), as bootstrap.run does, and refits the three
-    models. NaN where the row has no kept degrees or no replicate gives a share.
+    exposure with the weights of replicate r of the version (bootstrap.draw_weights), as bootstrap.run does, and refits the models
+    with the tolerance of the point estimate. deff is the deff_beta of the conditioned row: the interaction deviance D_rank1 - D_sat
+    is divided by it (agekernel.scaled_interaction, a first-order one-parameter approximation) or, where it is not usable, by the
+    quasi-Poisson dispersion. Keys: share, share_lo, share_hi, share_outside_ci (the point share lies outside its own limits, which
+    the Poisson weights' overdispersion can cause), d_null, d_degree, d_rank1, d_sat, df, scale, scale_source, stat, p. NaN (and
+    scale_source "none") where the row has no kept degrees or no replicate gives a share.
     """
     nan = float("nan")
+    out = {"share": nan, "share_lo": nan, "share_hi": nan, "share_outside_ci": False, "d_null": nan, "d_degree": nan, "d_rank1": nan,
+           "d_sat": nan, "df": nan, "scale": nan, "scale_source": "none", "stat": nan, "p": nan}
     k_max = rd["k_trunc"]
     n_bins = ctx["pieces"]["n_bins"]
     if k_max is None or not len(rd["cells"]):
-        return nan, nan, nan, (nan, nan, nan)
+        return out
     flat, shape, keep = agekernel.dense_index(rd["cells"], rd["cls_of_k"], n_bins, k_max=k_max)
     size = int(np.prod(shape))
     flat = flat[keep]
     hits = np.bincount(flat, weights=rd["cells"]["hits"].to_numpy(np.float64)[keep], minlength=size)
     expo = np.bincount(flat, weights=rd["cells"]["exposure_s"].to_numpy(np.float64)[keep], minlength=size)
-    d_null, d_rank1, d_sat, share = agekernel.separability(hits, expo, *shape)
+    point = agekernel.separability(hits, expo, *shape)
+    df, df_sat = agekernel.interaction_df(expo, *shape)
+    test = agekernel.scaled_interaction(point["d_rank1"], point["d_sat"], df, deff, df_sat)
     kept = np.flatnonzero(keep)
     shares = np.full(reps, nan)
     for r in range(reps):
@@ -170,12 +181,18 @@ def separability_of(ctx, rd, reps):
         cell_expo = rd["xt"] @ wp
         h = np.bincount(flat, weights=cell_hits[kept], minlength=size)
         e = np.bincount(flat, weights=cell_expo[kept], minlength=size)
-        shares[r] = agekernel.separability(h, e, *shape, tol=SEP_TOL)[3]
+        shares[r] = agekernel.separability(h, e, *shape)["share"]
     _, lo, hi = percentile_band(shares)
     n_failed = int((~np.isfinite(shares)).sum())
     if n_failed:  # percentile_band drops them, so the limits rest on fewer replicates than asked for
         print(f"warning: separability: {n_failed} of {reps} replicates gave no share and are left out of the limits", flush=True)
-    return share, lo, hi, (d_null, d_rank1, d_sat)
+    outside = bool(np.isfinite(point["share"]) and np.isfinite(lo) and (point["share"] < lo or point["share"] > hi))
+    if outside:
+        print(f"warning: separability: the share {point['share']:.4g} lies outside its own limits [{lo:.4g}, {hi:.4g}]", flush=True)
+    out.update({"share": point["share"], "share_lo": lo, "share_hi": hi, "share_outside_ci": outside, "d_null": point["d_null"],
+                "d_degree": point["d_degree"], "d_rank1": point["d_rank1"], "d_sat": point["d_sat"], "df": df, "scale": test["scale"],
+                "scale_source": test["scale_source"], "stat": test["stat"], "p": test["p"]})
+    return out
 
 
 def delayed_share(ctx, delayed, node_mask, stratum_mask, k_max):
@@ -268,14 +285,18 @@ def age_unit(ctx, delayed, node_mask, month_mask, version, group, series, window
         if not fit_note and not stats["converged"]:
             print(f"warning: {version} {group} {series} {fit}: the fit did not converge", flush=True)
     table, events_total = age_table_rows(ctx, cond, node_mask, masks[-1], version, group, series, window, cond["n_edges_pool"])
-    point, lo, hi, (d_null, d_rank1, d_sat) = separability_of(ctx, cond, reps)
+    sep = separability_of(ctx, cond, reps, stats["deff_beta"])  # stats: the conditioned row, the last of the loop
     cond_row = rows[-1]
     numbers = [(version, group, series, name, value) for name, value in (
         ("conditioned_beta", cond_row["beta"]), ("conditioned_beta_lo", cond_row["beta_lo"]), ("conditioned_beta_hi", cond_row["beta_hi"]),
         ("conditioned_n_hits", cond_row["n_hits"]), ("conditioned_edge_use_share", cond_row["edge_use_share"]),
         ("table_events", events_total), ("table_edge_use_share", table["edge_use_share"].iloc[0] if len(table) else float("nan")),
-        ("separability_share", point), ("separability_share_lo", lo), ("separability_share_hi", hi),
-        ("separability_d_null", d_null), ("separability_d_rank1", d_rank1), ("separability_d_sat", d_sat))]
+        ("separability_share", sep["share"]), ("separability_share_lo", sep["share_lo"]), ("separability_share_hi", sep["share_hi"]),
+        ("separability_share_outside_ci", sep["share_outside_ci"]), ("separability_d_null", sep["d_null"]),
+        ("separability_d_degree", sep["d_degree"]), ("separability_d_rank1", sep["d_rank1"]), ("separability_d_sat", sep["d_sat"]),
+        ("separability_interaction_df", sep["df"]), ("separability_interaction_scale", sep["scale"]),
+        ("separability_interaction_scale_source", sep["scale_source"]), ("separability_interaction_stat", sep["stat"]),
+        ("separability_interaction_p", sep["p"]))]
     return {"rows": rows, "table": table, "numbers": numbers}
 
 
@@ -421,8 +442,8 @@ HEADLINE_TEMPLATE = (
     "**Headline ({head}, the four families pooled, all parents), after conditioning on age:** one kernel across the five age bins "
     "with a factor per calendar month and age bin has {conditioned_text} (95% percentile limits of the two-way cluster bootstrap, "
     "{n_boot} replicates). Inside the age bins: {bin_text}. The age-only null (a mean beta of {null_mean}, 95% band "
-    "[{null_lo}, {null_hi}] for the conditioned row) is described below. Separability share (rank-1 model against the model "
-    "saturated in degree and age): {separability}.")
+    "[{null_lo}, {null_hi}] for the conditioned row) is described below. Separability of the rank-1 model against the model "
+    "saturated in degree and age: {separability}.")
 CAVEAT_TEMPLATES = {
     "bins": "Age is the time since the parent's own pool entry; a hit at second t is placed by the second before it (t - 1), so a child "
             "at entry + 30 days is in 0-30d and one a second later in 30-90d. Age bins (days since pool entry): 0-30, 30-90, "
@@ -441,10 +462,16 @@ CAVEAT_TEMPLATES = {
               "degree range; every interval is conditional on that cut-off. A bin with fewer than 5 non-thin degree classes has no "
               "fit and shows n/a with the reason; it stays in the tables. A (group, series) whose every degree class is thin has no "
               "k_trunc: all its rows show that reason and the hits the pool has without a cut.",
-    "separability": "Separability: (D_null - D_rank1) / (D_null - D_saturated) from Poisson deviances of the month-factor model, the "
-                    "rank-1 model c_m f(k) g(age) and the model with a free value per (degree class, age bin), on the degree classes "
-                    "up to k_trunc; 1 means the kernel has the same shape in every age bin up to one factor per bin. Its limits are "
-                    "percentiles of the same bootstrap replicates.",
+    "separability": "Separability: Poisson deviances of the month-factor model (D_null), the degree model c_m f(k) (D_degree, no age "
+                    "effect), the rank-1 model c_m f(k) g(age) (D_rank1) and the model with a free value per (degree class, age bin) "
+                    "(D_sat), on the degree classes up to k_trunc. The interaction deviance D_rank1 - D_sat, on the degrees of freedom "
+                    "of the (class, bin) cells the rank-1 model cannot reach, is divided by {scale_text} and compared with a "
+                    "chi-square distribution: a first-order approximation, because the design effect is that of the conditioned beta, "
+                    "a one-parameter statistic, and not of this contrast. The share 1 - (D_rank1 - D_sat) / (D_degree - D_sat) is the "
+                    "part of what age adds to a month-and-degree model that one age profile accounts for: 1 means the kernel has the "
+                    "same shape in every age bin up to one factor per bin, 0 that all of the age effect is interaction. Its limits are "
+                    "percentiles of the same bootstrap replicates; the Poisson weights add overdispersion, which moves the replicate "
+                    "shares, so a row whose limits exclude its own point share is flagged in the table ({flagged}).",
     "replicates": "Replicates (D-07): {n_boot} two-way bootstrap replicates per row with the shared weights of the version (a "
                   "sensitivity count, so the limits are rough) and {n_null} null draws per row.",
     "wording": "Wording: results are what the data are consistent with under this model, not statements about why models gain "
@@ -474,6 +501,44 @@ def sep_text(numbers, version, group, series):
     return f"{note.g3(share)} [{note.g3(lo)}, {note.g3(hi)}]" if lo != "" else note.g3(share)
 
 
+def interaction_text(numbers, version, group, series):
+    """'interaction deviance 2.0e+04 on 90 df, scaled 150 (design effect 4.1), p = 1e-20' of a (group, series), or 'n/a'."""
+    get = lambda name: families.number_of(numbers, version, group, f"separability_{name}", series)
+    if get("d_sat") == "":
+        return "n/a"
+    value = lambda name: families.or_dash(float(get(name)) if get(name) != "" else float("nan"), note.g3)
+    raw = float(get("d_rank1")) - float(get("d_sat"))
+    return (f"interaction deviance {note.g3(raw)} on {get('interaction_df') or 'n/a'} df, scaled {value('interaction_stat')} "
+            f"({get('interaction_scale_source')} {value('interaction_scale')}), p = {value('interaction_p')}")
+
+
+def sep_headline(numbers, version, group, series):
+    """The headline sentence part: the share with its limits and the scaled interaction test of a (group, series)."""
+    share = sep_text(numbers, version, group, series)
+    if share == "n/a":
+        return "n/a"
+    flag = "; its limits exclude the point share" if families.number_of(numbers, version, group, "separability_share_outside_ci", series) == "True" else ""
+    return f"share {share} against a month-and-degree model{flag}; {interaction_text(numbers, version, group, series)}"
+
+
+def flagged_text(numbers, versions):
+    """'3 of 36 rows' that are flagged, or 'no row' when none is: rows whose separability limits exclude their own point share."""
+    rows = [(v, g, s) for v in versions for g in GROUPS_SHOWN for s in SERIES_RUN]
+    n = sum(families.number_of(numbers, v, g, "separability_share_outside_ci", s) == "True" for v, g, s in rows)
+    return f"{n} of {len(rows)} rows are flagged" if n else "no row is flagged"
+
+
+def scale_text(numbers, versions):
+    """Which scale divides the interaction deviance in the rows shown: the design effect, the dispersion, or a mix."""
+    sources = {families.number_of(numbers, v, g, "separability_interaction_scale_source", s)
+               for v in versions for g in GROUPS_SHOWN for s in SERIES_RUN} - {"none"}
+    if sources == {"design effect"}:
+        return "the design effect deff_beta of the conditioned row"
+    if sources == {"dispersion"}:
+        return "the quasi-Poisson dispersion D_sat / df_sat (the design effect was not usable)"
+    return "the design effect deff_beta of the conditioned row (the quasi-Poisson dispersion D_sat / df_sat where it was not usable; the scale column says which)"
+
+
 def render_note(ctx):
     """The note as text (LF line ends, final newline) from ctx: fits, table, numbers (frames) and versions."""
     fits, numbers, versions = ctx["fits"], ctx["numbers"], ctx["versions"]
@@ -489,7 +554,7 @@ def render_note(ctx):
         bin_text="; ".join(f"{label} beta = {beta_cell(pick(head, 'pooled', 'all', fit))}"
                            for label, fit in zip(agekernel.AGE_BINS, AGE_FITS)),
         null_mean=families.or_dash(cond["null_beta_mean"], note.g3), null_lo=families.or_dash(cond["null_beta_lo"], note.g3),
-        null_hi=families.or_dash(cond["null_beta_hi"], note.g3), separability=sep_text(numbers, head, "pooled", "all"))
+        null_hi=families.or_dash(cond["null_beta_hi"], note.g3), separability=sep_headline(numbers, head, "pooled", "all"))
     lines = ["# The attachment kernel after conditioning on age (KERN-06)", "",
              "Pi(k)/Pi(1) inside five age bins, the fit A_k = (k + a)^beta inside each bin and after conditioning on age (one kernel "
              "across the bins with a factor per calendar month and age bin), the age-only null and the separability share, for the "
@@ -512,12 +577,16 @@ def render_note(ctx):
                              f"{note.count(row['n_hits'])} | {families.or_dash(row['edge_use_share'], note.percent)} | "
                              f"{families.or_dash(row['delayed_hit_share'], note.percent)} |")
         lines.append("")
-    lines += ["## Null and separability", "", CAVEAT_TEMPLATES["null"], "", CAVEAT_TEMPLATES["separability"], "",
-              "| version | group | series | separability share [lo, hi] |", "|---|---|---|---|"]
+    lines += ["## Null and separability", "", CAVEAT_TEMPLATES["null"], "",
+              CAVEAT_TEMPLATES["separability"].format(scale_text=scale_text(numbers, versions), flagged=flagged_text(numbers, versions)), "",
+              "| version | group | series | share [lo, hi] | limits exclude the share | interaction deviance and scaled test |",
+              "|---|---|---|---|---|---|"]
     for version in versions:
         for group in GROUPS_SHOWN:
             for series in SERIES_RUN:
-                lines.append(f"| {version} | {group} | {series} | {sep_text(numbers, version, group, series)} |")
+                flag = families.number_of(numbers, version, group, "separability_share_outside_ci", series) == "True"
+                lines.append(f"| {version} | {group} | {series} | {sep_text(numbers, version, group, series)} | {'yes' if flag else 'no'} | "
+                             f"{interaction_text(numbers, version, group, series)} |")
     lines += ["", "## Matched base models (base_25m window)", "",
               "The beta of the conditioned row and of each age bin (95% limits), all parents and community. A bin without a fit shows n/a "
               "with the reason.", ""]

@@ -30,10 +30,15 @@ null is for is the scale: the informative quantities are the within-bin betas wi
 the cells, so a degree class keeps the within-class degree mix of its exposure; putting a whole class on one degree would move
 beta for reasons that have nothing to do with age.)
 
-Separability. separability compares three Poisson models of the (month, class, bin) table by deviance: c_m (month factors only),
-c_m f(class) g(bin) (rank 1: the degree kernel and the age profile multiply) and c_m h(class, bin) (saturated in degree and age).
-share = (D_null - D_rank1) / (D_null - D_saturated) is the part of what degree and age explain together that the rank-1 model
-captures; 1 means the kernel has the same shape in every age bin up to a factor per bin.
+Separability. separability compares four Poisson models of the (month, class, bin) table by deviance: c_m (month factors only),
+c_m f(class) (degree: the kernel with no age effect), c_m f(class) g(bin) (rank 1: the degree kernel and the age profile multiply)
+and c_m h(class, bin) (saturated in degree and age). The interaction deviance D_rank1 - D_sat, on interaction_df degrees of
+freedom, is what a single age profile cannot absorb; scaled_interaction divides it by a design effect (or, where that is not
+usable, by the quasi-Poisson dispersion D_sat / df_sat) and gives its chi-square p-value, a first-order approximation. The share
+1 - (D_rank1 - D_sat) / (D_degree - D_sat) is the part of the deviance that age adds to the month-and-degree model that one age
+profile accounts for: 1 means the kernel has the same shape in every age bin up to a factor per bin, 0 means all of the age
+effect is interaction. (The old share (D_null - D_rank1) / (D_null - D_sat) took the month-factor model as reference, so the degree
+main effect filled almost all of its denominator and it was close to 1 for any kernel with a visible degree effect, WR-03.)
 
     ages = agekernel.age_pieces(net, rep, bounds, months)
     ctx = bootstrap.net_context(net, rep, bounds, months, version, "pooled4", pieces=ages)
@@ -41,6 +46,8 @@ captures; 1 means the kernel has the same shape in every age bin up to a factor 
     hits = agekernel.null_hits(rd, load.rng_for("kernel_age_null", version, "pooled", "all", 0))
 """
 import numpy as np
+from scipy import sparse, stats
+from scipy.sparse import csgraph
 
 from rq2lib import exposure
 
@@ -213,12 +220,31 @@ def _rank1_fit(h, e, tol=IPF_TOL, max_iter=IPF_MAX_ITER):
     return mu
 
 
-def separability(hits, expo, n_months, n_classes, n_bins, tol=IPF_TOL, max_iter=IPF_MAX_ITER):
-    """(d_null, d_rank1, d_sat, share): Poisson deviances of c_m, c_m f(class) g(bin) and c_m h(class, bin), and the separability share.
+def _degree_fit(h, e, tol=IPF_TOL, max_iter=IPF_MAX_ITER):
+    """The fitted values of hits ~ c_m f_c exposure (no age effect) by IPF on the month and class margins of h."""
+    h_m, h_c = h.sum(axis=(1, 2)), h.sum(axis=(0, 2))
+    c, f = np.ones(h.shape[0]), np.ones(h.shape[1])
+    mu = np.einsum("m,c,mcb->mcb", c, f, e)
+    for _ in range(max_iter):
+        den = np.einsum("c,mcb->m", f, e)
+        c = np.divide(h_m, den, out=np.zeros_like(h_m), where=den > 0)
+        den = np.einsum("m,mcb->c", c, e)
+        f = np.divide(h_c, den, out=np.zeros_like(h_c), where=den > 0)
+        new = np.einsum("m,c,mcb->mcb", c, f, e)
+        done = np.max(np.abs(new - mu)) <= tol * max(float(new.max()), 1e-300)
+        mu = new
+        if done:
+            break
+    return mu
 
-    hits and expo are as in age_table. share = (d_null - d_rank1) / (d_null - d_sat): NaN when the saturated model explains
-    nothing the month-factor model does not (the gap is below DEGENERATE x max(1, hits)). Cells without exposure carry no
-    hits and count in no model.
+
+def separability(hits, expo, n_months, n_classes, n_bins, tol=IPF_TOL, max_iter=IPF_MAX_ITER):
+    """{"d_null", "d_degree", "d_rank1", "d_sat", "share"}: Poisson deviances of c_m, c_m f(class), c_m f(class) g(bin) and c_m h(class, bin).
+
+    hits and expo are as in age_table. share = 1 - (d_rank1 - d_sat) / (d_degree - d_sat), the part of what age adds to the
+    month-and-degree model that one age profile accounts for: NaN when the saturated model explains nothing the degree model does
+    not (the gap is below DEGENERATE x max(1, hits)) or a deviance is infinite. Cells without exposure carry no hits and count
+    in no model. The same tolerance serves the point estimate and the bootstrap replicates (WR-03).
     """
     shape = (int(n_months), int(n_classes), int(n_bins))
     h, e = _dense(hits, shape), _dense(expo, shape)
@@ -227,11 +253,57 @@ def separability(hits, expo, n_months, n_classes, n_bins, tol=IPF_TOL, max_iter=
     mu_null = c0[:, None, None] * e
     a, c, _, _ = _month_cell_fit(h, e, tol, max_iter)
     mu_sat = c[:, None, None] * a[None, :, :] * e
-    mu_rank1 = _rank1_fit(h, e, tol, max_iter)
-    d_null, d_rank1, d_sat = (_deviance(h, mu) for mu in (mu_null, mu_rank1, mu_sat))
-    gap = d_null - d_sat
-    share = (d_null - d_rank1) / gap if gap > DEGENERATE * max(1.0, float(h.sum())) else float("nan")
-    return d_null, d_rank1, d_sat, share
+    d_null, d_degree, d_rank1, d_sat = (_deviance(h, mu) for mu in (mu_null, _degree_fit(h, e, tol, max_iter),
+                                                                 _rank1_fit(h, e, tol, max_iter), mu_sat))
+    gap = d_degree - d_sat
+    usable = np.isfinite(gap) and np.isfinite(d_rank1) and gap > DEGENERATE * max(1.0, float(h.sum()))
+    share = 1.0 - (d_rank1 - d_sat) / gap if usable else float("nan")
+    return {"d_null": d_null, "d_degree": d_degree, "d_rank1": d_rank1, "d_sat": d_sat, "share": share}
+
+
+def interaction_df(expo, n_months, n_classes, n_bins):
+    """(df, df_sat): degrees of freedom of D_rank1 - D_sat and of D_sat, counted on the cells that have exposure.
+
+    The rank-1 model has one parameter per class and bin of the (class, bin) support minus one per connected piece of that
+    support (a bipartite graph of classes and bins joined where a cell has exposure), the saturated model one per (class, bin)
+    cell; df is their difference. df_sat is the number of (month, class, bin) cells with exposure minus the saturated model's
+    parameters (one per month, one per (class, bin) cell, minus one).
+    """
+    e = _dense(expo, (int(n_months), int(n_classes), int(n_bins)))
+    support = e.sum(axis=0) > 0
+    cls, bin_ = np.nonzero(support)
+    n_cb = len(cls)
+    if n_cb == 0:
+        return 0, 0
+    used_c, used_b = np.unique(cls), np.unique(bin_)
+    ci, bi = np.searchsorted(used_c, cls), np.searchsorted(used_b, bin_)
+    graph = sparse.coo_matrix((np.ones(n_cb), (ci, len(used_c) + bi)), shape=(len(used_c) + len(used_b),) * 2)
+    n_pieces = csgraph.connected_components(graph, directed=False)[0]
+    df = int(n_cb - (len(used_c) + len(used_b) - n_pieces))
+    n_obs, n_active_months = int((e > 0).sum()), int((e.sum(axis=(1, 2)) > 0).sum())
+    return df, int(n_obs - (n_active_months + n_cb - 1))
+
+
+def scaled_interaction(d_rank1, d_sat, df, deff, df_sat):
+    """{"stat", "scale", "scale_source", "p"}: the interaction deviance D_rank1 - D_sat divided by its scale, with its chi-square p-value.
+
+    The scale is the design effect deff when it is finite and positive ("design effect": the deff of beta of the conditioned
+    row, applied to a statistic of df degrees of freedom, so a first-order one-parameter approximation), else the quasi-Poisson
+    dispersion D_sat / df_sat ("dispersion"), else NaN ("none"). The p-value is the chi-square tail of the scaled statistic on
+    df degrees of freedom; NaN when df is not positive or there is no scale.
+    """
+    nan = float("nan")
+    raw = d_rank1 - d_sat
+    dispersion = d_sat / df_sat if df_sat > 0 and np.isfinite(d_sat) else nan
+    if np.isfinite(deff) and deff > 0:
+        scale, source = float(deff), "design effect"
+    elif np.isfinite(dispersion) and dispersion > 0:
+        scale, source = float(dispersion), "dispersion"
+    else:
+        return {"stat": nan, "scale": nan, "scale_source": "none", "p": nan}
+    stat = raw / scale if np.isfinite(raw) else nan
+    p = float(stats.chi2.sf(max(stat, 0.0), df)) if np.isfinite(stat) and df > 0 else nan
+    return {"stat": stat, "scale": scale, "scale_source": source, "p": p}
 
 
 # ---------------------------------------------------------------- the age-only null
