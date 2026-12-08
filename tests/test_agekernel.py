@@ -311,36 +311,23 @@ def test_interaction_df_counts_the_support():
     assert df == (6 + 9) - ((6 + 5) - 2) and df_sat == 4 * (6 + 9) - (4 + 15 - 1)
 
 
-def test_scaled_interaction_uses_the_design_effect_then_the_dispersion():
-    """The statistic is (D_rank1 - D_sat) / deff on df degrees of freedom; a missing deff falls back to D_sat / df_sat; both missing is NaN."""
+def test_interaction_deviance_separates_a_separable_table_from_a_planted_interaction():
+    """On Poisson counts around a separable mean the interaction deviance is a chi-square on its df and the share is near 1; around
+    a planted interaction it is far above it and the share is low. The module offers no scaled test (WR-01)."""
     from scipy import stats
     from rq2lib import agekernel
-    got = agekernel.scaled_interaction(130.0, 30.0, 20, 4.0, 50)
-    assert got["scale_source"] == "design effect" and got["stat"] == pytest.approx(25.0)
-    assert got["p"] == pytest.approx(stats.chi2.sf(25.0, 20))
-    for bad in (float("nan"), 0.0, -1.0):
-        got = agekernel.scaled_interaction(130.0, 30.0, 20, bad, 50)
-        assert got["scale_source"] == "dispersion" and got["scale"] == pytest.approx(30.0 / 50) and got["stat"] == pytest.approx(100.0 / 0.6)
-    got = agekernel.scaled_interaction(130.0, 30.0, 20, float("nan"), 0)
-    assert got["scale_source"] == "none" and np.isnan(got["stat"]) and np.isnan(got["p"])
-
-
-def test_scaled_test_accepts_a_separable_table_and_rejects_a_planted_interaction():
-    """On Poisson counts drawn around a separable mean the scaled test is not rejected; around a planted interaction it is (WR-03)."""
-    from rq2lib import agekernel
+    assert not hasattr(agekernel, "scaled_interaction")
     expo, c, f, g = dense_inputs()
     rng = np.random.default_rng(11)
-    df, df_sat = agekernel.interaction_df(expo, *expo.shape)
+    df = agekernel.interaction_df(expo, *expo.shape)[0]
     scale = 2e3  # more hits per cell, so the deviance is close to its chi-square limit
     separable = rng.poisson(planted(f, g, c * scale, expo)).astype(float)
     sep = agekernel.separability(separable, expo, *expo.shape)
-    test = agekernel.scaled_interaction(sep["d_rank1"], sep["d_sat"], df, 1.0, df_sat)
-    assert test["p"] > 0.01 and sep["share"] > 0.97
+    assert sep["d_rank1"] - sep["d_sat"] < stats.chi2.ppf(0.999, df) and sep["share"] > 0.97
     interaction = np.exp(0.8 * np.where((np.arange(6)[:, None] + np.arange(5)[None, :]) % 2 == 0, 1.0, -1.0))
     planted_hits = rng.poisson(planted(f, g, c * scale, expo, extra=interaction)).astype(float)
     sep = agekernel.separability(planted_hits, expo, *expo.shape)
-    test = agekernel.scaled_interaction(sep["d_rank1"], sep["d_sat"], df, 1.0, df_sat)
-    assert test["p"] < 1e-6 and sep["share"] < 0.9
+    assert sep["d_rank1"] - sep["d_sat"] > stats.chi2.ppf(1 - 1e-6, df) and sep["share"] < 0.9
 
 
 # ---------------------------------------------------------------- the age-only null

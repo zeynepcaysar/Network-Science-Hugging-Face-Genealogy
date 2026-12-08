@@ -33,8 +33,10 @@ beta for reasons that have nothing to do with age.)
 Separability. separability compares four Poisson models of the (month, class, bin) table by deviance: c_m (month factors only),
 c_m f(class) (degree: the kernel with no age effect), c_m f(class) g(bin) (rank 1: the degree kernel and the age profile multiply)
 and c_m h(class, bin) (saturated in degree and age). The interaction deviance D_rank1 - D_sat, on interaction_df degrees of
-freedom, is what a single age profile cannot absorb; scaled_interaction divides it by a design effect (or, where that is not
-usable, by the quasi-Poisson dispersion D_sat / df_sat) and gives its chi-square p-value, a first-order approximation. The share
+freedom, is what a single age profile cannot absorb. It is reported as it is and no test is built on it (WR-01): the Poisson
+weights of the bootstrap make the counts overdispersed, the scale that this needs is not the design effect of one beta (that
+scale was 1e2 to 1e3 against a contrast of 40 to 90 degrees of freedom, so nothing could be rejected), and a scale taken from
+the replicates would be circular, because their deviances are centred on the observed deviance and not on a separable null. The share
 1 - (D_rank1 - D_sat) / (D_degree - D_sat) is the part of the deviance that age adds to the month-and-degree model that one age
 profile accounts for: 1 means the kernel has the same shape in every age bin up to a factor per bin, 0 means all of the age
 effect is interaction. (The old share (D_null - D_rank1) / (D_null - D_sat) took the month-factor model as reference, so the degree
@@ -46,7 +48,7 @@ main effect filled almost all of its denominator and it was close to 1 for any k
     hits = agekernel.null_hits(rd, load.rng_for("kernel_age_null", version, "pooled", "all", 0))
 """
 import numpy as np
-from scipy import sparse, stats
+from scipy import sparse
 from scipy.sparse import csgraph
 
 from rq2lib import exposure
@@ -282,28 +284,6 @@ def interaction_df(expo, n_months, n_classes, n_bins):
     df = int(n_cb - (len(used_c) + len(used_b) - n_pieces))
     n_obs, n_active_months = int((e > 0).sum()), int((e.sum(axis=(1, 2)) > 0).sum())
     return df, int(n_obs - (n_active_months + n_cb - 1))
-
-
-def scaled_interaction(d_rank1, d_sat, df, deff, df_sat):
-    """{"stat", "scale", "scale_source", "p"}: the interaction deviance D_rank1 - D_sat divided by its scale, with its chi-square p-value.
-
-    The scale is the design effect deff when it is finite and positive ("design effect": the deff of beta of the conditioned
-    row, applied to a statistic of df degrees of freedom, so a first-order one-parameter approximation), else the quasi-Poisson
-    dispersion D_sat / df_sat ("dispersion"), else NaN ("none"). The p-value is the chi-square tail of the scaled statistic on
-    df degrees of freedom; NaN when df is not positive or there is no scale.
-    """
-    nan = float("nan")
-    raw = d_rank1 - d_sat
-    dispersion = d_sat / df_sat if df_sat > 0 and np.isfinite(d_sat) else nan
-    if np.isfinite(deff) and deff > 0:
-        scale, source = float(deff), "design effect"
-    elif np.isfinite(dispersion) and dispersion > 0:
-        scale, source = float(dispersion), "dispersion"
-    else:
-        return {"stat": nan, "scale": nan, "scale_source": "none", "p": nan}
-    stat = raw / scale if np.isfinite(raw) else nan
-    p = float(stats.chi2.sf(max(stat, 0.0), df)) if np.isfinite(stat) and df > 0 else nan
-    return {"stat": stat, "scale": scale, "scale_source": source, "p": p}
 
 
 # ---------------------------------------------------------------- the age-only null

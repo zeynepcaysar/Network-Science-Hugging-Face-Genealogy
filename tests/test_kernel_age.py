@@ -239,8 +239,7 @@ def test_numbers_file(runs):
     numbers = table(runs, "numbers_kernel_age")
     names = {"conditioned_beta", "conditioned_edge_use_share", "separability_share", "separability_share_lo", "separability_share_hi",
              "separability_share_outside_ci", "separability_d_degree", "separability_d_rank1", "separability_d_sat",
-             "separability_interaction_df", "separability_interaction_scale", "separability_interaction_scale_source",
-             "separability_interaction_stat", "separability_interaction_p"}
+             "separability_interaction_df"}
     for version in VERSIONS:
         for group in GROUPS:
             for series in SERIES:
@@ -251,11 +250,10 @@ def test_numbers_file(runs):
     shares = numbers[numbers["name"] == "separability_share"].value
     assert (shares[shares != ""].astype(float).between(-1e-6, 1 + 1e-6)).all()
     assert (shares != "").any()
-    for name in ("separability_interaction_p", "separability_interaction_scale"):  # WR-03: the scaled test is reported with its scale
-        values = numbers[numbers["name"] == name].value
-        assert (values != "").any() and (values[values != ""].astype(float) >= 0).all()
-    source = numbers[numbers["name"] == "separability_interaction_scale_source"].value
-    assert set(source) <= {"design effect", "dispersion", "none"} and (source != "none").any()
+    for name in ("scale", "scale_source", "stat", "p"):  # WR-01: no test is offered, so no scale, statistic or p-value is quoted
+        assert not (numbers["name"] == f"separability_interaction_{name}").any(), name
+    df = numbers[numbers["name"] == "separability_interaction_df"].value
+    assert (df != "").any() and (df[df != ""].astype(float) >= 0).all()
     flag = numbers[numbers["name"] == "separability_share_outside_ci"].value
     assert set(flag) <= {"True", "False"}
     d = {n: numbers[numbers["name"] == f"separability_{n}"].set_index(["version", "family", "series"]).value for n in ("d_degree", "d_rank1", "d_sat")}
@@ -280,7 +278,9 @@ def test_note_wording(runs):
     assert "delayed_hit_share" in text and "enters the pool at its first child's second" in text
     assert re.search(rf"{REPS} two-way bootstrap replicates per row", text) and re.search(rf"{NULLS} null draws per row", text)
     assert "provisional" in text and "KERN-06" in text
-    assert "month-and-degree" in text and "interaction deviance" in text and "first-order approximation" in text  # WR-03
+    assert "month-and-degree" in text and "interaction deviance" in text  # WR-03
+    assert "no test is offered" in text and "not a 95% interval for the share" in text  # WR-01
+    assert "first-order approximation" not in text and "scaled" not in text and not re.search(r"p = ", text)
     assert re.search(r"(no row is flagged|\d+ of \d+ rows are flagged)", text) and "limits exclude the share" in text
     for version in VERSIONS:
         assert version in text
@@ -402,6 +402,7 @@ def test_committed_age_note():
     assert "after conditioning on age" in text and "survive" not in text.lower()
     assert re.search(r"mean beta is about 0 by construction and an observed beta outside the null band is expected", text)
     assert "precision diagnostic" in text and "outside null" not in text  # IN-01
+    assert "no test is offered" in text and "first-order approximation" not in text and not re.search(r"p = ", text)  # WR-01
     assert "AGE_EDGES_DAYS = (30, 90, 180, 365)" in text and "enters the pool at its first child's second" in text
     assert json.loads(OFFICIAL_SIDECAR.read_text(encoding="utf-8"))["csv_md5"] in text
     assert re.search(rf"{N_BOOT} two-way bootstrap replicates per row", text) and re.search(rf"{N_NULL} null draws per row", text)
