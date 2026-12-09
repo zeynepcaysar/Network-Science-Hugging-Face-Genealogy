@@ -14,8 +14,8 @@ pure functions over arrays and frames, so every boundary is testable without a f
   author's nodes have an incoming quantized edge) > bulk (at least BULK_MIN nodes) > regular (2 to 99) > single.
 - Base / instruct line. The official nodes get a label from their repo name (name_class); two line schemes: two is D-10 as
   locked (instruct when the name has an instruct token, base otherwise), three is the research recommendation (adds other for
-  embedding, guard, image, speech and bare Qwen3 hybrid releases). The line rule is the literal reading the user decided on
-  2026-12-09 (U-1, nearest_lines): official nodes keep their name-rule label; a merge node (merge_nodes) whose official
+  embedding, guard, image, speech and every Qwen3.x hybrid release, and instruct for QwQ, Magistral and Devstral). The line
+  rule is the literal reading the user decided on 2026-12-09 (U-1, nearest_lines): official nodes keep their name-rule label; a merge node (merge_nodes) whose official
   ancestors carry both lines reads mixed, whatever the distances; every other node takes the line of its nearest official
   ancestor (unweighted shortest path along parent -> child edges of the full network, every edge type), equal smallest
   distances on two lines read mixed, and no official ancestor reads unknown. The user sees LINE_RULE, the merge counts and the
@@ -113,15 +113,20 @@ DEFAULT_SCHEME = "two"  # D-10 as locked
 INSTRUCT_TOKENS = ("instruct", "it", "chat", "thinking", "reasoning", "assistant")
 BASE_TOKENS = ("base", "pt")
 OTHER_TOKENS = ("guard", "embedding", "reranker", "image", "tts", "asr", "audio", "omni")
-BARE_QWEN3 = re.compile(r"^qwen3(\.5)?-\d+(\.\d+)?b(-a\d+(\.\d+)?b)?$")  # Qwen3-8B, Qwen3-30B-A3B, Qwen3.5-35B-A3B: hybrid post-trained releases
+POST_TRAINED_TOKENS = ("qwq", "magistral", "devstral")  # named post-trained releases without an instruct token; scheme three only
+QWEN3_RELEASE = re.compile(r"^qwen3(\.\d+)?(-|$)")  # Qwen3-8B, Qwen3.5-9B, Qwen3.6-27B-FP8, Qwen3.8-27B: every Qwen3.x release name
 TOKEN_SPLIT = re.compile(r"[-_.\s]+")
 LINE_RULE_NAME = {
     "two": ("Name rule (scheme two, D-10 as locked): an official node is instruct when its repo name, split on - _ . and spaces "
             "and lower-cased, has an instruct token (instruct, it, chat, thinking, reasoning, assistant), and base otherwise."),
-    "three": ("Name rule (scheme three, research recommendation): an official node is instruct when its repo name, split on - _ "
-              ". and spaces and lower-cased, has an instruct token (instruct, it, chat, thinking, reasoning, assistant); else "
-              "base when it has a base token (base, pt); else other when it has an other token (guard, embedding, reranker, "
-              "image, tts, asr, audio, omni) or is a bare Qwen3 or Qwen3.5 release name (hybrid post-trained); else base."),
+    "three": ("Name rule (scheme three, research recommendation with the Qwen3.x/QwQ/Magistral/Devstral fix of 2026-12-09): an "
+              "official node, with its repo name split on - _ . and spaces and lower-cased, is instruct when the name has an "
+              "instruct token (instruct, it, chat, thinking, reasoning, assistant); else base when it has a base token (base, "
+              "pt); else other when it has an other token (guard, embedding, reranker, image, tts, asr, audio, omni); else "
+              "instruct when it has a post-trained token (qwq, magistral, devstral); else other when the repo name starts with "
+              "qwen3 or qwen3.N followed by - or the end, every Qwen3.x release of every minor version, quantised and format "
+              "copies (FP8, GGUF, AWQ, GPTQ, MLX, MTP) included, because the pretrained Qwen3.x releases are published with a -Base name; "
+              "else base."),
 }
 LINE_RULE_TAIL = (" Official nodes keep their name-rule label; a merge node (an incoming merge edge or two or more distinct parents) "
                   "whose official ancestors carry {both} is mixed, whatever the distances; any other node takes the line of its "
@@ -156,8 +161,11 @@ def name_match(model_id, scheme=DEFAULT_SCHEME):
     for token in tokens:
         if token in OTHER_TOKENS:
             return "other", token
-    if BARE_QWEN3.match(repo):
-        return "other", "bare-qwen3"
+    for token in tokens:
+        if token in POST_TRAINED_TOKENS:
+            return "instruct", token
+    if QWEN3_RELEASE.match(repo):
+        return "other", "qwen3-release"
     return "base", ""
 
 

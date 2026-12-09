@@ -133,6 +133,7 @@ def read_inputs(args):
 def thresholds():
     return {"BULK_MIN": gf.BULK_MIN, "QUANT_SHARE_MIN": gf.QUANT_SHARE_MIN, "SIZE_EDGES": list(gf.SIZE_EDGES),
             "INSTRUCT_TOKENS": list(gf.INSTRUCT_TOKENS), "BASE_TOKENS": list(gf.BASE_TOKENS), "OTHER_TOKENS": list(gf.OTHER_TOKENS),
+            "POST_TRAINED_TOKENS": list(gf.POST_TRAINED_TOKENS), "QWEN3_RELEASE": gf.QWEN3_RELEASE.pattern,
             "WIDE_PERMISSIVE": list(gf.WIDE_PERMISSIVE), "DEPARTURE_STRINGS": list(gf.DEPARTURE_STRINGS)}
 
 
