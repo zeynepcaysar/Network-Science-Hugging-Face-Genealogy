@@ -78,6 +78,11 @@ def licence_class(raw, source, scheme=DEFAULT_LICENCE_SCHEME):
 
 
 # ---------------------------------------------------------------- uploader type
+def _isin(values, wanted):
+    """Bool per value: is it in the set wanted (hash lookup; np.isin on object arrays compares element by element)."""
+    return pd.Index(values).isin(set(wanted))
+
+
 UPLOADER_TYPES = ("official", "quantiser", "bulk", "regular", "single")
 BULK_MIN = 100  # an author with at least this many nodes on full is bulk
 QUANT_SHARE_MIN = 0.5  # at least this share of the author's nodes with an incoming quantized edge makes a quantiser
@@ -95,7 +100,7 @@ def uploader_types(author_of_node, has_quant_in, official_authors):
     n = np.bincount(codes, minlength=len(uniques))
     q = np.bincount(codes, weights=quant.astype(float), minlength=len(uniques))
     share = q / n
-    kind = np.select([np.isin(uniques, list(official_authors)), share >= QUANT_SHARE_MIN, n >= BULK_MIN, n >= 2],
+    kind = np.select([_isin(uniques, official_authors), share >= QUANT_SHARE_MIN, n >= BULK_MIN, n >= 2],
                      ["official", "quantiser", "bulk", "regular"], default="single").astype(object)
     return kind[codes], n[codes].astype(np.int64), share[codes]
 
@@ -306,7 +311,7 @@ def line_inputs(nodes, edges, official_df, line_scheme):
     merge = (edges["rel"].to_numpy(object) == "merge")[ok]
     official_ids = set(official_df.loc[official_df["official"], "id"])
     label = np.full(len(ids), "", dtype=object)
-    for i in np.flatnonzero(np.isin(ids, list(official_ids))):
+    for i in np.flatnonzero(_isin(ids, official_ids)):
         label[i] = name_class(ids[i], line_scheme)
     return len(ids), p[ok], c[ok], merge, label
 
@@ -334,8 +339,8 @@ def build_groups(nodes, edges, licences, official_df, size_frame, line_scheme, l
     lic_class = np.array([table[(r, s)] for r, s in zip(raw, source)], dtype=object)
     departure = {}
     for prefix in DEPARTURE_STRINGS:
-        hit = np.array([s == "tag" and str(r).lower().startswith(prefix) for r, s in zip(raw, source)], dtype=bool)
-        sample = next((str(r) for r, h in zip(raw, hit) if h), prefix)
+        hit = pd.Series(raw).str.lower().str.startswith(prefix).to_numpy(bool) & (source == "tag")
+        sample = str(raw[np.flatnonzero(hit)[0]]) if hit.any() else prefix
         departure[prefix] = {"n_nodes": int(hit.sum()), "literal": licence_class(sample, "tag", "literal"),
                              "wide": licence_class(sample, "tag", "wide")}
     # uploader type
@@ -346,7 +351,7 @@ def build_groups(nodes, edges, licences, official_df, size_frame, line_scheme, l
     quant_child = child_pos[(edges["rel"].to_numpy(object) == "quantized") & (child_pos >= 0)]
     has_quant[quant_child] = True
     official_ids = set(official_df.loc[official_df["official"], "id"])
-    official_authors = set(author[np.isin(ids, list(official_ids))].tolist())
+    official_authors = set(author[_isin(ids, official_ids)].tolist())
     kind, n_uploads, share = uploader_types(author, has_quant, official_authors)
     # line
     n_nodes, parent_idx, child_idx, merge_edge, label = line_inputs(nodes, edges, official_df, line_scheme)
