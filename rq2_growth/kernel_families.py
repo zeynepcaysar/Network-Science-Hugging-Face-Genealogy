@@ -49,11 +49,9 @@ Runtime and memory: one task per (version, net) in its own worker process (max_t
 """
 import argparse
 import gc
-import json
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +65,8 @@ import pandas as pd  # noqa: E402
 import load  # noqa: E402
 from rq2lib import bins, bootstrap, events, exposure, figure, groups, kernel, note, official, params  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
+from rq2lib.stagekit import (all_true_to_none, iso, number_of, or_dash, or_nan, peak_memory_mb, pick, select,  # noqa: E402, F401
+                              supplement_md5)
 
 STAGE = "kernel_families"
 RQ = "rq2"
@@ -97,55 +97,6 @@ HEADLINE_NUMBERS = ("a", "beta", "beta_lo", "beta_hi", "k_trunc", "thin_event_sh
 
 
 # ---------------------------------------------------------------- helpers
-def iso(seconds):
-    """Epoch seconds as 'YYYY-MM-DDTHH:MM:SSZ'."""
-    return datetime.fromtimestamp(int(seconds), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def supplement_md5():
-    """The csv_md5 recorded in the date supplement's provenance sidecar (load.supplement_sec has checked the file against it)."""
-    sidecar = load.SUPPLEMENT.with_name(load.SUPPLEMENT.stem + ".provenance.json")
-    md5 = json.loads(sidecar.read_text(encoding="utf-8")).get("csv_md5")
-    if not md5:
-        raise ValueError(f"{sidecar} has no csv_md5 - the sidecar of the date supplement is incomplete")
-    return md5
-
-
-def or_nan(value):
-    """None (a row without k_trunc) as NaN, so the written cell is empty."""
-    return float("nan") if value is None else value
-
-
-def peak_memory_mb():
-    """Peak resident memory of this process in MB, or None when the platform offers no way to read it (observation only)."""
-    try:
-        import resource
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return peak / (1024 * 1024 if sys.platform == "darwin" else 1024)
-    except ImportError:
-        pass
-    try:  # Windows: PeakWorkingSetSize through psapi
-        import ctypes
-        from ctypes import wintypes
-
-        class Counters(ctypes.Structure):
-            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
-                        ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                        ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
-                        ("PeakPagefileUsage", ctypes.c_size_t)]
-        kernel32, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
-        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
-        psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
-        counters = Counters()
-        counters.cb = ctypes.sizeof(Counters)
-        if psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
-            return counters.PeakWorkingSetSize / (1024 * 1024)
-    except (AttributeError, OSError, ValueError):
-        pass
-    return None
-
-
 def param_row(version, entry, fit, rd, stats, stamps):
     """One params row (a dict with every PARAM_COLUMNS name) from the entry of the group, row_data, summarise output and stamps."""
     share = rd["n_hits"] / rd["n_edges_pool"] if rd["n_edges_pool"] else float("nan")
@@ -157,11 +108,6 @@ def param_row(version, entry, fit, rd, stats, stamps):
             "edge_use_share": share, "ci_type": bootstrap.CI_TYPE, "dates": DATES,
             "window_start": iso(entry["start"]), "window_end": iso(entry["end"]), **stamps,
             "is_primary": (group, series, fit, window) == params.PRIMARY}
-
-
-def all_true_to_none(mask):
-    """None for a missing or all-True mask, so row_data skips the indexing of a pool that is everything."""
-    return None if mask is None or bool(np.all(mask)) else np.asarray(mask, bool)
 
 
 def ordered(frame):
@@ -579,41 +525,11 @@ def identical_parts(flags):
     return {"identical": f"identical for {n} of {len(flags)} bases", "because": ""}
 
 
-def number_of(numbers, version, group, name, series=""):
-    """The text of one numbers-file value; KeyError when the row is missing or not unique."""
-    rows = numbers[(numbers["version"] == version) & (numbers["family"] == group) & (numbers["series"] == series)
-                   & (numbers["name"] == name)]
-    if len(rows) != 1:
-        raise KeyError(f"numbers file has {len(rows)} rows for version={version!r} group={group!r} series={series!r} name={name!r}")
-    return rows["value"].iloc[0]
-
-
-def select(frame, **where):
-    """The rows of frame whose columns equal the given values."""
-    keep = np.ones(len(frame), bool)
-    for column, value in where.items():
-        keep &= (frame[column] == value).to_numpy(bool)
-    return frame[keep]
-
-
-def pick(frame, **where):
-    """The one row of frame with these column values (KeyError when it is missing or not unique)."""
-    rows = select(frame, **where)
-    if len(rows) != 1:
-        raise KeyError(f"{len(rows)} rows for {where}")
-    return rows.iloc[0]
-
-
 def fit_text(row):
     """'beta = x [lo, hi]' of a params row, or 'no fit (reason)'."""
     if not np.isfinite(float(row["beta"])):
         return f"no fit ({row['fit_note']})"
     return f"beta = {note.g3(row['beta'])} [{note.g3(row['beta_lo'])}, {note.g3(row['beta_hi'])}]"
-
-
-def or_dash(value, fmt):
-    """fmt(value), or 'n/a' for a missing number."""
-    return "n/a" if pd.isna(value) or not np.isfinite(float(value)) else fmt(value)
 
 
 def ratio_text(value):
