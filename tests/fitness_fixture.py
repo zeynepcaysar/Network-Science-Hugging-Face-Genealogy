@@ -154,7 +154,7 @@ def write_outside(external_dir, data_dir):
 
 
 def _calibration():
-    """Synthetic calibration arrays that separate cleanly, so build_thresholds (fitness-rule-2) gives separated True everywhere.
+    """Synthetic calibration arrays that separate cleanly, so build_thresholds (fitness-rule-3, same thresholds as fitness-rule-2) gives separated True everywhere.
 
     The arguments of build_thresholds in order: the M1 null, M0, fitness-only, M2, the M1 calibration (kernel_beta_lo) and the two
     sigma 0.25 cells (their phi gives the phi floor).

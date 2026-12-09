@@ -1,17 +1,29 @@
-"""The pre-registered fitness decision rule (D-07, D-08, U-4): thresholds from calibration values, the classifier and the rule table.
+"""The pre-registered fitness decision rule (D-07, D-08, U-4, U-5): thresholds from calibration values, the classifier and the rule table.
 
 The 2x2 recovery matrix (plan 06-07) and the real-data fitness verdict (plans 06-08 and 06-09) read every cell with one rule, which
-is written here, as code, before any real fitness number exists. This is fitness-rule-2: fitness-rule-1 failed its recovery matrix
-on simulated networks (commit ec040d3) and was amended once, by the user's decision U-4 (06-CONTEXT.md), before any real fitness
-number was computed. The rule asks two questions with two different signals:
+is written here, as code, before any real fitness number exists. This is fitness-rule-3. fitness-rule-1 failed its recovery matrix
+on simulated networks (commit ec040d3) and became fitness-rule-2 by the user's decision U-4; fitness-rule-2 failed it too (commit
+85455d5) and became fitness-rule-3 by the user's decision U-5 (both in 06-CONTEXT.md). The rule was therefore amended twice, each time
+after it failed on simulated networks and before any real fitness number was computed. The rule asks two questions with two
+different signals, and says "undetermined" when the two fitness signals disagree:
 
-    fitness = yes   when  phi > T_phi  AND  gain > T_gain  AND  gain > gain_shuffle_p95
-                    (phi: NB2 overdispersion beyond the kernel, not the spread of fitness itself; gain: held-out Poisson
-                    log-likelihood gain per hit of kernel x eta over the kernel alone; gain_shuffle_p95: the 95th percentile of
-                    the same gain over N_SHUFFLES = 200 shuffles of eta within cohort, drawn from one named stream)
+    phi test        = phi > T_phi
+                      (phi: NB2 overdispersion beyond the kernel, not the spread of fitness itself)
+    hold-out test   = gain > T_gain  AND  gain > gain_shuffle_p95
+                      (gain: held-out Poisson log-likelihood gain per hit of kernel x eta over the kernel alone;
+                      gain_shuffle_p95: the 95th percentile of the same gain over N_SHUFFLES = 200 shuffles of eta within cohort,
+                      drawn from one named stream)
+    fitness = yes   when both tests are yes;  fitness = no when both are no
+    label undetermined, cause "signals_disagree", fitness and PA not read, when exactly one test is yes (either direction)
     PA = yes        with fitness = no:   kernel_beta_lo > T_kernel_beta
                     with fitness = yes:  fe_beta > T_fe_beta
     label (PA, fitness):  (no, no) M0,  (yes, no) M1,  (no, yes) fitness_only,  (yes, yes) M2
+
+A signal that is not finite also gives the label undetermined, with the cause "not_finite". The two causes are kept apart because the
+recovery matrix treats them differently: an asserted seed is wrong when its label is neither the label of its plant nor an
+undetermined with the cause "signals_disagree" (a disagreement is a miss of the plant, not a false claim), and an undetermined with the
+cause "not_finite" is wrong. The matrix passes when no asserted seed is wrong. An undetermined seed of a cell with planted fitness is
+fitness that was planted and not found, so the count of right labels of such a cell is the power of the rule.
 
 Why the kernel beta is not used once fitness is found: a Poisson process with a gamma rate is, given its own history, a birth
 process with intensity (k + s) / (b + t) (Polya-Lundberg), so gamma fitness without PA looks like linear PA plus hyperbolic aging
@@ -21,7 +33,7 @@ itself and does not carry that confusion, so it decides PA there; the point is r
 Why the no-fitness branch reads the lower limit of the kernel beta interval and not the point: D-07 names "the kernel beta CI", and
 every verdict of this project reads a dependence-aware interval (the two-way parent x uploader cluster bootstrap) rather than a
 point. On the real data kernel_beta_lo is the Phase 5 primary row's beta_lo (1,000 replicates); on simulated nets it is the same
-bootstrap with 200 replicates. Under fitness-rule-2 the threshold itself is placed between the LOWER LIMITS of the M0 and M1
+bootstrap with 200 replicates. Since fitness-rule-2 the threshold itself is placed between the LOWER LIMITS of the M0 and M1
 calibration seeds, so it is placed on the statistic that the test reads (U-4, change 1).
 
 Thresholds come only from calibration values (D-08): the null seeds of fitness_null (M1) and the calibration seeds of
@@ -64,37 +76,43 @@ from rq2lib import params
 from rq2lib.numbers import as_bool
 
 RQ = "rq2"
-RULE_VERSION = "fitness-rule-2"
+RULE_VERSION = "fitness-rule-3"
 CUTOFF = "2026-05-01T00:00:00Z"  # D-05: eta is fitted before this date and scored on the six months after it (holdout.py imports it)
 SCORE = "heldout_loglik_gain_per_hit"  # D-05: held-out Poisson log-likelihood gain per hit, kernel x eta against the kernel alone
 STATISTICS = ("phi_nb2", "sd_log_eta_min10hits")  # D-06: NB2 phi and the sd of log eta over nodes with at least 10 hits
 MIN_HITS = 10  # FIT-04: nodes below this have no free eta in the headline set
 MARGIN_SD = 4.0  # the project's tolerance in sd of a calibration band
-PASS_SHARE = 0.8  # U-4: the share of seeds that must pass (M2 test seeds; sigma 1 fitness calibration seeds above T_phi and T_gain)
+PASS_SHARE = 0.8  # U-4: the share of the sigma 1 fitness calibration seeds that must lie above T_phi and T_gain (a separation check only; U-5 removed the M2 test mark)
 SIGNALS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain", "gain_shuffle_p95")  # what a cell is read from
 CELLS = ("M0", "M1", "fitness_only", "M2")
 THRESHOLDS = ("phi", "gain", "kernel_beta", "fe_beta")
 UNDETERMINED = "undetermined"
+CAUSES = ("", "signals_disagree", "not_finite")  # why a label is undetermined: "" when it is not
 LABELS = {(False, False): "M0", (True, False): "M1", (False, True): "fitness_only", (True, True): "M2"}  # (PA, fitness)
 
 RULE_TEXT = (
-    "Fitness is found when three things hold: the NB2 overdispersion phi beyond the kernel exceeds T_phi; the held-out gain per hit "
-    "(Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months after "
-    "it) exceeds T_gain; and the gain exceeds the 95th percentile of the same gain over 200 shuffles of eta within cohort. T_gain is "
-    "the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is the larger of two values: the same "
-    "edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds together, and the phi floor, the "
-    "smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and with attachment), "
-    "so that fitness means at least as strong as the weakest planted fitness used for calibration. With no fitness, preferential "
-    "attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader cluster bootstrap) exceeds "
-    "T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With fitness, the kernel beta is "
-    "not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the within-node FE beta "
-    "exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. The label is "
-    "(PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not finite gives the "
-    "label undetermined. Every threshold comes from calibration seeds only and carries a separation check that is reported when it "
-    "fails and never retuned: the two midpoint thresholds need the lower class strictly below the upper class, and T_phi and T_gain "
-    "need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the threshold and at least 80% of the calibration "
-    "seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the recovery matrix every test seed of M0, M1 and "
-    "the two fitness-only cells must get the label of its plant, and M2 needs at least 80% of its test seeds.")
+    "Fitness is read from two tests. The phi test is yes when the NB2 overdispersion phi beyond the kernel exceeds T_phi. The hold-out "
+    "test is yes when the held-out gain per hit (Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before "
+    "2026-05-01 and scored on the months after it) exceeds T_gain and also exceeds the 95th percentile of the same gain over 200 "
+    "shuffles of eta within cohort. When both tests are yes, fitness is found. When both are no, fitness is not found. When exactly "
+    "one is yes, in either direction, the label is undetermined and neither fitness nor preferential attachment is read; the cause is "
+    "called signals disagree. T_gain is the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is "
+    "the larger of two values: the same edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds "
+    "together, and the phi floor, the smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, "
+    "fitness-only and with attachment), so that fitness means at least as strong as the weakest planted fitness used for calibration. "
+    "With no fitness, preferential attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader "
+    "cluster bootstrap) exceeds T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With "
+    "fitness, the kernel beta is not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found "
+    "when the within-node FE beta exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE "
+    "beta. The label is (PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not "
+    "finite gives the label undetermined with the cause not finite. Every threshold comes from calibration seeds only and carries a "
+    "separation check that is reported when it fails and never retuned: the two midpoint thresholds need the lower class strictly "
+    "below the upper class, and T_phi and T_gain need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the "
+    "threshold and at least 80% of the calibration seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the "
+    "recovery matrix a test seed of an asserted cell is wrong when its label is neither the label of its plant nor an undetermined "
+    "caused by signals disagree; an undetermined caused by a signal that is not finite is wrong. The matrix passes when no asserted "
+    "seed is wrong. An undetermined seed of a cell with planted fitness is fitness that was planted and not found, so the count of "
+    "right labels in such a cell is the power of the rule; it is reported and not asserted.")
 
 RULE_COLUMNS = ("version", "rule_version", "threshold", "value", "set_by", "lower_classes", "upper_classes", "lower_edge", "upper_edge",
                 "upper_share", "separated", "n_lower", "n_upper", "cutoff", "score", "statistics", "min_hits", "calibration_seeds",
@@ -203,32 +221,49 @@ def _fmt(value):
     return format(float(value), ".4g")
 
 
-def classify(signals, thresholds):
-    """{fitness, pa, label, reason} of one cell from its signals ({name: number}, SIGNALS) and the thresholds ({name: value}).
+def _num(value):
+    """A number as it is printed in a reason: 4 significant digits, or n/a when it is missing or not finite."""
+    return "n/a" if value is None or not np.isfinite(float(value)) else _fmt(value)
 
-    fitness = phi > T_phi and gain > T_gain and gain > gain_shuffle_p95. PA reads kernel_beta_lo against T_kernel_beta when fitness is
-    False and fe_beta against T_fe_beta when it is True (the kernel beta is not used then). A needed signal that is not finite
-    gives label UNDETERMINED with the signal named in reason (fitness and pa are then None, or pa is None when only the PA signal is
-    missing). ValueError for a threshold that is missing or not finite.
+
+def classify(signals, thresholds):
+    """{fitness, pa, label, cause, reason} of one cell from its signals ({name: number}, SIGNALS) and the thresholds ({name: value}).
+
+    phi test: phi > T_phi. Hold-out test: gain > T_gain and gain > gain_shuffle_p95. Both yes: fitness. Both no: no fitness. Exactly
+    one yes (either direction): label UNDETERMINED, cause "signals_disagree", fitness and pa None; the reason names both tests with
+    their numbers and prints both PA signals against their thresholds as information only. With fitness decided, PA reads
+    kernel_beta_lo against T_kernel_beta when fitness is False and fe_beta against T_fe_beta when it is True (the kernel beta is not used
+    then). A needed signal that is not finite gives label UNDETERMINED, cause "not_finite", with the signal named in reason (fitness and
+    pa are then None, or pa is None when only the PA signal is missing). cause is "" for every other label. ValueError for a threshold
+    that is missing or not finite.
     """
     for name in THRESHOLDS:
         if name not in thresholds or not np.isfinite(thresholds[name]):
             raise ValueError(f"the rule needs a finite threshold {name!r}, got {thresholds.get(name)!r}")
     for name in ("phi", "gain", "gain_shuffle_p95"):
         if not np.isfinite(signals.get(name, np.nan)):
-            return {"fitness": None, "pa": None, "label": UNDETERMINED, "reason": f"{name} is not finite, fitness cannot be read"}
+            return {"fitness": None, "pa": None, "label": UNDETERMINED, "cause": "not_finite",
+                    "reason": f"{name} is not finite, fitness cannot be read"}
     phi, gain, shuffle = float(signals["phi"]), float(signals["gain"]), float(signals["gain_shuffle_p95"])
-    fitness = bool(phi > thresholds["phi"] and gain > thresholds["gain"] and gain > shuffle)
-    fitness_reason = (f"fitness {'yes' if fitness else 'no'}: phi {_fmt(phi)} vs T_phi {_fmt(thresholds['phi'])}, gain {_fmt(gain)} "
-                      f"vs T_gain {_fmt(thresholds['gain'])} and shuffle p95 {_fmt(shuffle)}")
+    phi_test = bool(phi > thresholds["phi"])
+    holdout_test = bool(gain > thresholds["gain"] and gain > shuffle)
+    tests_reason = (f"phi test {'yes' if phi_test else 'no'}: phi {_fmt(phi)} vs T_phi {_fmt(thresholds['phi'])}; hold-out test "
+                    f"{'yes' if holdout_test else 'no'}: gain {_fmt(gain)} vs T_gain {_fmt(thresholds['gain'])} and shuffle p95 {_fmt(shuffle)}")
+    if phi_test != holdout_test:
+        pa_reason = (f"kernel_beta_lo {_num(signals.get('kernel_beta_lo'))} vs T_kernel_beta {_fmt(thresholds['kernel_beta'])}, "
+                     f"fe_beta {_num(signals.get('fe_beta'))} vs T_fe_beta {_fmt(thresholds['fe_beta'])}")
+        return {"fitness": None, "pa": None, "label": UNDETERMINED, "cause": "signals_disagree",
+                "reason": f"signals disagree: {tests_reason}; fitness and PA are not read (PA signals, information only: {pa_reason})"}
+    fitness = phi_test
+    fitness_reason = f"fitness {'yes' if fitness else 'no'}: {tests_reason}"
     signal, threshold = ("fe_beta", "fe_beta") if fitness else ("kernel_beta_lo", "kernel_beta")
     if not np.isfinite(signals.get(signal, np.nan)):
-        return {"fitness": fitness, "pa": None, "label": UNDETERMINED,
+        return {"fitness": fitness, "pa": None, "label": UNDETERMINED, "cause": "not_finite",
                 "reason": f"{fitness_reason}; {signal} is not finite, PA cannot be read"}
     value = float(signals[signal])
     pa = bool(value > thresholds[threshold])
     pa_reason = f"PA {'yes' if pa else 'no'}: {signal} {_fmt(value)} vs T_{threshold} {_fmt(thresholds[threshold])}"
-    return {"fitness": fitness, "pa": pa, "label": LABELS[(pa, fitness)], "reason": f"{fitness_reason}; {pa_reason}"}
+    return {"fitness": fitness, "pa": pa, "label": LABELS[(pa, fitness)], "cause": "", "reason": f"{fitness_reason}; {pa_reason}"}
 
 
 # ---------------------------------------------------------------- rule table
