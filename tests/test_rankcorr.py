@@ -124,3 +124,74 @@ def test_single_family_design():
     assert rho == pytest.approx(float(np.corrcoef(rx, ry)[0, 1]), abs=1e-10)
     both = rankcorr.design(month, np.arange(len(x)) % 3)
     assert both.shape == (len(x), 1 + 5 + 2)  # one level dropped per factor
+
+
+def test_no_residual_degrees_of_freedom():
+    """A design that leaves no residual degrees of freedom (every pair in its own month) gives NaN, not a spurious rho."""
+    from rq2lib import rankcorr
+    rng = np.random.default_rng(11)
+    x, y = rng.normal(size=30), rng.normal(size=30)
+    rho, n = rankcorr.partial_spearman(x, y, np.arange(30), np.zeros(30, np.int64))
+    assert n == 30 and np.isnan(rho)
+    rho_ok, _ = rankcorr.partial_spearman(x, y, np.arange(30) % 5, np.zeros(30, np.int64))
+    assert np.isfinite(rho_ok)
+
+
+# ---------------------------------------------------------------- plan 06-05 Task 3: the OUT-03 measure arrays and rows
+def test_measure_arrays_domains():
+    """downloads_per_day is all-time downloads over days from creation to the fetch date; a node without a creation date or with a
+    missing value gives NaN; official is 0/1 on family nodes and NaN elsewhere; frames are joined by id, in any order."""
+    import pandas as pd
+    import load
+    from rq2lib import rankcorr
+    fetched = "2026-11-05T12:00:00+00:00"
+    fetch_sec = int(pd.Timestamp(fetched).timestamp())
+    ids = np.array(["a", "b", "c"], dtype=object)
+    created = np.array([fetch_sec - 10 * 86400, load.NO_TIME, fetch_sec - 5 * 86400], np.int64)
+    family_node = np.array([True, True, False])
+    outside = pd.DataFrame({"id": ["c", "a", "b"], "downloads_all_time": pd.array([pd.NA, 100, 70], dtype="Int64"),
+                            "downloads_30d": pd.array([3, 30, 20], dtype="Int64"), "likes": pd.array([3, pd.NA, 2], dtype="Int64"),
+                            "fetched_at": [fetched] * 3})
+    size = pd.DataFrame({"id": ["b", "c", "a"], "params": pd.array([pd.NA, 10 ** 9, 7 * 10 ** 9], dtype="Int64")})
+    out = rankcorr.measure_arrays(ids, created, family_node, outside, size, np.array([True, False, True]))
+    assert [(name, role) for name, (role, _) in out.items()] == [
+        ("downloads_per_day", "primary"), ("downloads_30d", "secondary"), ("likes", "secondary"), ("log_params", "primary"),
+        ("official", "control")]
+    per_day = out["downloads_per_day"][1]
+    assert per_day[0] == pytest.approx(10.0) and np.isnan(per_day[1]) and np.isnan(per_day[2])
+    np.testing.assert_array_equal(out["downloads_30d"][1], [30.0, 20.0, 3.0])
+    np.testing.assert_array_equal(out["likes"][1], [np.nan, 2.0, 3.0])
+    np.testing.assert_allclose(out["log_params"][1], [np.log(7e9), np.nan, np.log(1e9)])
+    np.testing.assert_array_equal(out["official"][1], [1.0, 0.0, np.nan])
+    for _, values in out.values():
+        assert values.shape == (3,) and values.dtype == np.float64
+
+
+def test_set_rows_order():
+    """set_rows gives one row per (set, measure) in input order, n + n_dropped is the set size, and every measure of a set shares
+    one replicate stream (labels + (set,))."""
+    from rq2lib import rankcorr
+    rng = np.random.default_rng(3)
+    n = 300
+    month, family = rng.integers(0, 6, n), rng.integers(0, 2, n)
+    base = rng.normal(size=n)
+    eta_a = np.where(np.arange(n) < 200, base, np.nan)
+    eta_b = np.where(np.arange(n) >= 100, base, np.nan)
+    first = base + rng.normal(size=n)
+    first[::10] = np.nan
+    measures = {"first": ("primary", first), "copy": ("secondary", first.copy())}
+    labels = ("test_rankcorr", "rows")
+    rows = rankcorr.set_rows({"A": eta_a, "B": eta_b}, measures, month, family, labels, 12)
+    assert [(r["set"], r["measure"]) for r in rows] == [("A", "first"), ("A", "copy"), ("B", "first"), ("B", "copy")]
+    assert [r["role"] for r in rows] == ["primary", "secondary", "primary", "secondary"]
+    assert all(r["n"] + r["n_dropped"] == 200 and r["reps"] == 12 for r in rows)
+    assert rows[0]["n_dropped"] == int(np.isnan(first[:200]).sum())
+    assert (rows[0]["rho"], rows[0]["rho_lo"], rows[0]["rho_hi"]) == (rows[1]["rho"], rows[1]["rho_lo"], rows[1]["rho_hi"])
+    members = np.isfinite(eta_a)
+    boot = rankcorr.bootstrap_partial(eta_a[members], first[members], month[members], family[members], labels + ("A",), 12)
+    lo, hi = rankcorr.interval(boot)
+    assert (rows[0]["rho_lo"], rows[0]["rho_hi"]) == pytest.approx((lo, hi), abs=1e-12)
+    want, _ = rankcorr.partial_spearman(eta_a[members], first[members], month[members], family[members])
+    assert rows[0]["rho"] == pytest.approx(want, abs=1e-12)
+    assert rows[0]["rho_unadjusted"] == pytest.approx(rankcorr.unadjusted(eta_a, first), abs=1e-12)
+    assert rows[0]["rho_lo"] != rows[2]["rho_lo"]  # another set draws another stream
