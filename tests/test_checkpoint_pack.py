@@ -10,19 +10,30 @@ What the groups prove:
   run, fit* or estimate*.
 - Tracer: a pooled kernel table flows from numbers_kernel_families.csv through the ledger into the text; a missing Phase 5 input
   exits 1 and writes nothing; two runs give the same bytes and the text holds no date-time.
+- Contents: the pre-registration paragraph with both disclosures, the kernel, fitness (both causes of an undetermined label), matrix
+  and OUT-03 sections on all three versions with the four matched bases named, the four D-16 questions, the pending list, the
+  refusals (provisional inputs exit 2, missing figures), and the CHECKPOINT_TEXT that depends on whether the real fitness tables exist.
+- Ledger: every row of Number sources is re-read from its file, no numeric token of the text is unsourced, and the string
+  constants of the script hold digits only in decision, plan and requirement ids, dates and the labelled QUOTED constant.
+- Stage outputs (slow): the pack reads what the Phase 6 stages themselves write on the fitness fixture, so its keys match the writers.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_checkpoint_pack.py
 """
 import ast
 import hashlib
+import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
+import fitness_fixture
 import pack_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -189,3 +200,605 @@ def test_default_output_name(tmp_path):
     assert done.returncode == 0, done.stderr
     after = sorted(p.name for p in folder.iterdir())
     assert sorted(set(after) - set(before)) == ["checkpoint2.md"]
+
+
+# ---------------------------------------------------------------- helpers of the content tests
+@pytest.fixture(scope="module")
+def pm():
+    """The pack module imported from its file (constants and formats; main is not run)."""
+    spec = importlib.util.spec_from_file_location("checkpoint_pack_under_test", PACK)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["checkpoint_pack_under_test"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def build_case(base, name, phase6=True, args=(), **kwargs):
+    """Write the fixture outputs into base/name/rq2, run the pack and return everything a test needs."""
+    folder = Path(base) / name / "rq2"
+    v5 = pack_fixture.write_phase5(folder)
+    v6 = pack_fixture.write_phase6(folder, **kwargs) if phase6 else None
+    out = Path(base) / f"{name}.md"
+    done = run_pack(folder, *args, out=out)
+    text = out.read_text(encoding="utf-8") if out.exists() else None
+    return {"folder": folder, "v5": v5, "v6": v6, "out": out, "done": done, "text": text}
+
+
+@pytest.fixture(scope="module")
+def full(tmp_path_factory):
+    """Phase 5 and Phase 6 fixture outputs, default labels (M1, undetermined by disagreement, M2)."""
+    case = build_case(tmp_path_factory.mktemp("pack_full"), "full")
+    assert case["done"].returncode == 0, case["done"].stderr
+    return case
+
+
+@pytest.fixture(scope="module")
+def causes(tmp_path_factory):
+    """Both causes of an undetermined pooled label (full: signals_disagree, quant_collapsed: not_finite) and a plain M1 on no_swarm."""
+    labels = {"full": ("undetermined", "signals_disagree"), "no_swarm": ("M1", ""), "quant_collapsed": ("undetermined", "not_finite")}
+    case = build_case(tmp_path_factory.mktemp("pack_causes"), "causes", labels=labels)
+    assert case["done"].returncode == 0, case["done"].stderr
+    case["labels"] = labels
+    return case
+
+
+@pytest.fixture(scope="module")
+def rule_only(tmp_path_factory):
+    """The rule table and the recovery numbers are committed, the real fitness tables and OUT-03 are not (06-09 has not run)."""
+    base = tmp_path_factory.mktemp("pack_rule_only")
+    folder = Path(base) / "rule_only" / "rq2"
+    pack_fixture.write_phase5(folder)
+    values = pack_fixture.write_phase6(folder)
+    for name in ("fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv", "fitness_outside.csv", *pack_fixture.PHASE6_FIGURES):
+        (folder / name).unlink()
+    out = Path(base) / "rule_only.md"
+    done = run_pack(folder, out=out)
+    assert done.returncode == 0, done.stderr
+    return {"folder": folder, "v6": values, "out": out, "text": out.read_text(encoding="utf-8")}
+
+
+def cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def table_row(block, first):
+    """The cells of the one table row of block whose first cell is `first`."""
+    found = [cells(line) for line in block.splitlines() if line.startswith(f"| {first} |")]
+    assert len(found) == 1, f"{len(found)} rows start with {first!r}"
+    return found[0]
+
+
+def version_block(block, version):
+    """The text of the '### version' subsection."""
+    return block.split(f"### {version}\n", 1)[1].split("\n### ", 1)[0]
+
+
+def count_text(raw):
+    return f"{int(raw):,}"
+
+
+def percent_text(raw):
+    return f"{float(raw):.1%}"
+
+
+def or_na(raw, fmt=g3):
+    return "n/a" if raw == "" else fmt(raw)
+
+
+S_PRE, S_KERNEL, S_FITNESS = "Pre-registration", "Kernel (final, Phase 5)", "Fitness (preliminary)"
+S_MATRIX, S_OUTSIDE = "2x2 recovery matrix (preliminary)", "Fitness and outside measures, OUT-03 (preliminary)"
+S_QUESTIONS, S_PENDING = "Open questions for the instructor", "Pending by Thu 17 Dec"
+BASES = pack_fixture.BASES
+
+
+# ---------------------------------------------------------------- pre-registration (D-08, D-18, U-4, U-5)
+def test_preregistration_paragraph(full, pm):
+    """RULE_TEXT, RULE_VERSION, both disclosures and CHECKPOINT_TEXT verbatim; per version the four thresholds with their separation flags; the seeds."""
+    block = section(full["text"], S_PRE)
+    for constant in (pm.RULE_TEXT, pm.RULE_VERSION, pm.DISCLOSURE, pm.AMENDMENT_DISCLOSURE, pm.CHECKPOINT_TEXT):
+        assert constant in block
+    assert pm.NOT_YET_TEXT not in block
+    rule = full["v6"]["rule"]
+    for version in VERSIONS:
+        part = version_block(block, version)
+        for threshold in pack_fixture.THRESHOLDS:
+            entry = rule[version][threshold]
+            expected = [threshold, g3(entry["value"]), entry["set_by"], g3(entry["lower_edge"]), g3(entry["upper_edge"]),
+                        "yes" if entry["separated"] == "True" else "no"]
+            assert table_row(part, threshold) == expected, (version, threshold)
+    assert table_row(version_block(block, "quant_collapsed"), "gain")[-1] == "no"  # the fixture has one failed separation: shown, not hidden
+    assert "1 to 3" in block and "11, 12, 15" in block  # read from numbers_fitness_recovery.csv, not hard-coded
+
+
+def test_seeds_are_read_not_hard_coded(tmp_path):
+    """A consecutive range of test seeds is shown as 'first to last'; other seeds as a list."""
+    case = build_case(tmp_path, "range", seeds=(10, list(range(301, 311))))
+    assert case["done"].returncode == 0, case["done"].stderr
+    block = section(case["text"], S_PRE)
+    assert "1 to 10" in block and "301 to 310" in block
+
+
+def test_disclosure_scope(pm):
+    """D-18: one sentence, digit-free, naming what the research look covered and that its numbers are not quoted."""
+    sentence = pm.DISCLOSURE
+    assert sentence.count(". ") == 0 and sentence.endswith(".") and not re.search(r"\d", sentence)
+    for phrase in ("no_swarm", "per-family sd of log eta", "overdispersion phi", "hold-out gains", "before any decision rule was committed",
+                   "not quoted anywhere", "simulated cells", "calibration seeds"):
+        assert phrase in sentence, phrase
+
+
+def test_amendment_disclosure_scope(pm, full):
+    """U-4, U-5 and the correction: amended twice before any real number; the attachment half is not blind; digit-free."""
+    text = pm.AMENDMENT_DISCLOSURE
+    assert not re.search(r"\d", text)
+    for phrase in ("amended twice", "before any real fitness number was computed", "loosened the pass mark after a failure",
+                   "after seeing the failed seeds", "changes what counts as a pass", "fitness_recovery.md", "not blind",
+                   "kernel beta interval", "within-node fixed-effect beta", "already known", "all three versions",
+                   "popularity without fitness, popularity with fitness, or undetermined", "only the fitness half of the verdict is open"):
+        assert phrase in text, phrase
+    assert text in section(full["text"], S_PRE)
+
+
+def test_attachment_claim_matches_committed_files():
+    """The 'attachment half is not blind' claim holds on the committed files: kernel beta lower limit and FE beta lie above their thresholds."""
+    needed = ("fitness_rule.csv", "numbers_kernel_families.csv", "numbers_kernel_fe.csv")
+    if not all((REPO_RESULTS / name).is_file() for name in needed):
+        pytest.skip("committed Phase 5 or rule files missing")
+    rule = pd.read_csv(REPO_RESULTS / "fitness_rule.csv", dtype=str, keep_default_na=False)
+    families = pd.read_csv(REPO_RESULTS / "numbers_kernel_families.csv", dtype=str, keep_default_na=False)
+    fe = pd.read_csv(REPO_RESULTS / "numbers_kernel_fe.csv", dtype=str, keep_default_na=False)
+
+    def threshold(version, name):
+        return float(rule[(rule["version"] == version) & (rule["threshold"] == name)]["value"].iloc[0])
+
+    def value(frame, version, name):
+        part = frame[(frame["version"] == version) & (frame["family"] == "pooled") & (frame["series"] == "all") & (frame["name"] == name)]
+        return float(part["value"].iloc[0])
+
+    for version in VERSIONS:
+        assert value(families, version, "beta_lo") > threshold(version, "kernel_beta"), version
+        assert value(fe, version, "fe_beta") > threshold(version, "fe_beta"), version
+
+
+def test_checkpoint_text_depends_on_fitness_tables(full, rule_only, pm):
+    """CHECKPOINT_TEXT only when the real fitness tables exist; otherwise a sentence that no real fitness number exists yet."""
+    with_tables = section(full["text"], S_PRE)
+    assert pm.CHECKPOINT_TEXT in with_tables and pm.NOT_YET_TEXT not in with_tables
+    without = section(rule_only["text"], S_PRE)
+    assert pm.NOT_YET_TEXT in without and pm.CHECKPOINT_TEXT not in without
+    assert "No fitness number of the real network has been computed yet" in pm.NOT_YET_TEXT
+    assert pm.RULE_TEXT in without and pm.DISCLOSURE in without and pm.AMENDMENT_DISCLOSURE in without
+    for version in VERSIONS:  # the committed rule is shown either way
+        assert version_block(without, version)
+    for title in (S_FITNESS, S_OUTSIDE):
+        assert "pending: fitness_" in section(rule_only["text"], title)
+    assert "pending" not in section(rule_only["text"], S_MATRIX)
+
+
+def test_pending_without_phase6(phase5, pm):
+    """With the Phase 5 outputs only the run exits 0; the Phase 6 sections read pending; the pending list holds the four D-15 items."""
+    assert phase5["done"].returncode == 0, phase5["done"].stderr
+    text = phase5["out"].read_text(encoding="utf-8")
+    for title in (S_FITNESS, S_MATRIX, S_OUTSIDE):
+        assert "pending" in section(text, title), title
+    assert pm.NOT_YET_TEXT in section(text, S_PRE)
+    pending = section(text, S_PENDING)
+    for keyword, plan in (("FIT-05", "06-11"), ("MoE", "06-11"), ("12-month", "06-12"), ("matched-base", "06-12")):
+        line = [x for x in pending.splitlines() if x.startswith("- ") and keyword in x]
+        assert len(line) == 1 and plan in line[0], keyword
+    for name in ("fitness_rule.csv", "numbers_fitness_recovery.csv", "fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv",
+                 "fitness_outside.csv"):
+        assert name in pending, name
+
+
+# ---------------------------------------------------------------- refusal
+def test_provisional_refused(tmp_path):
+    """A provisional Phase 6 input exits 2 and writes nothing; with --allow-provisional the affected sections say 'provisional run'."""
+    case = build_case(tmp_path, "prov", provisional=True)
+    assert case["done"].returncode == 2, case["done"].stdout
+    assert "provisional" in case["done"].stderr and not case["out"].exists()
+    allowed = build_case(tmp_path, "prov_ok", provisional=True, args=("--allow-provisional",))
+    assert allowed["done"].returncode == 0, allowed["done"].stderr
+    for title in (S_PRE, S_FITNESS, S_MATRIX, S_OUTSIDE):
+        assert "provisional run" in section(allowed["text"], title), title
+    assert "provisional run" not in section(allowed["text"], S_KERNEL)
+
+
+def test_final_run_has_no_provisional_mark(full):
+    assert "provisional run" not in full["text"]
+
+
+# ---------------------------------------------------------------- the kernel section
+def test_kernel_section(full):
+    """Final Phase 5 numbers per version: pooled, four families and four matched bases, the FE beta, and the test verdicts."""
+    block = section(full["text"], S_KERNEL)
+    v5 = full["v5"]
+    for version in VERSIONS:
+        part = version_block(block, version)
+        pooled = v5["kernel_families"][version]
+        assert table_row(part, "pooled four families") == ["pooled four families", g3(pooled["a"]),
+                                                          f"{g3(pooled['beta'])} [{g3(pooled['beta_lo'])}, {g3(pooled['beta_hi'])}]"]
+        for family in pack_fixture.FAMILIES:
+            row = v5["params"][version][family]
+            assert table_row(part, family) == [family, g3(row["a"]), f"{g3(row['beta'])} [{g3(row['beta_lo'])}, {g3(row['beta_hi'])}]"]
+        for base in BASES:
+            row = v5["params"][version][f"base:{base}"]
+            assert table_row(part, f"{base} (matched base)") == [f"{base} (matched base)", g3(row["a"]),
+                                                                f"{g3(row['beta'])} [{g3(row['beta_lo'])}, {g3(row['beta_hi'])}]"]
+        assert g3(v5["fe"][version]["fe_beta"]) in part and g3(v5["fe"][version]["pooled_beta"]) in part
+        bases = v5["bases_test"][version]
+        official = v5["official_test"][version]
+        assert bases["verdict"] in part and g3(bases["p_adj"]) in part
+        assert official["verdict"] in part and g3(official["p_adj"]) in part
+    for figure in ("kernel_families_pi_k.png", "kernel_families_bases.png"):
+        assert f"]({figure})" in block
+
+
+def test_versions_and_bases(full):
+    """Each block names the three versions; the kernel block shows the four bases; fitness and OUT-03 list them as pending; the matrix says not applicable."""
+    text = full["text"]
+    for title in (S_KERNEL, S_FITNESS, S_MATRIX, S_OUTSIDE):
+        block = section(text, title)
+        for version in VERSIONS:
+            assert f"### {version}\n" in block, (title, version)
+    for base in BASES:
+        assert f"{base} (matched base)" in section(text, S_KERNEL)
+        for title in (S_FITNESS, S_OUTSIDE):
+            lines = [x for x in section(text, title).splitlines() if base in x]
+            assert len(lines) == 1, (title, base)
+            assert "pending by Thu 17 Dec" in lines[0] and "D-15" in lines[0] and "06-12" in lines[0]
+        lines = [x for x in section(text, S_MATRIX).splitlines() if base in x]
+        assert len(lines) == 1 and "not applicable" in lines[0], base
+
+
+# ---------------------------------------------------------------- the fitness section
+def test_fitness_section(full):
+    """Preliminary; per version and reading the coverage, sd log eta, phi against the null, the gain with its interval and the p95 shuffle control."""
+    block = section(full["text"], S_FITNESS)
+    assert block.startswith("## Fitness (preliminary)")
+    assert "preliminary" in block.lower() and "necessary, not sufficient" in block
+    for version in VERSIONS:
+        part = version_block(block, version)
+        for reading in pack_fixture.READINGS:
+            e = full["v6"]["fitness"][version][reading]
+            expected = [reading, count_text(e["n_selected"]), percent_text(e["hit_share"]), g3(e["sd_log_eta"]), g3(e["phi"]),
+                        g3(e["phi_null_p97_5"]), g3(e["phi_null_max"]), g3(e["phi_rank_p"]),
+                        "n/a" if e["gain"] == "" else f"{g3(e['gain'])} [{g3(e['gain_lo'])}, {g3(e['gain_hi'])}]",
+                        or_na(e["gain_shuffle_p95"]), count_text(e["n_shuffles"])]
+            assert table_row(part, reading) == expected, (version, reading)
+        label = full["v6"]["labels"][version][0]
+        assert f"label `{label}`" in part
+    for figure in ("fitness_eta_ccdf.png", "fitness_holdout.png"):
+        assert f"]({figure})" in block
+
+
+def test_undetermined_causes(causes):
+    """The label is shown exactly as in the table, with the rule's reason, for both causes of undetermined, and nothing turns it into another label."""
+    block = section(causes["text"], S_FITNESS)
+    table = {v: pd.read_csv(causes["folder"] / f"fitness_{v}.csv", dtype=str, keep_default_na=False) for v in VERSIONS}
+    for version in VERSIONS:
+        part = version_block(block, version)
+        pooled = table[version][table[version]["reading"] == "pooled"].iloc[0]
+        assert f"label `{pooled['label']}`" in part
+        assert pooled["rule_reason"] in part
+        if pooled["rule_cause"]:
+            assert f"cause `{pooled['rule_cause']}`" in part
+    disagree, not_finite, plain = (version_block(block, v) for v in ("full", "quant_collapsed", "no_swarm"))
+    assert "The two fitness signals disagree" in disagree and "neither fitness nor preferential attachment" in disagree
+    assert "does not choose" in disagree
+    assert "needs is not finite" in not_finite and "The two fitness signals disagree" not in not_finite
+    assert "does not choose" not in not_finite
+    assert "label `M1`" in plain and "disagree" not in plain and "not finite" not in plain
+    for label in ("M0", "fitness_only", "M2"):
+        assert f"label `{label}`" not in block
+
+
+@pytest.mark.parametrize("name", ["badlabel", "badcause"])
+def test_unknown_label_or_cause_exits_1(tmp_path, name):
+    """A label outside the rule's vocabulary, or an undetermined without a known cause, is an error and writes nothing."""
+    case = build_case(tmp_path, name, labels={"full": ("undetermined", "signals_disagree")})
+    path = case["folder"] / "fitness_full.csv"
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    pooled = frame["reading"] == "pooled"
+    if name == "badlabel":
+        frame.loc[pooled, "label"] = "M9"
+    else:
+        frame.loc[pooled, "rule_cause"] = "other"
+    frame.to_csv(path, index=False, lineterminator="\n")
+    case["out"].unlink()
+    done = run_pack(case["folder"], out=case["out"])
+    assert done.returncode == 1, name
+    assert "fitness_full.csv" in done.stderr and not case["out"].exists()
+
+
+def test_rule_version_mismatch_exits_1(tmp_path):
+    """A rule table written by another rule version is refused: the pack states the rule of its own code."""
+    case = build_case(tmp_path, "oldrule")
+    path = case["folder"] / "fitness_rule.csv"
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    frame["rule_version"] = "fitness-rule-2"
+    frame.to_csv(path, index=False, lineterminator="\n")
+    case["out"].unlink()
+    done = run_pack(case["folder"], out=case["out"])
+    assert done.returncode == 1 and "fitness_rule.csv" in done.stderr and not case["out"].exists()
+
+
+# ---------------------------------------------------------------- the matrix and OUT-03
+def test_matrix_section(full, pm):
+    """Asserted cell x label counts with right, undetermined and wrong; the spurious kernel beta and the FE bound share of the fitness-only cells."""
+    block = section(full["text"], S_MATRIX)
+    matrix = full["v6"]["matrix"]
+    part = version_block(block, "no_swarm")
+    for cell, planted in pack_fixture.ASSERTED_CELLS:
+        e = matrix["no_swarm"][(cell, "asserted")]
+        expected = [cell, planted] + [count_text(e[f"n_label_{label}"]) for label in ("M0", "M1", "fitness_only", "M2", "undetermined")] + [
+            count_text(e["n_passed"]), count_text(e["n_undetermined"]), count_text(e["n_wrong"]), count_text(e["n_seeds"]),
+            "yes" if e["pass_mark_met"] == "True" else "no"]
+        assert table_row(part, cell) == expected, cell
+    assert "undetermined seed of a cell with planted fitness is fitness that was planted and not found" in block
+    for version in VERSIONS:
+        rows = [cells(x) for x in version_block(block, version).splitlines() if x.startswith("| ")]
+        for cell, role in matrix[version]:
+            if cell.startswith("fitness_only"):
+                e = matrix[version][(cell, role)]
+                assert [cell, role, count_text(e["n_seeds"]), g3(e["kernel_beta_mean"]), percent_text(e["fe_at_bound_share"])] in rows, (version, cell, role)
+    for version in ("full", "quant_collapsed"):
+        assert pm.MATRIX_NO_ASSERTED_TEXT in version_block(block, version)
+    assert pm.MATRIX_NO_ASSERTED_TEXT not in version_block(block, "no_swarm")
+
+
+def measure_label(measure):
+    """The plain label of an outside measure (written here, independently of the pack)."""
+    return {"downloads_per_day": "downloads per day since creation", "downloads_30d": "downloads in the last month", "likes": "likes",
+            "log_params": "log of the parameter count", "official": "official uploader (control)"}[measure]
+
+
+def test_outside_section(full):
+    """OUT-03: the headline set's partial rho with its interval per version and measure, with the role; the shrunk set is not the one shown."""
+    block = section(full["text"], S_OUTSIDE)
+    for version in VERSIONS:
+        part = version_block(block, version)
+        for measure, role in pack_fixture.MEASURES:
+            e = full["v6"]["outside"][version][measure]
+            expected = [measure_label(measure), role, count_text(e["n"]), f"{g3(e['rho'])} [{g3(e['rho_lo'])}, {g3(e['rho_hi'])}]"]
+            assert table_row(part, measure_label(measure)) == expected, (version, measure)
+    assert "](fitness_outside_forest.png)" in block
+
+
+# ---------------------------------------------------------------- the four open questions (D-16)
+def test_open_questions(full, pm):
+    """Four questions in D-16 order, each with its numbers and a figure."""
+    block = section(full["text"], S_QUESTIONS)
+    heads = [m.start() for m in re.finditer(r"^### Question \d", block, flags=re.M)]
+    assert len(heads) == 4 and heads == sorted(heads)
+    parts = [block[a:b] for a, b in zip(heads, heads[1:] + [len(block)])]
+    v5, v6 = full["v5"], full["v6"]
+    figures = ("kernel_fe_beta.png", "kernel_families_pi_k.png", "kernel_official_pi_k.png", "kernel_families_bases.png")
+    for part, figure in zip(parts, figures):
+        assert f"]({figure})" in part
+    assert "Polya-Lundberg" in parts[0] and "alpha" in parts[1] and "official" in parts[2] and "matched base" in parts[3]
+    for version in VERSIONS:  # Q1: pooled versus fixed-effect beta, simulated M2 cell and the fitness-only spurious beta
+        line = [x for x in parts[0].splitlines() if x.startswith(f"- {version}:")]
+        assert len(line) == 1
+        fe, e = v5["fe"][version], v6["matrix"][version][("fitness_only_lognormal", "calibration")]
+        for raw in (fe["pooled_beta"], fe["fe_beta"], fe["m2_pooled_beta_mean"], fe["m2_fe_beta_mean"], e["kernel_beta_mean"]):
+            assert g3(raw) in line[0], (version, raw)
+    quoted_text, quoted_source = pm.QUOTED["alpha_rq1"]
+    assert quoted_text in parts[1] and quoted_source in parts[1]
+    for version in VERSIONS:  # Q2: pooled beta per version
+        pooled = v5["kernel_families"][version]
+        line = [x for x in parts[1].splitlines() if x.startswith(f"- {version}:")]
+        assert len(line) == 1
+        for name in ("beta", "beta_lo", "beta_hi"):
+            assert g3(pooled[name]) in line[0]
+    for version in VERSIONS:  # Q3: official and community main beta, adjusted verdict and p
+        line = [x for x in parts[2].splitlines() if x.startswith(f"- {version}:")]
+        assert len(line) == 1
+        o = v5["official"][version]
+        for series in ("official", "community"):
+            for name in ("main_beta", "main_beta_lo", "main_beta_hi"):
+                assert g3(o[series][name]) in line[0], (version, series, name)
+        t = v5["official_test"][version]
+        assert t["verdict"] in line[0] and g3(t["p_adj"]) in line[0]
+    for base in BASES:  # Q4: the four base beta intervals per version
+        row = table_row(parts[3], base)
+        for version, cell in zip(VERSIONS, row[1:]):
+            e = v5["params"][version][f"base:{base}"]
+            assert cell == f"{g3(e['beta'])} [{g3(e['beta_lo'])}, {g3(e['beta_hi'])}]", (base, version)
+    for version in VERSIONS:  # the Qwen2.5-7B base pool's official nodes: 17, 17 and 9
+        line = [x for x in parts[3].splitlines() if x.startswith(f"- {version}:")]
+        assert len(line) == 1 and line[0].rstrip(".").endswith(f" {v5['qwen_official'][version]}")
+    assert [v5["qwen_official"][v] for v in VERSIONS] == ["17", "17", "9"]
+
+
+# ---------------------------------------------------------------- the ledger
+FORMAT = {
+    "g3": lambda raw: format(float(raw), ".3g"), "count": lambda raw: f"{int(raw):,}", "percent": lambda raw: f"{float(raw):.1%}",
+    "text": str, "yesno": lambda raw: "yes" if raw == "True" else "no", "calib_range": lambda raw: f"1 to {int(raw)}",
+    "seed_list": lambda raw: (lambda s: f"{s[0]} to {s[-1]}" if s == list(range(s[0], s[-1] + 1)) and len(s) > 1 else ", ".join(map(str, s)))(
+        [int(x) for x in raw.split(";")])}
+
+
+def resolve(folder, entry):
+    """The text of one ledger entry, re-read from its file by its key and column and formatted here."""
+    frame = pd.read_csv(Path(folder) / entry["file"], dtype=str, keep_default_na=False)
+    where = dict(item.split("=", 1) for item in entry["key"].split(" "))
+    if {"stage", "family"} <= set(frame.columns):
+        where = {("family" if k == "group" else k): v for k, v in where.items()}
+    keep = pd.Series(True, index=frame.index)
+    for column, value in where.items():
+        keep &= frame[column] == value
+    assert keep.sum() == 1, (entry, int(keep.sum()))
+    raw = frame.loc[keep, entry["column"]].iloc[0]
+    if raw == "":
+        return "n/a"
+    return FORMAT[entry["format"]](raw)
+
+
+def test_ledger_resolves(full, pm):
+    """Every Number sources row, re-read from its file by key and column and formatted, equals the text shown; the ledger numbers run 1..N."""
+    entries = sources(full["text"])
+    assert len(entries) > 200
+    assert [int(e["n"]) for e in entries] == list(range(1, len(entries) + 1))
+    body = full["text"].split("\n## Number sources")[0]
+    for entry in entries:
+        if entry["file"] == pm.QUOTED_FILE:
+            assert pm.QUOTED[entry["key"]][0] == entry["text"]
+        else:
+            assert resolve(full["folder"], entry) == entry["text"], entry
+        assert entry["text"] in body, entry
+    assert {e["file"] for e in entries} >= {"numbers_kernel_families.csv", "fitness_rule.csv", "fitness_full.csv", "fitness_outside.csv",
+                                            "numbers_fitness_recovery.csv", "params_no_swarm.csv", "kernel_official_tests.csv"}
+
+
+NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def string_constants(tree):
+    """Every str constant of a module that is not a docstring."""
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)) and node.body and isinstance(node.body[0], ast.Expr) \
+                and isinstance(node.body[0].value, ast.Constant) and isinstance(node.body[0].value.value, str):
+            docstrings.add(id(node.body[0].value))
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings]
+
+
+def test_no_unsourced_numbers(full, pm):
+    """Every numeric token of the body is in a ledger text or in a vetted string constant (ids, dates, the rule text, the base labels)."""
+    tree = ast.parse(PACK.read_text(encoding="utf-8"))
+    vetted = [n.value for n in string_constants(tree)] + [pm.RULE_TEXT, pm.RULE_VERSION, pm.CUTOFF, *pm.params.BASE_LABELS]
+    allowed = {tok for text in vetted for tok in NUMBER.findall(text)}
+    allowed |= {tok for entry in sources(full["text"]) for tok in NUMBER.findall(entry["text"])}
+    body = full["text"].split("\n## Number sources")[0]
+    body = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", body)
+    body = re.sub(r"^\s*[-*]\s", "", body, flags=re.M)
+    stray = sorted({tok for tok in NUMBER.findall(body) if tok not in allowed})
+    assert stray == []
+
+
+ALLOWED_DIGITS = [r"\b[A-Za-z_][A-Za-z_]*\d[\w.]*", r"\b[A-Za-z]+-\d{1,2}\b", r"\b\d\d-\d\d\b", r"\b\d{2} Dec\b", r"\b12-month\b",
+                  r"\b2x2\b", r"\b(?:Phase|Checkpoint|Question) \d\b", r"\bat least 10 hits\b"]
+
+
+def test_constants_digits(pm):
+    """Digits in the string constants only in decision, plan and requirement ids, dates, identifiers and QUOTED; the disclosures hold none."""
+    tree = ast.parse(PACK.read_text(encoding="utf-8"))
+    quoted = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "QUOTED" for t in node.targets):
+            quoted = {id(n) for n in ast.walk(node.value)}
+    for node in string_constants(tree):
+        if id(node) in quoted:
+            continue
+        rest = node.value
+        for pattern in ALLOWED_DIGITS:
+            rest = re.sub(pattern, " ", rest)
+        assert not re.search(r"\d", rest), f"line {node.lineno}: {node.value!r}"
+    assert not re.search(r"\d", pm.DISCLOSURE) and not re.search(r"\d", pm.AMENDMENT_DISCLOSURE)
+    assert re.search(r"\d", pm.QUOTED["alpha_rq1"][0])  # the one labelled quoted constant that holds digits
+
+
+def test_figures_linked(full, tmp_path):
+    """Every linked PNG exists; a missing Phase 5 figure exits 1; a missing Phase 6 figure renders as pending."""
+    links = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", full["text"])
+    assert links and all(link.endswith(".png") and (full["folder"] / link).is_file() for link in links)
+    case = build_case(tmp_path, "nofig5")
+    (case["folder"] / "kernel_fe_beta.png").unlink()
+    case["out"].unlink()
+    done = run_pack(case["folder"], out=case["out"])
+    assert done.returncode == 1 and "kernel_fe_beta.png" in done.stderr and not case["out"].exists()
+    case = build_case(tmp_path, "nofig6")
+    (case["folder"] / "fitness_holdout.png").unlink()
+    case["out"].unlink()
+    done = run_pack(case["folder"], out=case["out"])
+    assert done.returncode == 0, done.stderr
+    text = case["out"].read_text(encoding="utf-8")
+    assert "](fitness_holdout.png)" not in text and "pending: fitness_holdout.png" in text
+    assert "](fitness_eta_ccdf.png)" in text
+    assert "fitness_holdout.png" in section(text, S_PENDING)
+
+
+def test_inputs_cover_every_file_read(full, pm):
+    """The Inputs section lists every Phase 5 file and the Phase 6 files read, each with the md5 of its bytes."""
+    listed = inputs_table(full["text"])
+    expected = set(pm.PHASE5_INPUTS) | {f for files in pm.PHASE6_INPUTS.values() for f in files}
+    assert set(listed) == expected
+    for name, md5 in listed.items():
+        assert hashlib.md5((full["folder"] / name).read_bytes()).hexdigest() == md5, name
+
+
+# ---------------------------------------------------------------- the committed inputs and the stage outputs
+COMMITTED = ("numbers_kernel_families.csv", "numbers_kernel_fe.csv", "numbers_kernel_official.csv", "kernel_families_tests.csv",
+             "kernel_official_tests.csv", "params_full.csv", "params_no_swarm.csv", "params_quant_collapsed.csv", "fitness_rule.csv",
+             "numbers_fitness_recovery.csv", *pack_fixture.PHASE5_FIGURES)
+
+
+def test_pack_on_committed_inputs(tmp_path, pm):
+    """The pack builds from the committed Phase 5 files, the rule table and the recovery numbers (simulated numbers only): their layouts match the code."""
+    if not all((REPO_RESULTS / name).is_file() for name in COMMITTED):
+        pytest.skip("committed Phase 5 or rule files missing")
+    folder = tmp_path / "rq2"
+    folder.mkdir()
+    for name in COMMITTED:  # no real fitness table, no OUT-03: only what is committed before the first real run
+        shutil.copy2(REPO_RESULTS / name, folder / name)
+    out = tmp_path / "pack.md"
+    done = run_pack(folder, out=out)
+    assert done.returncode == 0, done.stderr
+    text = out.read_text(encoding="utf-8")
+    block = section(text, S_PRE)
+    assert "1 to 10" in block and "301 to 310" in block and pm.RULE_VERSION in block
+    rule = pd.read_csv(REPO_RESULTS / "fitness_rule.csv", dtype=str, keep_default_na=False)
+    for row in rule.itertuples():
+        assert g3(row.value) in table_row(version_block(block, row.version), row.threshold)
+    numbers = pd.read_csv(REPO_RESULTS / "numbers_fitness_recovery.csv", dtype=str, keep_default_na=False)
+    m2 = numbers[(numbers["version"] == "no_swarm") & (numbers["family"] == "M2") & (numbers["series"] == "asserted")].set_index("name")["value"]
+    row = table_row(version_block(section(text, S_MATRIX), "no_swarm"), "M2")
+    assert row[7] == count_text(m2["n_passed"]) and row[9] == count_text(m2["n_wrong"])
+    families = pd.read_csv(REPO_RESULTS / "numbers_kernel_families.csv", dtype=str, keep_default_na=False)
+    beta = families[(families["version"] == "no_swarm") & (families["family"] == "pooled") & (families["series"] == "all") & (families["name"] == "beta")]
+    assert g3(beta["value"].iloc[0]) in version_block(section(text, S_KERNEL), "no_swarm")
+    assert pm.NOT_YET_TEXT in block and "pending" in section(text, S_FITNESS)
+    assert "Qwen2.5-7B" in section(text, S_QUESTIONS)
+
+
+@pytest.mark.slow
+def test_pack_on_stage_outputs(tmp_path_factory):
+    """The pack reads what the Phase 6 stages write on the fitness fixture (provisional), so its keys match the writers; no section reads pending."""
+    start = time.time()
+    base = tmp_path_factory.mktemp("pack_stage_outputs")
+    data, results, external, expected = fitness_fixture.build(base)
+    fitness_fixture.write_outside(external, data)
+    inputs = fitness_fixture.stage_inputs(base, data, results, external)
+    elsewhere = base / "elsewhere"
+    paths = ("--rule", inputs["rule"], "--groups", inputs["groups"], "--null", inputs["null"])
+    done = fitness_fixture.run(ROOT / "rq2_growth" / "fitness.py", "--versions", *VERSIONS, "--reps", 20, "--provisional", *paths,
+                               "--max-workers", 2, data=data, results=results, cwd=elsewhere)
+    assert done.returncode == 0, done.stderr
+    done = fitness_fixture.run(ROOT / "rq2_growth" / "fitness_outside.py", "--versions", *VERSIONS, "--reps", 20, "--provisional", *paths,
+                               "--outside", external / "outside_measures.parquet", "--size", external / "model_size.parquet",
+                               "--official", external / "official_list.csv", "--max-workers", 2, data=data, results=results, cwd=elsewhere)
+    assert done.returncode == 0, done.stderr
+    second = base / "second"
+    shutil.copytree(results, second)  # a second results folder for the recovery run; it holds the small null and the params files
+    recovery = fitness_fixture.run(ROOT / "rq2_growth" / "fitness_recovery.py", "--versions", "no_swarm", "--n-calib", 2, "--test-seeds", 101, 102,
+                                   "--reps", 10, "--provisional", "--max-workers", 2, data=data, results=second, cwd=elsewhere)
+    assert recovery.returncode in (0, 3), recovery.stderr  # the fixture is too small to promise a passing matrix; the numbers file is written either way
+    folder = base / "pack" / "rq2"
+    pack_fixture.write_phase5(folder)
+    stage = Path(results) / "rq2"
+    for name in ("fitness_rule.csv", "fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv", "fitness_outside.csv",
+                 *pack_fixture.PHASE6_FIGURES):
+        shutil.copy2(stage / name, folder / name)
+    shutil.copy2(Path(second) / "rq2" / "numbers_fitness_recovery.csv", folder / "numbers_fitness_recovery.csv")
+    out = base / "pack.md"
+    done = run_pack(folder, "--allow-provisional", out=out)
+    assert done.returncode == 0, done.stderr
+    text = out.read_text(encoding="utf-8")
+    for title in (S_PRE, S_FITNESS, S_MATRIX, S_OUTSIDE):
+        block = section(text, title)
+        assert "pending" not in block, title
+        assert "provisional run" in block, title
+    pooled = pd.read_csv(folder / "fitness_no_swarm.csv", dtype=str, keep_default_na=False).query("reading == 'pooled'").iloc[0]
+    assert f"label `{pooled['label']}`" in version_block(section(text, S_FITNESS), "no_swarm")
+    print(f"slow pack test: {time.time() - start:.0f} s")

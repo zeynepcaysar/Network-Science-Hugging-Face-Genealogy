@@ -140,3 +140,108 @@ def write_phase5(results_dir):
     write_table(folder, "kernel_official_tests.csv", pd.DataFrame(official_tests))
     write_figures(folder, PHASE5_FIGURES)
     return values
+
+
+# ---------------------------------------------------------------- Phase 6
+def reason_text(label, cause, v):
+    """A rule reason in the wording of rq2lib.fitness_rule.classify, with fixture numbers (the pack shows it verbatim)."""
+    tests = (f"phi test {'yes' if label != 'M1' else 'no'}: phi {number(v, 0.3):.3g} vs T_phi {number(v, 0.02):.3g}; hold-out test "
+             f"{'no' if label != 'M2' else 'yes'}: gain {number(v, 0.001):.3g} vs T_gain {number(v, 0.0001):.3g} and shuffle p95 {number(v, 0.003):.3g}")
+    if cause == "signals_disagree":
+        return f"signals disagree: {tests}; fitness and PA are not read (PA signals, information only: kernel_beta_lo {number(v, 0.9):.3g} vs T_kernel_beta 0.49)"
+    if cause == "not_finite":
+        return "gain_shuffle_p95 is not finite, fitness cannot be read"
+    return f"fitness {'yes' if label == 'M2' else 'no'}: {tests}; PA yes: kernel_beta_lo {number(v, 0.9):.3g} vs T_kernel_beta 0.49"
+
+
+def write_phase6(results_dir, provisional=False, labels=None, seeds=None):
+    """Write the Phase 6 inputs into results_dir and return the values written (see the module docstring)."""
+    from rq2lib import fitness_rule
+
+    folder = Path(results_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    labels = {**DEFAULT_LABELS, **(labels or {})}
+    n_calib, test_seeds = seeds if seeds is not None else (3, [11, 12, 15])
+    flag = text(bool(provisional))
+    values = {"labels": labels, "n_calib": str(n_calib), "test_seeds": ";".join(map(str, test_seeds)), "rule": {}, "matrix": {},
+              "fitness": {}, "outside": {}, "provisional": flag}
+
+    # fitness_rule.csv
+    rows = []
+    for v, version in enumerate(VERSIONS):
+        values["rule"][version] = {}
+        for t, threshold in enumerate(THRESHOLDS):
+            entry = {"value": text(number(v + t, 0.05, 0.0003)), "lower_edge": text(number(v + t, 0.01, -0.0021)),
+                     "upper_edge": text(number(v + t, 0.2, 0.0007)), "separated": text(not (version == "quant_collapsed" and threshold == "gain")),
+                     "set_by": "null_edge" if threshold == "gain" else "midpoint"}
+            values["rule"][version][threshold] = entry
+            rows.append({"version": version, "rule_version": fitness_rule.RULE_VERSION, "threshold": threshold, **entry, "lower_classes": "M0;M1",
+                         "upper_classes": "fitness_only;M2", "upper_share": "1", "n_lower": 30, "n_upper": 20, "cutoff": fitness_rule.CUTOFF,
+                         "score": fitness_rule.SCORE, "statistics": ";".join(fitness_rule.STATISTICS), "min_hits": 10,
+                         "calibration_seeds": n_calib, "test_seeds": len(test_seeds), "null_md5": "0" * 32, "provisional": flag})
+    columns = ["version", "rule_version", "threshold", "value", "set_by", "lower_classes", "upper_classes", "lower_edge", "upper_edge",
+               "upper_share", "separated", "n_lower", "n_upper", "cutoff", "score", "statistics", "min_hits", "calibration_seeds",
+               "test_seeds", "null_md5", "provisional"]
+    write_table(folder, "fitness_rule.csv", pd.DataFrame(rows)[columns])
+
+    # numbers_fitness_recovery.csv: asserted cells on no_swarm, calibration fitness-only rows on every version
+    numbers = [("fitness_recovery", "", "", "", "n_calib", n_calib), ("fitness_recovery", "", "", "", "test_seeds", values["test_seeds"]),
+               ("fitness_recovery", "", "", "", "provisional", flag), ("fitness_recovery", "", "", "", "rule_version", fitness_rule.RULE_VERSION)]
+    n = len(test_seeds)
+    plan = {"M0": {"M0": n}, "M1": {"M1": n - 1, "undetermined": 1}, "fitness_only_lognormal": {"fitness_only": n},
+            "fitness_only_gamma2": {"fitness_only": n - 1, "undetermined": 1}, "M2": {"M2": n - 1, "undetermined": 1}}
+    for v, version in enumerate(VERSIONS):
+        values["matrix"][version] = {}
+        cells = [("fitness_only_lognormal", "calibration")] + ([(c, "asserted") for c, _ in ASSERTED_CELLS] if version == "no_swarm" else [])
+        for c, (cell, role) in enumerate(cells):
+            entry = {"kernel_beta_mean": text(number(v + c, 0.7, 0.0011)), "fe_at_bound_share": text(round(0.1 * (v + c + 1) % 1.0, 3)),
+                     "n_seeds": str(n_calib if role == "calibration" else n)}
+            if role == "asserted":
+                counts = plan[cell]
+                planted = dict(ASSERTED_CELLS)[cell]
+                entry.update({f"n_label_{label}": str(counts.get(label, 0)) for label in LABEL_SET})
+                entry.update({"n_passed": str(counts.get(planted, 0)), "n_undetermined": str(counts.get("undetermined", 0)),
+                              "n_wrong": "0", "pass_mark_met": "True"})
+            values["matrix"][version][(cell, role)] = entry
+            numbers += [("fitness_recovery", version, cell, role, name, raw) for name, raw in entry.items()]
+        numbers += [("fitness_recovery", version, "", "", f"threshold_{t}", values["rule"][version][t]["value"]) for t in THRESHOLDS]
+    write_numbers(folder, "numbers_fitness_recovery.csv", numbers)
+
+    # fitness_{version}.csv: pooled and four families, the pooled row carries the rule's label
+    for v, version in enumerate(VERSIONS):
+        label, cause = labels[version]
+        rows = []
+        values["fitness"][version] = {}
+        for r, reading in enumerate(READINGS):
+            held_out = reading != "Qwen"  # the Qwen reading has no held-out hit: its gain cells are empty
+            entry = {"version": version, "reading": reading, "role": "pooled" if reading == "pooled" else "family",
+                     "n_selected": str(1000 + 111 * r + v), "hit_share": text(number(r + v, 0.2, 0.0009)), "sd_log_eta": text(number(r + v, 0.5, 0.0013)),
+                     "phi": text(number(r + v, 0.3, 0.0017)), "phi_null_p97_5": text(number(r + v, 0.1, 0.0019)),
+                     "phi_null_max": text(number(r + v, 0.12, 0.0023)), "phi_rank_p": text(number(r + v, 0.04, 0.0003)),
+                     "gain": text(number(r + v, 0.01, 0.0005)) if held_out else "", "gain_lo": text(number(r + v, 0.005, 0.0006)) if held_out else "",
+                     "gain_hi": text(number(r + v, 0.02, 0.0007)) if held_out else "",
+                     "gain_shuffle": text(number(r + v, 0.003, 0.0004)) if held_out else "",
+                     "gain_shuffle_p95": text(number(r + v, 0.006, 0.0008)) if held_out else "", "n_shuffles": "200" if held_out else "0",
+                     "label": label if reading == "pooled" else "", "rule_cause": cause if reading == "pooled" else "",
+                     "rule_reason": reason_text(label, cause, v) if reading == "pooled" else "", "rule_version": fitness_rule.RULE_VERSION,
+                     "provisional": flag}
+            values["fitness"][version][reading] = entry
+            rows.append(entry)
+        write_table(folder, f"fitness_{version}.csv", pd.DataFrame(rows))
+
+    # fitness_outside.csv: the headline set (shown) and the shrunk set (decoy)
+    rows = []
+    for v, version in enumerate(VERSIONS):
+        values["outside"][version] = {}
+        for m, (measure, role) in enumerate(MEASURES):
+            entry = {"role": role, "n": str(2000 + 10 * m + v), "rho": text(number(m + v, 0.1, -0.05)), "rho_lo": text(number(m + v, 0.05, -0.08)),
+                     "rho_hi": text(number(m + v, 0.15, -0.02))}
+            values["outside"][version][measure] = entry
+            for s, name in enumerate(("headline", "shrunk_all_parents")):
+                shown = entry if s == 0 else {"role": role, "n": "99", "rho": text(number(m + v + 20, 0.9)), "rho_lo": text(number(m + v + 21, 0.9)),
+                                              "rho_hi": text(number(m + v + 22, 0.9))}
+                rows.append({"version": version, "set": name, "measure": measure, **shown, "n_dropped": "0", "rho_unadjusted": "0.5",
+                             "reps": "20", "provisional": flag})
+    write_table(folder, "fitness_outside.csv", pd.DataFrame(rows))
+    write_figures(folder, PHASE6_FIGURES)
+    return values
