@@ -534,7 +534,8 @@ def test_matrix_section(full, pm):
         expected = [cell, planted] + [count_text(e[f"n_label_{label}"]) for label in ("M0", "M1", "fitness_only", "M2", "undetermined")] + [
             count_text(e["n_passed"]), count_text(e["n_undetermined"]), count_text(e["n_wrong"]), count_text(e["n_seeds"]),
             "yes" if e["pass_mark_met"] == "True" else "no"]
-        assert table_row(part, cell) == expected, cell
+        found = [row for row in (cells(x) for x in part.splitlines() if x.startswith(f"| {cell} |")) if len(row) == len(expected)]
+        assert found == [expected], cell
     assert "undetermined seed of a cell with planted fitness is fitness that was planted and not found" in block
     for version in VERSIONS:
         rows = [cells(x) for x in version_block(block, version).splitlines() if x.startswith("| ")]
@@ -797,7 +798,7 @@ def test_pack_on_stage_outputs(tmp_path_factory):
     text = out.read_text(encoding="utf-8")
     for title in (S_PRE, S_FITNESS, S_MATRIX, S_OUTSIDE):
         block = section(text, title)
-        assert "pending" not in block, title
+        assert "pending: " not in block, title  # the matched-base lines read "pending by Thu 17 Dec" by design
         assert "provisional run" in block, title
     pooled = pd.read_csv(folder / "fitness_no_swarm.csv", dtype=str, keep_default_na=False).query("reading == 'pooled'").iloc[0]
     assert f"label `{pooled['label']}`" in version_block(section(text, S_FITNESS), "no_swarm")
