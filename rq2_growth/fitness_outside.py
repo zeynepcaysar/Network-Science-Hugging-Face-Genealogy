@@ -28,9 +28,9 @@ Output (results/rq2/, HFG_RESULTS replaces results/): fitness_outside.csv (versi
        (one panel per version). Written only through load.save_table, note.write_note and load.save_fig; floats carry 8 significant digits,
        no file holds a date or a time of the run, and worker results are collected by key and assembled in order, so a rerun gives the
        same bytes whatever --max-workers is.
-Time:  a bootstrap replicate on 26,000 parents (the order of the shrunk set) takes about 0.02 s on a synthetic panel of that size, so
-       the ten correlations of a version with 1,000 replicates take a few minutes; the readings of a version take about as long as the
-       kernel_fe real task. One task per version runs in its own worker process (max_tasks_per_child=1); the real run is plan 06-09.
+Time:  measured on the real data (plan 06-09, 1,000 replicates, --max-workers 3, one task per version, max_tasks_per_child=1): 64 s
+       (quant_collapsed), 127 s (no_swarm) and 128 s (full), about 134 s of wall time for the three tasks together plus the output
+       files; peak memory per task 1.30 GB (quant_collapsed), 1.21 GB (no_swarm) and 1.41 GB (full).
 Matched bases: the four matched base models get their OUT-03 rows from the same rankcorr code in plan 06-12, by Thu 17 Dec, after the
        checkpoint-2 pack (user decision U-3, D-15); this stage has no matched-base rows.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional (nothing is written); 4 refused

@@ -44,8 +44,10 @@ Output (results/rq2/, HFG_RESULTS replaces results/): fitness_{version}.csv (one
        the null maximum). Written only through load.save_table, note.write_note and load.save_fig after load.use_style(); floats carry 8
        significant digits, no file holds a date or a time of the run, and worker results are collected by key and assembled in order, so a
        rerun gives the same bytes whatever --max-workers is.
-Time:  not measured on the real data (D-08: no real run before the user has seen the rule); plan 06-09 records it. The fixture run of
-       tests/test_fitness_stage.py takes a few seconds per version.
+Time:  measured on the real data (plan 06-09, 1,000 replicates, --max-workers 3, one task per version): 161 s (quant_collapsed), 139 s
+       (no_swarm) and 196 s (full), about 202 s of wall time for the three tasks together plus the output files; peak memory per task
+       1.33 GB (quant_collapsed), 1.35 GB (no_swarm) and 1.62 GB (full). The fixture run of tests/test_fitness_stage.py takes a few
+       seconds per version.
 Matched bases: the four matched base models get their fitness, hold-out and OUT-03 rows in plan 06-12 and their group rows in plan 06-11,
        by Thu 17 Dec, after the checkpoint-2 pack (user decision U-3, D-15); this stage has pooled and the four families only.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional (nothing is written); 4 refused
