@@ -10,19 +10,19 @@ and nothing is written.
 - test_gamma_eta_deterministic, test_cell_specs_simulate: the planted fitness is one stream per label and has mean 1; every cell
   runs load.simulate on a small synthetic schedule and the fitness cells store their planted eta.
 - test_reading_fe_keys, test_reading_kernel_interval: the new keys, and that the existing keys keep their values.
-- test_synthetic_matrix_labels (slow): the pre-registered rule of rq2lib.fitness_rule on a synthetic schedule. Calibration seeds 1 to 5
-  of M0, M1, fitness-only lognormal and M2 set the four thresholds through fitness_rule.build_thresholds, and the test seeds 101 to 103
-  of the five asserted cells, with the kernel interval from 50 bootstrap replicates, each get the label of their plant. Calibration and
-  test seeds are disjoint. The gain, kernel beta and FE beta thresholds pass their separation checks.
-- test_synthetic_phi_check_reported_not_retuned (slow): the phi threshold does NOT separate on the synthetic nets, and the stage reports
-  that without moving the threshold. T_phi is the null edge of the M1 seeds alone, and the separation check asks that the M0 seeds lie below it as
-  well. The M1 null of phi is tight because M1 has hubs: a hub's expected count is large, so its overdispersion is estimated almost
-  exactly, and M1 phi sits at its floor (1e-6) or a few 1e-5. M0 has no hubs (about the same expected count in every node), so
-  the NB2 phi of a net with no fitness is noisy at the 1e-3 level (it falls like 1 / sqrt(nodes x expected count^2)), and some M0 seeds
-  sit above the M1 edge. Measured on this schedule (20,000 nodes): M0 maximum 1.4e-3, M1 edge 1.1e-4. Raising the arrivals to 50,000
-  (as the plan allows) with 6 parents per slot gave an M0 maximum of 5.6e-4 against an M1 maximum of 1.8e-4: more arrivals shrink the
-  gap only slowly. The labels are still right because a seed is called fitness only when the gain and its shuffle control agree too.
-  The real run shows whether the same happens on the observed schedule.
+- test_reading_shuffle_p95_*: the 200-shuffle control of U-4 (fitness-rule-2) is opt-in (n_shuffles, default 0 gives NaN), is the 95th
+  percentile of holdout.shuffle_gains from the stream ("fitness_shuffle_p95", version, net_key), and leaves every existing key, the
+  single-draw gain_shuffle included, bit-identical (the committed fitness_null.csv stays valid).
+- test_synthetic_matrix_labels (slow): the pre-registered rule of rq2lib.fitness_rule (fitness-rule-2) on a synthetic schedule. Calibration
+  seeds 1 to 5 of M0 and M1 (with the kernel interval from 50 bootstrap replicates), fitness-only lognormal, M2 and the two sigma 0.25
+  cells set the four thresholds through fitness_rule.build_thresholds, and the test seeds 101 to 103 of the five asserted cells, with the
+  kernel interval and the 200 shuffles, get the label of their plant (M2 needs the 80% pass mark, which for 3 seeds is all of them).
+  Calibration and test seeds are disjoint. Every separation check is asserted: if one fails under the amended rule it is reported, and
+  the rule is not changed to make the synthetic layout pass.
+- test_synthetic_phi_threshold_formula (slow): T_phi is max(null edge of the M0 calibration and M1 null seeds pooled, phi floor), and its
+  separation flag is the honest result of the check. Under fitness-rule-1 the M0 phi was noisy at the 1e-3 level (no hubs) and sat above
+  the M1-only edge (measured on this schedule, 20,000 nodes: M0 maximum 1.4e-3, M1 edge 1.1e-4); the pooled edge of fitness-rule-2
+  covers that.
 
 The schedule is load.synthetic_arrivals re-timed to a growing arrival rate over 36 months (the observed schedules grow, so the hazard of a
 node stays about constant) with a pool of 200 roots at the start and 6 parents per slot. Measured before this choice, on the literal
@@ -83,12 +83,12 @@ def schedule(key):
     return _SCHEDULES[key]
 
 
-def signals(cell, seed, key, end, cutoff, reps=0, fe=True, dedupe=False):
+def signals(cell, seed, key, end, cutoff, reps=0, fe=True, dedupe=False, n_shuffles=0):
     """reading_signals of one planted cell on a synthetic schedule (a = 1)."""
     from rq2lib import fitness_sim
     sim = fitness_sim.simulate_cell(schedule(key), cell, 1.0, ("test_fitness_matrix", cell, seed))
     prep = fitness_sim.prepare(sim, "synthetic", f"matrix:{cell}:{seed}", end=end)
-    return fitness_sim.reading_signals(prep, cutoff=cutoff, dedupe=dedupe, fe=fe, kernel_ci_reps=reps)
+    return fitness_sim.reading_signals(prep, cutoff=cutoff, dedupe=dedupe, fe=fe, kernel_ci_reps=reps, n_shuffles=n_shuffles)
 
 
 # ---------------------------------------------------------------- planted cells
@@ -172,55 +172,116 @@ def test_reading_kernel_interval():
     assert on["kernel_beta"] == off["kernel_beta"]
 
 
+# ---------------------------------------------------------------- the 200-shuffle control (U-4)
+PIN_CELL, PIN_SEED = "M2", 7
+PIN_GAIN, PIN_SHUFFLE = 0.08071256459213501, 0.0033085358168091807  # measured with the code before the p95 control existed
+
+
+def test_reading_shuffle_p95_is_opt_in():
+    """The 200 shuffles are not run by default: the key is there and NaN without n_shuffles, and n_shuffles=0 is the same."""
+    default = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF)
+    zero = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF, n_shuffles=0)
+    assert "gain_shuffle_p95" in default and np.isnan(default["gain_shuffle_p95"]) and np.isnan(zero["gain_shuffle_p95"])
+
+
+def test_reading_single_draw_gain_shuffle_unchanged():
+    """The existing keys keep their meaning and value: gain and the single-draw gain_shuffle equal the numbers measured before U-4, whether
+    or not the p95 control runs, and no other key moves when it runs."""
+    plain = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF)
+    with_p95 = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF, n_shuffles=20)
+    for got in (plain, with_p95):
+        assert got["gain"] == pytest.approx(PIN_GAIN, rel=1e-12) and got["gain_shuffle"] == pytest.approx(PIN_SHUFFLE, rel=1e-12)
+    for key, value in plain.items():
+        if key == "gain_shuffle_p95":
+            continue
+        np.testing.assert_array_equal(np.asarray(value), np.asarray(with_p95[key]), err_msg=key)
+    assert np.isfinite(with_p95["gain_shuffle_p95"])
+
+
+def test_reading_shuffle_p95_is_the_95th_percentile_of_the_named_stream():
+    """gain_shuffle_p95 is np.percentile(holdout.shuffle_gains(...), 95) of the stream ("fitness_shuffle_p95", version, net_key)."""
+    from rq2lib import fitness_sim, holdout
+    got = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF, n_shuffles=25)
+    sim = fitness_sim.simulate_cell(schedule("big"), PIN_CELL, 1.0, ("test_fitness_matrix", PIN_CELL, PIN_SEED))
+    prep = fitness_sim.prepare(sim, "synthetic", f"matrix:{PIN_CELL}:{PIN_SEED}", end=SYN_END)
+    ctx = prep["ctx"]
+    pre, post = holdout.cutoff_masks(ctx, SYN_CUTOFF)
+    fit = holdout.pre_kernel(ctx, None, pre)
+    pe = holdout.eta_pre(ctx, fit["a"], fit["beta"], pre, None, None, prep["cohort_family"])
+    table = holdout.holdout_table(ctx, fit["a"], fit["beta"], post)
+    gains = holdout.shuffle_gains(table, pe["eta"], pe["estimate"]["cohort"], ("fitness_shuffle_p95", "synthetic", f"matrix:{PIN_CELL}:{PIN_SEED}"), 25)
+    assert got["gain_shuffle_p95"] == pytest.approx(float(np.percentile(gains, 95)), rel=1e-12)
+    assert got["gain"] > got["gain_shuffle_p95"]  # planted fitness beats its shuffles
+
+
+def test_reading_shuffle_p95_without_holdout_is_nan():
+    """cutoff None skips the hold-out, so n_shuffles has nothing to score and the key stays NaN."""
+    from rq2lib import fitness_sim
+    sim = fitness_sim.simulate_cell(schedule("small"), "M1", 1.0, ("p95_none", 1))
+    prep = fitness_sim.prepare(sim, "synthetic", "p95_none:1", end=SMALL_END)
+    got = fitness_sim.reading_signals(prep, cutoff=None, dedupe=False, n_shuffles=10)
+    assert np.isnan(got["gain_shuffle_p95"])
+
+
 # ---------------------------------------------------------------- the small synthetic matrix
 _CALIBRATION = {}
+WEAK_CELLS = ("fitness_only_lognormal_s0.25", "M2_s0.25")
 
 
 def calibration():
-    """(rows of build_thresholds, {threshold: value}) from calibration seeds 1 to 5 of M0, M1, fitness-only and M2, computed once."""
+    """(rows of build_thresholds, {threshold: value}) from calibration seeds 1 to 5 of the six calibration cells, computed once.
+
+    M0 and M1 carry the kernel interval (SYN_REPS replicates); M1 also serves as the null (point values), the two sigma 0.25 cells give the phi floor.
+    """
     if "rows" not in _CALIBRATION:
         from rq2lib import fitness_rule
         calib = {}
-        for cell in ("M0", "M1", "fitness_only_lognormal", "M2"):
-            rows = [signals(cell, seed, "big", SYN_END, SYN_CUTOFF) for seed in SYN_CALIB_SEEDS]
-            calib[cell] = {name: np.array([r[name] for r in rows], float) for name in fitness_rule.SIGNALS if name != "kernel_beta_lo"}
-        rows = fitness_rule.build_thresholds(calib["M1"], calib["M0"], calib["fitness_only_lognormal"], calib["M2"])
+        for cell in ("M0", "M1", "fitness_only_lognormal", "M2") + WEAK_CELLS:
+            reps = SYN_REPS if cell in ("M0", "M1") else 0
+            rows = [signals(cell, seed, "big", SYN_END, SYN_CUTOFF, reps=reps) for seed in SYN_CALIB_SEEDS]
+            calib[cell] = {name: np.array([r[name] for r in rows], float) for name in fitness_rule.SIGNALS if name != "gain_shuffle_p95"}
+        rows = fitness_rule.build_thresholds(calib["M1"], calib["M0"], calib["fitness_only_lognormal"], calib["M2"], calib["M1"],
+                                             {cell: calib[cell] for cell in WEAK_CELLS})
         _CALIBRATION["rows"] = rows
+        _CALIBRATION["calib"] = calib
         _CALIBRATION["values"] = {row["threshold"]: row["value"] for row in rows}
     return _CALIBRATION["rows"], _CALIBRATION["values"]
 
 
 @pytest.mark.slow
 def test_synthetic_matrix_labels():
-    """Test seeds 101 to 103 of the five asserted cells get the label of their plant; the gain, kernel beta and FE beta checks separate."""
+    """Test seeds 101 to 103 of the five asserted cells get the label of their plant (M2 at the 80% pass mark); every check separates."""
     from rq2lib import fitness_rule
     assert not set(SYN_CALIB_SEEDS) & set(SYN_TEST_SEEDS)
     rows, thresholds = calibration()
     assert [row["threshold"] for row in rows] == list(fitness_rule.THRESHOLDS)
-    unseparated = {row["threshold"]: (row["lower_edge"], row["value"], row["upper_edge"]) for row in rows if not row["separated"]}
-    assert set(unseparated) <= {"phi"}, f"separation failed beyond phi: {unseparated}"
+    unseparated = {row["threshold"]: (row["lower_edge"], row["value"], row["upper_edge"], row["upper_share"]) for row in rows if not row["separated"]}
+    assert not unseparated, f"separation failed (reported, the rule is not changed): {unseparated}"
     wrong = []
     for cell in ASSERTED:
+        passed = 0
         for seed in SYN_TEST_SEEDS:
-            got = signals(cell, seed, "big", SYN_END, SYN_CUTOFF, reps=SYN_REPS)
-            assert got["kernel_n_boot"] == SYN_REPS
+            got = signals(cell, seed, "big", SYN_END, SYN_CUTOFF, reps=SYN_REPS, n_shuffles=200)
+            assert got["kernel_n_boot"] == SYN_REPS and np.isfinite(got["gain_shuffle_p95"])
             verdict = fitness_rule.classify(got, thresholds)
-            if verdict["label"] != EXPECTED_PLANTS[cell]:
+            if verdict["label"] == EXPECTED_PLANTS[cell]:
+                passed += 1
+            else:
                 wrong.append((cell, seed, verdict["label"], verdict["reason"]))
-    assert not wrong, f"cells labelled other than planted: {wrong}"
+        need = fitness_rule.share_ok(passed, len(SYN_TEST_SEEDS)) if cell == "M2" else passed == len(SYN_TEST_SEEDS)
+        assert need, f"{cell}: {passed} of {len(SYN_TEST_SEEDS)} labelled as planted; wrong: {[w for w in wrong if w[0] == cell]}"
 
 
 @pytest.mark.slow
-def test_synthetic_phi_check_reported_not_retuned():
-    """The phi threshold is the null edge of the M1 seeds alone and its separation flag is the honest result of the check (D-08).
-
-    On this schedule the flag is False (the M0 maximum is above the null edge, see the module docstring); the test asserts that the
-    stored value was not moved to make the check pass and that the flag agrees with the edges, not which way it falls.
-    """
+def test_synthetic_phi_threshold_formula():
+    """T_phi is max(null edge of the M0 calibration and M1 null seeds pooled, phi floor) and its flag is the honest result of the check (D-08)."""
     from rq2lib import fitness_rule
     rows, _ = calibration()
+    calib = _CALIBRATION["calib"]
     phi = next(row for row in rows if row["threshold"] == "phi")
-    m1_phi = [signals("M1", seed, "big", SYN_END, SYN_CUTOFF, fe=False)["phi"] for seed in SYN_CALIB_SEEDS]
-    assert phi["value"] == pytest.approx(fitness_rule.null_edge(m1_phi), rel=1e-12)
-    assert phi["separated"] == bool(phi["lower_edge"] <= phi["value"] < phi["upper_edge"])
-    assert phi["upper_edge"] > phi["value"]  # every fitness calibration seed is far above the M1 edge, whatever happens to M0
+    edge = fitness_rule.null_edge(np.concatenate([calib["M0"]["phi"], calib["M1"]["phi"]]))
+    floor = min(float(np.min(calib[cell]["phi"])) for cell in WEAK_CELLS)
+    assert phi["value"] == pytest.approx(max(edge, floor), rel=1e-12)
+    assert phi["set_by"] == ("null_edge" if edge >= floor else "phi_floor:" + min(WEAK_CELLS, key=lambda c: calib[c]["phi"].min()))
+    lower_ok = phi["lower_edge"] <= phi["value"]
+    assert phi["separated"] == bool(lower_ok and phi["upper_share"] >= fitness_rule.PASS_SHARE)

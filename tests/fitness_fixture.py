@@ -154,14 +154,24 @@ def write_outside(external_dir, data_dir):
 
 
 def _calibration():
-    """Synthetic calibration arrays of the four cells that separate cleanly, so build_thresholds gives separated True everywhere."""
-    def cell(phi, gain, kernel_beta, fe_beta):
-        return {"phi": phi, "gain": gain, "kernel_beta": kernel_beta, "fe_beta": fe_beta}
-    m0 = cell([1e-5, 2e-5, 3e-5], [-0.002, 0.0, 0.002], [0.0, 0.1, 0.2], [-1.0, -1.0, -1.0])
+    """Synthetic calibration arrays that separate cleanly, so build_thresholds (fitness-rule-2) gives separated True everywhere.
+
+    The arguments of build_thresholds in order: the M1 null, M0, fitness-only, M2, the M1 calibration (kernel_beta_lo) and the two
+    sigma 0.25 cells (their phi gives the phi floor).
+    """
+    def cell(phi, gain, kernel_beta, fe_beta, kernel_beta_lo=None):
+        out = {"phi": phi, "gain": gain, "kernel_beta": kernel_beta, "fe_beta": fe_beta}
+        if kernel_beta_lo is not None:
+            out["kernel_beta_lo"] = kernel_beta_lo
+        return out
+    m0 = cell([1e-5, 2e-5, 3e-5], [-0.002, 0.0, 0.002], [0.0, 0.1, 0.2], [-1.0, -1.0, -1.0], [-0.9, -0.5, -0.2])
     m1 = cell([1e-5, 2e-5, 3e-5, 2.5e-5], [-0.002, 0.0, 0.002, 0.001], [0.9, 1.0, 1.1], [-0.8, -0.7, -0.9])
     fitness_only = cell([0.2, 0.3, 0.25], [0.3, 0.4, 0.35], [1.0, 1.1], [-1.0, -1.0, -1.0])
     m2 = cell([0.2, 0.3, 0.25], [0.3, 0.4, 0.35], [1.0, 1.1], [0.0, 0.1, 0.2])
-    return m1, m0, fitness_only, m2
+    m1_calibration = cell([1e-5, 2e-5, 3e-5], [0.0, 0.0, 0.0], [0.9, 1.0, 1.1], [-0.8, -0.7, -0.9], [0.9, 0.95, 0.99])
+    weak = {"fitness_only_lognormal_s0.25": cell([0.12, 0.15, 0.13], [0.1, 0.1, 0.1], [1.0], [-1.0]),
+            "M2_s0.25": cell([0.14, 0.16, 0.15], [0.1, 0.1, 0.1], [1.0], [0.1])}
+    return m1, m0, fitness_only, m2, m1_calibration, weak
 
 
 def stage_inputs(root, data_dir, results_dir, external_dir):

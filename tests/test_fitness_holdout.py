@@ -185,6 +185,34 @@ def test_shuffle_within_cohort():
     assert (eta == np.arange(1.0, 13.0)).all()  # the input is not changed
 
 
+def test_shuffle_gains_helper():
+    """shuffle_gains scores N_SHUFFLES within-cohort shuffles from one named stream: reproducible, one gain each, below the real gain (U-4)."""
+    from rq2lib import holdout
+    assert holdout.N_SHUFFLES == 200
+    ctx, _, _ = panel(11, n_nodes=3000, sigma=1.0, rate=0.05)
+    pre, post = holdout.cutoff_masks(ctx, iso(ctx["bounds"][18]))
+    est = holdout.eta_pre(ctx, 1.0, 1.0, pre)
+    table = holdout.holdout_table(ctx, 1.0, 1.0, post)
+    cohort = est["estimate"]["cohort"]
+    labels = ("shuffle_helper_test", 1)
+    gains = holdout.shuffle_gains(table, est["eta"], cohort, labels, n=12)
+    assert gains.shape == (12,) and np.isfinite(gains).all()
+    np.testing.assert_array_equal(gains, holdout.shuffle_gains(table, est["eta"], cohort, labels, n=12))  # the same stream, the same gains
+    other = holdout.shuffle_gains(table, est["eta"], cohort, ("shuffle_helper_test", 2), n=12)
+    assert not np.array_equal(gains, other)
+    assert len(set(gains.tolist())) > 1  # the shuffles differ from each other
+    real = holdout.gain(table, est["eta"])
+    assert np.percentile(gains, 95) < real - 0.02
+    # each entry is exactly the gain of one shuffle_within draw of the named stream
+    import load
+    rng = load.rng_for(*labels)
+    first = holdout.gain(table, holdout.shuffle_within(est["eta"], cohort, rng))
+    assert gains[0] == first
+    default = holdout.shuffle_gains(table, est["eta"], cohort, labels)
+    assert default.shape == (200,) and default[:12].tolist() == gains.tolist()  # a longer run extends the same stream
+    assert (est["eta"] == holdout.eta_pre(ctx, 1.0, 1.0, pre)["eta"]).all()  # eta is not changed
+
+
 # ---------------------------------------------------------------- no leakage
 def test_pre_only():
     """Removing every hit of the held-out months changes neither the pre-cutoff kernel refit nor eta and phi (D-05, T-06-10)."""

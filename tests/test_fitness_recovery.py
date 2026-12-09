@@ -1,6 +1,10 @@
 """Tests for the 2x2 recovery stage rq2_growth/fitness_recovery.py on the generated four-family dataset (DELIV-04 matrix part, FIT-03;
 D-07, D-08, D-09), plan 06-07.
 
+The recovery stage runs the rule fitness-rule-2 (U-4): the calibration cells are M0, M1, fitness-only lognormal sigma 1, M2 and the two
+sigma 0.25 cells (the phi floor), M0 and M1 calibration seeds carry the kernel interval, the asserted and power seeds also carry the
+200-shuffle control (gain_shuffle_p95), the test seeds are 201 to 210 and M2 needs the 80% pass mark.
+
 The module fixture builds the dataset of tests/fitness_fixture.py, runs the M1 null stage on it (provisional, no_swarm, 2 seeds: the
 committed M1 calibration of the real run is replaced by this one), copies the result folder and runs the recovery stage in
 subprocesses from a folder that is neither the repo root nor rq2_growth/, with HFG_DATA at the dataset and HFG_RESULTS at a copy:
@@ -36,9 +40,10 @@ REPO_RESULTS = ROOT / "results" / "rq2"
 # written independently of the stage (not imported from it)
 TABLE_COLUMNS = ["version", "cell", "seed", "role", "plant", "kernel_a", "kernel_beta", "kernel_beta_lo", "kernel_beta_hi",
                  "kernel_n_boot", "fe_beta", "fe_converged", "fe_at_bound", "phi", "sd_log_eta", "n_selected", "hit_share", "gain",
-                 "gain_shuffle", "phi_dedupe", "gain_dedupe", "spearman_planted", "label", "fitness", "pa", "passed", "provisional"]
+                 "gain_shuffle", "gain_shuffle_p95", "phi_dedupe", "gain_dedupe", "spearman_planted", "label", "fitness", "pa", "passed", "provisional"]
 OUTPUT_NAMES = ("fitness_recovery.csv", "fitness_rule.csv", "numbers_fitness_recovery.csv", "fitness_recovery.md")
-CALIB = ("M0", "fitness_only_lognormal", "M2")
+CALIB = ("M0", "M1", "fitness_only_lognormal", "M2", "fitness_only_lognormal_s0.25", "M2_s0.25")
+INTERVAL_CALIB = ("M0", "M1")  # the calibration cells that carry the kernel interval (their lower limits set T_kernel_beta)
 ASSERTED = ("M0", "M1", "fitness_only_lognormal", "fitness_only_gamma2", "M2")
 POWER = ("fitness_only_lognormal_s0.5", "fitness_only_lognormal_s0.25", "M2_s0.5", "M2_s0.25")
 PLANT = {"M0": "M0", "M1": "M1", "fitness_only_lognormal": "fitness_only", "fitness_only_gamma2": "fitness_only", "M2": "M2",
@@ -120,8 +125,15 @@ def test_recovery_fixture_run(runs):
     assert (fitted["kernel_n_boot"] == "10").all()  # asserted and power rows carry the two-way interval
     assert np.isfinite(pd.to_numeric(fitted["kernel_beta_lo"])).all() and np.isfinite(pd.to_numeric(fitted["kernel_beta_hi"])).all()
     calibration = table[table["role"] == "calibration"]
-    assert (calibration["kernel_n_boot"] == "0").all() and (calibration["kernel_beta_lo"] == "").all()  # point fits only
-    assert (calibration["label"] == "").all()
+    with_interval = calibration[calibration["cell"].isin(INTERVAL_CALIB)]  # M0 and M1 calibration seeds: the lower limits set T_kernel_beta
+    point_only = calibration[~calibration["cell"].isin(INTERVAL_CALIB)]
+    assert (with_interval["kernel_n_boot"] == "10").all()
+    fitted_calibration = with_interval[with_interval["kernel_beta"] != ""]
+    assert len(fitted_calibration) > 0 and np.isfinite(pd.to_numeric(fitted_calibration["kernel_beta_lo"])).all()
+    assert (point_only["kernel_n_boot"] == "0").all() and (point_only["kernel_beta_lo"] == "").all()  # point fits only
+    assert (calibration["label"] == "").all() and (calibration["gain_shuffle_p95"] == "").all()  # calibration rows are not read by the rule
+    # the 200 shuffles run for the asserted and power seeds: finite exactly where the gain is
+    assert ((checked["gain_shuffle_p95"] != "") == (checked["gain"] != "")).all()
     assert (runs.res1 / "rq2" / "fitness_rule.csv").exists() == (runs.first.returncode == 0)
     assert runs.after == runs.before  # nothing written to the repo's own results/rq2
 
@@ -135,6 +147,7 @@ def test_recovery_numbers(runs):
     names = set(numbers.loc[numbers["version"] == "no_swarm", "name"])
     for threshold in THRESHOLDS:
         assert f"threshold_{threshold}" in names and f"separated_{threshold}" in names, threshold
+        assert f"upper_share_{threshold}" in names and f"set_by_{threshold}" in names, threshold
     for role, cells in (("calibration", CALIB), ("asserted", ASSERTED), ("power", POWER)):
         for cell in cells:
             mine = numbers[(numbers["family"] == cell) & (numbers["series"] == role)]
@@ -146,7 +159,7 @@ def test_recovery_numbers(runs):
         assert len(numbers[(numbers["family"] == cell) & (numbers["series"] == "power") & (numbers["name"] == "share_fitness")]) == 1, cell
     run = numbers[numbers["version"] == ""].set_index("name")["value"]
     assert run["n_calib"] == "2" and run["test_seeds"] == "101;102" and run["n_boot"] == "10" and run["provisional"] == "True"
-    assert run["rule_version"] == "fitness-rule-1" and run["rule_written"] in ("True", "False")
+    assert run["rule_version"] == "fitness-rule-2" and run["rule_written"] in ("True", "False")
 
 
 def test_rule_written_only_on_success(runs):
@@ -210,42 +223,54 @@ def test_recovery_note(runs):
     assert "fe_at_bound_share" in text or "FE bound" in text
     assert "Provisional run" in text
     assert "proves" not in text
+    # the amendment section of U-4 (disclosure)
+    assert "## Amendment" in text
+    for part in ("fitness-rule-1", "ec040d3", "46 of 50", "8 of 12", "before any real fitness number", "loosens the pass mark",
+                 "not blind", "0.92 to 0.95", "42% to 96%", "on the calibration networks", "one parent", "201 to 210"):
+        assert part in text, part
 
 
 # ---------------------------------------------------------------- the rule table, on synthetic rows
-SIGNAL_SETS = {  # planted label -> (kernel_beta, kernel_beta_lo, fe_beta, phi, gain, gain_shuffle) of a well-behaved seed
+SIGNAL_SETS = {  # planted label -> (kernel_beta, kernel_beta_lo, fe_beta, phi, gain, gain_shuffle_p95) of a well-behaved seed
     "M0": (0.0, -0.3, -1.0, 1e-6, 0.0, -0.001),
     "M1": (1.0, 0.9, -1.0, 1e-6, 0.0, 0.0),
     "fitness_only": (0.8, 0.6, -0.9, 0.2, 0.02, -0.01),
     "M2": (1.3, 1.1, 0.8, 0.2, 0.05, -0.02),
 }
+WEAK_PHI = 0.05  # phi of the sigma 0.25 calibration cells: the phi floor sits here, well above the null edge and below the sigma 1 cells
 
 
-def synthetic_rows(versions, calib_seeds, test_seeds, wrong=None):
+def synthetic_rows(versions, calib_seeds, test_seeds, wrong=(), low_phi=()):
     """Rows of the stage for every version (calibration) and the matrix version (asserted, power), each seed jittered a little.
 
-    wrong = (cell, seed) gives that asserted seed the signals of an M0 net (a mislabelled cell).
+    wrong is a collection of (cell, seed): that asserted seed gets the signals of an M0 net (a mislabelled cell). low_phi is a collection of
+    (cell, seed) of calibration rows whose phi is set to the M1 level (a fitness seed that the phi threshold misses).
     """
     rows = []
 
-    def row(version, cell, role, seed, plant, with_interval):
-        kernel_beta, kernel_lo, fe_beta, phi, gain, shuffle = SIGNAL_SETS[plant]
+    def row(version, cell, role, seed, plant, with_interval, shuffled, phi=None):
+        kernel_beta, kernel_lo, fe_beta, phi0, gain, shuffle = SIGNAL_SETS[plant]
+        phi = phi0 if phi is None else phi
         jitter = 1 + 0.01 * (seed % 7)
         return {"version": version, "cell": cell, "seed": seed, "role": role, "plant": PLANT[cell], "kernel_a": 1.0,
                 "kernel_beta": kernel_beta * jitter, "kernel_beta_lo": kernel_lo * jitter if with_interval else float("nan"),
                 "kernel_beta_hi": kernel_lo * jitter + 0.2 if with_interval else float("nan"), "kernel_n_boot": 10 if with_interval else 0,
                 "fe_beta": fe_beta * jitter, "fe_converged": True, "fe_at_bound": fe_beta == -1.0, "phi": phi * jitter,
-                "sd_log_eta": 0.3, "n_selected": 40, "hit_share": 0.5, "gain": gain * jitter, "gain_shuffle": shuffle * jitter,
+                "sd_log_eta": 0.3, "n_selected": 40, "hit_share": 0.5, "gain": gain * jitter, "gain_shuffle": shuffle * jitter * 2,
+                "gain_shuffle_p95": shuffle * jitter if shuffled else float("nan"),
                 "phi_dedupe": phi, "gain_dedupe": gain, "spearman_planted": 0.5}
 
     for version in versions:
         for cell in CALIB:
-            rows += [row(version, cell, "calibration", s, PLANT[cell], False) for s in calib_seeds]
+            weak = cell.endswith("_s0.25")
+            for s in calib_seeds:
+                phi = 1e-6 if (cell, s) in low_phi else (WEAK_PHI if weak else None)
+                rows.append(row(version, cell, "calibration", s, PLANT[cell], cell in INTERVAL_CALIB, False, phi))
     for role, cells in (("asserted", ASSERTED), ("power", POWER)):
         for cell in cells:
             for s in test_seeds:
-                plant = "M0" if wrong == (cell, s) else PLANT[cell]
-                rows.append(row("no_swarm", cell, role, s, plant, True))
+                plant = "M0" if (cell, s) in set(wrong) else PLANT[cell]
+                rows.append(row("no_swarm", cell, role, s, plant, True, True))
     return rows
 
 
@@ -259,11 +284,26 @@ def args_of(provisional, n_calib=4, test_seeds=(101, 102, 103)):
     return SimpleNamespace(n_calib=n_calib, test_seeds=list(test_seeds), reps=200, provisional=provisional)
 
 
-def finish(monkeypatch, tmp_path, rows, provisional, md5="0123456789abcdef0123456789abcdef"):
+def finish(monkeypatch, tmp_path, rows, provisional, md5="0123456789abcdef0123456789abcdef", n_calib=4, test_seeds=(101, 102, 103)):
     monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
     module = stage_module()
-    code = module.finish(rows, {"no_swarm": null_frame()}, md5, ["no_swarm"], args_of(provisional))
+    code = module.finish(rows, {"no_swarm": null_frame()}, md5, ["no_swarm"], args_of(provisional, n_calib, test_seeds))
     return code, tmp_path / "rq2"
+
+
+TEN = tuple(range(201, 211))
+
+
+def test_stage_constants():
+    """The default seeds, calibration cells and pass marks of the amended rule: 201 to 210, six calibration cells, M2 at 80%."""
+    from rq2lib import fitness_rule
+    module = stage_module()
+    assert module.TEST_SEEDS == tuple(range(201, 211)) and module.N_CALIB == 10
+    assert module.CALIB_CELLS == CALIB
+    assert module.ASSERTED_CELLS == ASSERTED and module.POWER_CELLS == POWER
+    assert module.ASSERT_SHARE == {"M2": fitness_rule.PASS_SHARE}  # every other asserted cell needs every seed
+    assert fitness_rule.PASS_SHARE == 0.8
+    assert module.COLUMNS == tuple(TABLE_COLUMNS)
 
 
 def test_rule_table_on_success(monkeypatch, tmp_path):
@@ -275,15 +315,21 @@ def test_rule_table_on_success(monkeypatch, tmp_path):
     rule = fitness_rule.read_rule(folder / "fitness_rule.csv")
     fitness_rule.check_rule(rule, versions=["no_swarm"])
     assert list(rule["threshold"]) == list(THRESHOLDS)
-    assert set(rule["null_md5"]) == {"a" * 32} and set(rule["rule_version"]) == {fitness_rule.RULE_VERSION}
+    assert set(rule["null_md5"]) == {"a" * 32} and set(rule["rule_version"]) == {"fitness-rule-2"}
     assert set(rule["cutoff"]) == {fitness_rule.CUTOFF} and set(rule["score"]) == {fitness_rule.SCORE}
     assert set(rule["min_hits"]) == {10} and set(rule["calibration_seeds"]) == {4} and set(rule["test_seeds"]) == {3}
     assert not rule["provisional"].any() and rule["separated"].all()
+    phi = rule[rule["threshold"] == "phi"].iloc[0]
+    assert phi["set_by"].startswith("phi_floor:") and phi["upper_share"] == 1.0
     table = read(tmp_path, "fitness_recovery.csv")
     asserted = table[table["role"] == "asserted"]
     assert (asserted["passed"] == "True").all() and (asserted["label"] == asserted["plant"]).all()
     power = table[table["role"] == "power"]
     assert (power["passed"] == "").all() and (power["label"] != "").all()
+    numbers = read(tmp_path, "numbers_fitness_recovery.csv")
+    values = numbers[numbers["version"] == "no_swarm"].set_index("name")["value"]
+    assert values["set_by_phi"].startswith("phi_floor:") and float(values["upper_share_phi"]) == 1.0
+    assert values["set_by_gain"] == "null_edge" and values["set_by_kernel_beta"] == "midpoint"
 
 
 def test_provisional_rule_refused(monkeypatch, tmp_path):
@@ -299,28 +345,88 @@ def test_provisional_rule_refused(monkeypatch, tmp_path):
 
 
 def test_mislabelled_cell_writes_no_rule(monkeypatch, tmp_path):
-    """One asserted seed that reads as M0 although M1 was planted: exit 3, the tables, no rule table, passed False on that row only."""
-    rows = synthetic_rows(["no_swarm"], range(1, 5), (101, 102, 103), wrong=("M1", 102))
-    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False)
+    """One asserted M1 seed that reads as M0: exit 3 (M1 needs every seed), the tables, no rule table, passed False on that row only."""
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={("M1", 202)})
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
     assert code == 3
     assert not (folder / "fitness_rule.csv").exists()
     table = read(tmp_path, "fitness_recovery.csv")
     asserted = table[table["role"] == "asserted"]
     failed = asserted[asserted["passed"] == "False"]
-    assert list(zip(failed["cell"], failed["seed"], failed["label"])) == [("M1", "102", "M0")]
+    assert list(zip(failed["cell"], failed["seed"], failed["label"])) == [("M1", "202", "M0")]
     assert list(read(tmp_path, "numbers_fitness_recovery.csv").query("name == 'rule_written'")["value"]) == ["False"]
 
 
+@pytest.mark.parametrize("cell", ["M0", "fitness_only_lognormal", "fitness_only_gamma2"])
+def test_no_cell_but_m2_may_miss_a_seed(monkeypatch, tmp_path, cell):
+    """M0, the fitness-only cells (and M1): every test seed must get its plant's label; one miss in ten is a failure."""
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={(cell, 205)})
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
+    assert code == 3 and not (folder / "fitness_rule.csv").exists()
+
+
+def test_m2_passes_at_eight_of_ten(monkeypatch, tmp_path):
+    """M2 needs 80% of its test seeds (8 of 10): two seeds read as M0 still pass, the rule table is written, and passed is False on those two."""
+    from rq2lib import fitness_rule
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={("M2", 203), ("M2", 207)})
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
+    assert code == 0
+    fitness_rule.check_rule(fitness_rule.read_rule(folder / "fitness_rule.csv"), versions=["no_swarm"])
+    table = read(tmp_path, "fitness_recovery.csv")
+    asserted = table[table["role"] == "asserted"]
+    failed = asserted[asserted["passed"] == "False"]
+    assert sorted(zip(failed["cell"], failed["seed"])) == [("M2", "203"), ("M2", "207")]
+    numbers = read(tmp_path, "numbers_fitness_recovery.csv")
+    assert list(numbers.query("series == 'asserted' and family == 'M2' and name == 'n_passed'")["value"]) == ["8"]
+
+
+def test_m2_fails_at_seven_of_ten(monkeypatch, tmp_path):
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={("M2", 203), ("M2", 207), ("M2", 209)})
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
+    assert code == 3 and not (folder / "fitness_rule.csv").exists()
+
+
+def test_fitness_seeds_below_threshold_pass_mark(monkeypatch, tmp_path):
+    """Two of ten sigma 1 fitness-only calibration seeds below T_phi still separate (80% above); three of ten do not (exit 3, no table)."""
+    from rq2lib import fitness_rule
+    two = synthetic_rows(["no_swarm"], range(1, 11), TEN, low_phi={("fitness_only_lognormal", 1), ("fitness_only_lognormal", 2)})
+    code, folder = finish(monkeypatch, tmp_path / "two", two, provisional=False, n_calib=10, test_seeds=TEN)
+    assert code == 0
+    rule = fitness_rule.read_rule(folder / "fitness_rule.csv")
+    assert rule.loc[rule["threshold"] == "phi", "upper_share"].iloc[0] == pytest.approx(0.8)
+    three = synthetic_rows(["no_swarm"], range(1, 11), TEN, low_phi={("fitness_only_lognormal", s) for s in (1, 2, 3)})
+    code, folder = finish(monkeypatch, tmp_path / "three", three, provisional=False, n_calib=10, test_seeds=TEN)
+    assert code == 3 and not (folder / "fitness_rule.csv").exists()
+    numbers = read(tmp_path / "three", "numbers_fitness_recovery.csv").set_index("name")["value"]
+    assert numbers["separated_phi"] == "False" and float(numbers["upper_share_phi"]) == pytest.approx(0.7)
+
+
 def test_threshold_not_moved_after_failed_separation(monkeypatch, tmp_path):
-    """M0 calibration seeds with phi above the M1 null edge fail the phi check: the stored threshold is still the null edge (D-08)."""
+    """M0 calibration seeds with a gain above the M1 null edge fail the gain check: the stored threshold is still the null edge (D-08)."""
     from rq2lib import fitness_rule
     rows = synthetic_rows(["no_swarm"], range(1, 5), (101, 102, 103))
     for r in rows:
         if r["role"] == "calibration" and r["cell"] == "M0":
-            r["phi"] = 0.01
+            r["gain"] = 0.01
     code, folder = finish(monkeypatch, tmp_path, rows, provisional=False)
     assert code == 3 and not (folder / "fitness_rule.csv").exists()
     numbers = read(tmp_path, "numbers_fitness_recovery.csv").set_index("name")["value"]
-    expected = fitness_rule.null_edge(null_frame()["phi"].to_numpy())
-    assert float(numbers["threshold_phi"]) == pytest.approx(expected, rel=1e-7)
-    assert numbers["separated_phi"] == "False" and numbers["separated_kernel_beta"] == "True"
+    expected = fitness_rule.null_edge(null_frame()["gain"].to_numpy())
+    assert float(numbers["threshold_gain"]) == pytest.approx(expected, rel=1e-7)
+    assert numbers["separated_gain"] == "False" and numbers["separated_kernel_beta"] == "True"
+
+
+def test_noisy_m0_phi_lifts_the_phi_threshold(monkeypatch, tmp_path):
+    """T_phi is the null edge of the M0 calibration and the M1 null seeds pooled (or the phi floor, whichever is larger): a noisy M0 phi moves it."""
+    from rq2lib import fitness_rule
+    rows = synthetic_rows(["no_swarm"], range(1, 5), (101, 102, 103))
+    for r in rows:
+        if r["role"] == "calibration" and r["cell"] == "M0":
+            r["phi"] = 0.06  # above the floor (0.05), below the sigma 1 fitness cells (0.2)
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False)
+    numbers = read(tmp_path, "numbers_fitness_recovery.csv").set_index("name")["value"]
+    m0 = np.array([r["phi"] for r in rows if r["role"] == "calibration" and r["cell"] == "M0"])
+    expected = fitness_rule.null_edge(np.concatenate([m0, null_frame()["phi"].to_numpy()]))
+    assert float(numbers["threshold_phi"]) == pytest.approx(expected, rel=1e-7) and expected > 0.06
+    assert numbers["set_by_phi"] == "null_edge" and numbers["separated_phi"] == "True"
+    assert code == 0

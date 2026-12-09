@@ -1,9 +1,13 @@
-"""Tests of the pre-registered fitness decision rule rq2lib/fitness_rule.py (D-07, D-08; FIT-02, FIT-03, DELIV-04), plan 06-06.
+"""Tests of the pre-registered fitness decision rule rq2lib/fitness_rule.py (D-07, D-08, U-4; FIT-02, FIT-03, DELIV-04), plans 06-06 and 06-07.
 
 The module has no model of its own: it turns calibration values (the signals of simulated M0, M1, fitness-only and M2 nets) into four
 thresholds with separation checks, classifies a cell from its signals, and stores the thresholds as a typed rule table. The tests
 build small synthetic bands by hand, so no simulation and no real data are involved, and the only file written is the rule table in
 a temporary HFG_RESULTS folder.
+
+The rule is fitness-rule-2 (U-4): the kernel beta threshold reads the lower limits of the M0 and M1 calibration seeds, T_phi is the
+larger of a null edge and a phi floor taken from the weakest planted fitness, the shuffle control is the 95th percentile of 200
+shuffles (the signal gain_shuffle_p95), and a fitness class passes a separation check with PASS_SHARE (80%) of its seeds above.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_fitness_rule.py
 """
@@ -11,43 +15,54 @@ import numpy as np
 import pandas as pd
 import pytest
 
-SIGNALS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain", "gain_shuffle")
+SIGNALS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain", "gain_shuffle_p95")
 
 
 # ---------------------------------------------------------------- helpers
 def band(**columns):
-    """{signal: array of calibration values} for one cell; a signal not named is one finite placeholder value."""
+    """{signal: array of calibration values} for one cell; a signal not named is four finite placeholder values."""
     return {name: np.asarray(columns.get(name, [0.0, 0.0, 0.0, 0.0]), dtype=float) for name in SIGNALS}
 
 
-def bands(kernel_m0=(0.0, 0.02, 0.04, 0.05)):
-    """Four synthetic calibration bands in the order of the research prototype (M0, M1, fitness-only, M2), well separated."""
-    m0 = band(kernel_beta=kernel_m0, fe_beta=[-1.0, -1.0, -1.0, -1.0], phi=[1e-6, 2e-6, 3e-6, 4e-6], gain=[-1e-3, 0.0, 1e-4, 2e-4])
+def bands(lo_m0=(-0.9, -0.5, -0.2, -0.005), lo_m1=(0.99, 0.992, 0.995, 0.997), phi_fo=(0.12, 0.14, 0.18, 0.2),
+          gain_fo=(0.008, 0.009, 0.01, 0.011), weak_phi=(0.03, 0.05, 0.08, 0.1), m0_gain=(-1e-3, 0.0, 1e-4, 2e-4)):
+    """The calibration cells of build_thresholds in its argument order: (m1 null, m0, fitness_only, m2, m1_calibration, weak), well separated.
+
+    m1 is the committed null (no kernel interval); m0 and m1_calibration carry the kernel_beta_lo of the calibration seeds;
+    weak is {cell name: {signal: values}} of the two sigma 0.25 cells (only their phi is read).
+    """
     m1 = band(kernel_beta=[0.95, 0.98, 1.0, 1.02], fe_beta=[-1.0, -0.8, -0.6, -0.4], phi=[1e-5, 2e-5, 3e-5, 2.5e-5],
               gain=[-1e-3, 0.0, 5e-4, 1e-3])
-    fitness_only = band(kernel_beta=[0.5, 0.7, 0.9, 0.92], fe_beta=[-1.0, -1.0, -1.0, -1.0], phi=[0.12, 0.14, 0.18, 0.2],
-                        gain=[0.008, 0.009, 0.01, 0.011])
+    m0 = band(kernel_beta=[0.0, 0.02, 0.04, 0.05], kernel_beta_lo=lo_m0, fe_beta=[-1.0, -1.0, -1.0, -1.0], phi=[1e-6, 2e-6, 3e-6, 4e-6],
+              gain=m0_gain)
+    fitness_only = band(kernel_beta=[0.5, 0.7, 0.9, 0.92], fe_beta=[-1.0, -1.0, -1.0, -1.0], phi=phi_fo, gain=gain_fo)
     m2 = band(kernel_beta=[1.2, 1.25, 1.3, 1.35], fe_beta=[0.8, 0.85, 0.89, 0.9], phi=[0.3, 0.32, 0.34, 0.35],
               gain=[0.008, 0.012, 0.015, 0.017])
-    return m1, m0, fitness_only, m2
+    m1_calibration = band(kernel_beta=[0.95, 0.98, 1.0, 1.02], kernel_beta_lo=lo_m1)
+    weak = {"fitness_only_lognormal_s0.25": band(phi=weak_phi), "M2_s0.25": band(phi=[v + 0.01 for v in weak_phi])}
+    return m1, m0, fitness_only, m2, m1_calibration, weak
+
+
+def built(**kwargs):
+    from rq2lib import fitness_rule
+    return {row["threshold"]: row for row in fitness_rule.build_thresholds(*bands(**kwargs))}
 
 
 def thresholds(**kwargs):
-    from rq2lib import fitness_rule
-    return {row["threshold"]: row["value"] for row in fitness_rule.build_thresholds(*bands(**kwargs))}
+    return {name: row["value"] for name, row in built(**kwargs).items()}
 
 
 def signals(**over):
-    row = {"kernel_beta": 0.0, "kernel_beta_lo": 0.0, "fe_beta": -1.0, "phi": 3e-6, "gain": 0.0, "gain_shuffle": 0.0}
+    row = {"kernel_beta": 0.0, "kernel_beta_lo": -0.4, "fe_beta": -1.0, "phi": 3e-6, "gain": 0.0, "gain_shuffle_p95": 0.0}
     row.update(over)
     return row
 
 
 CELL_SIGNALS = {
-    "M0": signals(kernel_beta=0.01, kernel_beta_lo=-0.02, fe_beta=-1.0, phi=3e-6, gain=0.0, gain_shuffle=0.0),
-    "M1": signals(kernel_beta=1.0, kernel_beta_lo=0.9, fe_beta=-0.5, phi=2e-5, gain=0.0005, gain_shuffle=-0.0002),
-    "fitness_only": signals(kernel_beta=0.92, kernel_beta_lo=0.85, fe_beta=-1.0, phi=0.185, gain=0.009, gain_shuffle=-0.004),
-    "M2": signals(kernel_beta=1.29, kernel_beta_lo=1.1, fe_beta=0.89, phi=0.345, gain=0.012, gain_shuffle=-0.003),
+    "M0": signals(kernel_beta=0.01, kernel_beta_lo=-0.4, fe_beta=-1.0, phi=3e-6, gain=0.0, gain_shuffle_p95=0.0),
+    "M1": signals(kernel_beta=1.0, kernel_beta_lo=0.99, fe_beta=-0.5, phi=2e-5, gain=0.0005, gain_shuffle_p95=0.0012),
+    "fitness_only": signals(kernel_beta=0.92, kernel_beta_lo=0.85, fe_beta=-1.0, phi=0.185, gain=0.009, gain_shuffle_p95=0.004),
+    "M2": signals(kernel_beta=1.29, kernel_beta_lo=1.1, fe_beta=0.89, phi=0.345, gain=0.012, gain_shuffle_p95=0.005),
 }
 
 
@@ -55,12 +70,12 @@ def rule_rows(version="full", **over):
     """One full rule-table row dict per threshold of a version, built from the synthetic bands."""
     from rq2lib import fitness_rule
     rows = []
-    for built in fitness_rule.build_thresholds(*bands()):
-        row = {"version": version, "rule_version": fitness_rule.RULE_VERSION, **built, "cutoff": fitness_rule.CUTOFF,
+    for row in fitness_rule.build_thresholds(*bands()):
+        out = {"version": version, "rule_version": fitness_rule.RULE_VERSION, **row, "cutoff": fitness_rule.CUTOFF,
                "score": fitness_rule.SCORE, "statistics": ";".join(fitness_rule.STATISTICS), "min_hits": 10,
                "calibration_seeds": 20, "test_seeds": 10, "null_md5": "a" * 32, "provisional": False}
-        row.update(over)
-        rows.append(row)
+        out.update(over)
+        rows.append(out)
     return rows
 
 
@@ -76,6 +91,24 @@ def results(tmp_path, monkeypatch):
     return tmp_path / "rq2"
 
 
+# ---------------------------------------------------------------- constants
+def test_rule_constants():
+    from rq2lib import fitness_rule
+    assert fitness_rule.RULE_VERSION == "fitness-rule-2"
+    assert fitness_rule.PASS_SHARE == 0.8
+    assert fitness_rule.SIGNALS == SIGNALS
+    assert fitness_rule.CUTOFF == "2026-05-01T00:00:00Z"
+    assert fitness_rule.SCORE == "heldout_loglik_gain_per_hit" and fitness_rule.STATISTICS == ("phi_nb2", "sd_log_eta_min10hits")
+
+
+def test_share_ok():
+    """share_ok is the one place of the 80% pass mark: 8 of 10 passes, 7 of 10 does not, a share needs at least one seed."""
+    from rq2lib import fitness_rule
+    assert fitness_rule.share_ok(8, 10) and fitness_rule.share_ok(10, 10) and fitness_rule.share_ok(4, 5)
+    assert not fitness_rule.share_ok(7, 10) and not fitness_rule.share_ok(3, 5) and not fitness_rule.share_ok(0, 0)
+    assert fitness_rule.share_ok(12, 15) and not fitness_rule.share_ok(11, 15)
+
+
 # ---------------------------------------------------------------- thresholds
 def test_null_edge():
     from rq2lib import fitness_rule
@@ -87,28 +120,117 @@ def test_null_edge():
 
 def test_build_separated():
     from rq2lib import fitness_rule
-    rows = {row["threshold"]: row for row in fitness_rule.build_thresholds(*bands())}
+    rows = built()
     assert tuple(rows) == fitness_rule.THRESHOLDS == ("phi", "gain", "kernel_beta", "fe_beta")
     assert all(row["separated"] for row in rows.values())
-    assert rows["kernel_beta"]["value"] == pytest.approx((0.05 + 0.95) / 2)
-    assert rows["fe_beta"]["value"] == pytest.approx((-1.0 + 0.8) / 2)
-    m1 = bands()[0]
-    assert rows["phi"]["value"] == pytest.approx(fitness_rule.null_edge(m1["phi"]))
-    assert rows["gain"]["value"] == pytest.approx(fitness_rule.null_edge(m1["gain"]))
-    assert rows["phi"]["lower_classes"] == "M0;M1" and rows["phi"]["upper_classes"] == "fitness_only;M2"
+    m1, m0, fitness_only, m2, m1_calibration, weak = bands()
+    # kernel beta: the midpoint of the largest M0 and the smallest M1 calibration LOWER LIMIT, not of the point estimates
+    assert rows["kernel_beta"]["value"] == pytest.approx((-0.005 + 0.99) / 2)
     assert rows["kernel_beta"]["lower_classes"] == "M0" and rows["kernel_beta"]["upper_classes"] == "M1"
+    assert rows["kernel_beta"]["lower_edge"] == pytest.approx(-0.005) and rows["kernel_beta"]["upper_edge"] == pytest.approx(0.99)
+    assert rows["fe_beta"]["value"] == pytest.approx((-1.0 + 0.8) / 2)
     assert rows["fe_beta"]["lower_classes"] == "fitness_only" and rows["fe_beta"]["upper_classes"] == "M2"
+    # gain: the null edge of the M1 null seeds alone, unchanged
+    assert rows["gain"]["value"] == pytest.approx(fitness_rule.null_edge(m1["gain"]))
+    assert rows["gain"]["set_by"] == "null_edge"
+    assert rows["phi"]["lower_classes"] == "M0;M1" and rows["phi"]["upper_classes"] == "fitness_only;M2"
     assert rows["phi"]["lower_edge"] == pytest.approx(3e-5) and rows["phi"]["upper_edge"] == pytest.approx(0.12)
     assert rows["kernel_beta"]["n_lower"] == 4 and rows["phi"]["n_lower"] == 8 and rows["phi"]["n_upper"] == 8
+    assert all(row["upper_share"] == 1.0 for row in rows.values())
+
+
+def test_phi_is_null_edge_of_m0_and_m1_pooled():
+    """Without a binding floor T_phi is the null edge of the M0 calibration seeds and the M1 null seeds taken together."""
+    from rq2lib import fitness_rule
+    m1, m0, *_ = bands(weak_phi=(1e-6, 2e-6, 3e-6, 4e-6))  # a floor far below the null edge
+    expected = fitness_rule.null_edge(np.concatenate([m0["phi"], m1["phi"]]))
+    row = built(weak_phi=(1e-6, 2e-6, 3e-6, 4e-6))["phi"]
+    assert row["value"] == pytest.approx(expected) and row["set_by"] == "null_edge"
+    # the M0 values enter the pool: a noisy M0 phi lifts the edge above the M1-only edge
+    noisy = bands(weak_phi=(1e-6, 2e-6, 3e-6, 4e-6))
+    noisy[1]["phi"] = np.array([1e-4, 5e-4, 1e-3, 2e-3])
+    only_m1 = fitness_rule.null_edge(noisy[0]["phi"])
+    row = {r["threshold"]: r for r in fitness_rule.build_thresholds(*noisy)}["phi"]
+    assert row["value"] > only_m1 and row["value"] == pytest.approx(fitness_rule.null_edge(np.concatenate([noisy[1]["phi"], noisy[0]["phi"]])))
+
+
+def test_phi_floor_binds_and_names_its_cell():
+    """The phi floor is the smallest phi of the sigma 0.25 calibration seeds of fitness-only and M2; when it exceeds the null edge it is T_phi."""
+    row = built(weak_phi=(0.03, 0.05, 0.08, 0.1))["phi"]
+    assert row["value"] == pytest.approx(0.03) and row["set_by"] == "phi_floor:fitness_only_lognormal_s0.25"
+    # the M2 cell holds the smallest value: the note names it
+    m1, m0, fitness_only, m2, m1_calibration, weak = bands()
+    weak["M2_s0.25"] = band(phi=[0.02, 0.05, 0.08, 0.1])
+    from rq2lib import fitness_rule
+    row = {r["threshold"]: r for r in fitness_rule.build_thresholds(m1, m0, fitness_only, m2, m1_calibration, weak)}["phi"]
+    assert row["value"] == pytest.approx(0.02) and row["set_by"] == "phi_floor:M2_s0.25"
+
+
+def test_phi_floor_uses_finite_values_only():
+    from rq2lib import fitness_rule
+    m1, m0, fitness_only, m2, m1_calibration, weak = bands()
+    weak["M2_s0.25"] = band(phi=[np.nan, 0.06, 0.08, 0.1])
+    row = {r["threshold"]: r for r in fitness_rule.build_thresholds(m1, m0, fitness_only, m2, m1_calibration, weak)}["phi"]
+    assert row["value"] == pytest.approx(0.03)
+
+
+def test_build_kernel_threshold_strict():
+    """The kernel threshold separates strictly: a largest M0 lower limit equal to the smallest M1 lower limit does not separate."""
+    tied = built(lo_m0=(-0.9, -0.5, -0.2, 0.99))["kernel_beta"]
+    assert tied["separated"] is False and tied["value"] == pytest.approx(0.99)
+    crossed = built(lo_m0=(-0.9, -0.5, -0.2, 1.1))["kernel_beta"]
+    assert crossed["separated"] is False and crossed["value"] == pytest.approx((1.1 + 0.99) / 2)  # the stated formula, not retuned
+
+
+def test_no_fitness_values_at_or_below_threshold():
+    """Every no-fitness value (M0 calibration, M1 null) must lie at or below T_phi and T_gain; equal is allowed, above is not."""
+    from rq2lib import fitness_rule
+    base = built()
+    value = base["gain"]["value"]
+    at_edge = built(m0_gain=(-1e-3, 0.0, 1e-4, value))["gain"]
+    assert at_edge["separated"] is True and at_edge["value"] == base["gain"]["value"]
+    above = built(m0_gain=(-1e-3, 0.0, 1e-4, value + 1e-6))["gain"]
+    assert above["separated"] is False and above["value"] == base["gain"]["value"]  # reported, not moved
+    assert fitness_rule.PASS_SHARE == 0.8
+
+
+def test_fitness_class_needs_pass_share_above():
+    """At least 80% of the seeds of each sigma 1 fitness cell must be above T_phi and T_gain (the share is reported), not all of them."""
+    ten = [0.2] * 10
+    t_phi = built()["phi"]["value"]
+    nine = built(phi_fo=[0.2] * 9 + [t_phi / 2])["phi"]
+    assert nine["separated"] is True and nine["upper_share"] == pytest.approx(0.9)
+    eight = built(phi_fo=[0.2] * 8 + [t_phi / 2] * 2)["phi"]
+    assert eight["separated"] is True and eight["upper_share"] == pytest.approx(0.8)
+    seven = built(phi_fo=[0.2] * 7 + [t_phi / 2] * 3)["phi"]
+    assert seven["separated"] is False and seven["upper_share"] == pytest.approx(0.7)
+    assert built(phi_fo=ten)["phi"]["upper_share"] == 1.0
+    # gain: the weaker of the two fitness cells counts
+    t_gain = built()["gain"]["value"]
+    gain = built(gain_fo=[0.01] * 7 + [t_gain] * 3)["gain"]  # equal to the threshold is not above it
+    assert gain["separated"] is False and gain["upper_share"] == pytest.approx(0.7)
+
+
+def test_non_finite_fitness_seeds_do_not_count_as_above():
+    t_phi = built()["phi"]["value"]
+    row = built(phi_fo=[0.2] * 7 + [np.nan] * 3)["phi"]
+    assert row["separated"] is False and row["upper_share"] == pytest.approx(0.7) and t_phi > 0
+
+
+def test_fe_beta_stays_a_strict_midpoint():
+    from rq2lib import fitness_rule
+    m1, m0, fitness_only, m2, m1_calibration, weak = bands()
+    fitness_only["fe_beta"] = np.array([-1.0, -0.9, 0.85, 0.9])  # one fitness-only value above the smallest M2 value
+    row = {r["threshold"]: r for r in fitness_rule.build_thresholds(m1, m0, fitness_only, m2, m1_calibration, weak)}["fe_beta"]
+    assert row["separated"] is False and row["value"] == pytest.approx((0.9 + 0.8) / 2)
 
 
 def test_build_overlap_reported():
     """An overlap is reported as separated False and the value is not moved (D-08: a failed check is never retuned)."""
-    from rq2lib import fitness_rule
-    clean = {row["threshold"]: row for row in fitness_rule.build_thresholds(*bands())}
-    overlap = {row["threshold"]: row for row in fitness_rule.build_thresholds(*bands(kernel_m0=(0.0, 0.5, 0.9, 0.97)))}
+    clean = built()
+    overlap = built(lo_m0=(-0.9, 0.5, 0.9, 1.1))
     assert overlap["kernel_beta"]["separated"] is False
-    assert overlap["kernel_beta"]["value"] == pytest.approx((0.97 + 0.95) / 2)  # the stated formula, not retuned to separate
+    assert overlap["kernel_beta"]["value"] == pytest.approx((1.1 + 0.99) / 2)
     for name in ("phi", "gain", "fe_beta"):
         assert overlap[name]["separated"] is True and overlap[name]["value"] == clean[name]["value"]
 
@@ -126,32 +248,45 @@ def test_classify_cells(cell):
 def test_classify_kernel_interval():
     """With no fitness the lower limit of the kernel beta interval decides, not the point estimate."""
     from rq2lib import fitness_rule
-    point_high_interval_low = signals(kernel_beta=0.9, kernel_beta_lo=0.3)
+    t = thresholds()
+    assert 0.2 < t["kernel_beta"] < 0.6
+    point_high_interval_low = signals(kernel_beta=0.9, kernel_beta_lo=0.1)
     point_high_interval_high = signals(kernel_beta=0.9, kernel_beta_lo=0.7)
-    assert fitness_rule.classify(point_high_interval_low, thresholds())["label"] == "M0"
-    assert fitness_rule.classify(point_high_interval_high, thresholds())["label"] == "M1"
+    assert fitness_rule.classify(point_high_interval_low, t)["label"] == "M0"
+    assert fitness_rule.classify(point_high_interval_high, t)["label"] == "M1"
 
 
 def test_classify_trap():
     """Fitness without PA shows a kernel beta near 1 (Polya-Lundberg); the FE statistic decides there, so it stays fitness_only."""
     from rq2lib import fitness_rule
-    trap = signals(kernel_beta=0.92, kernel_beta_lo=0.85, fe_beta=-1.0, phi=0.185, gain=0.009, gain_shuffle=-0.004)
+    trap = signals(kernel_beta=0.92, kernel_beta_lo=0.85, fe_beta=-1.0, phi=0.185, gain=0.009, gain_shuffle_p95=0.004)
     assert 0.85 > thresholds()["kernel_beta"] and 0.92 > thresholds()["kernel_beta"]
     assert fitness_rule.classify(trap, thresholds())["label"] == "fitness_only"
 
 
 def test_classify_shuffle_guard():
-    """phi and gain above their thresholds are not fitness when the gain does not beat the within-cohort shuffle control."""
+    """phi and gain above their thresholds are not fitness when the gain does not beat the 95th percentile of the shuffles."""
     from rq2lib import fitness_rule
-    guarded = signals(phi=0.2, gain=0.009, gain_shuffle=0.02, kernel_beta_lo=0.1)
+    guarded = signals(phi=0.2, gain=0.009, gain_shuffle_p95=0.02, kernel_beta_lo=0.1)
     result = fitness_rule.classify(guarded, thresholds())
     assert result["fitness"] is False and result["label"] == "M0"
+    tied = signals(phi=0.2, gain=0.009, gain_shuffle_p95=0.009)  # equal is not above
+    assert fitness_rule.classify(tied, thresholds())["fitness"] is False
+
+
+def test_classify_reads_the_p95_signal_only():
+    """The single-draw gain_shuffle of a row is not read by the rule: only gain_shuffle_p95 is."""
+    from rq2lib import fitness_rule
+    cell = {**CELL_SIGNALS["fitness_only"], "gain_shuffle": 99.0}
+    assert fitness_rule.classify(cell, thresholds())["label"] == "fitness_only"
+    no_p95 = {k: v for k, v in CELL_SIGNALS["fitness_only"].items() if k != "gain_shuffle_p95"}
+    assert fitness_rule.classify({**no_p95, "gain_shuffle": 0.0}, thresholds())["label"] == "undetermined"
 
 
 def test_classify_one_signal_is_not_enough():
     from rq2lib import fitness_rule
     assert fitness_rule.classify(signals(phi=0.2, gain=0.0), thresholds())["fitness"] is False
-    assert fitness_rule.classify(signals(phi=3e-6, gain=0.009, gain_shuffle=-0.004), thresholds())["fitness"] is False
+    assert fitness_rule.classify(signals(phi=3e-6, gain=0.009, gain_shuffle_p95=-0.004), thresholds())["fitness"] is False
 
 
 def test_classify_undetermined():
@@ -162,7 +297,7 @@ def test_classify_undetermined():
     assert no_fe["fitness"] is True and no_fe["pa"] is None
     no_lo = fitness_rule.classify({**CELL_SIGNALS["M1"], "kernel_beta_lo": np.nan}, thresholds())
     assert no_lo["label"] == "undetermined" and "kernel_beta_lo" in no_lo["reason"]
-    for name in ("phi", "gain", "gain_shuffle"):
+    for name in ("phi", "gain", "gain_shuffle_p95"):
         result = fitness_rule.classify({**cell, name: np.nan}, thresholds())
         assert result["label"] == "undetermined" and name in result["reason"] and result["fitness"] is None
     unused = fitness_rule.classify({**cell, "kernel_beta_lo": np.nan, "kernel_beta": np.nan}, thresholds())
@@ -186,20 +321,24 @@ def test_rule_table_roundtrip(results):
     first = path.read_bytes()
     back = fitness_rule.read_rule()
     assert list(back.columns) == list(fitness_rule.RULE_COLUMNS) and len(back) == 12
+    assert "upper_share" in back.columns and "set_by" in back.columns
     pd.testing.assert_frame_equal(back, frame)
     assert back["separated"].dtype == bool and back["provisional"].dtype == bool
-    assert str(back["n_lower"].dtype) == "Int64" and back["value"].dtype == np.float64
+    assert str(back["n_lower"].dtype) == "Int64" and back["value"].dtype == np.float64 and back["upper_share"].dtype == np.float64
     fitness_rule.write_rule(back)
     assert path.read_bytes() == first
     assert fitness_rule.thresholds_for(back, "no_swarm") == pytest.approx(thresholds())
     assert list(fitness_rule.thresholds_for(back, "full")) == list(fitness_rule.THRESHOLDS)
     fitness_rule.check_rule(back)  # a good table passes
+    assert set(back.loc[back["threshold"] == "phi", "set_by"]) == {"phi_floor:fitness_only_lognormal_s0.25"}
 
 
 def test_check_rule_refusals():
     from rq2lib import fitness_rule
     with pytest.raises(ValueError, match="rule_version"):
         fitness_rule.check_rule(good_frame(rule_version="fitness-rule-0"))
+    with pytest.raises(ValueError, match="fitness-rule-1"):  # the amended-away rule is refused by name
+        fitness_rule.check_rule(good_frame(rule_version="fitness-rule-1"))
     with pytest.raises(ValueError, match="quant_collapsed"):
         fitness_rule.check_rule(good_frame(versions=("full", "no_swarm")))
     unseparated = good_frame()
@@ -226,10 +365,11 @@ def test_read_rule_refusals(results):
         fitness_rule.read_rule()
 
 
-def test_rule_text_names_thresholds():
+def test_rule_text_names_the_amended_rule():
+    """RULE_TEXT is shown verbatim at the next checkpoint: it must name every part of fitness-rule-2."""
     from rq2lib import fitness_rule
     text = fitness_rule.RULE_TEXT
-    for part in ("phi", "gain", "kernel beta", "interval", "FE beta", "2026-05-01"):
-        assert part in text
-    assert fitness_rule.CUTOFF == "2026-05-01T00:00:00Z" and fitness_rule.RULE_VERSION == "fitness-rule-1"
-    assert fitness_rule.SCORE == "heldout_loglik_gain_per_hit" and fitness_rule.STATISTICS == ("phi_nb2", "sd_log_eta_min10hits")
+    for part in ("phi", "gain", "kernel beta", "lower limit", "FE beta", "2026-05-01", "95th percentile", "200 shuffles", "phi floor",
+                 "sigma 0.25", "80%", "weakest", "M1 null", "never retuned"):
+        assert part in text, part
+    assert "fitness-rule-1" not in text
