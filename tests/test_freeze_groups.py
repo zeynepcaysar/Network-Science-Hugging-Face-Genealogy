@@ -248,3 +248,197 @@ def test_build_groups_columns():
         assert set(counts[group]) == set(keys)  # every class key is present, zero counts included
         assert sum(counts[group].values()) == len(nodes)
     assert counts["lines"]["n_merge"] == 1
+
+
+# ================================================================ the freeze script (Task 2)
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "rq2_growth" / "freeze_groups.py"
+
+
+@pytest.fixture(scope="module")
+def base_root(tmp_path_factory):
+    import groups_fixture
+    root = tmp_path_factory.mktemp("groups_base")
+    data, external, expected = groups_fixture.build(root)
+    return root, expected
+
+
+@pytest.fixture
+def work(base_root, tmp_path):
+    """A private copy of the generated dataset: (data folder, external folder, out folder, expected)."""
+    root, expected = base_root
+    shutil.copytree(root, tmp_path / "w")
+    base = tmp_path / "w"
+    return base / "data", base / "external", tmp_path / "out", expected
+
+
+def run_freeze(work_dirs, *args, out=None):
+    """Run freeze_groups.py in a subprocess on the generated data; return (returncode, stdout + stderr)."""
+    data, external, out_dir, _ = work_dirs
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "HFG_CACHE")}
+    env.update(HFG_DATA=str(data), PYTHONPATH=str(ROOT), PYTHONIOENCODING="utf-8", HFG_CACHE="off")
+    cmd = [sys.executable, str(SCRIPT), "--out", str(out or out_dir), "--official", str(external / "official_list.csv"),
+           "--size", str(external / "model_size.parquet"), *args]
+    done = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=data.parent, env=env)
+    return done.returncode, done.stdout + done.stderr
+
+
+def read_table(out):
+    from rq2lib import outside
+    frame, md5 = outside.read_frozen(out / "groups.parquet", gf.GROUP_COLUMNS)
+    return frame, md5, json.loads((out / "groups.provenance.json").read_text(encoding="utf-8"))
+
+
+def test_read_licences_keeps_none_and_na(tmp_path):
+    import freeze_groups
+    path = tmp_path / "models.jsonl"
+    path.write_text("\n".join([
+        json.dumps({"id": "None", "tags": ["x", "license:mit"]}),
+        json.dumps({"id": "NA", "tags": ["license:apache-2.0", "license:mit"]}),
+        "{this is not json",
+        json.dumps([1, 2]),
+        "",
+        json.dumps({"id": "plain", "tags": ["transformers"]}),
+        json.dumps({"id": "no-tags"}),
+    ]) + "\n", encoding="utf-8")
+    licences, n_lines, n_rejected, n_multi = freeze_groups.read_licences(path)
+    assert licences == {"None": "mit", "NA": "apache-2.0", "plain": "", "no-tags": ""}
+    assert all(isinstance(k, str) for k in licences)
+    assert (n_lines, n_rejected, n_multi) == (6, 2, 1)
+
+
+def test_freeze_on_fixture(work):
+    data, external, out, expected = work
+    rc, text = run_freeze(work)
+    assert rc == 0, text
+    frame, md5, prov = read_table(out)
+    assert frame["id"].tolist() == expected["ids"]  # one row per node, nodes.csv order
+    assert prov["parquet_md5"] == md5
+    import hashlib
+    assert prov["models_jsonl_md5"] == hashlib.md5((data / "models.jsonl").read_bytes()).hexdigest()
+    assert prov["line_scheme"] == "two" and prov["licence_scheme"] == "literal"
+    assert prov["LINE_RULE"] == gf.LINE_RULE["two"] and prov["LICENCE_RULE"] == gf.LICENCE_RULE["literal"]
+    assert prov["counts"]["n_nodes"] == expected["n_nodes"]
+    assert prov["counts"]["lines"]["n_merge"] >= 3
+    assert set(prov["counts"]["licence_source"]) == set(gf.LICENCE_SOURCES)
+    assert prov["counts"]["licence_source"]["no_record"] == len(expected["no_record"])
+    wide_out = out.parent / "out_wide"
+    rc, text = run_freeze(work, "--licence-scheme", "wide", "--line-scheme", "three", out=wide_out)
+    assert rc == 0, text
+    wide, _, wprov = read_table(wide_out)
+    assert wprov["licence_scheme"] == "wide" and wprov["line_scheme"] == "three"
+    assert wprov["LINE_RULE"] == gf.LINE_RULE["three"]
+    sa = wide.set_index("id").loc["merge-lab/llama-mistral-merge"]
+    assert sa["licence_class"] == "permissive" and sa["licence_raw"] == "cc-by-sa-4.0"
+    assert frame.set_index("id").loc["merge-lab/llama-mistral-merge", "licence_class"] == "rest"
+
+
+def test_fixture_expected(work):
+    data, external, out, expected = work
+    rc, text = run_freeze(work)
+    assert rc == 0, text
+    frame, _, _ = read_table(out)
+    by_id = frame.set_index("id")
+    rc, text = run_freeze(work, "--licence-scheme", "wide", out=out.parent / "out_wide")
+    assert rc == 0, text
+    wide = read_table(out.parent / "out_wide")[0].set_index("id")
+    for node_id, (literal, wide_class) in expected["licence"].items():
+        assert by_id.loc[node_id, "licence_class"] == literal, node_id
+        assert wide.loc[node_id, "licence_class"] == wide_class, node_id
+    for node_id, source in expected["licence_source"].items():
+        assert by_id.loc[node_id, "licence_source"] == source, node_id
+    for node_id, kind in expected["uploader"].items():
+        assert by_id.loc[node_id, "uploader_type"] == kind, node_id
+    for node_id, (size, active) in expected["size"].items():
+        assert by_id.loc[node_id, "size_class"] == size, node_id
+        assert by_id.loc[node_id, "size_class_active"] == active, node_id
+    for node_id, (line, distance) in expected["line"].items():
+        assert (by_id.loc[node_id, "line"], int(by_id.loc[node_id, "line_distance"])) == (line, distance), node_id
+    assert by_id.loc["merge-lab/qwen25-merge", "licence_raw"] == "cc-by-nd-4.0"  # the first of two license tags
+    assert bool(by_id.loc["lateuser/qwen-late", "is_moe"]) and not bool(by_id.loc["Qwen/Qwen1.5-0.5B", "is_moe"])
+
+
+def test_refuses_overwrite(work):
+    data, external, out, expected = work
+    assert run_freeze(work)[0] == 0
+    before = {name: (out / name).read_bytes() for name in ("groups.parquet", "groups.provenance.json")}
+    rc, text = run_freeze(work)
+    assert rc == 1 and "refusing to overwrite" in text
+    assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def rewrite_manifest_md5(data, name):
+    lines = (data / "MANIFEST.txt").read_text(encoding="utf-8").splitlines()
+    import hashlib
+    new = hashlib.md5((data / name).read_bytes()).hexdigest()
+    lines = [re.sub(r"^[0-9a-f]{32}", new, line) if line.endswith(f"data/{name}") else line for line in lines]
+    (data / "MANIFEST.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_check_passes_and_detects(work):
+    data, external, out, expected = work
+    assert run_freeze(work)[0] == 0
+    rc, text = run_freeze(work, "--check")
+    assert rc == 0 and "ALL CHECKS PASSED" in text, text
+    wide_out = out.parent / "out_wide"
+    assert run_freeze(work, "--licence-scheme", "wide", "--line-scheme", "three", out=wide_out)[0] == 0
+    rc, text = run_freeze(work, "--check", out=wide_out)
+    assert rc == 0, text  # re-derived with the schemes stored in the sidecar, not the defaults
+    lines = (data / "models.jsonl").read_text(encoding="utf-8").splitlines()
+    lines[0] = lines[0].replace("license:", "license:x-")
+    (data / "models.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    rewrite_manifest_md5(data, "models.jsonl")
+    rc, text = run_freeze(work, "--check")
+    assert rc == 1 and "models_jsonl_md5" in text and "SOME CHECKS FAILED" in text, text
+
+
+def test_manifest_mismatch_refused(work):
+    data, external, out, expected = work
+    (data / "models.jsonl").write_text((data / "models.jsonl").read_text(encoding="utf-8") + "\n{}\n", encoding="utf-8")
+    rc, text = run_freeze(work)
+    assert rc == 1 and "MANIFEST" in text
+    assert not out.exists() or not any(out.iterdir())
+
+
+def test_review_writes_nothing(work):
+    data, external, out, expected = work
+    rc, text = run_freeze(work, "--review")
+    assert rc == 0, text
+    assert not out.exists() or not any(out.iterdir())
+    assert gf.LINE_RULE["two"] in text  # LINE_RULE verbatim, on one line
+    assert "meta-llama/Llama-3.1-8B-Instruct" in text and "Qwen/Qwen2.5-7B" in text  # the official-node list
+    departure = [line for line in text.splitlines() if line.startswith("Licence departure")]
+    assert len(departure) == 1
+    for prefix in ("cc-by-sa", "cc-by-nd", "cc0", "unlicense"):
+        assert re.search(rf"{prefix}\*: [\d,]+ nodes, \w+ \(literal\), \w+ \(wide\)", departure[0]), departure[0]
+    assert "cc-by-sa*: 1 nodes, rest (literal), permissive (wide)" in departure[0]  # one fixture node carries cc-by-sa-4.0
+    for key in ("n_merge", "n_mixed_merge", "n_mixed_merge_same_parent_line", "n_mixed_tie", "n_below_mixed", "n_merge_one_line"):
+        assert key in text, key
+    rc, three = run_freeze(work, "--review", "--line-scheme", "three")
+    assert rc == 0 and gf.LINE_RULE["three"] in three
+
+
+def test_only_freeze_reads_models_jsonl():
+    found = set()
+    for path in sorted((ROOT / "rq2_growth").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstrings = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.body:
+                first = node.body[0]
+                if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                    docstrings.add(id(first.value))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings \
+                    and "models.jsonl" in node.value:
+                found.add(path.name)
+    assert found == {"freeze_groups.py"}  # D-11: no analysis stage and no other helper reads the model records
