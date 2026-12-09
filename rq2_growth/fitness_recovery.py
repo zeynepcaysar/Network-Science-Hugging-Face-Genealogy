@@ -38,7 +38,8 @@ Output (results/rq2/, HFG_RESULTS replaces results/): fitness_recovery.csv (one 
        ranges themselves are in the numbers file (test_seeds) and the note.
 Coverage: calibration on three versions, the asserted matrix and the power rows on no_swarm. The known-tau aging recovery of DELIV-04 is
        delivered in Phase 7 with AGE-01. The four matched bases are not applicable here: simulated nets carry no matched-base subtrees.
-Time:  (filled after the real run, see the plan summary).
+Time:  about 22 minutes wall time with --max-workers 12 (36 tasks, 180 simulated nets, peak memory about 1.5 GB per worker; the M2 and fitness-only calibration
+       tasks of the full version are the slowest at about 7 minutes each).
 Exit codes: 0 done (rule table written); 1 an input or a task failed, or the seeds overlap (nothing is written); 2 a partial run without
        --provisional (nothing is written); 3 the tables were written and a separation check or an asserted cell failed (no rule table).
 """
