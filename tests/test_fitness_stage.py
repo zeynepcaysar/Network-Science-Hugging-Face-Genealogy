@@ -6,7 +6,7 @@ the stage inputs of the D-08 order (a small null, a passing rule table tied to i
 several times. The stage runs in subprocesses from a folder that is neither the repo root nor rq2_growth/, always with HFG_DATA and
 HFG_RESULTS at the fixture and with --rule, --groups and --null given explicitly, so no run can fall back to a real file: a no_swarm
 run (1 worker, --provisional, 20 replicates), the same run in a results folder without the rule table (the preflight refuses, exit
-4), the subset run without --provisional (exit 2), two runs whose rule table or params file is edited so that the pooled label is
+4), the subset run without --provisional (exit 2), a 2-worker repeat, two runs whose rule table or params file is edited so that the pooled label is
 undetermined (cause signals disagree, cause not finite), and a run that reads the hold-out test from the shuffle p95 only. The tests
 read the written files. The numbers are fixture numbers, a wiring check; D-08: no real fitness number is computed by this plan, the
 first real run is after the user has seen the rule (plan 06-09). Nothing is written to the repo.
@@ -14,6 +14,7 @@ first real run is after the user has seen the rule (plan 06-09). Nothing is writ
 Run from the repo root after activating the venv:  python -m pytest tests/test_fitness_stage.py
 """
 import ast
+import re
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,6 +65,9 @@ def output_names(version=VERSION):
     return (f"fitness_{version}.csv", f"fitness_nodes_{version}.csv", f"fitness_cohorts_{version}.csv", f"fitness_params_{version}.csv")
 
 
+ALL_OUTPUTS = output_names() + ("numbers_fitness.csv", "fitness.md", "fitness_eta_ccdf.png", "fitness_holdout.png")
+
+
 def edited_rule(folder, **values):
     """Rewrite folder/rq2/fitness_rule.csv with the given threshold values for every version (everything else unchanged)."""
     path = folder / "rq2" / "fitness_rule.csv"
@@ -88,7 +92,7 @@ def runs(tmp_path_factory):
     before = listing(REPO_RESULTS)
     data, results, external, expected = fitness_fixture.build(base)
     inputs = fitness_fixture.stage_inputs(base, data, results, external)
-    names = ("res1", "res3", "res4", "res5", "res6", "res7")
+    names = ("res1", "res2", "res3", "res4", "res5", "res6", "res7")
     folders = {}
     for name in names:
         folders[name] = base / name
@@ -105,7 +109,7 @@ def runs(tmp_path_factory):
         return fitness_fixture.run(STAGE, "--versions", VERSION, "--reps", REPS, *paths, "--max-workers", workers, *extra,
                                    data=data, results=res, cwd=base / "elsewhere")
 
-    out = {"first": run("res1", "--provisional"), "norule": run("res3", "--provisional"), "third": run("res4"),
+    out = {"first": run("res1", "--provisional"), "second": run("res2", "--provisional", workers=2), "norule": run("res3", "--provisional"), "third": run("res4"),
            "disagree": run("res5", "--provisional"), "notfinite": run("res6", "--provisional"), "p95only": run("res7", "--provisional")}
     return SimpleNamespace(base=base, data=data, external=external, expected=expected, inputs=inputs, before=before,
                            after=listing(REPO_RESULTS), run=run, folders=folders, **folders, **out)
@@ -312,3 +316,113 @@ def test_stage_never_official():
             names.add(node.arg)
     assert not [n for n in names if "official" in n.lower()], sorted(n for n in names if "official" in n.lower())
     assert not names & {"official_flags", "series_mask", "read_official"}
+
+
+# ================================================================ plan 06-08 task 2: the Phase 8 file, the numbers, the note, the figures
+def numbers_of(folder):
+    return read(folder, "numbers_fitness")
+
+
+def test_fitness_params_written(runs):
+    """fitness_params_no_swarm.csv reads back through read_fitness_params with the five groups, phi equal to the main table's phi per
+    reading, the counts of the table and the md5 stamps filled; it holds no per-node column."""
+    from rq2lib import fitness_params
+    assert runs.first.returncode == 0, runs.first.stderr
+    frame = fitness_params.read_fitness_params(VERSION, runs.res1 / "rq2" / f"fitness_params_{VERSION}.csv")
+    table = read(runs.res1, f"fitness_{VERSION}").set_index("reading")
+    assert list(frame["group"]) == ["Llama", "Mistral", "Qwen", "Gemma", "pooled"] and set(frame["version"]) == {VERSION}
+    for row in frame.to_dict("records"):
+        mine = table.loc[row["group"]]
+        assert row["phi"] == pytest.approx(float(mine["phi"]))
+        assert (row["a"], row["beta"]) == (pytest.approx(float(mine["a"])), pytest.approx(float(mine["beta"])))
+        assert (int(row["n_pool"]), int(row["n_hits"]), int(row["n_selected"])) == (int(mine["n_pool"]), int(mine["n_hits"]), int(mine["n_selected"]))
+        assert row["hit_coverage"] == pytest.approx(float(mine["hit_share"])) and row["sd_log_eta_selected"] == pytest.approx(float(mine["sd_log_eta"]))
+        assert row["kernel_fit"] == "headline" and row["rule_version"] == "fitness-rule-3" and bool(row["provisional"])
+        assert row["kernel_params_md5"] == mine["params_md5"] and row["groups_md5"] == mine["groups_md5"]
+        assert len(row["kernel_params_md5"]) == 32 and len(row["groups_md5"]) == 32 and row["cutoff"] == "2026-05-01T00:00:00Z"
+        want = mine["phi_null_max"]
+        assert (np.isnan(row["phi_null_max"]) if want == "" else row["phi_null_max"] == pytest.approx(float(want)))
+    assert not {"id", "eta"} & set(frame.columns)
+
+
+def test_numbers_file(runs):
+    """numbers_fitness.csv has stage fitness, the four thresholds and the pooled label code for no_swarm, and phi_rank_p per reading."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    numbers = numbers_of(runs.res1)
+    assert list(numbers.columns) == ["stage", "version", "family", "series", "name", "value"] and set(numbers["stage"]) == {"fitness"}
+    table = read(runs.res1, f"fitness_{VERSION}").set_index("reading")
+    rule = pd.read_csv(runs.res1 / "rq2" / "fitness_rule.csv", dtype=str, keep_default_na=False)
+    rule = rule[rule["version"] == VERSION].set_index("threshold")["value"]
+    for name in ("phi", "gain", "kernel_beta", "fe_beta"):
+        assert float(number(runs.res1, f"threshold_{name}")) == pytest.approx(float(rule[name]))
+    code = {"M0": "0", "M1": "1", "fitness_only": "2", "M2": "3", "undetermined": "-1"}
+    assert number(runs.res1, "label_code") == code[table.loc["pooled", "label"]]
+    assert number(runs.res1, "rule_cause") in ("none", "signals_disagree", "not_finite")
+    for reading in READINGS:
+        for name in ("n_selected", "hit_share", "sd_log_eta", "phi", "phi_ratio", "phi_rank_p", "gain", "gain_lo", "gain_hi", "gain_shuffle",
+                     "gain_shuffle_p95", "gain_rank_p", "phi_dedupe", "gain_dedupe", "n_multi_family"):
+            assert number(runs.res1, name, reading) == table.loc[reading, name], (reading, name)
+    for name, want in (("reps", str(REPS)), ("provisional", "True"), ("n_shuffles_default", str(N_SHUFFLES)), ("rule_version", "fitness-rule-3")):
+        rows = numbers[(numbers["version"] == "") & (numbers["name"] == name)]
+        assert len(rows) == 1 and rows["value"].iloc[0] == want, name
+
+
+def test_undetermined_reaches_outputs(runs):
+    """An undetermined pooled row reaches the numbers file (code -1, the cause) and the note unchanged, for both causes. For signals
+    disagree the note says in plain words that the two fitness signals disagree and reads neither fitness nor preferential attachment."""
+    assert runs.disagree.returncode == 0 and runs.notfinite.returncode == 0
+    for folder, cause in ((runs.res5, "signals_disagree"), (runs.res6, "not_finite")):
+        row = pooled_row(folder)
+        assert row["label"] == "undetermined" and row["rule_cause"] == cause
+        assert number(folder, "label_code") == "-1" and number(folder, "rule_cause") == cause
+        text = (folder / "rq2" / "fitness.md").read_text(encoding="utf-8")
+        low = text.lower()
+        assert row["rule_reason"] in text  # the reason as the rule returned it, with both tests and their numbers
+        assert "undetermined" in low
+        for label in ("m0", "m1", "m2", "fitness_only"):
+            assert f"label {label}" not in low and f"label: {label}" not in low and f"label `{label}`" not in low, label
+    low = (runs.res5 / "rq2" / "fitness.md").read_text(encoding="utf-8").lower()
+    assert "the two fitness signals disagree" in low and "neither fitness nor preferential attachment" in low
+    low = (runs.res6 / "rq2" / "fitness.md").read_text(encoding="utf-8").lower()
+    assert "the two fitness signals disagree" not in low and "not finite" in low
+
+
+def test_note_wording(runs):
+    """The note says preliminary, names phi as overdispersion beyond the kernel, gives the 10-hit threshold with the coverage per family,
+    states 'necessary, not sufficient', marks the dedupe and per-family null rows secondary, reports the rank p as above k of n null
+    seeds with the ratio to the null maximum, marks the 95th percentile as the control the rule reads, names the four matched bases with
+    Thu 17 Dec, and uses none of the forbidden claims."""
+    from rq2lib import fitness_params, fitness_rule
+    assert runs.first.returncode == 0, runs.first.stderr
+    text = (runs.res1 / "rq2" / "fitness.md").read_text(encoding="utf-8")
+    low, lines = text.lower(), text.splitlines()
+    table = read(runs.res1, f"fitness_{VERSION}")
+    assert "preliminary" in low and fitness_params.PHI_LABEL in text
+    assert "at least 10 hits" in low
+    for row in table[table["role"] == "family"].to_dict("records"):  # the coverage of every family: its nodes and its share of the hits
+        assert any(row["reading"] in line and f"{int(row['n_selected']):,}" in line and f"{float(row['hit_share']):.1%}" in line
+                   for line in lines), row["reading"]
+    assert "necessary, not sufficient" in low and "consistent with" in low and "not separable" in low
+    assert any("secondary" in line.lower() and "dedupe" in line.lower() for line in lines)
+    assert any("secondary" in line.lower() and "per-family null" in line.lower() for line in lines)
+    assert re.search(r"above \d+ of 2 null seeds", low) and "null maximum" in low
+    assert "95th percentile" in low and "the control the rule uses" in low
+    assert fitness_rule.RULE_TEXT in text and "fitness-rule-3" in text and "amended twice" in low
+    for label in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
+        assert label in text, label
+    assert "Thu 17 Dec" in text and "06-12" in text and "06-11" in text
+    assert "multi-family" in low and "merged cohorts" in low
+    assert f"label {table.iloc[0]['label']}" in text or f"`{table.iloc[0]['label']}`" in text
+    for word in ("proves", "causes", "ground truth", "the variance of fitness"):
+        assert word not in low, word
+
+
+def test_figures_and_bytes(runs):
+    """Both figures exist as PNG files, and every output is byte-identical between --max-workers 1 and 2."""
+    assert runs.first.returncode == 0 and runs.second.returncode == 0, runs.second.stderr
+    for name in ALL_OUTPUTS:
+        first, second = (runs.res1 / "rq2" / name), (runs.res2 / "rq2" / name)
+        assert first.is_file() and first.stat().st_size > 0, name
+        assert first.read_bytes() == second.read_bytes(), name
+    for name in ("fitness_eta_ccdf.png", "fitness_holdout.png"):
+        assert (runs.res1 / "rq2" / name).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
