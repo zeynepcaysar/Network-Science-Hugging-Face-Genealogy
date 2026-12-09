@@ -8,7 +8,7 @@ One row per run, group and series, each next to the headline and all-k rows of t
 
 ## Headline
 
-**Headline version (D-02): no_swarm, the four families pooled, all parents:** beta = 1.01 [0.919, 1.09] (95% percentile limits of the two-way cluster bootstrap); community parents: beta = 1 [0.84, 1.14]. Pooled all-parents runs whose paired delta_beta interval excludes 0 (the run moved beta): merges_excluded, window_2024_01, start_of_month_degree. The headline reads no_swarm per D-02; no row below is a headline.
+**Headline version (D-02): no_swarm, the four families pooled, all parents:** beta = 1.01 [0.919, 1.09] (95% percentile limits of the two-way cluster bootstrap); community parents: beta = 1 [0.84, 1.14]. Pooled all-parents runs that moved beta (the paired delta_beta interval excludes 0 and |delta_beta| is at least 25% of the half-width of the headline interval): merges_excluded, start_of_month_degree. Runs with a detectable but small shift (the interval excludes 0, |delta_beta| below that floor): window_2024_01. The headline reads no_swarm per D-02; no row below is a headline.
 
 ## The runs
 
@@ -28,7 +28,7 @@ One row per run, group and series, each next to the headline and all-k rows of t
 
 The KERN-08 runs cover the whole grid (four families, pooled, the four matched bases on base_25m, the whole network); the merges run the four families and pooled; the other runs the pooled kernel only; every run on three versions and both series (all parents and community).
 
-The date supplement does not reach the four-family net: the nodes of the pooled net it dates are full 0, no_swarm 0, quant_collapsed 0, so a run without the supplement, or with the Hub placeholder date taken as a date, would repeat the headline rows cell for cell and is not a row of this table. On the whole network, where a date run could matter, it dates full 38,278, no_swarm 38,278, quant_collapsed 38,278 nodes (the parents outside the four families); that run is not part of the grid.
+The date supplement dates no node of the pooled four-family net, with the Hub placeholder date taken as a date or not (counts per version: full 0, no_swarm 0, quant_collapsed 0 and full 0, no_swarm 0, quant_collapsed 0), so a run without the supplement, or with the placeholder as a date, would repeat the headline rows cell for cell and is not a row of this table. On the whole network, where a date run could matter, it dates full 38,278, no_swarm 38,278, quant_collapsed 38,278 nodes (full 41,578, no_swarm 41,578, quant_collapsed 41,543 with the placeholder as a date); that run is not part of the grid.
 
 ## Pooled rows
 
@@ -135,9 +135,9 @@ beta with 95% percentile limits, delta_beta against the headline point beta with
 
 ## Does any run move beta?
 
-- full: 18 of 84 sensitivity rows with a paired interval have one that excludes 0 (the run moved beta against the headline row of the same group and series on the same replicates); pooled: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), start_of_month_degree (all), start_of_month_degree (community), half_month (community).
-- no_swarm: 15 of 84 sensitivity rows with a paired interval have one that excludes 0 (the run moved beta against the headline row of the same group and series on the same replicates); pooled: merges_excluded (all), merges_excluded (community), window_2024_01 (all), start_of_month_degree (all), start_of_month_degree (community), half_month (community).
-- quant_collapsed: 24 of 84 sensitivity rows with a paired interval have one that excludes 0 (the run moved beta against the headline row of the same group and series on the same replicates); pooled: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), k_ge_1 (all), window_2024_01 (all), window_2024_01 (community), start_of_month_degree (community), half_month (community), min_parents_100 (all).
+- full: of 84 sensitivity rows with a paired interval, 18 have one that excludes 0 (detectable) and 13 of those also shift beta by at least 25% of the headline half-width (material, the run moved beta against the headline row of the same group and series on the same replicates); pooled, material: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), start_of_month_degree (all), start_of_month_degree (community); pooled, detectable but small: half_month (community).
+- no_swarm: of 84 sensitivity rows with a paired interval, 15 have one that excludes 0 (detectable) and 9 of those also shift beta by at least 25% of the headline half-width (material, the run moved beta against the headline row of the same group and series on the same replicates); pooled, material: merges_excluded (all), merges_excluded (community), start_of_month_degree (all), start_of_month_degree (community); pooled, detectable but small: window_2024_01 (all), half_month (community).
+- quant_collapsed: of 84 sensitivity rows with a paired interval, 24 have one that excludes 0 (detectable) and 17 of those also shift beta by at least 25% of the headline half-width (material, the run moved beta against the headline row of the same group and series on the same replicates); pooled, material: dedupe_uploader_parent_day (all), merges_excluded (all), merges_excluded (community), start_of_month_degree (community), min_parents_100 (all); pooled, detectable but small: k_ge_1 (all), window_2024_01 (all), window_2024_01 (community), half_month (community).
 
 Largest absolute delta_beta of any row (any group and series) per run:
 
@@ -193,9 +193,9 @@ The headline cut-off is MIN_PARENTS 30; the rows at 10 and 100 move k_trunc and 
 
 ## Caveats
 
-- Replicates (D-07): the sensitivity rows use 200 bootstrap replicates (rough percentile limits); the reference rows keep the replicates of the headline stage (1000). delta_beta is the point beta minus the headline point beta; delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of the paired difference beta_run[r] - beta_headline[r] over the replicates r, both fits on the same replicate weights; a replicate where either fit failed drops its pair and an unconverged one stays, as in the limits of beta. A run counts as moved when that interval excludes 0; the limits are rough at 200 replicates.
+- Replicates (D-07): the sensitivity rows use 200 bootstrap replicates (rough percentile limits); the reference rows keep the replicates of the headline stage (1000). delta_beta is the point beta minus the headline point beta; delta_beta_lo and delta_beta_hi are the 2.5% and 97.5% percentiles of the paired difference beta_run[r] - beta_headline[r] over the replicates r, both fits on the same replicate weights; a replicate where either fit failed drops its pair and an unconverged one stays, as in the limits of beta; the limits are rough at 200 replicates. A shift is detectable when that interval excludes 0, and material when in addition |delta_beta| is at least 25% of the half-width of the headline interval of the same row (a floor chosen by this project, MATERIAL_SHARE): the run and the headline share nearly all their data, so the paired interval is narrow and a very small consistent shift is detectable. A run counts as moved only when its shift is material.
 - hits_removed is the number of hits of the row's pool in the all-k reference row minus the hits of the run, before the k_trunc cut (negative when a run has more hits); hits_removed_share is its ratio to the reference hits. edge_use_share is n_hits / n_edges_pool of the row.
-- Wording: results are what the data are consistent with under this model, not statements about why models gain children; a sensitivity row that moves beta shows how much the headline depends on that choice, nothing more.
+- Wording: results are what the data are consistent with under this model, not statements about why models gain children; a sensitivity row with a material shift of beta shows how much the headline depends on that choice, nothing more; a detectable shift below the floor shows only that the two fits are not identical.
 
 ## Inputs
 

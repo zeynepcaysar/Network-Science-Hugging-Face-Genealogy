@@ -36,6 +36,7 @@ kernel_sensitivity,full,pooled,,n_counted_hits,430492
 kernel_sensitivity,full,pooled,,n_edges,433551
 kernel_sensitivity,full,pooled,,n_nodes,419058
 kernel_sensitivity,full,pooled,,n_supplement_dated_nodes,0
+kernel_sensitivity,full,pooled,,n_supplement_dated_nodes_placeholder,0
 kernel_sensitivity,full,pooled,,n_undated_nodes,8
 kernel_sensitivity,full,pooled,,n_uploaders,64844
 kernel_sensitivity,full,pooled,all,all_k_beta,0.88422111
@@ -269,6 +270,7 @@ kernel_sensitivity,full,whole,,n_edges,954611
 kernel_sensitivity,full,whole,,n_nodes,968595
 kernel_sensitivity,full,whole,,n_nonfamily_roots_kept_delayed,45151
 kernel_sensitivity,full,whole,,n_supplement_dated_nodes,38278
+kernel_sensitivity,full,whole,,n_supplement_dated_nodes_placeholder,41578
 kernel_sensitivity,full,whole,,n_undated_nodes,7121
 kernel_sensitivity,full,whole,,n_uploaders,153957
 kernel_sensitivity,no_swarm,,,dedupe_uploader_parent_day_max_abs_delta_beta,0.22103561
@@ -297,6 +299,7 @@ kernel_sensitivity,no_swarm,pooled,,n_counted_hits,327857
 kernel_sensitivity,no_swarm,pooled,,n_edges,330916
 kernel_sensitivity,no_swarm,pooled,,n_nodes,316423
 kernel_sensitivity,no_swarm,pooled,,n_supplement_dated_nodes,0
+kernel_sensitivity,no_swarm,pooled,,n_supplement_dated_nodes_placeholder,0
 kernel_sensitivity,no_swarm,pooled,,n_undated_nodes,8
 kernel_sensitivity,no_swarm,pooled,,n_uploaders,64414
 kernel_sensitivity,no_swarm,pooled,all,all_k_beta,0.99423983
@@ -530,6 +533,7 @@ kernel_sensitivity,no_swarm,whole,,n_edges,851976
 kernel_sensitivity,no_swarm,whole,,n_nodes,865960
 kernel_sensitivity,no_swarm,whole,,n_nonfamily_roots_kept_delayed,45151
 kernel_sensitivity,no_swarm,whole,,n_supplement_dated_nodes,38278
+kernel_sensitivity,no_swarm,whole,,n_supplement_dated_nodes_placeholder,41578
 kernel_sensitivity,no_swarm,whole,,n_undated_nodes,7121
 kernel_sensitivity,no_swarm,whole,,n_uploaders,153603
 kernel_sensitivity,quant_collapsed,,,dedupe_uploader_parent_day_max_abs_delta_beta,1.1986432
@@ -558,6 +562,7 @@ kernel_sensitivity,quant_collapsed,pooled,,n_counted_hits,345665
 kernel_sensitivity,quant_collapsed,pooled,,n_edges,347643
 kernel_sensitivity,quant_collapsed,pooled,,n_nodes,333215
 kernel_sensitivity,quant_collapsed,pooled,,n_supplement_dated_nodes,0
+kernel_sensitivity,quant_collapsed,pooled,,n_supplement_dated_nodes_placeholder,0
 kernel_sensitivity,quant_collapsed,pooled,,n_undated_nodes,8
 kernel_sensitivity,quant_collapsed,pooled,,n_uploaders,54562
 kernel_sensitivity,quant_collapsed,pooled,all,all_k_beta,0.8577292
@@ -791,5 +796,6 @@ kernel_sensitivity,quant_collapsed,whole,,n_edges,756229
 kernel_sensitivity,quant_collapsed,whole,,n_nodes,770303
 kernel_sensitivity,quant_collapsed,whole,,n_nonfamily_roots_kept_delayed,45151
 kernel_sensitivity,quant_collapsed,whole,,n_supplement_dated_nodes,38278
+kernel_sensitivity,quant_collapsed,whole,,n_supplement_dated_nodes_placeholder,41543
 kernel_sensitivity,quant_collapsed,whole,,n_undated_nodes,7086
 kernel_sensitivity,quant_collapsed,whole,,n_uploaders,137076

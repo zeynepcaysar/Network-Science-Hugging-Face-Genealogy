@@ -6,7 +6,7 @@ Pi(k)/Pi(1) inside five age bins, the fit A_k = (k + a)^beta inside each bin and
 
 ## Headline
 
-**Headline (no_swarm, the four families pooled, all parents), after conditioning on age:** one kernel across the five age bins with a factor per calendar month and age bin has beta = 1.26 [1.19, 1.33] (95% percentile limits of the two-way cluster bootstrap, 200 replicates). Inside the age bins: 0-30d beta = 1.1 [0.853, 1.26]; 30-90d beta = 1.3 [1.24, 1.38]; 90-180d beta = 1.25 [1.19, 1.31]; 180-365d beta = 1.3 [1.22, 1.39]; 365d+ beta = 1.29 [1.23, 1.38]. Separability of the rank-1 model against the model saturated in degree and age: share 0.949 [0.93, 0.958] against a month-and-degree model; interaction deviance 2e+04 on 88 df, scaled 16.9 (design effect 1.19e+03), p = 1.
+**Headline (no_swarm, the four families pooled, all parents), after conditioning on age:** one kernel across the five age bins with a factor per calendar month and age bin has beta = 1.26 [1.19, 1.33] (95% percentile limits of the two-way cluster bootstrap, 200 replicates). Inside the age bins: 0-30d beta = 1.1 [0.853, 1.26]; 30-90d beta = 1.3 [1.24, 1.38]; 90-180d beta = 1.25 [1.19, 1.31]; 180-365d beta = 1.3 [1.22, 1.39]; 365d+ beta = 1.29 [1.23, 1.38]. Separability of the rank-1 model against the model saturated in degree and age: share 0.949 [0.93, 0.958] against a month-and-degree model (2.5% and 97.5% percentiles of the replicate shares); interaction deviance 2e+04 on 88 df, no test offered.
 
 ## Age bins and delayed entry
 
@@ -73,40 +73,40 @@ Confidence intervals are 95% percentile limits of the two-way cluster bootstrap.
 
 Null (D-13, Pitfall 3): the age-only null redistributes the hits of every (calendar month, age bin) stratum over the degree classes in proportion to exposure (the refit keeps the part that lands at or below k_max), so the null's mean beta is about 0 by construction and an observed beta outside the null band is expected; it says nothing about the mechanism, so the table has no outside-null column and the band is kept only as a precision diagnostic of the refit. The informative quantities are the within-bin betas and the beta after conditioning on age, with their cluster-bootstrap CIs. The band is wide where a row has few hits at high degrees, because (a, beta) are weakly identified when the kernel is flat; a wide band says how precise the refit is, not what the kernel is. A null that keeps the degree structure (for example age labels permuted within degree class and calendar month) would test the age effect itself; it is deferred to Phase 7.
 
-Separability: Poisson deviances of the month-factor model (D_null), the degree model c_m f(k) (D_degree, no age effect), the rank-1 model c_m f(k) g(age) (D_rank1) and the model with a free value per (degree class, age bin) (D_sat), on the degree classes up to k_trunc. The interaction deviance D_rank1 - D_sat, on the degrees of freedom of the (class, bin) cells the rank-1 model cannot reach, is divided by the design effect deff_beta of the conditioned row (the quasi-Poisson dispersion D_sat / df_sat where it was not usable; the scale column says which) and compared with a chi-square distribution: a first-order approximation, because the design effect is that of the conditioned beta, a one-parameter statistic, and not of this contrast. The share 1 - (D_rank1 - D_sat) / (D_degree - D_sat) is the part of what age adds to a month-and-degree model that one age profile accounts for: 1 means the kernel has the same shape in every age bin up to one factor per bin, 0 that all of the age effect is interaction. Its limits are percentiles of the same bootstrap replicates; the Poisson weights add overdispersion, which moves the replicate shares, so a row whose limits exclude its own point share is flagged in the table (2 of 30 rows are flagged).
+Separability: Poisson deviances of the month-factor model (D_null), the degree model c_m f(k) (D_degree, no age effect), the rank-1 model c_m f(k) g(age) (D_rank1) and the model with a free value per (degree class, age bin) (D_sat), on the degree classes up to k_trunc. The interaction deviance D_rank1 - D_sat is shown with the degrees of freedom of the (class, bin) cells the rank-1 model cannot reach, and no test is offered (WR-01): the counts are overdispersed, the design effect of the conditioned beta is the scale of a one-parameter statistic and far too large for this contrast, and a scale taken from the bootstrap replicates would be circular, because their deviances are centred on the observed deviance and not on a separable model. The share 1 - (D_rank1 - D_sat) / (D_degree - D_sat) is the part of what age adds to a month-and-degree model that one age profile accounts for: 1 means the kernel has the same shape in every age bin up to one factor per bin, 0 that all of the age effect is interaction. The two numbers in brackets are the 2.5% and 97.5% percentiles of the share in the bootstrap replicates, not corrected for bias and not a 95% interval for the share: the Poisson weights add overdispersion, which pushes the replicate shares down, so the band is not centred on the point share. A row whose band excludes its own point share is flagged in the table (2 of 30 rows are flagged).
 
-| version | group | series | share [lo, hi] | limits exclude the share | interaction deviance and scaled test |
+| version | group | series | share [2.5%, 97.5% of replicates] | limits exclude the share | interaction deviance (no test) |
 |---|---|---|---|---|---|
-| full | pooled | all | 0.927 [0.876, 0.942] | no | interaction deviance 2.96e+04 on 91 df, scaled 19.8 (design effect 1.49e+03), p = 1 |
-| full | pooled | community | 0.956 [0.941, 0.963] | no | interaction deviance 1.23e+04 on 76 df, scaled 10.6 (design effect 1.16e+03), p = 1 |
-| full | base:Llama-3.1-8B | all | 0.935 [0.849, 0.951] | no | interaction deviance 584 on 48 df, scaled 3.77 (design effect 155), p = 1 |
-| full | base:Llama-3.1-8B | community | 0.937 [0.853, 0.952] | no | interaction deviance 562 on 48 df, scaled 3.52 (design effect 160), p = 1 |
-| full | base:Mistral-7B | all | 0.903 [0.766, 0.927] | no | interaction deviance 345 on 44 df, scaled 4.1 (design effect 84.3), p = 1 |
-| full | base:Mistral-7B | community | 0.902 [0.767, 0.924] | no | interaction deviance 346 on 44 df, scaled 4.03 (design effect 85.7), p = 1 |
-| full | base:Qwen2.5-7B | all | 0.919 [0.766, 0.941] | no | interaction deviance 533 on 48 df, scaled 3.51 (design effect 152), p = 1 |
-| full | base:Qwen2.5-7B | community | 0.944 [0.85, 0.956] | no | interaction deviance 365 on 44 df, scaled 2.23 (design effect 164), p = 1 |
-| full | base:Gemma-2-9B | all | 0.915 [0.59, 0.937] | no | interaction deviance 375 on 44 df, scaled 2.53 (design effect 148), p = 1 |
-| full | base:Gemma-2-9B | community | 0.913 [0.618, 0.935] | no | interaction deviance 381 on 44 df, scaled 2.61 (design effect 146), p = 1 |
-| no_swarm | pooled | all | 0.949 [0.93, 0.958] | no | interaction deviance 2e+04 on 88 df, scaled 16.9 (design effect 1.19e+03), p = 1 |
-| no_swarm | pooled | community | 0.962 [0.945, 0.968] | no | interaction deviance 9.83e+03 on 76 df, scaled 7.32 (design effect 1.34e+03), p = 1 |
-| no_swarm | base:Llama-3.1-8B | all | 0.935 [0.831, 0.949] | no | interaction deviance 584 on 48 df, scaled 3.48 (design effect 168), p = 1 |
-| no_swarm | base:Llama-3.1-8B | community | 0.937 [0.839, 0.951] | no | interaction deviance 562 on 48 df, scaled 3.31 (design effect 170), p = 1 |
-| no_swarm | base:Mistral-7B | all | 0.903 [0.775, 0.931] | no | interaction deviance 345 on 44 df, scaled 4.16 (design effect 83.1), p = 1 |
-| no_swarm | base:Mistral-7B | community | 0.902 [0.772, 0.932] | no | interaction deviance 346 on 44 df, scaled 4.13 (design effect 83.6), p = 1 |
-| no_swarm | base:Qwen2.5-7B | all | 0.919 [0.781, 0.943] | no | interaction deviance 533 on 48 df, scaled 3.72 (design effect 143), p = 1 |
-| no_swarm | base:Qwen2.5-7B | community | 0.944 [0.846, 0.959] | no | interaction deviance 365 on 44 df, scaled 2.19 (design effect 167), p = 1 |
-| no_swarm | base:Gemma-2-9B | all | 0.915 [0.605, 0.923] | no | interaction deviance 375 on 44 df, scaled 2.46 (design effect 153), p = 1 |
-| no_swarm | base:Gemma-2-9B | community | 0.913 [0.603, 0.923] | no | interaction deviance 381 on 44 df, scaled 2.52 (design effect 151), p = 1 |
-| quant_collapsed | pooled | all | 0.91 [0.846, 0.948] | no | interaction deviance 1.87e+04 on 91 df, scaled 30.2 (design effect 618), p = 1 |
-| quant_collapsed | pooled | community | 0.953 [0.921, 0.961] | no | interaction deviance 4.79e+03 on 72 df, scaled 49.1 (design effect 97.5), p = 0.982 |
-| quant_collapsed | base:Llama-3.1-8B | all | 0.927 [0.778, 0.942] | no | interaction deviance 215 on 40 df, scaled 9.06 (design effect 23.7), p = 1 |
-| quant_collapsed | base:Llama-3.1-8B | community | 0.92 [0.772, 0.94] | no | interaction deviance 236 on 40 df, scaled 9.95 (design effect 23.7), p = 1 |
-| quant_collapsed | base:Mistral-7B | all | 0.958 [0.794, 0.951] | yes | interaction deviance 107 on 44 df, scaled 4.91 (design effect 21.8), p = 1 |
-| quant_collapsed | base:Mistral-7B | community | 0.954 [0.804, 0.948] | yes | interaction deviance 111 on 40 df, scaled 5.12 (design effect 21.6), p = 1 |
-| quant_collapsed | base:Qwen2.5-7B | all | 0.934 [0.746, 0.944] | no | interaction deviance 118 on 40 df, scaled 14.1 (design effect 8.4), p = 1 |
-| quant_collapsed | base:Qwen2.5-7B | community | 0.94 [0.778, 0.943] | no | interaction deviance 105 on 40 df, scaled 11.3 (design effect 9.35), p = 1 |
-| quant_collapsed | base:Gemma-2-9B | all | 0.873 [0.277, 0.903] | no | interaction deviance 321 on 40 df, scaled 132 (dispersion 2.44), p = 1e-11 |
-| quant_collapsed | base:Gemma-2-9B | community | 0.863 [0.24, 0.897] | no | interaction deviance 349 on 40 df, scaled 151 (dispersion 2.31), p = 8.01e-15 |
+| full | pooled | all | 0.927 [0.876, 0.942] | no | interaction deviance 2.96e+04 on 91 df |
+| full | pooled | community | 0.956 [0.941, 0.963] | no | interaction deviance 1.23e+04 on 76 df |
+| full | base:Llama-3.1-8B | all | 0.935 [0.849, 0.951] | no | interaction deviance 584 on 48 df |
+| full | base:Llama-3.1-8B | community | 0.937 [0.853, 0.952] | no | interaction deviance 562 on 48 df |
+| full | base:Mistral-7B | all | 0.903 [0.766, 0.927] | no | interaction deviance 345 on 44 df |
+| full | base:Mistral-7B | community | 0.902 [0.767, 0.924] | no | interaction deviance 346 on 44 df |
+| full | base:Qwen2.5-7B | all | 0.919 [0.766, 0.941] | no | interaction deviance 533 on 48 df |
+| full | base:Qwen2.5-7B | community | 0.944 [0.85, 0.956] | no | interaction deviance 365 on 44 df |
+| full | base:Gemma-2-9B | all | 0.915 [0.59, 0.937] | no | interaction deviance 375 on 44 df |
+| full | base:Gemma-2-9B | community | 0.913 [0.618, 0.935] | no | interaction deviance 381 on 44 df |
+| no_swarm | pooled | all | 0.949 [0.93, 0.958] | no | interaction deviance 2e+04 on 88 df |
+| no_swarm | pooled | community | 0.962 [0.945, 0.968] | no | interaction deviance 9.83e+03 on 76 df |
+| no_swarm | base:Llama-3.1-8B | all | 0.935 [0.831, 0.949] | no | interaction deviance 584 on 48 df |
+| no_swarm | base:Llama-3.1-8B | community | 0.937 [0.839, 0.951] | no | interaction deviance 562 on 48 df |
+| no_swarm | base:Mistral-7B | all | 0.903 [0.775, 0.931] | no | interaction deviance 345 on 44 df |
+| no_swarm | base:Mistral-7B | community | 0.902 [0.772, 0.932] | no | interaction deviance 346 on 44 df |
+| no_swarm | base:Qwen2.5-7B | all | 0.919 [0.781, 0.943] | no | interaction deviance 533 on 48 df |
+| no_swarm | base:Qwen2.5-7B | community | 0.944 [0.846, 0.959] | no | interaction deviance 365 on 44 df |
+| no_swarm | base:Gemma-2-9B | all | 0.915 [0.605, 0.923] | no | interaction deviance 375 on 44 df |
+| no_swarm | base:Gemma-2-9B | community | 0.913 [0.603, 0.923] | no | interaction deviance 381 on 44 df |
+| quant_collapsed | pooled | all | 0.91 [0.846, 0.948] | no | interaction deviance 1.87e+04 on 91 df |
+| quant_collapsed | pooled | community | 0.953 [0.921, 0.961] | no | interaction deviance 4.79e+03 on 72 df |
+| quant_collapsed | base:Llama-3.1-8B | all | 0.927 [0.778, 0.942] | no | interaction deviance 215 on 40 df |
+| quant_collapsed | base:Llama-3.1-8B | community | 0.92 [0.772, 0.94] | no | interaction deviance 236 on 40 df |
+| quant_collapsed | base:Mistral-7B | all | 0.958 [0.794, 0.951] | yes | interaction deviance 107 on 44 df |
+| quant_collapsed | base:Mistral-7B | community | 0.954 [0.804, 0.948] | yes | interaction deviance 111 on 40 df |
+| quant_collapsed | base:Qwen2.5-7B | all | 0.934 [0.746, 0.944] | no | interaction deviance 118 on 40 df |
+| quant_collapsed | base:Qwen2.5-7B | community | 0.94 [0.778, 0.943] | no | interaction deviance 105 on 40 df |
+| quant_collapsed | base:Gemma-2-9B | all | 0.873 [0.277, 0.903] | no | interaction deviance 321 on 40 df |
+| quant_collapsed | base:Gemma-2-9B | community | 0.863 [0.24, 0.897] | no | interaction deviance 349 on 40 df |
 
 ## Matched base models (base_25m window)
 

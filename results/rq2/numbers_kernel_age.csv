@@ -19,10 +19,6 @@ kernel_age,full,base:Gemma-2-9B,all,separability_d_null,11677.101
 kernel_age,full,base:Gemma-2-9B,all,separability_d_rank1,3090.2116
 kernel_age,full,base:Gemma-2-9B,all,separability_d_sat,2715.0184
 kernel_age,full,base:Gemma-2-9B,all,separability_interaction_df,44
-kernel_age,full,base:Gemma-2-9B,all,separability_interaction_p,1
-kernel_age,full,base:Gemma-2-9B,all,separability_interaction_scale,148.08291
-kernel_age,full,base:Gemma-2-9B,all,separability_interaction_scale_source,design effect
-kernel_age,full,base:Gemma-2-9B,all,separability_interaction_stat,2.5336699
 kernel_age,full,base:Gemma-2-9B,all,separability_share,0.91482333
 kernel_age,full,base:Gemma-2-9B,all,separability_share_hi,0.93710871
 kernel_age,full,base:Gemma-2-9B,all,separability_share_lo,0.58965207
@@ -39,10 +35,6 @@ kernel_age,full,base:Gemma-2-9B,community,separability_d_null,11465.919
 kernel_age,full,base:Gemma-2-9B,community,separability_d_rank1,3079.8746
 kernel_age,full,base:Gemma-2-9B,community,separability_d_sat,2698.5115
 kernel_age,full,base:Gemma-2-9B,community,separability_interaction_df,44
-kernel_age,full,base:Gemma-2-9B,community,separability_interaction_p,1
-kernel_age,full,base:Gemma-2-9B,community,separability_interaction_scale,146.3252
-kernel_age,full,base:Gemma-2-9B,community,separability_interaction_scale_source,design effect
-kernel_age,full,base:Gemma-2-9B,community,separability_interaction_stat,2.606271
 kernel_age,full,base:Gemma-2-9B,community,separability_share,0.91343668
 kernel_age,full,base:Gemma-2-9B,community,separability_share_hi,0.93527808
 kernel_age,full,base:Gemma-2-9B,community,separability_share_lo,0.61775557
@@ -59,10 +51,6 @@ kernel_age,full,base:Llama-3.1-8B,all,separability_d_null,28127.631
 kernel_age,full,base:Llama-3.1-8B,all,separability_d_rank1,3842.2445
 kernel_age,full,base:Llama-3.1-8B,all,separability_d_sat,3257.8753
 kernel_age,full,base:Llama-3.1-8B,all,separability_interaction_df,48
-kernel_age,full,base:Llama-3.1-8B,all,separability_interaction_p,1
-kernel_age,full,base:Llama-3.1-8B,all,separability_interaction_scale,154.92571
-kernel_age,full,base:Llama-3.1-8B,all,separability_interaction_scale_source,design effect
-kernel_age,full,base:Llama-3.1-8B,all,separability_interaction_stat,3.771932
 kernel_age,full,base:Llama-3.1-8B,all,separability_share,0.93454597
 kernel_age,full,base:Llama-3.1-8B,all,separability_share_hi,0.95120033
 kernel_age,full,base:Llama-3.1-8B,all,separability_share_lo,0.84914815
@@ -79,10 +67,6 @@ kernel_age,full,base:Llama-3.1-8B,community,separability_d_null,27606.269
 kernel_age,full,base:Llama-3.1-8B,community,separability_d_rank1,3782.7395
 kernel_age,full,base:Llama-3.1-8B,community,separability_d_sat,3220.3597
 kernel_age,full,base:Llama-3.1-8B,community,separability_interaction_df,48
-kernel_age,full,base:Llama-3.1-8B,community,separability_interaction_p,1
-kernel_age,full,base:Llama-3.1-8B,community,separability_interaction_scale,159.91229
-kernel_age,full,base:Llama-3.1-8B,community,separability_interaction_scale_source,design effect
-kernel_age,full,base:Llama-3.1-8B,community,separability_interaction_stat,3.516802
 kernel_age,full,base:Llama-3.1-8B,community,separability_share,0.93693127
 kernel_age,full,base:Llama-3.1-8B,community,separability_share_hi,0.95188101
 kernel_age,full,base:Llama-3.1-8B,community,separability_share_lo,0.85288056
@@ -99,10 +83,6 @@ kernel_age,full,base:Mistral-7B,all,separability_d_null,14725.518
 kernel_age,full,base:Mistral-7B,all,separability_d_rank1,3002.3931
 kernel_age,full,base:Mistral-7B,all,separability_d_sat,2657.1876
 kernel_age,full,base:Mistral-7B,all,separability_interaction_df,44
-kernel_age,full,base:Mistral-7B,all,separability_interaction_p,1
-kernel_age,full,base:Mistral-7B,all,separability_interaction_scale,84.250039
-kernel_age,full,base:Mistral-7B,all,separability_interaction_scale_source,design effect
-kernel_age,full,base:Mistral-7B,all,separability_interaction_stat,4.0973932
 kernel_age,full,base:Mistral-7B,all,separability_share,0.90279505
 kernel_age,full,base:Mistral-7B,all,separability_share_hi,0.92728782
 kernel_age,full,base:Mistral-7B,all,separability_share_lo,0.76560307
@@ -119,10 +99,6 @@ kernel_age,full,base:Mistral-7B,community,separability_d_null,14415.764
 kernel_age,full,base:Mistral-7B,community,separability_d_rank1,3029.2207
 kernel_age,full,base:Mistral-7B,community,separability_d_sat,2683.498
 kernel_age,full,base:Mistral-7B,community,separability_interaction_df,44
-kernel_age,full,base:Mistral-7B,community,separability_interaction_p,1
-kernel_age,full,base:Mistral-7B,community,separability_interaction_scale,85.723835
-kernel_age,full,base:Mistral-7B,community,separability_interaction_scale_source,design effect
-kernel_age,full,base:Mistral-7B,community,separability_interaction_stat,4.0329825
 kernel_age,full,base:Mistral-7B,community,separability_share,0.90188144
 kernel_age,full,base:Mistral-7B,community,separability_share_hi,0.92401679
 kernel_age,full,base:Mistral-7B,community,separability_share_lo,0.76691031
@@ -139,10 +115,6 @@ kernel_age,full,base:Qwen2.5-7B,all,separability_d_null,20391.269
 kernel_age,full,base:Qwen2.5-7B,all,separability_d_rank1,3103.4922
 kernel_age,full,base:Qwen2.5-7B,all,separability_d_sat,2570.9696
 kernel_age,full,base:Qwen2.5-7B,all,separability_interaction_df,48
-kernel_age,full,base:Qwen2.5-7B,all,separability_interaction_p,1
-kernel_age,full,base:Qwen2.5-7B,all,separability_interaction_scale,151.56783
-kernel_age,full,base:Qwen2.5-7B,all,separability_interaction_scale_source,design effect
-kernel_age,full,base:Qwen2.5-7B,all,separability_interaction_stat,3.5134279
 kernel_age,full,base:Qwen2.5-7B,all,separability_share,0.91946588
 kernel_age,full,base:Qwen2.5-7B,all,separability_share_hi,0.9406469
 kernel_age,full,base:Qwen2.5-7B,all,separability_share_lo,0.76576961
@@ -159,10 +131,6 @@ kernel_age,full,base:Qwen2.5-7B,community,separability_d_null,17462.43
 kernel_age,full,base:Qwen2.5-7B,community,separability_d_rank1,2565.4767
 kernel_age,full,base:Qwen2.5-7B,community,separability_d_sat,2199.9974
 kernel_age,full,base:Qwen2.5-7B,community,separability_interaction_df,44
-kernel_age,full,base:Qwen2.5-7B,community,separability_interaction_p,1
-kernel_age,full,base:Qwen2.5-7B,community,separability_interaction_scale,164.24026
-kernel_age,full,base:Qwen2.5-7B,community,separability_interaction_scale_source,design effect
-kernel_age,full,base:Qwen2.5-7B,community,separability_interaction_stat,2.2252721
 kernel_age,full,base:Qwen2.5-7B,community,separability_share,0.94447178
 kernel_age,full,base:Qwen2.5-7B,community,separability_share_hi,0.95643454
 kernel_age,full,base:Qwen2.5-7B,community,separability_share_lo,0.84977345
@@ -184,10 +152,6 @@ kernel_age,full,pooled,all,separability_d_null,3655413.6
 kernel_age,full,pooled,all,separability_d_rank1,125497.9
 kernel_age,full,pooled,all,separability_d_sat,95924.804
 kernel_age,full,pooled,all,separability_interaction_df,91
-kernel_age,full,pooled,all,separability_interaction_p,1
-kernel_age,full,pooled,all,separability_interaction_scale,1491.7282
-kernel_age,full,pooled,all,separability_interaction_scale_source,design effect
-kernel_age,full,pooled,all,separability_interaction_stat,19.824721
 kernel_age,full,pooled,all,separability_share,0.92694078
 kernel_age,full,pooled,all,separability_share_hi,0.94159708
 kernel_age,full,pooled,all,separability_share_lo,0.87645496
@@ -204,10 +168,6 @@ kernel_age,full,pooled,community,separability_d_null,1112542.9
 kernel_age,full,pooled,community,separability_d_rank1,51906.772
 kernel_age,full,pooled,community,separability_d_sat,39609.368
 kernel_age,full,pooled,community,separability_interaction_df,76
-kernel_age,full,pooled,community,separability_interaction_p,1
-kernel_age,full,pooled,community,separability_interaction_scale,1158.8052
-kernel_age,full,pooled,community,separability_interaction_scale_source,design effect
-kernel_age,full,pooled,community,separability_interaction_stat,10.612141
 kernel_age,full,pooled,community,separability_share,0.95573298
 kernel_age,full,pooled,community,separability_share_hi,0.96287675
 kernel_age,full,pooled,community,separability_share_lo,0.9407726
@@ -224,10 +184,6 @@ kernel_age,no_swarm,base:Gemma-2-9B,all,separability_d_null,11677.101
 kernel_age,no_swarm,base:Gemma-2-9B,all,separability_d_rank1,3090.2116
 kernel_age,no_swarm,base:Gemma-2-9B,all,separability_d_sat,2715.0184
 kernel_age,no_swarm,base:Gemma-2-9B,all,separability_interaction_df,44
-kernel_age,no_swarm,base:Gemma-2-9B,all,separability_interaction_p,1
-kernel_age,no_swarm,base:Gemma-2-9B,all,separability_interaction_scale,152.74826
-kernel_age,no_swarm,base:Gemma-2-9B,all,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Gemma-2-9B,all,separability_interaction_stat,2.4562848
 kernel_age,no_swarm,base:Gemma-2-9B,all,separability_share,0.91482333
 kernel_age,no_swarm,base:Gemma-2-9B,all,separability_share_hi,0.92330605
 kernel_age,no_swarm,base:Gemma-2-9B,all,separability_share_lo,0.60510198
@@ -244,10 +200,6 @@ kernel_age,no_swarm,base:Gemma-2-9B,community,separability_d_null,11465.919
 kernel_age,no_swarm,base:Gemma-2-9B,community,separability_d_rank1,3079.8746
 kernel_age,no_swarm,base:Gemma-2-9B,community,separability_d_sat,2698.5115
 kernel_age,no_swarm,base:Gemma-2-9B,community,separability_interaction_df,44
-kernel_age,no_swarm,base:Gemma-2-9B,community,separability_interaction_p,1
-kernel_age,no_swarm,base:Gemma-2-9B,community,separability_interaction_scale,151.1587
-kernel_age,no_swarm,base:Gemma-2-9B,community,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Gemma-2-9B,community,separability_interaction_stat,2.5229321
 kernel_age,no_swarm,base:Gemma-2-9B,community,separability_share,0.91343668
 kernel_age,no_swarm,base:Gemma-2-9B,community,separability_share_hi,0.92330605
 kernel_age,no_swarm,base:Gemma-2-9B,community,separability_share_lo,0.60329824
@@ -264,10 +216,6 @@ kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_d_null,28127.631
 kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_d_rank1,3842.2445
 kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_d_sat,3257.8753
 kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_interaction_df,48
-kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_interaction_p,1
-kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_interaction_scale,167.79912
-kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_interaction_stat,3.4825523
 kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_share,0.93454597
 kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_share_hi,0.94878535
 kernel_age,no_swarm,base:Llama-3.1-8B,all,separability_share_lo,0.83127556
@@ -284,10 +232,6 @@ kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_d_null,27606.269
 kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_d_rank1,3782.7395
 kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_d_sat,3220.3597
 kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_interaction_df,48
-kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_interaction_p,1
-kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_interaction_scale,170.07954
-kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_interaction_stat,3.3065697
 kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_share,0.93693127
 kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_share_hi,0.95137043
 kernel_age,no_swarm,base:Llama-3.1-8B,community,separability_share_lo,0.83882821
@@ -304,10 +248,6 @@ kernel_age,no_swarm,base:Mistral-7B,all,separability_d_null,14725.518
 kernel_age,no_swarm,base:Mistral-7B,all,separability_d_rank1,3002.3931
 kernel_age,no_swarm,base:Mistral-7B,all,separability_d_sat,2657.1876
 kernel_age,no_swarm,base:Mistral-7B,all,separability_interaction_df,44
-kernel_age,no_swarm,base:Mistral-7B,all,separability_interaction_p,1
-kernel_age,no_swarm,base:Mistral-7B,all,separability_interaction_scale,83.081753
-kernel_age,no_swarm,base:Mistral-7B,all,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Mistral-7B,all,separability_interaction_stat,4.1550103
 kernel_age,no_swarm,base:Mistral-7B,all,separability_share,0.90279505
 kernel_age,no_swarm,base:Mistral-7B,all,separability_share_hi,0.93087898
 kernel_age,no_swarm,base:Mistral-7B,all,separability_share_lo,0.77531876
@@ -324,10 +264,6 @@ kernel_age,no_swarm,base:Mistral-7B,community,separability_d_null,14415.764
 kernel_age,no_swarm,base:Mistral-7B,community,separability_d_rank1,3029.2207
 kernel_age,no_swarm,base:Mistral-7B,community,separability_d_sat,2683.498
 kernel_age,no_swarm,base:Mistral-7B,community,separability_interaction_df,44
-kernel_age,no_swarm,base:Mistral-7B,community,separability_interaction_p,1
-kernel_age,no_swarm,base:Mistral-7B,community,separability_interaction_scale,83.623915
-kernel_age,no_swarm,base:Mistral-7B,community,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Mistral-7B,community,separability_interaction_stat,4.1342567
 kernel_age,no_swarm,base:Mistral-7B,community,separability_share,0.90188144
 kernel_age,no_swarm,base:Mistral-7B,community,separability_share_hi,0.93159208
 kernel_age,no_swarm,base:Mistral-7B,community,separability_share_lo,0.77228789
@@ -344,10 +280,6 @@ kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_d_null,20391.269
 kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_d_rank1,3103.4922
 kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_d_sat,2570.9696
 kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_interaction_df,48
-kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_interaction_p,1
-kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_interaction_scale,143.30442
-kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_interaction_stat,3.7160239
 kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_share,0.91946588
 kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_share_hi,0.94292392
 kernel_age,no_swarm,base:Qwen2.5-7B,all,separability_share_lo,0.78146668
@@ -364,10 +296,6 @@ kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_d_null,17462.43
 kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_d_rank1,2565.4767
 kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_d_sat,2199.9974
 kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_interaction_df,44
-kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_interaction_p,1
-kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_interaction_scale,166.76479
-kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_interaction_stat,2.1915853
 kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_share,0.94447178
 kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_share_hi,0.95907648
 kernel_age,no_swarm,base:Qwen2.5-7B,community,separability_share_lo,0.84633959
@@ -389,10 +317,6 @@ kernel_age,no_swarm,pooled,all,separability_d_null,2801848.4
 kernel_age,no_swarm,pooled,all,separability_d_rank1,79432.027
 kernel_age,no_swarm,pooled,all,separability_d_sat,59420.668
 kernel_age,no_swarm,pooled,all,separability_interaction_df,88
-kernel_age,no_swarm,pooled,all,separability_interaction_p,1
-kernel_age,no_swarm,pooled,all,separability_interaction_scale,1187.3631
-kernel_age,no_swarm,pooled,all,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,pooled,all,separability_interaction_stat,16.853614
 kernel_age,no_swarm,pooled,all,separability_share,0.94853162
 kernel_age,no_swarm,pooled,all,separability_share_hi,0.95809804
 kernel_age,no_swarm,pooled,all,separability_share_lo,0.93006596
@@ -409,10 +333,6 @@ kernel_age,no_swarm,pooled,community,separability_d_null,961672.72
 kernel_age,no_swarm,pooled,community,separability_d_rank1,42747.232
 kernel_age,no_swarm,pooled,community,separability_d_sat,32921.388
 kernel_age,no_swarm,pooled,community,separability_interaction_df,76
-kernel_age,no_swarm,pooled,community,separability_interaction_p,1
-kernel_age,no_swarm,pooled,community,separability_interaction_scale,1342.1522
-kernel_age,no_swarm,pooled,community,separability_interaction_scale_source,design effect
-kernel_age,no_swarm,pooled,community,separability_interaction_stat,7.3209617
 kernel_age,no_swarm,pooled,community,separability_share,0.96195877
 kernel_age,no_swarm,pooled,community,separability_share_hi,0.96793794
 kernel_age,no_swarm,pooled,community,separability_share_lo,0.94499022
@@ -429,10 +349,6 @@ kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_d_null,6339.3602
 kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_d_rank1,1808.9008
 kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_d_sat,1487.5369
 kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_interaction_p,1.0012873e-11
-kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_interaction_scale,2.4385851
-kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_interaction_scale_source,dispersion
-kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_interaction_stat,131.78294
 kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_share,0.8726662
 kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_share_hi,0.90262088
 kernel_age,quant_collapsed,base:Gemma-2-9B,all,separability_share_lo,0.27682951
@@ -449,10 +365,6 @@ kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_d_null,6107.30
 kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_d_rank1,1733.5293
 kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_d_sat,1384.679
 kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_interaction_p,8.0112155e-15
-kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_interaction_scale,2.3077984
-kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_interaction_scale_source,dispersion
-kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_interaction_stat,151.16151
 kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_share,0.8626942
 kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_share_hi,0.89687888
 kernel_age,quant_collapsed,base:Gemma-2-9B,community,separability_share_lo,0.23963072
@@ -469,10 +381,6 @@ kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_d_null,10893.64
 kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_d_rank1,2337.657
 kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_d_sat,2122.7844
 kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_interaction_p,0.99999993
-kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_interaction_scale,23.714574
-kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_interaction_stat,9.0607842
 kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_share,0.92684331
 kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_share_hi,0.94193939
 kernel_age,quant_collapsed,base:Llama-3.1-8B,all,separability_share_lo,0.77838706
@@ -489,10 +397,6 @@ kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_d_null,10623
 kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_d_rank1,2286.5377
 kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_d_sat,2050.5493
 kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_interaction_p,0.99999968
-kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_interaction_scale,23.727155
-kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_interaction_stat,9.9459216
 kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_share,0.92037982
 kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_share_hi,0.94042917
 kernel_age,quant_collapsed,base:Llama-3.1-8B,community,separability_share_lo,0.77201523
@@ -509,10 +413,6 @@ kernel_age,quant_collapsed,base:Mistral-7B,all,separability_d_null,10535.774
 kernel_age,quant_collapsed,base:Mistral-7B,all,separability_d_rank1,2226.8864
 kernel_age,quant_collapsed,base:Mistral-7B,all,separability_d_sat,2120.0159
 kernel_age,quant_collapsed,base:Mistral-7B,all,separability_interaction_df,44
-kernel_age,quant_collapsed,base:Mistral-7B,all,separability_interaction_p,1
-kernel_age,quant_collapsed,base:Mistral-7B,all,separability_interaction_scale,21.754555
-kernel_age,quant_collapsed,base:Mistral-7B,all,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,base:Mistral-7B,all,separability_interaction_stat,4.9125588
 kernel_age,quant_collapsed,base:Mistral-7B,all,separability_share,0.95778028
 kernel_age,quant_collapsed,base:Mistral-7B,all,separability_share_hi,0.95110084
 kernel_age,quant_collapsed,base:Mistral-7B,all,separability_share_lo,0.79418702
@@ -529,10 +429,6 @@ kernel_age,quant_collapsed,base:Mistral-7B,community,separability_d_null,8636.65
 kernel_age,quant_collapsed,base:Mistral-7B,community,separability_d_rank1,1955.2085
 kernel_age,quant_collapsed,base:Mistral-7B,community,separability_d_sat,1844.5092
 kernel_age,quant_collapsed,base:Mistral-7B,community,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Mistral-7B,community,separability_interaction_p,1
-kernel_age,quant_collapsed,base:Mistral-7B,community,separability_interaction_scale,21.621266
-kernel_age,quant_collapsed,base:Mistral-7B,community,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,base:Mistral-7B,community,separability_interaction_stat,5.1199308
 kernel_age,quant_collapsed,base:Mistral-7B,community,separability_share,0.95448545
 kernel_age,quant_collapsed,base:Mistral-7B,community,separability_share_hi,0.94824175
 kernel_age,quant_collapsed,base:Mistral-7B,community,separability_share_lo,0.8039843
@@ -549,10 +445,6 @@ kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_d_null,7825.5415
 kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_d_rank1,1680.0431
 kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_d_sat,1561.8221
 kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_interaction_p,0.99995222
-kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_interaction_scale,8.3984072
-kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_interaction_stat,14.076593
 kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_share,0.93352781
 kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_share_hi,0.9438563
 kernel_age,quant_collapsed,base:Qwen2.5-7B,all,separability_share_lo,0.74551188
@@ -569,10 +461,6 @@ kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_d_null,7422.60
 kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_d_rank1,1638.562
 kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_d_sat,1533.1947
 kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_interaction_df,40
-kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_interaction_p,0.99999794
-kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_interaction_scale,9.3537258
-kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_interaction_stat,11.26474
 kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_share,0.94035397
 kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_share_hi,0.94336175
 kernel_age,quant_collapsed,base:Qwen2.5-7B,community,separability_share_lo,0.77777183
@@ -594,10 +482,6 @@ kernel_age,quant_collapsed,pooled,all,separability_d_null,3025489.8
 kernel_age,quant_collapsed,pooled,all,separability_d_rank1,95924.963
 kernel_age,quant_collapsed,pooled,all,separability_d_sat,77230.997
 kernel_age,quant_collapsed,pooled,all,separability_interaction_df,91
-kernel_age,quant_collapsed,pooled,all,separability_interaction_p,1
-kernel_age,quant_collapsed,pooled,all,separability_interaction_scale,618.15652
-kernel_age,quant_collapsed,pooled,all,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,pooled,all,separability_interaction_stat,30.241476
 kernel_age,quant_collapsed,pooled,all,separability_share,0.90981251
 kernel_age,quant_collapsed,pooled,all,separability_share_hi,0.94812225
 kernel_age,quant_collapsed,pooled,all,separability_share_lo,0.84597761
@@ -614,10 +498,6 @@ kernel_age,quant_collapsed,pooled,community,separability_d_null,564471.07
 kernel_age,quant_collapsed,pooled,community,separability_d_rank1,31741.185
 kernel_age,quant_collapsed,pooled,community,separability_d_sat,26951.392
 kernel_age,quant_collapsed,pooled,community,separability_interaction_df,72
-kernel_age,quant_collapsed,pooled,community,separability_interaction_p,0.98218715
-kernel_age,quant_collapsed,pooled,community,separability_interaction_scale,97.537286
-kernel_age,quant_collapsed,pooled,community,separability_interaction_scale_source,design effect
-kernel_age,quant_collapsed,pooled,community,separability_interaction_stat,49.107306
 kernel_age,quant_collapsed,pooled,community,separability_share,0.95344473
 kernel_age,quant_collapsed,pooled,community,separability_share_hi,0.96119069
 kernel_age,quant_collapsed,pooled,community,separability_share_lo,0.92143537
