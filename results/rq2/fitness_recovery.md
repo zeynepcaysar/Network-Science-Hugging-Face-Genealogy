@@ -1,27 +1,33 @@
-# 2x2 recovery matrix and the pre-registered fitness rule (D-07, D-08, D-09, U-4)
+# 2x2 recovery matrix and the pre-registered fitness rule (D-07, D-08, D-09, U-4, U-5)
 
-On networks simulated by load.simulate on the observed arrival schedule of no_swarm (the primary row's a), the pre-registered rule (fitness-rule-2) labels 47 of 50 asserted test seeds as planted: M2 does not meet the pass mark (every test seed, 80% for M2); the misses are listed in fitness_recovery.csv (passed False). The thresholds that do it all pass their separation checks, and the rule table is not written. No fitness number of the real network is in this file (D-08).
+On networks simulated by load.simulate on the observed arrival schedule of no_swarm (the primary row's a), the pre-registered rule (fitness-rule-3) labels 48 of 50 asserted test seeds as planted, 2 as undetermined because the two fitness signals disagree, and 0 wrong: no asserted seed is wrong. The thresholds that do it all pass their separation checks, and the rule table is written. No fitness number of the real network is in this file (D-08).
 
 ## The rule
 
-Fitness is found when three things hold: the NB2 overdispersion phi beyond the kernel exceeds T_phi; the held-out gain per hit (Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months after it) exceeds T_gain; and the gain exceeds the 95th percentile of the same gain over 200 shuffles of eta within cohort. T_gain is the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is the larger of two values: the same edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds together, and the phi floor, the smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and with attachment), so that fitness means at least as strong as the weakest planted fitness used for calibration. With no fitness, preferential attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader cluster bootstrap) exceeds T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With fitness, the kernel beta is not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the within-node FE beta exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. The label is (PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not finite gives the label undetermined. Every threshold comes from calibration seeds only and carries a separation check that is reported when it fails and never retuned: the two midpoint thresholds need the lower class strictly below the upper class, and T_phi and T_gain need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the threshold and at least 80% of the calibration seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the recovery matrix every test seed of M0, M1 and the two fitness-only cells must get the label of its plant, and M2 needs at least 80% of its test seeds.
+Fitness is read from two tests. The phi test is yes when the NB2 overdispersion phi beyond the kernel exceeds T_phi. The hold-out test is yes when the held-out gain per hit (Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months after it) exceeds T_gain and also exceeds the 95th percentile of the same gain over 200 shuffles of eta within cohort. When both tests are yes, fitness is found. When both are no, fitness is not found. When exactly one is yes, in either direction, the label is undetermined and neither fitness nor preferential attachment is read; the cause is called signals disagree. T_gain is the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is the larger of two values: the same edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds together, and the phi floor, the smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and with attachment), so that fitness means at least as strong as the weakest planted fitness used for calibration. With no fitness, preferential attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader cluster bootstrap) exceeds T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With fitness, the kernel beta is not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the within-node FE beta exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. The label is (PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not finite gives the label undetermined with the cause not finite. Every threshold comes from calibration seeds only and carries a separation check that is reported when it fails and never retuned: the two midpoint thresholds need the lower class strictly below the upper class, and T_phi and T_gain need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the threshold and at least 80% of the calibration seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the recovery matrix a test seed of an asserted cell is wrong when its label is neither the label of its plant nor an undetermined caused by signals disagree; an undetermined caused by a signal that is not finite is wrong. The matrix passes when no asserted seed is wrong. An undetermined seed of a cell with planted fitness is fitness that was planted and not found, so the count of right labels in such a cell is the power of the rule; it is reported and not asserted.
 
-## Amendment (U-4): fitness-rule-1 became fitness-rule-2
+## Amendments (U-4, U-5): fitness-rule-1 became fitness-rule-2, then fitness-rule-3
 
-The rule was amended once, by the user's decision U-4 (06-CONTEXT.md), after it failed on simulated networks and before any real fitness number was computed (D-08). The failed run is commit ec040d3: fitness-rule-1 labelled 46 of 50 asserted test seeds as planted (every miss was an M2 seed read as M1) and 8 of 12 separation checks held; no seed was falsely given an attachment or a fitness that was not planted. The four changes:
+The rule was amended twice, by the user's decisions U-4 and U-5 (06-CONTEXT.md), each time after it failed on simulated networks and before any real fitness number was computed (D-08). The failed runs are commit ec040d3, where fitness-rule-1 labelled 46 of 50 asserted test seeds as planted (every miss was an M2 seed read as M1) and 8 of 12 separation checks held, and commit 85455d5, where fitness-rule-2 labelled 47 of 50 as planted, all 12 separation checks held (12 of 12) and M2 stood at 7 of 10 against a mark of 8. In neither run was a seed falsely given an attachment or a fitness that was not planted.
+
+U-4, fitness-rule-1 to fitness-rule-2, four changes:
 
 1. The kernel beta threshold is the midpoint of the largest M0 and the smallest M1 calibration lower limit of the kernel beta interval, the statistic that the rule tests, and no longer of the point estimates. The M0 and M1 calibration seeds therefore run the interval, and M1 became a calibration cell of this stage.
 2. T_phi is the larger of the null edge over the M0 calibration seeds and the M1 null seeds together and a phi floor, the smallest phi of the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and M2). The cell that holds the floor is named in the thresholds table (set by).
 3. The shuffle control is the 95th percentile of 200 within-cohort shuffles of eta (gain_shuffle_p95), not one shuffle.
-4. The pass mark: M0, M1 and both fitness-only cells still need every test seed labelled as planted; M2 (sigma 1) needs 8 of 10. In the separation checks of T_phi and T_gain every no-fitness value must be at or below the threshold and at least 80% of the calibration seeds of each sigma 1 fitness cell above it; the FE threshold and the kernel threshold stay strict checks.
+4. The pass mark: M0, M1 and both fitness-only cells needed every test seed labelled as planted; M2 (sigma 1) needed 8 of 10. In the separation checks of T_phi and T_gain every no-fitness value must be at or below the threshold and at least 80% of the calibration seeds of each sigma 1 fitness cell above it; the FE threshold and the kernel threshold stay strict checks. The test seeds moved from 101 to 110, which were viewed in the first failed run, to 201 to 210.
 
-Change 4 loosens the pass mark after a failure. Change 1 is not blind: the real kernel beta was already known from Phase 5 (pooled about 1.01, lower limit 0.92 to 0.95) when it was chosen. T_gain, T_fe_beta, the D-05 cutoff and score and the D-06 statistics are unchanged. The test seeds moved from 101 to 110, which were viewed in the failed run, to 201 to 210; the calibration seeds stay 1 to 10. Nothing was retuned after this run was seen.
+Change 4 loosens the pass mark after a failure. Change 1 is not blind: the real kernel beta was already known from Phase 5 (pooled about 1.01, lower limit 0.92 to 0.95) when it was chosen. T_gain, T_fe_beta, the D-05 cutoff and score and the D-06 statistics were not changed by U-4.
+
+U-5, fitness-rule-2 to fitness-rule-3: in each of the three M2 misses of commit 85455d5 phi was above T_phi while the hold-out test failed, and fitness-rule-2 said attachment without fitness. fitness-rule-3 reads the two fitness signals as two tests, the phi test and the hold-out test. Both yes is fitness, both no is no fitness, and exactly one yes, in either direction, is undetermined: neither fitness nor attachment is read, and the reason names both tests and prints both attachment signals as information. The matrix passes when no asserted seed is wrong. An undetermined seed whose signals disagree is counted and reported per cell and is not wrong; an undetermined seed whose signal is not finite is wrong. The U-4 mark of 8 of 10 M2 seeds is gone. No threshold changed, and the separation checks, with their 80% share, are those of U-4. The calibration seeds stay 1 to 10 and the test seeds are 301 to 310, because 101 to 110 and 201 to 210 were viewed. U-5 was designed after seeing the misses of test seeds 201 to 210 (seeds 203, 205 and 206), which is why it is tested on new seeds; it is also a change of what counts as a pass made after a failure. Nothing was retuned after this run was seen.
+
+What the undetermined count means: an undetermined M2 seed is fitness that was planted and not found, so the M2 right-count is the power of the rule at sigma 1; a rule that answers undetermined often is cautious, not powerful. The same holds for the fitness-only cells. In M0 and M1 an undetermined seed is a disagreement of the two signals on a net without fitness.
 
 Why M2 at sigma 1 is hard (a diagnosis on the calibration networks, not a result): one parent takes most of the held-out hits (42% to 96% on the calibration seeds), so the gain rests on one model and is sometimes negative or no better than its shuffles.
 
 ## Seeds
 
-Calibration seeds 1 to 10 (M0, M1, fitness-only lognormal sigma 1, M2 and the two sigma 0.25 cells, per version; M0 and M1 with the kernel interval, the others point fits only) and the committed M1 null (results/rq2/fitness_null.csv, pooled rows) set the thresholds. The test seeds are 201, 202, 203, 204, 205, 206, 207, 208, 209, 210; they are disjoint from the calibration seeds, so a seed that sets a threshold never tests it. Streams are labels, so a rerun is bit-identical.
+Calibration seeds 1 to 10 (M0, M1, fitness-only lognormal sigma 1, M2 and the two sigma 0.25 cells, per version; M0 and M1 with the kernel interval, the others point fits only) and the committed M1 null (results/rq2/fitness_null.csv, pooled rows) set the thresholds. The test seeds are 301, 302, 303, 304, 305, 306, 307, 308, 309, 310; they are disjoint from the calibration seeds, so a seed that sets a threshold never tests it. Streams are labels, so a rerun is bit-identical.
 
 ## Thresholds and their separation checks
 
@@ -44,13 +50,18 @@ T_phi and T_gain pass when every no-fitness value (M0 calibration seeds, M1 null
 
 ## Asserted matrix (no_swarm, label counts over 10 test seeds)
 
-| cell | planted | M0 | M1 | fitness_only | M2 | undetermined | passed | pass mark | met |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| M0 | M0 | 10 | 0 | 0 | 0 | 0 | 10 of 10 | every seed | yes |
-| M1 | M1 | 0 | 10 | 0 | 0 | 0 | 10 of 10 | every seed | yes |
-| fitness_only_lognormal | fitness_only | 0 | 0 | 10 | 0 | 0 | 10 of 10 | every seed | yes |
-| fitness_only_gamma2 | fitness_only | 0 | 0 | 10 | 0 | 0 | 10 of 10 | every seed | yes |
-| M2 | M2 | 0 | 3 | 0 | 7 | 0 | 7 of 10 | 80% of the seeds | NO |
+A seed is right when its label is the plant, undetermined when the two fitness signals disagree, and wrong otherwise (including an undetermined from a signal that is not finite). A cell meets its mark when it has no wrong seed.
+
+| cell | planted | M0 | M1 | fitness_only | M2 | undetermined | right | undetermined (signals disagree) | wrong | met |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| M0 | M0 | 10 | 0 | 0 | 0 | 0 | 10 | 0 | 0 | yes |
+| M1 | M1 | 0 | 9 | 0 | 0 | 1 | 9 | 1 | 0 | yes |
+| fitness_only_lognormal | fitness_only | 0 | 0 | 10 | 0 | 0 | 10 | 0 | 0 | yes |
+| fitness_only_gamma2 | fitness_only | 0 | 0 | 10 | 0 | 0 | 10 | 0 | 0 | yes |
+| M2 | M2 | 0 | 0 | 0 | 9 | 1 | 9 | 1 | 0 | yes |
+
+An undetermined M2 seed is fitness that was planted and not found, so the M2 right-count (9 of 10) is the power of the rule at sigma 1; it is not a success rate to read without the undetermined column.
+
 
 ## Per-estimator numbers (means over seeds; reported, not asserted)
 
@@ -68,15 +79,15 @@ T_phi and T_gain pass when every no-fitness value (M0 calibration seeds, M1 null
 | no_swarm | calibration | M2 | 10 | 1.4 | n/a | 0.93 | 0.442 | 0.0202 | n/a | 0 |
 | no_swarm | calibration | fitness_only_lognormal_s0.25 | 10 | 1.49 | n/a | -1 | 0.0293 | 0.000304 | n/a | 1 |
 | no_swarm | calibration | M2_s0.25 | 10 | 1.04 | n/a | 0.66 | 0.0288 | 0.0113 | n/a | 0 |
-| no_swarm | asserted | M0 | 10 | 0.0105 | -0.931 | -1 | 0.000239 | 1.37e-07 | 9.64e-07 | 1 |
-| no_swarm | asserted | M1 | 10 | 1 | 0.996 | -0.442 | 7.15e-05 | 8.43e-06 | 5.97e-06 | 0 |
-| no_swarm | asserted | fitness_only_lognormal | 10 | 0.92 | 0.889 | -0.921 | 0.185 | 0.00966 | -0.0038 | 0.4 |
-| no_swarm | asserted | fitness_only_gamma2 | 10 | 0.532 | 0.49 | -1 | 0.139 | 0.00608 | -0.00468 | 1 |
-| no_swarm | asserted | M2 | 10 | 1.32 | 1.25 | 0.907 | 0.326 | 0.00623 | 0.00847 | 0 |
-| no_swarm | power | fitness_only_lognormal_s0.5 | 10 | 0.983 | 0.774 | -1 | 0.0951 | 0.00303 | -0.00251 | 1 |
-| no_swarm | power | fitness_only_lognormal_s0.25 | 10 | 1.39 | 0.199 | -1 | 0.0293 | 0.000375 | -0.000193 | 1 |
-| no_swarm | power | M2_s0.5 | 10 | 1.15 | 1.12 | 0.924 | 0.0628 | 0.0179 | 0.00711 | 0 |
-| no_swarm | power | M2_s0.25 | 10 | 1.05 | 1.04 | 0.701 | 0.027 | 0.0104 | 0.00314 | 0 |
+| no_swarm | asserted | M0 | 10 | 0.0176 | -1 | -1 | 0.00033 | -1.93e-06 | 3.94e-06 | 1 |
+| no_swarm | asserted | M1 | 10 | 1 | 0.995 | -0.431 | 0.00015 | 2.4e-06 | 6.33e-06 | 0 |
+| no_swarm | asserted | fitness_only_lognormal | 10 | 0.913 | 0.881 | -0.941 | 0.185 | 0.0101 | -0.00379 | 0.4 |
+| no_swarm | asserted | fitness_only_gamma2 | 10 | 0.535 | 0.493 | -1 | 0.139 | 0.00597 | -0.00468 | 1 |
+| no_swarm | asserted | M2 | 10 | 1.34 | 1.26 | 0.905 | 0.379 | 0.0127 | 0.00623 | 0 |
+| no_swarm | power | fitness_only_lognormal_s0.5 | 10 | 0.934 | 0.734 | -1 | 0.0956 | 0.00284 | -0.00257 | 1 |
+| no_swarm | power | fitness_only_lognormal_s0.25 | 10 | 1.92 | 0.207 | -1 | 0.0296 | 0.000375 | -0.000214 | 1 |
+| no_swarm | power | M2_s0.5 | 10 | 1.15 | 1.12 | 0.923 | 0.0599 | 0.0184 | 0.00496 | 0 |
+| no_swarm | power | M2_s0.25 | 10 | 1.04 | 1.03 | 0.697 | 0.0253 | 0.0117 | 0.00394 | 0 |
 | quant_collapsed | calibration | M0 | 10 | 0.284 | -0.901 | -1 | 0.00066 | -4.29e-07 | n/a | 1 |
 | quant_collapsed | calibration | M1 | 10 | 1 | 0.993 | 0.483 | 0.00191 | 0.000139 | n/a | 0 |
 | quant_collapsed | calibration | fitness_only_lognormal | 10 | 0.917 | n/a | -0.946 | 0.182 | 0.0127 | n/a | 0.4 |
@@ -86,7 +97,7 @@ T_phi and T_gain pass when every no-fitness value (M0 calibration seeds, M1 null
 
 ## The kernel beta of the fitness-only cells is spurious
 
-The fitness-only cells plant no attachment (beta = 0 with a per-node fitness), yet the pooled kernel beta of their test seeds has mean 0.726 (lower interval limit mean 0.689): a spurious kernel beta, because gamma fitness without attachment is a birth process with intensity (k + s) / (b + t) and looks like linear attachment with hyperbolic aging. The kernel beta is reported for these cells and not asserted (D-07); the rule reads the within-node FE beta once fitness is found.
+The fitness-only cells plant no attachment (beta = 0 with a per-node fitness), yet the pooled kernel beta of their test seeds has mean 0.724 (lower interval limit mean 0.687): a spurious kernel beta, because gamma fitness without attachment is a birth process with intensity (k + s) / (b + t) and looks like linear attachment with hyperbolic aging. The kernel beta is reported for these cells and not asserted (D-07); the rule reads the within-node FE beta once fitness is found.
 
 ## Share of seeds on the FE bound (research open question 3)
 
@@ -104,8 +115,8 @@ Fitness-only and M2 with planted lognormal sigma 0.5 and 0.25, labelled by the s
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | fitness_only_lognormal_s0.5 | fitness_only | 10 | 1 | 0 | 0 | 10 | 0 | 0 |
 | fitness_only_lognormal_s0.25 | fitness_only | 10 | 1 | 0 | 0 | 10 | 0 | 0 |
-| M2_s0.5 | M2 | 10 | 0.9 | 0 | 1 | 0 | 9 | 0 |
-| M2_s0.25 | M2 | 10 | 1 | 0 | 0 | 0 | 10 | 0 |
+| M2_s0.5 | M2 | 10 | 0.9 | 0 | 0 | 0 | 9 | 1 |
+| M2_s0.25 | M2 | 10 | 0.9 | 0 | 0 | 0 | 9 | 1 |
 
 ## Scope
 
