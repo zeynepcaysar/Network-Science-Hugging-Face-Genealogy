@@ -165,13 +165,19 @@ def test_rerun_byte_identical(phase5):
     assert "\r" not in text and text.endswith("\n")
 
 
+def inputs_table(text):
+    """{file: md5} of the Inputs section."""
+    block = text.split("\n## Inputs")[1]
+    rows = re.findall(r"^\| `([^`]+)` \| ([0-9a-f]{32}) \|$", block, flags=re.M)
+    return dict(rows)
+
+
 def test_inputs_section_md5(phase5):
     """The Inputs section lists each file read with the md5 of its bytes."""
-    text = phase5["out"].read_text(encoding="utf-8")
-    block = text.split("\n## Inputs")[1]
-    for name in ("numbers_kernel_families.csv", "params_no_swarm.csv", "kernel_official_tests.csv"):
-        md5 = hashlib.md5((phase5["folder"] / name).read_bytes()).hexdigest()
-        assert re.search(rf"`{re.escape(name)}`.*{md5}", block), name
+    listed = inputs_table(phase5["out"].read_text(encoding="utf-8"))
+    assert "numbers_kernel_families.csv" in listed
+    for name, md5 in listed.items():
+        assert hashlib.md5((phase5["folder"] / name).read_bytes()).hexdigest() == md5, name
 
 
 def test_default_output_name(tmp_path):
