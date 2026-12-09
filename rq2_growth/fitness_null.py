@@ -35,11 +35,11 @@ Output (results/rq2/, HFG_RESULTS replaces results/): fitness_null.csv (one row 
        tables). Written only through load.save_table and note.write_note with params.FLOAT_FORMAT (8 significant digits); no file
        holds a date, a time of the run or a run time, and worker results are collected by key and assembled in version, seed and
        reading order, so a rerun gives the same bytes whatever --max-workers is.
-Time:  about 5 s to simulate and, per reading, about 4 kernel fits (whole window and before the cutoff, each also on the
-       deduplicated hits) plus eta and phi at the real size, so 20 seeds x 3 versions are 60 nets of five readings; one task per
-       (version, chunk of SEEDS_PER_TASK seeds), each in its own worker process (max_tasks_per_child=1) with a gc after every
-       seed. Peak memory of a task is printed when the platform can report it (one whole-network simulated net per task, about 1 to
-       2.5 GB); set --max-workers by the memory of the machine divided by that figure.
+Time:  measured on the real data (3 versions x 20 seeds, 12 tasks of 5 seeds): a task takes 105 s (no_swarm), 130 s (quant_collapsed) or
+       190 s (full), about 4 minutes of wall time at --max-workers 8 (a seed is about 21 to 38 s: 5 s to simulate, then five readings
+       of about 4 kernel fits each). One task runs in its own worker process (max_tasks_per_child=1) with a gc after every seed, and
+       its peak memory is printed when the platform can report it: 0.9 GB (no_swarm), 1.15 GB (quant_collapsed) and 1.35 GB (full), so
+       set --max-workers by the memory of the machine divided by about 1.5 GB.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional (nothing is written).
 """
 import argparse
