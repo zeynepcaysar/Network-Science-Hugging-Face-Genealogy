@@ -23,7 +23,10 @@ n_pool, n_selected, node_share, n_hits, hit_share (fitness.coverage), n_multi_fa
 the selected nodes' eta at or above each point of fitness.ETA_GRID); from plan 06-04: pre_kernel_a and pre_kernel_beta (the kernel
 refitted on the months before the cutoff), n_post_hits (held-out hits kept, 0 when the pre-cutoff refit failed), gain and
 gain_shuffle (D-05 gain per hit with eta and with eta shuffled within cohort), phi_dedupe, gain_dedupe and dedupe_kernel_beta (the
-same statistics on the deduplicated hits). A key whose chain could not run is NaN.
+same statistics on the deduplicated hits); from plan 06-07 gain_shuffle_p95 (the 95th percentile of the gain over N_SHUFFLES = 200
+within-cohort shuffles of eta from the stream ("fitness_shuffle_p95", version, net_key), the shuffle control of fitness-rule-2; NaN
+unless reading_signals is asked for it with n_shuffles, so the null stage keeps its cost and its bytes, and gain_shuffle keeps its
+single-draw stream and value). A key whose chain could not run is NaN.
 """
 import numpy as np
 from scipy import stats
@@ -94,10 +97,14 @@ def _whole_window(ctx, node_mask, hit_mask, cohort_family):
     return fit, "" if fit["converged"] else "kernel point fit not converged", est, fitness.fit_phi(est["n"][pool], est["mu"][pool]), rd
 
 
-def _held_out(ctx, node_mask, hit_mask, cohort_family, pre, post, shuffle_rng):
-    """{pre_kernel_a, pre_kernel_beta, n_post_hits, gain, gain_shuffle}: the hold-out of one reading (gain_shuffle only with a stream)."""
+def _held_out(ctx, node_mask, hit_mask, cohort_family, pre, post, shuffle_rng, n_shuffles=0):
+    """{pre_kernel_a, pre_kernel_beta, n_post_hits, gain, gain_shuffle, gain_shuffle_p95}: the hold-out of one reading.
+
+    gain_shuffle only with a stream (one shuffle); gain_shuffle_p95 only with n_shuffles > 0 (95th percentile of the finite gains of
+    n_shuffles shuffles from the stream ("fitness_shuffle_p95", version, net_key)).
+    """
     nan = float("nan")
-    out = {"pre_kernel_a": nan, "pre_kernel_beta": nan, "n_post_hits": 0, "gain": nan, "gain_shuffle": nan}
+    out = {"pre_kernel_a": nan, "pre_kernel_beta": nan, "n_post_hits": 0, "gain": nan, "gain_shuffle": nan, "gain_shuffle_p95": nan}
     pre_fit = holdout.pre_kernel(ctx, node_mask, pre, hit_mask)
     out.update(pre_kernel_a=pre_fit["a"], pre_kernel_beta=pre_fit["beta"])
     if not np.isfinite(pre_fit["a"]):
@@ -108,6 +115,11 @@ def _held_out(ctx, node_mask, hit_mask, cohort_family, pre, post, shuffle_rng):
     if shuffle_rng is not None:
         shuffled = holdout.shuffle_within(pe["eta"], pe["estimate"]["cohort"], shuffle_rng)
         out["gain_shuffle"] = holdout.gain(table, shuffled)
+    if n_shuffles > 0:
+        gains = holdout.shuffle_gains(table, pe["eta"], pe["estimate"]["cohort"], ("fitness_shuffle_p95", ctx["version"], ctx["net_key"]),
+                                      n_shuffles)
+        gains = gains[np.isfinite(gains)]
+        out["gain_shuffle_p95"] = float(np.percentile(gains, 95)) if len(gains) else nan
     return out
 
 
@@ -130,7 +142,7 @@ def _within_node(ctx, node_mask):
             "fe_at_bound": bool(fit["beta_at_bound"]), "fe_n_nodes": int(fit["n_nodes"]), "fe_fit_note": fit["fit_note"]}
 
 
-def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True, fe=False, kernel_ci_reps=0):
+def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True, fe=False, kernel_ci_reps=0, n_shuffles=0):
     """The signals of one reading of a prepared simulated net (see the module docstring for the keys).
 
     node_mask (bool per node, default every node) selects the parents of the reading: a family reading refits the kernel and runs
@@ -138,14 +150,15 @@ def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True, fe=False, 
     the net's window ("2026-05-01T00:00:00Z", fitness_rule.CUTOFF by default) or None to skip the hold-out; dedupe False skips the
     deduplicated chain. fe True adds the within-node FE statistic (fe_* keys) and kernel_ci_reps > 0 the two-way bootstrap interval of
     the pooled kernel row with that many replicates (kernel_beta_lo, kernel_beta_hi, kernel_n_boot); spearman_planted is always read
-    when the net has a planted eta.
+    when the net has a planted eta. n_shuffles > 0 adds gain_shuffle_p95, the 95th percentile of the gain over that many within-cohort
+    shuffles of eta (the shuffle control of fitness-rule-2 uses holdout.N_SHUFFLES = 200); 0 leaves it NaN and the other keys never change.
     """
     ctx = prep["ctx"]
     nan = float("nan")
     out = {"kernel_a": nan, "kernel_beta": nan, "kernel_fit_note": "", "phi": nan, "phi_converged": False, "sd_log_eta": nan,
            "n_pool": 0, "n_selected": 0, "node_share": nan, "n_hits": 0, "hit_share": nan, "n_multi_family": 0, "n_cohorts": 0,
            "n_merged_cohorts": 0, "ccdf": np.full(len(fitness.ETA_GRID), np.nan), "pre_kernel_a": nan, "pre_kernel_beta": nan,
-           "n_post_hits": 0, "gain": nan, "gain_shuffle": nan, "phi_dedupe": nan, "gain_dedupe": nan, "dedupe_kernel_beta": nan,
+           "n_post_hits": 0, "gain": nan, "gain_shuffle": nan, "gain_shuffle_p95": nan, "phi_dedupe": nan, "gain_dedupe": nan, "dedupe_kernel_beta": nan,
            "fe_a": nan, "fe_beta": nan, "fe_converged": False, "fe_at_bound": False, "fe_n_nodes": 0, "fe_fit_note": "",
            "kernel_beta_lo": nan, "kernel_beta_hi": nan, "kernel_n_boot": 0, "spearman_planted": nan}
     # a family reading is one family of cohorts; the pooled reading separates the families by their codes
@@ -171,7 +184,7 @@ def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True, fe=False, 
     masks = None if cutoff is None else holdout.cutoff_masks(ctx, cutoff)
     if masks is not None:
         rng = load.rng_for("fitness_shuffle", ctx["version"], ctx["net_key"])
-        out.update(_held_out(ctx, node_mask, None, cohort_family, masks[0], masks[1], rng))
+        out.update(_held_out(ctx, node_mask, None, cohort_family, masks[0], masks[1], rng, n_shuffles))
     if dedupe:
         if "dedupe_mask" not in prep:
             prep["dedupe_mask"] = groups.dedupe_hit_mask(ctx, prep["net"])

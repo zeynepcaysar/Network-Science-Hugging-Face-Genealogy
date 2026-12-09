@@ -1,45 +1,50 @@
 """RQ2 fitness recovery stage: the 2x2 matrix (preferential attachment yes/no x fitness yes/no) on the observed arrival schedule, and the
-pre-registered rule table (DELIV-04 matrix part, FIT-03; D-07, D-08, D-09).
+pre-registered rule table of fitness-rule-2 (DELIV-04 matrix part, FIT-03; D-07, D-08, D-09, U-4).
 
-Run:   python rq2_growth/fitness_recovery.py [--versions full no_swarm quant_collapsed] [--n-calib 10] [--test-seeds 101 ... 110]
+Run:   python rq2_growth/fitness_recovery.py [--versions full no_swarm quant_collapsed] [--n-calib 10] [--test-seeds 201 ... 210]
                                             [--reps 200] [--max-workers 1] [--provisional] [--null PATH]
        A subset of versions, another number of calibration seeds, other test seeds or fewer than 200 replicates need --provisional: the
        run then marks every row provisional and exits 2 without it, writing nothing. The test seeds may not be calibration seeds.
 Input: the frozen network through load.py (HFG_DATA replaces data/) for the arrival schedule of each version; the primary row of
-       params_{version}.csv for the a of the simulated nets; and results/rq2/fitness_null.csv (--null) for the M1 calibration: the
-       pooled rows of the committed 20-seed M1 null of plan 06-04. The stage refuses a null file that is missing, provisional (in a
-       full run) or short of 20 seeds. No fitness number of the real network is computed here (D-08): the real data enter only as the
-       arrival schedule that the simulated nets replay.
-Steps: (1) Calibration, per version: calibration seeds 1..N of M0, fitness-only (lognormal sigma 1) and M2 (lognormal sigma 1) are grown
-       by load.simulate on load.arrivals_like of the version's four-family net (rq2lib.fitness_sim.simulate_cell) and read through the
-       chain of rq2lib.fitness_sim (kernel refit, eta, NB2 phi, the D-05 hold-out gain and its shuffle control, the dedupe columns and the
-       within-node FE statistic), point fits only. With the pooled rows of the M1 null they set the four thresholds of the rule through
-       rq2lib.fitness_rule.build_thresholds, each with its separation check. (2) The asserted matrix, on MATRIX_VERSION (no_swarm, D-09)
-       with the primary row's a: M0, M1, fitness-only lognormal sigma 1, fitness-only gamma shape 2 (the exact Polya case, a per-node eta
-       from rng_for(labels, "gamma_eta")) and M2, 10 test seeds each (101 to 110). Every test seed is read like a calibration seed and also
-       runs the two-way parent x uploader cluster bootstrap of its pooled kernel row (--reps replicates, the sensitivity default of
-       kernel_recovery.py), because the no-fitness branch of the rule reads the lower limit of that interval exactly as it will on the real
-       data. (3) Power rows, secondary and not asserted: fitness-only and M2 with planted lognormal sigma 0.5 and 0.25, labelled by the
-       same rule. (4) Every test seed gets the label of the rule (rq2lib.fitness_rule.classify) with its version's thresholds.
+       params_{version}.csv for the a of the simulated nets; and results/rq2/fitness_null.csv (--null) for the M1 null: the pooled rows
+       of the committed 20-seed M1 null of plan 06-04 (T_gain and the M1 part of T_phi; it is not rerun). The stage refuses a null file
+       that is missing, provisional (in a full run) or short of 20 seeds. No fitness number of the real network is computed here (D-08):
+       the real data enter only as the arrival schedule that the simulated nets replay.
+Rule:  fitness-rule-2 (rq2lib.fitness_rule), the rule of 06-CONTEXT.md U-4, which amended fitness-rule-1 once after it failed here
+       (commit ec040d3: 46 of 50 asserted seeds, 8 of 12 separation checks) and before any real fitness number was computed.
+Steps: (1) Calibration, per version, seeds 1..N: M0, M1, fitness-only (lognormal sigma 1), M2 (lognormal sigma 1) and the two weakest
+       planted fitnesses, fitness-only and M2 with lognormal sigma 0.25 (CALIB_CELLS), are grown by load.simulate on
+       load.arrivals_like of the version's four-family net (rq2lib.fitness_sim.simulate_cell) and read through the chain of
+       rq2lib.fitness_sim (kernel refit, eta, NB2 phi, the D-05 hold-out gain and its single shuffle, the dedupe columns and the
+       within-node FE statistic). M0 and M1 calibration seeds also run the two-way parent x uploader cluster bootstrap of the pooled
+       kernel row (--reps replicates), because T_kernel_beta is placed between their lower limits; every other calibration seed is a
+       point fit. With the pooled rows of the M1 null they set the four thresholds through rq2lib.fitness_rule.build_thresholds, each
+       with its separation check and the share of the fitness seeds above it. (2) The asserted matrix, on MATRIX_VERSION (no_swarm,
+       D-09) with the primary row's a: M0, M1, fitness-only lognormal sigma 1, fitness-only gamma shape 2 (the exact Polya case, a
+       per-node eta from rng_for(labels, "gamma_eta")) and M2, 10 test seeds each (201 to 210). Every test seed is read like a
+       calibration seed and also runs the kernel bootstrap (--reps replicates, the sensitivity default of kernel_recovery.py) and
+       the shuffle control of the rule (rq2lib.holdout.N_SHUFFLES = 200 within-cohort shuffles, gain_shuffle_p95). (3) Power rows,
+       secondary and not asserted: fitness-only and M2 with planted lognormal sigma 0.5 and 0.25, labelled by the same rule, on the
+       same seeds. (4) Every test seed gets the label of the rule (rq2lib.fitness_rule.classify) with its version's thresholds.
        Streams are labels, ("fitness_recovery", version, cell, seed) for the simulation and the net key "fitness_recovery:<cell>:<seed>"
-       for the bootstrap, so a rerun is bit-identical whatever --max-workers is.
-Rule:  the asserted matrix passes only when every test seed of every asserted cell gets the label of its plant (M0 -> M0, M1 -> M1, both
-       fitness-only cells -> fitness_only, M2 -> M2): the PA-free cells are never labelled PA and the fitness-free cells never fitness.
-       The per-estimator numbers, including the spurious kernel beta of the fitness-only cells, are reported and not asserted (D-07).
-       fitness_rule.csv is written only when every separation check of every version holds and every asserted cell passes. Otherwise the
-       other tables are written, no rule table, and the exit code is 3: the rule is never retuned (D-08). Calibration and test seeds
-       are disjoint (exit 1 on overlap), and no threshold reads a test seed or a real number.
+       for the bootstrap and the shuffles, so a rerun is bit-identical whatever --max-workers is.
+Pass:  every test seed of M0, M1 and both fitness-only cells gets the label of its plant (the PA-free cells are never labelled PA and
+       the fitness-free cells never fitness); M2 passes with at least 80% of its test seeds (fitness_rule.PASS_SHARE, 8 of 10). The
+       per-estimator numbers, including the spurious kernel beta of the fitness-only cells, are reported and not asserted (D-07).
+       fitness_rule.csv is written only when every separation check of every version holds and every asserted cell meets its pass
+       mark. Otherwise the other tables are written, no rule table, and the exit code is 3: the rule is not retuned a second time
+       (D-08, U-4). Calibration and test seeds are disjoint (exit 1 on overlap), and no threshold reads a test seed or a real number.
 Output (results/rq2/, HFG_RESULTS replaces results/): fitness_recovery.csv (one row per version, cell, role and seed), numbers_fitness_recovery.csv
-       (thresholds and their separation checks per version; per version, cell and role the seed counts, the means of the estimators, the
-       share of seeds on the FE bound and the label counts; the pass counts), fitness_recovery.md (the note, generated from the tables) and,
-       on full success only, fitness_rule.csv (the pre-registered rule table). Tables only through load.save_table, floats with 8
-       significant digits, no date or time of the run, so a rerun gives the same bytes.
+       (thresholds, their separation checks, the share of fitness seeds above and what set each value, per version; per version, cell and
+       role the seed counts, the means of the estimators, the share of seeds on the FE bound and the label counts; the pass counts),
+       fitness_recovery.md (the note, generated from the tables, with the amendment disclosure) and, on full success only,
+       fitness_rule.csv (the pre-registered rule table). Tables only through load.save_table, floats with 8 significant digits, no date
+       or time of the run, so a rerun gives the same bytes.
        The rule table stores the numbers of calibration and test seeds in its integer columns (calibration_seeds, test_seeds); the seed
        ranges themselves are in the numbers file (test_seeds) and the note.
 Coverage: calibration on three versions, the asserted matrix and the power rows on no_swarm. The known-tau aging recovery of DELIV-04 is
        delivered in Phase 7 with AGE-01. The four matched bases are not applicable here: simulated nets carry no matched-base subtrees.
-Time:  about 22 minutes wall time with --max-workers 12 (36 tasks, 180 simulated nets, peak memory about 1.5 GB per worker; the M2 and fitness-only calibration
-       tasks of the full version are the slowest at about 7 minutes each).
+Time:  not yet measured on the real schedules (about 270 simulated nets; peak memory about 1.5 GB per worker).
 Exit codes: 0 done (rule table written); 1 an input or a task failed, or the seeds overlap (nothing is written); 2 a partial run without
        --provisional (nothing is written); 3 the tables were written and a separation check or an asserted cell failed (no rule table).
 """
@@ -59,7 +64,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import bootstrap, fitness_rule, fitness_sim, note, official, params  # noqa: E402
+from rq2lib import bootstrap, fitness_rule, fitness_sim, holdout, note, official, params  # noqa: E402
 from rq2lib.fitness_sim import PLANTS  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 from rq2lib.stagekit import peak_memory_mb  # noqa: E402
@@ -67,12 +72,15 @@ from rq2lib.stagekit import peak_memory_mb  # noqa: E402
 STAGE = "fitness_recovery"
 RQ = "rq2"
 MATRIX_VERSION = "no_swarm"  # D-09: the asserted matrix and the power rows run on one version
-CALIB_CELLS = ("M0", "fitness_only_lognormal", "M2")  # M1 is the committed null; the gamma cell is asserted only
+CALIB_CELLS = ("M0", "M1", "fitness_only_lognormal", "M2", "fitness_only_lognormal_s0.25", "M2_s0.25")  # the gamma cell is asserted only
+INTERVAL_CALIB = ("M0", "M1")      # calibration cells that run the kernel interval: T_kernel_beta is placed between their lower limits
+WEAK_CELLS = ("fitness_only_lognormal_s0.25", "M2_s0.25")  # the weakest planted fitness: their smallest phi is the phi floor of T_phi
 ASSERTED_CELLS = ("M0", "M1", "fitness_only_lognormal", "fitness_only_gamma2", "M2")
 POWER_CELLS = ("fitness_only_lognormal_s0.5", "fitness_only_lognormal_s0.25", "M2_s0.5", "M2_s0.25")
 N_CALIB = 10                       # calibration seeds 1..N_CALIB per version and calibration cell
-TEST_SEEDS = tuple(range(101, 111))  # asserted and power seeds, disjoint from the calibration seeds
+TEST_SEEDS = tuple(range(201, 211))  # asserted and power seeds, disjoint from the calibration seeds (101 to 110 were read in the failed run)
 NULL_SEEDS = 20                    # M1 seeds per version in the committed fitness_null.csv (plan 06-04)
+ASSERT_SHARE = {"M2": fitness_rule.PASS_SHARE}  # U-4: the share of test seeds an asserted cell must get right; the others need every seed
 SEEDS_PER_TASK = 5                 # seeds of one cell that one worker process runs one after the other
 ROLES = ("calibration", "asserted", "power")
 OUTPUTS = ("fitness_recovery.csv", "fitness_rule.csv", "numbers_fitness_recovery.csv", "fitness_recovery.md")
@@ -83,13 +91,14 @@ BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
 
 COLUMNS = ("version", "cell", "seed", "role", "plant", "kernel_a", "kernel_beta", "kernel_beta_lo", "kernel_beta_hi", "kernel_n_boot",
            "fe_beta", "fe_converged", "fe_at_bound", "phi", "sd_log_eta", "n_selected", "hit_share", "gain", "gain_shuffle",
-           "phi_dedupe", "gain_dedupe", "spearman_planted", "label", "fitness", "pa", "passed", "provisional")
+           "gain_shuffle_p95", "phi_dedupe", "gain_dedupe", "spearman_planted", "label", "fitness", "pa", "passed", "provisional")
 TEXT = ("version", "cell", "role", "plant", "label")
 INTS = ("seed", "kernel_n_boot", "n_selected")
 FLAGS = ("fe_converged", "fe_at_bound", "fitness", "pa", "passed", "provisional")
 SIGNAL_KEYS = ("kernel_a", "kernel_beta", "kernel_beta_lo", "kernel_beta_hi", "kernel_n_boot", "fe_beta", "fe_converged", "fe_at_bound",
-               "phi", "sd_log_eta", "n_selected", "hit_share", "gain", "gain_shuffle", "phi_dedupe", "gain_dedupe", "spearman_planted")
-MEAN_KEYS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain")  # estimators whose per-(version, cell, role) mean is reported
+               "phi", "sd_log_eta", "n_selected", "hit_share", "gain", "gain_shuffle", "gain_shuffle_p95", "phi_dedupe", "gain_dedupe",
+               "spearman_planted")
+MEAN_KEYS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain", "gain_shuffle_p95")  # estimators whose per-(version, cell, role) mean is reported
 
 
 # ---------------------------------------------------------------- tasks (one worker process each)
@@ -98,15 +107,19 @@ def run_task(spec):
     t0 = time.time()
     version, cell, role = spec["version"], spec["cell"], spec["role"]
     schedule = load.arrivals_like(load.load_net(version, families=params.FAMILIES))
-    reps = spec["reps"] if role != "calibration" else 0  # calibration seeds place thresholds with points; the others also get the interval
+    # test seeds carry the kernel interval and the 200 shuffles; of the calibration seeds only M0 and M1 carry the interval (T_kernel_beta is
+    # placed between their lower limits), the others are point fits
+    reps = spec["reps"] if role != "calibration" or cell in INTERVAL_CALIB else 0
+    n_shuffles = holdout.N_SHUFFLES if role != "calibration" else 0
     rows = []
     for seed in spec["seeds"]:
         sim = fitness_sim.simulate_cell(schedule, cell, spec["a"], (STAGE, version, cell, seed))
         prep = fitness_sim.prepare(sim, version, f"{STAGE}:{cell}:{seed}")
-        signals = fitness_sim.reading_signals(prep, fe=True, kernel_ci_reps=reps)
+        signals = fitness_sim.reading_signals(prep, fe=True, kernel_ci_reps=reps, n_shuffles=n_shuffles)
         row = {"version": version, "cell": cell, "seed": seed, "role": role, "plant": PLANTS[cell], **{k: signals[k] for k in SIGNAL_KEYS}}
         print(f"note: {version} {cell} seed {seed} ({role}): kernel beta {signals['kernel_beta']:.4g}, fe beta {signals['fe_beta']:.4g}, "
-              f"phi {signals['phi']:.4g}, gain {signals['gain']:.4g}, shuffle {signals['gain_shuffle']:.4g}", flush=True)
+              f"phi {signals['phi']:.4g}, gain {signals['gain']:.4g}, shuffle {signals['gain_shuffle']:.4g}, "
+              f"shuffle p95 {signals['gain_shuffle_p95']:.4g}", flush=True)
         rows.append(row)
         del sim, prep
         gc.collect()
@@ -142,13 +155,13 @@ def read_null(path, versions, full):
 
 # ---------------------------------------------------------------- thresholds and labels
 def calibration_cells(rows, null_rows, version):
-    """(m1, m0, fitness_only, m2) for build_thresholds: {signal: array} per cell, from the calibration rows and the null rows."""
+    """(m1, m0, fitness_only, m2, m1_calibration, weak) for build_thresholds: {signal: array} per cell, from the calibration rows and the null rows."""
     cells = {}
     for cell in CALIB_CELLS:
         mine = [r for r in rows if r["version"] == version and r["role"] == "calibration" and r["cell"] == cell]
-        cells[PLANTS[cell]] = {s: np.array([r[s] for r in mine], np.float64) for s in fitness_rule.SIGNALS}
+        cells[cell] = {s: np.array([r[s] for r in mine], np.float64) for s in fitness_rule.SIGNALS}
     m1 = {s: (null_rows[s].to_numpy(np.float64) if s in null_rows.columns else np.zeros(0)) for s in fitness_rule.SIGNALS}
-    return m1, cells["M0"], cells["fitness_only"], cells["M2"]
+    return (m1, cells["M0"], cells["fitness_only_lognormal"], cells["M2"], cells["M1"], {cell: cells[cell] for cell in WEAK_CELLS})
 
 
 def label_row(row, thresholds):
@@ -164,6 +177,23 @@ def label_row(row, thresholds):
     if row["role"] == "asserted":
         row["passed"] = bool(row["label"] == row["plant"])
     return row
+
+
+def cell_pass(cell, n_passed, n_seeds):
+    """True when an asserted cell meets its pass mark: every test seed, or ASSERT_SHARE[cell] of them (M2: 8 of 10)."""
+    if cell in ASSERT_SHARE:
+        return fitness_rule.share_ok(n_passed, n_seeds)
+    return bool(n_seeds > 0 and n_passed == n_seeds)
+
+
+def pass_marks(asserted):
+    """{cell: (seeds that got the label of their plant, seeds, pass mark met)} for the asserted cells of the table, in ASSERTED_CELLS order."""
+    out = {}
+    for cell in ASSERTED_CELLS:
+        part = asserted[asserted["cell"] == cell]
+        n_passed = int(part["passed"].eq(True).sum())
+        out[cell] = (n_passed, len(part), cell_pass(cell, n_passed, len(part)))
+    return out
 
 
 # ---------------------------------------------------------------- tables
@@ -202,7 +232,9 @@ def number_rows(table, rule_rows, args, rule_written, n_boot):
     for version, rows in rule_rows.items():
         for row in rows:
             out += [(version, "", "", f"threshold_{row['threshold']}", row["value"]),
-                    (version, "", "", f"separated_{row['threshold']}", row["separated"])]
+                    (version, "", "", f"separated_{row['threshold']}", row["separated"]),
+                    (version, "", "", f"upper_share_{row['threshold']}", row["upper_share"]),
+                    (version, "", "", f"set_by_{row['threshold']}", row["set_by"])]
     for version, cell, role, part in groups_of(table):
         out += [(version, cell, role, "n_seeds", len(part))]
         for key in MEAN_KEYS:
@@ -212,7 +244,8 @@ def number_rows(table, rule_rows, args, rule_written, n_boot):
             for label in LABELS:
                 out.append((version, cell, role, f"n_label_{label}", int(part["label"].eq(label).sum())))
         if role == "asserted":
-            out.append((version, cell, role, "n_passed", int(part["passed"].eq(True).sum())))
+            n_passed = int(part["passed"].eq(True).sum())
+            out += [(version, cell, role, "n_passed", n_passed), (version, cell, role, "pass_mark_met", cell_pass(cell, n_passed, len(part)))]
         if role == "power":
             out.append((version, cell, role, "share_fitness", float(part["fitness"].eq(True).mean())))
     return out
@@ -224,48 +257,83 @@ def g3(value):
     return "n/a" if value is None or not np.isfinite(float(value)) else format(float(value), ".3g")
 
 
+AMENDMENT = (
+    "## Amendment (U-4): fitness-rule-1 became fitness-rule-2", "",
+    "The rule was amended once, by the user's decision U-4 (06-CONTEXT.md), after it failed on simulated networks and before any real "
+    "fitness number was computed (D-08). The failed run is commit ec040d3: fitness-rule-1 labelled 46 of 50 asserted test seeds as "
+    "planted (every miss was an M2 seed read as M1) and 8 of 12 separation checks held; no seed was falsely given an attachment or a "
+    "fitness that was not planted. The four changes:", "",
+    "1. The kernel beta threshold is the midpoint of the largest M0 and the smallest M1 calibration lower limit of the kernel beta "
+    "interval, the statistic that the rule tests, and no longer of the point estimates. The M0 and M1 calibration seeds therefore run "
+    "the interval, and M1 became a calibration cell of this stage.",
+    "2. T_phi is the larger of the null edge over the M0 calibration seeds and the M1 null seeds together and a phi floor, the smallest "
+    "phi of the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and M2). The cell that holds the "
+    "floor is named in the thresholds table (set by).",
+    "3. The shuffle control is the 95th percentile of 200 within-cohort shuffles of eta (gain_shuffle_p95), not one shuffle.",
+    "4. The pass mark: M0, M1 and both fitness-only cells still need every test seed labelled as planted; M2 (sigma 1) needs 8 of 10. "
+    "In the separation checks of T_phi and T_gain every no-fitness value must be at or below the threshold and at least 80% of the "
+    "calibration seeds of each sigma 1 fitness cell above it; the FE threshold and the kernel threshold stay strict checks.", "",
+    "Change 4 loosens the pass mark after a failure. Change 1 is not blind: the real kernel beta was already known from Phase 5 (pooled "
+    "about 1.01, lower limit 0.92 to 0.95) when it was chosen. T_gain, T_fe_beta, the D-05 cutoff and score and the D-06 statistics are "
+    "unchanged. The test seeds moved from 101 to 110, which were viewed in the failed run, to 201 to 210; the calibration seeds stay "
+    "1 to 10. Nothing was retuned after this run was seen.", "",
+    "Why M2 at sigma 1 is hard (a diagnosis on the calibration networks, not a result): one parent takes most of the held-out hits "
+    "(42% to 96% on the calibration seeds), so the gain rests on one model and is sometimes negative or no better than its shuffles.", "")
+
+
 def render_note(table, rule_rows, args, rule_written, n_boot):
     """The text of fitness_recovery.md, built only from the tables and the run's arguments (no time, no machine)."""
     asserted = table[table["role"] == "asserted"]
     n_assert, n_passed = len(asserted), int(asserted["passed"].eq(True).sum())
+    marks = pass_marks(asserted)
     thresholds_ok = all(row["separated"] for rows in rule_rows.values() for row in rows)
+    all_met = all(met for _, _, met in marks.values())
     seeds = ", ".join(map(str, args.test_seeds))
-    lines = ["# 2x2 recovery matrix and the pre-registered fitness rule (D-07, D-08, D-09)", ""]
+    lines = ["# 2x2 recovery matrix and the pre-registered fitness rule (D-07, D-08, D-09, U-4)", ""]
     if args.provisional:
         lines += ["Provisional run: a subset of versions, another seed split or fewer than 200 replicates. The counts below are not the committed "
                   "result and a rule table written by it is refused by `rq2lib.fitness_rule.check_rule`.", ""]
-    verdict = ("every asserted seed gets the label of its plant" if n_passed == n_assert
-               else f"{n_assert - n_passed} asserted seeds are labelled other than planted and are listed in fitness_recovery.csv (passed False)")
+    missed = [cell for cell, (_, _, met) in marks.items() if not met]
+    verdict = ("every asserted cell meets its pass mark (every test seed for M0, M1 and the fitness-only cells, 80% for M2)" if all_met
+               else f"{', '.join(missed)} {'does' if len(missed) == 1 else 'do'} not meet the pass mark (every test seed, 80% for M2); the misses are listed in "
+                    "fitness_recovery.csv (passed False)")
     lines += [f"On networks simulated by load.simulate on the observed arrival schedule of {MATRIX_VERSION} (the primary row's a), the "
-              f"pre-registered rule labels {n_passed} of {n_assert} asserted test seeds as planted: {verdict}. The thresholds that do it "
-              f"{'all pass their separation checks' if thresholds_ok else 'do not all pass their separation checks (see the table below)'}, and "
+              f"pre-registered rule ({fitness_rule.RULE_VERSION}) labels {n_passed} of {n_assert} asserted test seeds as planted: {verdict}. The "
+              f"thresholds that do it {'all pass their separation checks' if thresholds_ok else 'do not all pass their separation checks (see the table below)'}, and "
               f"the rule table is {'written' if rule_written else 'not written'}. No fitness number of the real network is in this file (D-08).", "",
-              "## The rule", "", fitness_rule.RULE_TEXT, "",
-              "## Seeds", "",
-              f"Calibration seeds 1 to {args.n_calib} (M0, fitness-only lognormal sigma 1 and M2, per version; point fits only) and the committed "
-              f"M1 null (results/rq2/fitness_null.csv, pooled rows) set the thresholds. The test seeds are {seeds}; they are disjoint from the "
-              "calibration seeds, so a seed that sets a threshold never tests it. Streams are labels, so a rerun is bit-identical.", "",
+              "## The rule", "", fitness_rule.RULE_TEXT, ""]
+    lines += list(AMENDMENT)
+    lines += ["## Seeds", "",
+              f"Calibration seeds 1 to {args.n_calib} (M0, M1, fitness-only lognormal sigma 1, M2 and the two sigma 0.25 cells, per version; M0 and "
+              f"M1 with the kernel interval, the others point fits only) and the committed M1 null (results/rq2/fitness_null.csv, pooled rows) set "
+              f"the thresholds. The test seeds are {seeds}; they are disjoint from the calibration seeds, so a seed that sets a threshold never "
+              "tests it. Streams are labels, so a rerun is bit-identical.", "",
               "## Thresholds and their separation checks", "",
-              "| version | threshold | value | lower classes | lower edge | upper classes | upper edge | separated |",
-              "|---|---|---:|---|---:|---|---:|---|"]
+              "| version | threshold | value | set by | lower classes | lower edge | upper classes | upper edge | share of fitness seeds above | separated |",
+              "|---|---|---:|---|---|---:|---|---:|---:|---|"]
     for version, rows in rule_rows.items():
         for r in rows:
-            lines.append(f"| {version} | {r['threshold']} | {g3(r['value'])} | {r['lower_classes']} (n {r['n_lower']}) | {g3(r['lower_edge'])} | "
-                         f"{r['upper_classes']} (n {r['n_upper']}) | {g3(r['upper_edge'])} | {'yes' if r['separated'] else 'NO'} |")
-    lines += ["", "T_phi and T_gain are placed from the M1 null alone and the check asks that the M0 calibration seeds lie below them too; a failed "
-              "check is stored and reported and the threshold is not moved.", "",
+            lines.append(f"| {version} | {r['threshold']} | {g3(r['value'])} | {r['set_by']} | {r['lower_classes']} (n {r['n_lower']}) | "
+                         f"{g3(r['lower_edge'])} | {r['upper_classes']} (n {r['n_upper']}) | {g3(r['upper_edge'])} | {g3(r['upper_share'])} | "
+                         f"{'yes' if r['separated'] else 'NO'} |")
+    lines += ["", "T_phi and T_gain pass when every no-fitness value (M0 calibration seeds, M1 null seeds) is at or below the value and at least "
+              "80% of the seeds of each sigma 1 fitness cell are above it (the share column is the smaller of the two cells; for the two "
+              "midpoint thresholds it is the share of the upper class above the midpoint). The lower and upper edges are the largest "
+              "no-fitness and the smallest fitness value. A failed check is stored and reported and the threshold is not moved.", "",
               f"## Asserted matrix ({MATRIX_VERSION}, label counts over {len(args.test_seeds)} test seeds)", "",
-              "| cell | planted | " + " | ".join(LABELS) + " | passed |", "|---|---|" + "---:|" * (len(LABELS) + 1)]
+              "| cell | planted | " + " | ".join(LABELS) + " | passed | pass mark | met |", "|---|---|" + "---:|" * len(LABELS) + "---:|---|---|"]
     for cell in ASSERTED_CELLS:
         part = asserted[asserted["cell"] == cell]
+        n_ok, n_seeds, met = marks[cell]
+        mark = f"{fitness_rule.PASS_SHARE:.0%} of the seeds" if cell in ASSERT_SHARE else "every seed"
         lines.append(f"| {cell} | {PLANTS[cell]} | " + " | ".join(str(int(part["label"].eq(label).sum())) for label in LABELS)
-                     + f" | {int(part['passed'].eq(True).sum())} of {len(part)} |")
+                     + f" | {n_ok} of {n_seeds} | {mark} | {'yes' if met else 'NO'} |")
     lines += ["", "## Per-estimator numbers (means over seeds; reported, not asserted)", "",
-              "| version | role | cell | seeds | kernel beta | kernel beta lower limit | FE beta | phi | gain per hit | share on the FE bound |",
-              "|---|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+              "| version | role | cell | seeds | kernel beta | kernel beta lower limit | FE beta | phi | gain per hit | shuffle p95 | share on the FE bound |",
+              "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for version, cell, role, part in groups_of(table):
         means = [g3(pd.to_numeric(part[k]).mean(skipna=True)) if part[k].notna().any() else "n/a" for k in MEAN_KEYS]
-        lines.append(f"| {version} | {role} | {cell} | {len(part)} | {means[0]} | {means[1]} | {means[2]} | {means[3]} | {means[4]} | "
+        lines.append(f"| {version} | {role} | {cell} | {len(part)} | {means[0]} | {means[1]} | {means[2]} | {means[3]} | {means[4]} | {means[5]} | "
                      f"{g3(part['fe_at_bound'].eq(True).mean())} |")
     fitness_only = asserted[asserted["cell"].isin(("fitness_only_lognormal", "fitness_only_gamma2"))]
     lines += ["", "## The kernel beta of the fitness-only cells is spurious", "",
@@ -279,9 +347,10 @@ def render_note(table, rule_rows, args, rule_written, n_boot):
               "the per-estimator table and in the numbers file as fe_at_bound_share. This is why the FE threshold is the midpoint between "
               "the largest fitness-only and the smallest M2 calibration value and not the fitness-only maximum plus its sd.", "",
               "## Kernel interval", "",
-              f"The asserted and power seeds also run the two-way parent x uploader cluster bootstrap of the pooled kernel row with {n_boot} "
-              "replicates (rough percentile limits, as in the kernel sensitivity rows); the real data use the 1,000-replicate interval of Phase 5. "
-              "Simulated attachments are independent given the kernel, so these intervals have the width of an independent world.", "",
+              f"The asserted and power seeds, and the M0 and M1 calibration seeds, also run the two-way parent x uploader cluster bootstrap of the pooled "
+              f"kernel row with {n_boot} replicates (rough percentile limits, as in the kernel sensitivity rows); the real data use the 1,000-replicate "
+              "interval of Phase 5. Simulated attachments are independent given the kernel, so these intervals have the width of an independent world. "
+              "The asserted and power seeds also score 200 within-cohort shuffles of eta (the shuffle p95 column).", "",
               "## Power rows (secondary, not asserted)", "",
               "Fitness-only and M2 with planted lognormal sigma 0.5 and 0.25, labelled by the same rule.", "",
               "| cell | planted | seeds | share labelled fitness | " + " | ".join(LABELS) + " |", "|---|---|---:|---:|" + "---:|" * len(LABELS)]
@@ -311,8 +380,9 @@ def finish(rows, null_rows, null_md5, versions, args):
     table = typed_frame(rows, bool(args.provisional))
     asserted = table[table["role"] == "asserted"]
     n_assert, n_passed = len(asserted), int(asserted["passed"].eq(True).sum())
+    marks = pass_marks(asserted)
     unseparated = [(v, r) for v in versions for r in rule_rows[v] if not r["separated"]]
-    success = not unseparated and n_passed == n_assert
+    success = not unseparated and all(met for _, _, met in marks.values())
 
     # write: the rule table only on full success, the other tables and the note always
     if success:
@@ -327,19 +397,24 @@ def finish(rows, null_rows, null_md5, versions, args):
     print(f"wrote {load.save_table(numbers, 'numbers_fitness_recovery', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {note.write_note(render_note(table, rule_rows, args, success, n_boot), load.results_dir(RQ) / 'fitness_recovery.md')}")
     n_checks = sum(len(rows_) for rows_ in rule_rows.values())
-    print(f"result: {n_passed} of {n_assert} asserted test seeds are labelled as planted; {n_checks - len(unseparated)} of {n_checks} "
-          "separation checks hold")
+    cells = ", ".join(f"{cell} {n_ok}/{n_seeds}" for cell, (n_ok, n_seeds, _) in marks.items())
+    print(f"result: {n_passed} of {n_assert} asserted test seeds are labelled as planted ({cells}); "
+          f"{n_checks - len(unseparated)} of {n_checks} separation checks hold")
     if success:
         return 0
     for version, r in unseparated:
-        print(f"FAIL: {version} {r['threshold']}: threshold {r['value']:.4g} must lie between the {r['lower_classes']} maximum "
-              f"{r['lower_edge']:.4g} and the {r['upper_classes']} minimum {r['upper_edge']:.4g}", file=sys.stderr)
+        print(f"FAIL: {version} {r['threshold']}: threshold {r['value']:.4g} (set by {r['set_by']}) must lie between the {r['lower_classes']} maximum "
+              f"{r['lower_edge']:.4g} and the {r['upper_classes']} minimum {r['upper_edge']:.4g}; share of fitness seeds above "
+              f"{r['upper_share']:.3g}", file=sys.stderr)
+    for cell, (n_ok, n_seeds, met) in marks.items():
+        if not met:
+            print(f"FAIL: {cell}: {n_ok} of {n_seeds} asserted seeds are labelled as planted, below its pass mark", file=sys.stderr)
     if n_passed < n_assert:
         failed = asserted[~asserted["passed"].eq(True)]
-        print(f"FAIL: {len(failed)} asserted seeds are not labelled as planted:\n"
-              f"{failed[['version', 'cell', 'seed', 'plant', 'label', 'kernel_beta_lo', 'fe_beta', 'phi', 'gain', 'gain_shuffle']].to_string(index=False)}",
+        print(f"note: {len(failed)} asserted seeds are not labelled as planted:\n"
+              f"{failed[['version', 'cell', 'seed', 'plant', 'label', 'kernel_beta_lo', 'fe_beta', 'phi', 'gain', 'gain_shuffle_p95']].to_string(index=False)}",
               file=sys.stderr)
-    print("FAIL: no rule table written; the rule is not retuned (D-08)", file=sys.stderr)
+    print("FAIL: no rule table written; the rule is not retuned (D-08, U-4)", file=sys.stderr)
     return 3
 
 

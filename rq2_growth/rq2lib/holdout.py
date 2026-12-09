@@ -24,8 +24,10 @@ so the score is closed form and needs no optimiser; tests/test_fitness_holdout.p
 log-likelihoods computed piece by piece to 1e-10. eta = 1 everywhere gives exactly 0. Positive means that eta fitted before the
 cutoff places held-out hits better than the kernel alone; it is a statement about prediction, not about why models gain children.
 
-Controls (shuffle_within, bootstrap_gain). The shuffle control permutes eta within cohort (the pre-cutoff cohorts of eta_pre) and
-scores it the same way: a gain that does not beat its shuffle is the cohort normaliser at work, not fitness. The confidence
+Controls (shuffle_within, shuffle_gains, bootstrap_gain). The shuffle control permutes eta within cohort (the pre-cutoff cohorts of eta_pre) and
+scores it the same way: a gain that does not beat its shuffle is the cohort normaliser at work, not fitness. One shuffle is a single
+draw (the gain_shuffle of the M1 null); fitness-rule-2 (U-4) reads the 95th percentile of N_SHUFFLES = 200 shuffles, which
+shuffle_gains scores from one named stream. The confidence
 interval is the 2.5 and 97.5 percentiles of the gain over replicates that reweight the held-out hits and exposure by one Poisson(1)
 weight per parent (bootstrap.draw_weights with mode "parent", the same streams as the kernel bootstrap); it is conditional on the
 pre-cutoff eta, which is held fixed in every replicate, and it does not reflect the uncertainty of the pre-cutoff fit.
@@ -39,8 +41,11 @@ pre-cutoff eta, which is held fixed in every replicate, and it does not reflect 
 import numpy as np
 import pandas as pd
 
+import load
 from rq2lib import bootstrap, fitness, kernel
 from rq2lib.fitness_rule import CUTOFF
+
+N_SHUFFLES = 200  # shuffles of the p95 control of fitness-rule-2 (U-4): the gain must beat the 95th percentile of this many shuffled gains
 
 
 # ---------------------------------------------------------------- the cutoff
@@ -163,6 +168,19 @@ def shuffle_within(eta, cohort, rng):
     by_cohort = inside[np.argsort(cohort[inside], kind="stable")]  # the members of each cohort in node order, cohorts in order
     shuffled = by_cohort[np.lexsort((rng.random(len(by_cohort)), cohort[by_cohort]))]  # the same cohort blocks, members in random order
     out[by_cohort] = eta[shuffled]
+    return out
+
+
+def shuffle_gains(table, eta, cohort, labels, n=N_SHUFFLES):
+    """The gains of n within-cohort shuffles of eta (a float array of length n), all drawn from the one stream load.rng_for(*labels).
+
+    Shuffle i is shuffle_within(eta, cohort, rng) for the stream's i-th draw, scored by gain on the held-out table, so the same labels
+    give the same gains and a longer run extends a shorter one. The rule reads np.percentile(gains, 95) of the finite values.
+    """
+    rng = load.rng_for(*labels)
+    out = np.empty(int(n))
+    for i in range(int(n)):
+        out[i] = gain(table, shuffle_within(eta, cohort, rng))
     return out
 
 

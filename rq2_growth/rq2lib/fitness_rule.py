@@ -1,12 +1,14 @@
-"""The pre-registered fitness decision rule (D-07, D-08): thresholds from calibration values, the classifier and the rule table.
+"""The pre-registered fitness decision rule (D-07, D-08, U-4): thresholds from calibration values, the classifier and the rule table.
 
 The 2x2 recovery matrix (plan 06-07) and the real-data fitness verdict (plans 06-08 and 06-09) read every cell with one rule, which
-is written here, as code, before any band or real number exists. The rule asks two questions with two different signals:
+is written here, as code, before any real fitness number exists. This is fitness-rule-2: fitness-rule-1 failed its recovery matrix
+on simulated networks (commit ec040d3) and was amended once, by the user's decision U-4 (06-CONTEXT.md), before any real fitness
+number was computed. The rule asks two questions with two different signals:
 
-    fitness = yes   when  phi > T_phi  AND  gain > T_gain  AND  gain > gain_shuffle
+    fitness = yes   when  phi > T_phi  AND  gain > T_gain  AND  gain > gain_shuffle_p95
                     (phi: NB2 overdispersion beyond the kernel, not the spread of fitness itself; gain: held-out Poisson
-                    log-likelihood gain per hit of kernel x eta over the kernel alone, the shuffle control being the same gain
-                    with eta shuffled within cohort)
+                    log-likelihood gain per hit of kernel x eta over the kernel alone; gain_shuffle_p95: the 95th percentile of
+                    the same gain over N_SHUFFLES = 200 shuffles of eta within cohort, drawn from one named stream)
     PA = yes        with fitness = no:   kernel_beta_lo > T_kernel_beta
                     with fitness = yes:  fe_beta > T_fe_beta
     label (PA, fitness):  (no, no) M0,  (yes, no) M1,  (no, yes) fitness_only,  (yes, yes) M2
@@ -19,32 +21,38 @@ itself and does not carry that confusion, so it decides PA there; the point is r
 Why the no-fitness branch reads the lower limit of the kernel beta interval and not the point: D-07 names "the kernel beta CI", and
 every verdict of this project reads a dependence-aware interval (the two-way parent x uploader cluster bootstrap) rather than a
 point. On the real data kernel_beta_lo is the Phase 5 primary row's beta_lo (1,000 replicates); on simulated nets it is the same
-bootstrap with 200 replicates. The threshold itself is still placed between the calibration POINTS of M0 and M1, as the test
-reads the lower limit against a line that sits between the two point clouds.
+bootstrap with 200 replicates. Under fitness-rule-2 the threshold itself is placed between the LOWER LIMITS of the M0 and M1
+calibration seeds, so it is placed on the statistic that the test reads (U-4, change 1).
 
 Thresholds come only from calibration values (D-08): the null seeds of fitness_null (M1) and the calibration seeds of
 fitness_recovery, which are disjoint from the seeds the matrix asserts with. Nothing here sees a test seed or a real number.
 
-    T_phi, T_gain   = null_edge of the version's M1 null seeds: max(null maximum, null mean + MARGIN_SD sd), the project's 4-sd
+    T_gain          = null_edge of the version's M1 null seeds: max(null maximum, null mean + MARGIN_SD sd), the project's 4-sd
                       tolerance, so a test seed is not above a threshold set by twenty null seeds only by chance
-    T_kernel_beta   = midpoint of max M0 and min M1 calibration kernel beta point estimates
+    T_phi           = max(null_edge of the M0 calibration seeds and the M1 null seeds pooled, phi floor); the phi floor is the
+                      smallest phi of the version's calibration seeds of the weakest planted fitness (lognormal sigma 0.25, in
+                      the fitness-only and in the M2 cell), so fitness means "at least as strong as the weakest planted
+                      fitness used for calibration"; the threshold row records which of the two cells set the floor (set_by)
+    T_kernel_beta   = midpoint of max M0 and min M1 calibration kernel beta LOWER LIMIT (kernel_beta_lo)
     T_fe_beta       = midpoint of max fitness-only and min M2 calibration FE beta
 
 The FE threshold is a midpoint and not "the fitness-only maximum plus its sd" (RESEARCH open question 3): the fitness-only
 calibration FE betas sit on the lower bound -1, so that sd is about 0 and the threshold would collapse onto the bound and label any
 off-bound value PA. The midpoint uses the edges of both classes and its separation check fails loudly on overlap.
 
-Every threshold carries a separation check: all no-fitness cells at or below T_phi and T_gain and all fitness cells above (for the
-two midpoint thresholds, the maximum of the lower class below the minimum of the upper class). A failed check is stored as
-separated False and reported; check_rule refuses such a table. A threshold is never retuned to make a check pass. The dedupe
-columns of D-19 and the per-family null rows of D-20 never enter the rule.
+Every threshold carries a separation check. The two midpoint thresholds need the lower class strictly below the upper class (the
+maximum of the lower class below the minimum of the upper class). T_phi and T_gain need every no-fitness value (M0 calibration seeds
+and M1 null seeds) at or below the threshold and at least PASS_SHARE (80%) of the calibration seeds of each lognormal sigma 1
+fitness cell (fitness-only and M2) strictly above it; the share is stored (upper_share, the smaller of the two cells). A failed
+check is stored as separated False and reported; check_rule refuses such a table. A threshold is never retuned to make a check
+pass. The dedupe columns of D-19 and the per-family null rows of D-20 never enter the rule.
 
 The rule table (fitness_rule.csv, one row per version x threshold, RULE_COLUMNS) stores the thresholds with RULE_VERSION, the D-05
 cutoff and score and the D-06 statistics, so the pre-registration is one committed file. It is written through load.save_table
 and read through read_rule, which refuses a missing or unknown column.
 
-    thresholds = {row["threshold"]: row["value"] for row in build_thresholds(m1, m0, fitness_only, m2)}
-    result = classify(dict(kernel_beta_lo=0.9, fe_beta=-0.5, phi=2e-5, gain=0.0, gain_shuffle=0.0), thresholds)   # label "M1"
+    thresholds = {row["threshold"]: row["value"] for row in build_thresholds(m1, m0, fitness_only, m2, m1_calibration, weak)}
+    result = classify(dict(kernel_beta_lo=0.9, fe_beta=-0.5, phi=2e-5, gain=0.0, gain_shuffle_p95=0.0), thresholds)   # label "M1"
 """
 from pathlib import Path
 
@@ -56,38 +64,45 @@ from rq2lib import params
 from rq2lib.numbers import as_bool
 
 RQ = "rq2"
-RULE_VERSION = "fitness-rule-1"
+RULE_VERSION = "fitness-rule-2"
 CUTOFF = "2026-05-01T00:00:00Z"  # D-05: eta is fitted before this date and scored on the six months after it (holdout.py imports it)
 SCORE = "heldout_loglik_gain_per_hit"  # D-05: held-out Poisson log-likelihood gain per hit, kernel x eta against the kernel alone
 STATISTICS = ("phi_nb2", "sd_log_eta_min10hits")  # D-06: NB2 phi and the sd of log eta over nodes with at least 10 hits
 MIN_HITS = 10  # FIT-04: nodes below this have no free eta in the headline set
 MARGIN_SD = 4.0  # the project's tolerance in sd of a calibration band
-SIGNALS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain", "gain_shuffle")  # what a cell is read from
+PASS_SHARE = 0.8  # U-4: the share of seeds that must pass (M2 test seeds; sigma 1 fitness calibration seeds above T_phi and T_gain)
+SIGNALS = ("kernel_beta", "kernel_beta_lo", "fe_beta", "phi", "gain", "gain_shuffle_p95")  # what a cell is read from
 CELLS = ("M0", "M1", "fitness_only", "M2")
 THRESHOLDS = ("phi", "gain", "kernel_beta", "fe_beta")
 UNDETERMINED = "undetermined"
 LABELS = {(False, False): "M0", (True, False): "M1", (False, True): "fitness_only", (True, True): "M2"}  # (PA, fitness)
 
 RULE_TEXT = (
-    "Fitness is found when the NB2 overdispersion phi beyond the kernel exceeds its threshold T_phi, the held-out gain per hit "
-    "(Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months "
-    "after it) exceeds its threshold T_gain, and the gain beats the same gain with eta shuffled within cohort; T_phi and T_gain "
-    "are the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. With no fitness, preferential "
+    "Fitness is found when three things hold: the NB2 overdispersion phi beyond the kernel exceeds T_phi; the held-out gain per hit "
+    "(Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months after "
+    "it) exceeds T_gain; and the gain exceeds the 95th percentile of the same gain over 200 shuffles of eta within cohort. T_gain is "
+    "the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is the larger of two values: the same "
+    "edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds together, and the phi floor, the "
+    "smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and with attachment), "
+    "so that fitness means at least as strong as the weakest planted fitness used for calibration. With no fitness, preferential "
     "attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader cluster bootstrap) exceeds "
-    "T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration kernel beta. With fitness, the kernel "
-    "beta is not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the "
-    "within-node FE beta exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. "
-    "The label is (PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not "
-    "finite gives the label undetermined. Every threshold comes from calibration seeds only and carries a separation check that "
-    "is reported when it fails and never retuned.")
+    "T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With fitness, the kernel beta is "
+    "not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the within-node FE beta "
+    "exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. The label is "
+    "(PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not finite gives the "
+    "label undetermined. Every threshold comes from calibration seeds only and carries a separation check that is reported when it "
+    "fails and never retuned: the two midpoint thresholds need the lower class strictly below the upper class, and T_phi and T_gain "
+    "need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the threshold and at least 80% of the calibration "
+    "seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the recovery matrix every test seed of M0, M1 and "
+    "the two fitness-only cells must get the label of its plant, and M2 needs at least 80% of its test seeds.")
 
-RULE_COLUMNS = ("version", "rule_version", "threshold", "value", "lower_classes", "upper_classes", "lower_edge", "upper_edge",
-                "separated", "n_lower", "n_upper", "cutoff", "score", "statistics", "min_hits", "calibration_seeds", "test_seeds",
-                "null_md5", "provisional")
-TEXT_COLUMNS = ("version", "rule_version", "threshold", "lower_classes", "upper_classes", "cutoff", "score", "statistics", "null_md5")
+RULE_COLUMNS = ("version", "rule_version", "threshold", "value", "set_by", "lower_classes", "upper_classes", "lower_edge", "upper_edge",
+                "upper_share", "separated", "n_lower", "n_upper", "cutoff", "score", "statistics", "min_hits", "calibration_seeds",
+                "test_seeds", "null_md5", "provisional")
+TEXT_COLUMNS = ("version", "rule_version", "threshold", "set_by", "lower_classes", "upper_classes", "cutoff", "score", "statistics", "null_md5")
 BOOL_COLUMNS = ("separated", "provisional")
 INT_COLUMNS = ("n_lower", "n_upper", "min_hits", "calibration_seeds", "test_seeds")
-FLOAT_COLUMNS = ("value", "lower_edge", "upper_edge")
+FLOAT_COLUMNS = ("value", "lower_edge", "upper_edge", "upper_share")
 
 
 def _round8(values):
@@ -119,32 +134,67 @@ def _pooled(cells, signal):
     return np.concatenate(parts)
 
 
-def _threshold_row(threshold, value, lower, upper, lower_classes, upper_classes, inside):
-    """One threshold row: the value, the edges of the two classes it separates and the check (inside the gap, or not)."""
+def share_ok(count, total):
+    """True when count of total reaches PASS_SHARE (80%): 8 of 10 does, 7 of 10 does not; false when total is 0."""
+    return bool(total > 0 and count >= round(PASS_SHARE * total, 9))
+
+
+def _above(values, value):
+    """(number of values strictly above value, number of values): a value that is not finite is counted and is never above."""
+    values = np.asarray(values, dtype=float).ravel()
+    return int((values > value).sum()), int(values.size)
+
+
+def _threshold_row(threshold, value, lower, upper_cells, lower_classes, upper_classes, set_by, share):
+    """One threshold row: the value, the edges of the two classes, the share of the upper seeds above it and the check.
+
+    lower is the finite no-fitness (or lower class) values, upper_cells the raw arrays of the upper class, one per cell. share True
+    is the T_phi / T_gain check (lower edge at or below the value, each upper cell at least PASS_SHARE above it); share False the
+    midpoint check (lower edge strictly below upper edge). upper_share is the smallest share over the upper cells.
+    """
+    upper = np.concatenate([_finite(values) for values in upper_cells])
     lower_edge = float(lower.max()) if lower.size else float("nan")
     upper_edge = float(upper.min()) if upper.size else float("nan")
-    return {"threshold": threshold, "value": float(value), "lower_classes": lower_classes, "upper_classes": upper_classes,
-            "lower_edge": lower_edge, "upper_edge": upper_edge, "separated": bool(inside(value, lower_edge, upper_edge)),
+    counts = [_above(values, value) for values in upper_cells]
+    upper_share = min(c / n for c, n in counts) if counts and all(n > 0 for _, n in counts) else float("nan")
+    if share:
+        separated = bool(lower.size and lower_edge <= value and all(share_ok(c, n) for c, n in counts))
+    else:
+        separated = bool(lower.size and upper.size and lower_edge < upper_edge)
+    return {"threshold": threshold, "value": float(value), "set_by": set_by, "lower_classes": lower_classes, "upper_classes": upper_classes,
+            "lower_edge": lower_edge, "upper_edge": upper_edge, "upper_share": float(upper_share), "separated": separated,
             "n_lower": int(lower.size), "n_upper": int(upper.size)}
 
 
-def build_thresholds(m1, m0, fitness_only, m2):
-    """The four thresholds (THRESHOLDS order) from calibration values; each argument is {signal: array of values} for one cell.
+def build_thresholds(m1, m0, fitness_only, m2, m1_calibration, weak):
+    """The four thresholds (THRESHOLDS order) from calibration values; each cell is {signal: array of values}.
 
-    phi and gain: value = null_edge of the M1 values; the no-fitness cells (M0, M1) must lie at or below it and the fitness cells
-    (fitness_only, M2) above. kernel_beta: midpoint of max M0 and min M1; fe_beta: midpoint of max fitness_only and min M2.
-    Each row carries lower_edge, upper_edge and separated; a failed check is reported in the row and the value is not moved.
+    m1 is the committed M1 null (its phi and gain), m0 the M0 calibration seeds (phi, gain, kernel_beta_lo), fitness_only and m2 the
+    lognormal sigma 1 calibration seeds (phi, gain, fe_beta), m1_calibration the M1 calibration seeds (kernel_beta_lo) and weak
+    {cell name: {"phi": values}} the sigma 0.25 cells of fitness-only and M2 (their smallest phi is the phi floor).
+
+    phi: max(null_edge(M0 and M1 null pooled), phi floor); gain: null_edge(M1 null); for both the no-fitness cells (M0, M1 null) must lie
+    at or below the value and at least PASS_SHARE of each sigma 1 fitness cell above it. kernel_beta: midpoint of max M0 and min M1
+    calibration kernel_beta_lo (strict); fe_beta: midpoint of max fitness_only and min M2 (strict). Each row carries set_by, the edges,
+    upper_share and separated; a failed check is reported in the row and the value is not moved.
     """
     rows = []
-    for signal in ("phi", "gain"):
-        lower, upper = _pooled([m0, m1], signal), _pooled([fitness_only, m2], signal)
-        rows.append(_threshold_row(signal, null_edge(_pooled([m1], signal)), lower, upper, "M0;M1", "fitness_only;M2",
-                                   lambda v, lo, up: lo <= v < up))
-    for signal, lower_cell, upper_cell, lower_name, upper_name in (("kernel_beta", m0, m1, "M0", "M1"),
-                                                                    ("fe_beta", fitness_only, m2, "fitness_only", "M2")):
-        lower, upper = _pooled([lower_cell], signal), _pooled([upper_cell], signal)
+    floor_cell, floor = None, float("nan")
+    for cell, values in weak.items():
+        finite = _pooled([values], "phi")
+        if finite.size and (floor_cell is None or finite.min() < floor):
+            floor_cell, floor = cell, float(finite.min())
+    edge = null_edge(_pooled([m0, m1], "phi"))
+    value = max(edge, floor) if np.isfinite(edge) and np.isfinite(floor) else float("nan")
+    set_by = "null_edge" if not floor > edge else f"phi_floor:{floor_cell}"
+    rows.append(_threshold_row("phi", value, _pooled([m0, m1], "phi"), [fitness_only["phi"], m2["phi"]], "M0;M1", "fitness_only;M2", set_by, True))
+    rows.append(_threshold_row("gain", null_edge(_pooled([m1], "gain")), _pooled([m0, m1], "gain"), [fitness_only["gain"], m2["gain"]],
+                               "M0;M1", "fitness_only;M2", "null_edge", True))
+    for signal, lower_cell, upper_cell, lower_name, upper_name, source in (
+            ("kernel_beta", m0, m1_calibration, "M0", "M1", "kernel_beta_lo"), ("fe_beta", fitness_only, m2, "fitness_only", "M2", "fe_beta")):
+        lower, upper = _pooled([lower_cell], source), _pooled([upper_cell], source)
         midpoint = (lower.max() + upper.min()) / 2 if lower.size and upper.size else float("nan")
-        rows.append(_threshold_row(signal, midpoint, lower, upper, lower_name, upper_name, lambda v, lo, up: lo < up))
+        rows.append(_threshold_row(signal, midpoint, lower, [upper_cell[source]], lower_name, upper_name, "midpoint", False))
     return rows
 
 
@@ -156,7 +206,7 @@ def _fmt(value):
 def classify(signals, thresholds):
     """{fitness, pa, label, reason} of one cell from its signals ({name: number}, SIGNALS) and the thresholds ({name: value}).
 
-    fitness = phi > T_phi and gain > T_gain and gain > gain_shuffle. PA reads kernel_beta_lo against T_kernel_beta when fitness is
+    fitness = phi > T_phi and gain > T_gain and gain > gain_shuffle_p95. PA reads kernel_beta_lo against T_kernel_beta when fitness is
     False and fe_beta against T_fe_beta when it is True (the kernel beta is not used then). A needed signal that is not finite
     gives label UNDETERMINED with the signal named in reason (fitness and pa are then None, or pa is None when only the PA signal is
     missing). ValueError for a threshold that is missing or not finite.
@@ -164,13 +214,13 @@ def classify(signals, thresholds):
     for name in THRESHOLDS:
         if name not in thresholds or not np.isfinite(thresholds[name]):
             raise ValueError(f"the rule needs a finite threshold {name!r}, got {thresholds.get(name)!r}")
-    for name in ("phi", "gain", "gain_shuffle"):
+    for name in ("phi", "gain", "gain_shuffle_p95"):
         if not np.isfinite(signals.get(name, np.nan)):
             return {"fitness": None, "pa": None, "label": UNDETERMINED, "reason": f"{name} is not finite, fitness cannot be read"}
-    phi, gain, shuffle = float(signals["phi"]), float(signals["gain"]), float(signals["gain_shuffle"])
+    phi, gain, shuffle = float(signals["phi"]), float(signals["gain"]), float(signals["gain_shuffle_p95"])
     fitness = bool(phi > thresholds["phi"] and gain > thresholds["gain"] and gain > shuffle)
     fitness_reason = (f"fitness {'yes' if fitness else 'no'}: phi {_fmt(phi)} vs T_phi {_fmt(thresholds['phi'])}, gain {_fmt(gain)} "
-                      f"vs T_gain {_fmt(thresholds['gain'])} and shuffle {_fmt(shuffle)}")
+                      f"vs T_gain {_fmt(thresholds['gain'])} and shuffle p95 {_fmt(shuffle)}")
     signal, threshold = ("fe_beta", "fe_beta") if fitness else ("kernel_beta_lo", "kernel_beta")
     if not np.isfinite(signals.get(signal, np.nan)):
         return {"fitness": fitness, "pa": None, "label": UNDETERMINED,

@@ -243,7 +243,7 @@ WEAK_PHI = 0.05  # phi of the sigma 0.25 calibration cells: the phi floor sits h
 def synthetic_rows(versions, calib_seeds, test_seeds, wrong=(), low_phi=()):
     """Rows of the stage for every version (calibration) and the matrix version (asserted, power), each seed jittered a little.
 
-    wrong is a collection of (cell, seed): that asserted seed gets the signals of an M0 net (a mislabelled cell). low_phi is a collection of
+    wrong is a collection of (cell, seed): that asserted seed gets the signals of an M0 net, or of an M1 net for the M0 cell (a mislabelled cell). low_phi is a collection of
     (cell, seed) of calibration rows whose phi is set to the M1 level (a fitness seed that the phi threshold misses).
     """
     rows = []
@@ -269,7 +269,7 @@ def synthetic_rows(versions, calib_seeds, test_seeds, wrong=(), low_phi=()):
     for role, cells in (("asserted", ASSERTED), ("power", POWER)):
         for cell in cells:
             for s in test_seeds:
-                plant = "M0" if (cell, s) in set(wrong) else PLANT[cell]
+                plant = ("M1" if cell == "M0" else "M0") if (cell, s) in set(wrong) else PLANT[cell]
                 rows.append(row("no_swarm", cell, role, s, plant, True, True))
     return rows
 
