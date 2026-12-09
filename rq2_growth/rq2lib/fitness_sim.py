@@ -26,10 +26,48 @@ gain_shuffle (D-05 gain per hit with eta and with eta shuffled within cohort), p
 same statistics on the deduplicated hits). A key whose chain could not run is NaN.
 """
 import numpy as np
+from scipy import stats
 
 import load
-from rq2lib import bootstrap, events, exposure, fitness, groups, holdout, kernel
+from rq2lib import bootstrap, events, exposure, fekernel, fitness, groups, holdout, kernel
 from rq2lib.fitness_rule import CUTOFF
+
+SIGMA_CELLS = (1.0, 0.5, 0.25)  # planted lognormal sigmas: the asserted cells and the two power levels (D-09)
+CELL_SPECS = {  # cell -> load.simulate arguments (a is added by simulate_cell); an eta of kind "gamma" is a per-node array from gamma_eta
+    "M0": {"rule": "M0"},
+    "M1": {"rule": "M1"},
+    "fitness_only_lognormal": {"rule": None, "beta": 0.0, "eta": ("lognormal", 1.0)},
+    "fitness_only_gamma2": {"rule": None, "beta": 0.0, "eta": ("gamma", 2.0)},
+    "M2": {"rule": "M2", "eta": ("lognormal", 1.0)},
+    "fitness_only_lognormal_s0.5": {"rule": None, "beta": 0.0, "eta": ("lognormal", 0.5)},
+    "fitness_only_lognormal_s0.25": {"rule": None, "beta": 0.0, "eta": ("lognormal", 0.25)},
+    "M2_s0.5": {"rule": "M2", "eta": ("lognormal", 0.5)},
+    "M2_s0.25": {"rule": "M2", "eta": ("lognormal", 0.25)},
+}
+PLANTS = {"M0": "M0", "M1": "M1", "fitness_only_lognormal": "fitness_only", "fitness_only_gamma2": "fitness_only", "M2": "M2",
+          "fitness_only_lognormal_s0.5": "fitness_only", "fitness_only_lognormal_s0.25": "fitness_only", "M2_s0.5": "M2",
+          "M2_s0.25": "M2"}  # cell -> the family label of fitness_rule.LABELS that a correct reading gives it
+
+
+# ---------------------------------------------------------------- planted cells
+def gamma_eta(schedule, shape, labels):
+    """Planted fitness of every node of the schedule (roots first, then slots): gamma with the given shape and mean 1.
+
+    Drawn from load.rng_for(*labels, "gamma_eta"), so the same labels give the same array and the stream is separate from the
+    simulator's own attachment and eta streams. Gamma fitness without attachment is the exact Polya-Lundberg process.
+    """
+    return load.rng_for(*labels, "gamma_eta").gamma(float(shape), 1.0 / float(shape), schedule.n_nodes)
+
+
+def simulate_cell(schedule, cell, a, labels):
+    """The net of one planted cell (a key of CELL_SPECS) on the schedule, with attachment offset a and the stream of labels."""
+    if cell not in CELL_SPECS:
+        raise ValueError(f"unknown cell {cell!r}; the cells are {list(CELL_SPECS)}")
+    options = dict(CELL_SPECS[cell])
+    rule = options.pop("rule")
+    if "eta" in options and options["eta"][0] == "gamma":
+        options["eta"] = gamma_eta(schedule, options["eta"][1], labels)
+    return load.simulate(schedule, rule, a=a, seed=tuple(labels), **options)
 
 
 def prepare(sim, version, net_key, end=None):
@@ -46,14 +84,14 @@ def prepare(sim, version, net_key, end=None):
 
 
 def _whole_window(ctx, node_mask, hit_mask, cohort_family):
-    """(kernel fit dict or None, why, estimate, phi fit): the refit on every month, eta at it, and the NB2 phi of the pool."""
+    """(kernel fit dict or None, why, estimate, phi fit, row_data): the refit on every month, eta at it, the NB2 phi of the pool and the row."""
     rd = bootstrap.row_data(ctx, node_mask=node_mask, truncate=True, hit_mask=hit_mask, k_min=0)
     if rd["fit_note"]:
-        return None, rd["fit_note"], None, None
+        return None, rd["fit_note"], None, None, rd
     fit = kernel.fit_prepared(rd["p_fit"])
     est = fitness.estimate_eta(ctx, fit["a"], fit["beta"], node_mask=node_mask, hit_mask=hit_mask, cohort_family=cohort_family)
     pool = est["in_pool"]
-    return fit, "" if fit["converged"] else "kernel point fit not converged", est, fitness.fit_phi(est["n"][pool], est["mu"][pool])
+    return fit, "" if fit["converged"] else "kernel point fit not converged", est, fitness.fit_phi(est["n"][pool], est["mu"][pool]), rd
 
 
 def _held_out(ctx, node_mask, hit_mask, cohort_family, pre, post, shuffle_rng):
@@ -73,23 +111,46 @@ def _held_out(ctx, node_mask, hit_mask, cohort_family, pre, post, shuffle_rng):
     return out
 
 
-def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True):
+def _planted_correlation(prep, eta_hat, selected):
+    """Spearman correlation of the estimated eta with the planted eta of the net over the selected nodes (NaN: no planted eta)."""
+    nodes = prep["net"].nodes
+    if "eta" not in nodes.columns:
+        return float("nan")
+    planted = nodes["eta"].to_numpy(np.float64)
+    use = np.asarray(selected, bool) & np.isfinite(eta_hat) & np.isfinite(planted)
+    if use.sum() < 3 or np.ptp(eta_hat[use]) == 0 or np.ptp(planted[use]) == 0:
+        return float("nan")
+    return float(stats.spearmanr(eta_hat[use], planted[use]).statistic)
+
+
+def _within_node(ctx, node_mask):
+    """{fe_a, fe_beta, fe_converged, fe_at_bound, fe_n_nodes, fe_fit_note}: the within-node FE statistic of the reading's parents."""
+    fit = fekernel.fit_fe(fekernel.fe_data(ctx, node_mask))
+    return {"fe_a": float(fit["a"]), "fe_beta": float(fit["beta"]), "fe_converged": bool(fit["converged"]),
+            "fe_at_bound": bool(fit["beta_at_bound"]), "fe_n_nodes": int(fit["n_nodes"]), "fe_fit_note": fit["fit_note"]}
+
+
+def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True, fe=False, kernel_ci_reps=0):
     """The signals of one reading of a prepared simulated net (see the module docstring for the keys).
 
     node_mask (bool per node, default every node) selects the parents of the reading: a family reading refits the kernel and runs
     eta, phi and the hold-out on that mask alone, and its cohorts are then entry months of one family. cutoff is a month bound of
     the net's window ("2026-05-01T00:00:00Z", fitness_rule.CUTOFF by default) or None to skip the hold-out; dedupe False skips the
-    deduplicated chain.
+    deduplicated chain. fe True adds the within-node FE statistic (fe_* keys) and kernel_ci_reps > 0 the two-way bootstrap interval of
+    the pooled kernel row with that many replicates (kernel_beta_lo, kernel_beta_hi, kernel_n_boot); spearman_planted is always read
+    when the net has a planted eta.
     """
     ctx = prep["ctx"]
     nan = float("nan")
     out = {"kernel_a": nan, "kernel_beta": nan, "kernel_fit_note": "", "phi": nan, "phi_converged": False, "sd_log_eta": nan,
            "n_pool": 0, "n_selected": 0, "node_share": nan, "n_hits": 0, "hit_share": nan, "n_multi_family": 0, "n_cohorts": 0,
            "n_merged_cohorts": 0, "ccdf": np.full(len(fitness.ETA_GRID), np.nan), "pre_kernel_a": nan, "pre_kernel_beta": nan,
-           "n_post_hits": 0, "gain": nan, "gain_shuffle": nan, "phi_dedupe": nan, "gain_dedupe": nan, "dedupe_kernel_beta": nan}
+           "n_post_hits": 0, "gain": nan, "gain_shuffle": nan, "phi_dedupe": nan, "gain_dedupe": nan, "dedupe_kernel_beta": nan,
+           "fe_a": nan, "fe_beta": nan, "fe_converged": False, "fe_at_bound": False, "fe_n_nodes": 0, "fe_fit_note": "",
+           "kernel_beta_lo": nan, "kernel_beta_hi": nan, "kernel_n_boot": 0, "spearman_planted": nan}
     # a family reading is one family of cohorts; the pooled reading separates the families by their codes
     cohort_family = prep["cohort_family"] if node_mask is None else None
-    fit, why, est, phi = _whole_window(ctx, node_mask, None, cohort_family)
+    fit, why, est, phi, rd = _whole_window(ctx, node_mask, None, cohort_family)
     if fit is None:
         out["kernel_fit_note"] = why
         return out
@@ -99,7 +160,14 @@ def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True):
     out.update(fitness.coverage(est["n"], selected, pool))
     out.update(phi=phi["phi"], phi_converged=phi["converged"], sd_log_eta=fitness.sd_log_eta(est["eta"], selected),
                n_multi_family=prep["n_multi"], n_cohorts=len(est["cohorts"]),
-               n_merged_cohorts=sum(1 for c in est["cohorts"] if c["merged"]), ccdf=fitness.ccdf(est["eta"][selected]))
+               n_merged_cohorts=sum(1 for c in est["cohorts"] if c["merged"]), ccdf=fitness.ccdf(est["eta"][selected]),
+               spearman_planted=_planted_correlation(prep, est["eta"], selected))
+    if fe:
+        out.update(_within_node(ctx, node_mask))
+    if kernel_ci_reps > 0:
+        boot = bootstrap.run(ctx, [rd], int(kernel_ci_reps))[0]
+        summary = bootstrap.summarise(rd, bootstrap.point_estimate(rd), boot)
+        out.update(kernel_beta_lo=summary["beta_lo"], kernel_beta_hi=summary["beta_hi"], kernel_n_boot=summary["n_boot"])
     masks = None if cutoff is None else holdout.cutoff_masks(ctx, cutoff)
     if masks is not None:
         rng = load.rng_for("fitness_shuffle", ctx["version"], ctx["net_key"])
@@ -108,7 +176,7 @@ def reading_signals(prep, node_mask=None, cutoff=CUTOFF, dedupe=True):
         if "dedupe_mask" not in prep:
             prep["dedupe_mask"] = groups.dedupe_hit_mask(ctx, prep["net"])
         keep = prep["dedupe_mask"]
-        fit_d, _, _, phi_d = _whole_window(ctx, node_mask, keep, cohort_family)
+        fit_d, _, _, phi_d, _ = _whole_window(ctx, node_mask, keep, cohort_family)
         if fit_d is not None:
             out.update(phi_dedupe=phi_d["phi"], dedupe_kernel_beta=float(fit_d["beta"]))
             if masks is not None:
