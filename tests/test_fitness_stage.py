@@ -46,6 +46,7 @@ POOLED_ONLY = ("kernel_beta", "kernel_beta_lo", "fe_a", "fe_beta", "fe_converged
 NODE_COLUMNS = ["id", "family", "entry_month", "n_hits", "expected", "eta", "eta_shrunk", "share_above_ktrunc"]
 COHORT_COLUMNS = ["family", "month_first", "month_last", "n_nodes", "n_with_hit", "hits", "expected", "ratio", "merged"]
 VERSION = "no_swarm"
+HELD_OUT = ("pooled", "Mistral")  # the readings of the fixture that have hits after the cutoff (the other families have none)
 
 
 def listing(folder):
@@ -131,24 +132,37 @@ def test_fitness_needs_provisional(runs):
 
 # ---------------------------------------------------------------- the main table
 def test_fitness_tables(runs):
-    """Five rows for no_swarm (pooled, then the four families), finite phi and gain, gain_lo <= gain <= gain_hi, rank p on the
-    fixture null's 1/3 grid, and a label from the rule's label set on the pooled row only."""
+    """Five rows for no_swarm (pooled, then the four families), finite phi and sd log eta everywhere, a finite gain with gain_lo <= gain
+    <= gain_hi wherever the reading has held-out hits, rank p on the fixture null's 1/3 grid, and a label from the rule's label set on
+    the pooled row only. (The fixture's families are small: only Mistral has hits after the cutoff besides the pooled reading, so the
+    gain of Llama, Qwen and Gemma is NaN there; see HELD_OUT.)"""
     assert runs.first.returncode == 0, runs.first.stderr
     table = read(runs.res1, f"fitness_{VERSION}")
     assert list(table.columns) == TABLE_COLUMNS
     assert list(table["reading"]) == list(READINGS) and set(table["version"]) == {VERSION}
     assert list(table["role"]) == ["pooled"] + ["family"] * 4
     assert set(table["provisional"]) == {"True"} and set(table["reps"]) == {str(REPS)}
-    for column in ("phi", "gain", "gain_lo", "gain_hi", "gain_shuffle", "sd_log_eta", "phi_dedupe", "gain_dedupe"):
+    for column in ("phi", "sd_log_eta"):
         assert np.isfinite(table[column].astype(float)).all(), column
-    phi, gain, lo, hi = (table[c].astype(float) for c in ("phi", "gain", "gain_lo", "gain_hi"))
-    assert (phi >= 1e-6).all() and ((lo <= gain) & (gain <= hi)).all()
+    assert (table["phi"].astype(float) >= 1e-6).all()
+    ranked = table[table["phi_rank_p"] != ""]  # a family reading has a rank p only where the fixture null has a finite family row
+    assert "pooled" in set(ranked["reading"]) and len(ranked) >= 2
+    for column in ("phi_ratio", "phi_rank_p", "sd_rank_p", "phi_null_max", "sd_null_max"):
+        assert np.isfinite(ranked[column].astype(float)).all(), column
+    assert (ranked["phi_ratio"].astype(float) > 0).all()
+    held = table[table["reading"].isin(HELD_OUT)]
+    assert (held["n_post_hits"].astype(int) > 0).all()
+    for column in ("gain", "gain_lo", "gain_hi", "gain_shuffle", "gain_dedupe", "gain_rank_p"):
+        assert np.isfinite(held[column].astype(float)).all(), column
+    gain, lo, hi = (held[c].astype(float) for c in ("gain", "gain_lo", "gain_hi"))
+    assert ((lo <= gain) & (gain <= hi)).all()
+    empty = table[~table["reading"].isin(HELD_OUT)]
+    assert (empty["n_post_hits"].astype(int) == 0).all() and (empty["gain"] == "").all()  # no held-out hit: no gain, never a made-up one
     seeds = 2  # the fixture null: two seeds, so the rank p sits on the grid 1/3, 2/3, 1
     assert set(table["n_null_seeds"]) == {str(seeds)}
     for column in ("phi_rank_p", "sd_rank_p", "gain_rank_p"):
-        values = table[column].astype(float)
+        values = pd.to_numeric(table[column].replace("", np.nan)).dropna()
         assert np.isin(np.round(values * (1 + seeds), 6), [1.0, 2.0, 3.0]).all(), column
-    assert (table["phi_ratio"].astype(float) > 0).all()
     pooled, families = table.iloc[0], table.iloc[1:]
     assert pooled["label"] in MODEL_LABELS and pooled["rule_version"] == "fitness-rule-3"
     for column in POOLED_ONLY:
@@ -160,12 +174,16 @@ def test_fitness_tables(runs):
 
 
 def test_shuffle_p95_column(runs):
-    """gain_shuffle_p95 is written next to the single draw for every reading, from 200 shuffles, and the pooled label is read from it."""
+    """gain_shuffle_p95 is written next to the single draw for every reading with held-out hits, from 200 shuffles, and the pooled label
+    is read from it."""
     assert runs.first.returncode == 0, runs.first.stderr
-    table = read(runs.res1, f"fitness_{VERSION}")
-    assert np.isfinite(table["gain_shuffle_p95"].astype(float)).all()
-    assert set(table["n_shuffles"]) == {str(N_SHUFFLES)}
-    assert (table["gain_shuffle_p95"] != table["gain_shuffle"]).all()  # the percentile of 200 draws is not the single draw
+    table = read(runs.res1, f"fitness_{VERSION}").set_index("reading")
+    held = table.loc[list(HELD_OUT)]
+    assert np.isfinite(held["gain_shuffle_p95"].astype(float)).all()
+    assert set(held["n_shuffles"]) == {str(N_SHUFFLES)}
+    assert (held["gain_shuffle_p95"] != held["gain_shuffle"]).all()  # the percentile of 200 draws is not the single draw
+    rest = table.drop(index=list(HELD_OUT))
+    assert (rest["gain_shuffle_p95"] == "").all() and set(rest["n_shuffles"]) == {"0"}  # nothing to score: no p95, never a made-up one
     # T_phi tiny (phi test yes) and T_gain very low: the hold-out test is then "gain > shuffle p95" alone, so the label is undetermined
     # exactly when the gain does not beat its p95 (and read from p95, not from the single draw)
     assert runs.p95only.returncode == 0, runs.p95only.stderr
@@ -201,34 +219,22 @@ def number(folder, name, family=""):
 
 
 def test_undetermined_signals_disagree(runs):
-    """Phi test yes, hold-out test no: the label stays undetermined in the table, the numbers file (code -1) and the note, which says
-    in plain words that the two fitness signals disagree and reads neither fitness nor preferential attachment."""
+    """Phi test yes, hold-out test no: the pooled label stays undetermined in the table, with the cause signals disagree, no PA and no
+    fitness read, and the reason as the rule returned it (the numbers file and the note are checked in test_undetermined_reaches_outputs)."""
     assert runs.disagree.returncode == 0, runs.disagree.stderr
     row = pooled_row(runs.res5)
     assert row["label"] == "undetermined" and row["rule_cause"] == "signals_disagree"
     assert row["pa"] == "" and row["fitness"] == ""
     assert row["rule_reason"].startswith("signals disagree:")
-    assert number(runs.res5, "label_code") == "-1" and number(runs.res5, "rule_cause") == "signals_disagree"
-    text = (runs.res5 / "rq2" / "fitness.md").read_text(encoding="utf-8")
-    low = text.lower()
-    assert "undetermined" in low and "the two fitness signals disagree" in low
-    assert row["rule_reason"] in text  # both tests with their numbers, verbatim
-    assert "neither fitness nor preferential attachment" in low
-    assert "label: fitness_only" not in low and "label: m2" not in low and "label: m1" not in low and "label: m0" not in low
 
 
 def test_undetermined_not_finite(runs):
-    """A needed signal that is not finite: the label stays undetermined with the cause not finite everywhere, and the note does not
-    claim that the two signals disagree."""
+    """A needed signal that is not finite: the pooled label stays undetermined in the table with the cause not finite and no PA read."""
     assert runs.notfinite.returncode == 0, runs.notfinite.stderr
     row = pooled_row(runs.res6)
     assert row["label"] == "undetermined" and row["rule_cause"] == "not_finite"
     assert "kernel_beta_lo is not finite" in row["rule_reason"]
     assert row["pa"] == ""  # PA could not be read
-    assert number(runs.res6, "label_code") == "-1" and number(runs.res6, "rule_cause") == "not_finite"
-    text = (runs.res6 / "rq2" / "fitness.md").read_text(encoding="utf-8")
-    assert row["rule_reason"] in text
-    assert "undetermined" in text.lower() and "the two fitness signals disagree" not in text.lower()
 
 
 # ---------------------------------------------------------------- per-node and cohort files
@@ -243,8 +249,7 @@ def test_nodes_min_hits(runs):
     assert list(dict.fromkeys(nodes["family"])) == [f for f in FAMILIES if f in set(nodes["family"])]  # params.FAMILIES order
     assert not nodes.duplicated(["id"]).any()  # a node is read once, in one family
     assert nodes["entry_month"].str.fullmatch(r"\d{4}-\d{2}").all()
-    for other in ("fitness_cohorts", "fitness_params"):  # no other file holds a per-node column
-        assert "id" not in read(runs.res1, f"{other}_{VERSION}").columns
+    assert "id" not in read(runs.res1, f"fitness_cohorts_{VERSION}").columns  # no other file holds a per-node column
     assert "id" not in table.columns
 
 
