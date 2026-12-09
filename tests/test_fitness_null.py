@@ -99,7 +99,7 @@ def test_null_columns_and_readings(runs):
     assert (pooled["n_post_hits"].astype(int) > 0).all()
     assert (pooled["gain"].astype(float).abs() < 0.2).all()  # M1 has no fitness: the held-out gain per hit sits near 0
     planted = float(runs.expected["primary_a"]["no_swarm"])
-    assert (table["kernel_a_planted"].astype(float) == pytest.approx(planted, rel=1e-7)).all()
+    np.testing.assert_allclose(table["kernel_a_planted"].astype(float), planted, rtol=1e-7)
 
 
 def test_null_ccdf(runs):
@@ -224,3 +224,19 @@ def test_reading_signals_switches():
         np.testing.assert_array_equal(np.asarray(full[key]), np.asarray(no_dedupe[key]), err_msg=key)
     for key in ("pre_kernel_a", "pre_kernel_beta", "gain", "gain_shuffle"):
         assert full[key] == no_dedupe[key], key
+
+
+def test_dedupe_chain_uses_the_mask(monkeypatch):
+    """The dedupe columns come from the hits that groups.dedupe_hit_mask keeps: halving the hits moves them, and not the other keys."""
+    from rq2lib import fitness_sim, groups
+    prep = fitness_sim.prepare(sim(), "v", "k", end=SIM_END)
+    base = fitness_sim.reading_signals(prep, cutoff=SIM_CUTOFF)
+    assert base["phi_dedupe"] == base["phi"] and base["dedupe_kernel_beta"] == base["kernel_beta"]  # nothing is duplicated on this net
+    every_other = np.arange(len(prep["ctx"]["hit_edge"])) % 2 == 0
+    monkeypatch.setattr(groups, "dedupe_hit_mask", lambda ctx, net: every_other)
+    halved = fitness_sim.reading_signals(fitness_sim.prepare(sim(), "v", "k", end=SIM_END), cutoff=SIM_CUTOFF)
+    for key in ("phi", "kernel_beta", "gain", "gain_shuffle", "n_post_hits"):
+        assert halved[key] == base[key], key
+    assert halved["dedupe_kernel_beta"] != halved["kernel_beta"]
+    assert halved["phi_dedupe"] != halved["phi"] and halved["gain_dedupe"] != halved["gain"]
+    assert np.isfinite([halved["phi_dedupe"], halved["gain_dedupe"], halved["dedupe_kernel_beta"]]).all()
