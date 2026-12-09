@@ -239,7 +239,7 @@ def read_rule(path=None):
     for column in INT_COLUMNS:
         frame[column] = pd.to_numeric(frame[column]).astype("Int64")
     for column in FLOAT_COLUMNS:
-        frame[column] = pd.to_numeric(frame[column])
+        frame[column] = pd.to_numeric(frame[column]).astype(float)  # a column of whole numbers stays float
     return frame
 
 
