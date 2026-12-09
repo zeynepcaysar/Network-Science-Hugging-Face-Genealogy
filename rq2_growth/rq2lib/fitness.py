@@ -74,14 +74,33 @@ def entry_month_index(ctx):
 
 
 def build_cohorts(family, entry_idx, has_hit, in_pool, min_cohort):
-    """(cohort int64 per node, -1 outside the pool; list of cohort dicts without the sums): one cohort per family x entry month."""
+    """(cohort int64 per node, -1 outside the pool; list of cohort dicts without the sums): family x entry month, merged (D-03).
+
+    Per family the entry months that hold pool nodes run in order and accumulate until the group has at least min_cohort nodes with
+    a hit; then a new group starts. A final group with fewer merges backward into the previous one, and a family with fewer than
+    min_cohort such nodes in total is one cohort. A cohort that spans more than one entry month is marked merged.
+    """
     cohort = np.full(len(in_pool), -1, np.int64)
     out = []
     for fam in np.unique(family[in_pool]):
         members = in_pool & (family == fam)
-        for month in np.unique(entry_idx[members]):
-            cohort[members & (entry_idx == month)] = len(out)
-            out.append({"family": int(fam), "month_first": int(month), "month_last": int(month), "merged": False})
+        months = np.unique(entry_idx[members])
+        with_hit = np.bincount(entry_idx[members & has_hit], minlength=int(months.max()) + 1)
+        done, current, count = [], [], 0
+        for month in months:
+            current.append(int(month))
+            count += int(with_hit[month])
+            if count >= min_cohort:
+                done.append(current)
+                current, count = [], 0
+        if current:
+            if done:
+                done[-1] += current  # the short tail merges backward
+            else:
+                done.append(current)  # fewer than min_cohort nodes with a hit in total: one cohort
+        for group in done:
+            cohort[members & (entry_idx >= group[0]) & (entry_idx <= group[-1])] = len(out)
+            out.append({"family": int(fam), "month_first": group[0], "month_last": group[-1], "merged": len(group) > 1})
     return cohort, out
 
 
@@ -163,6 +182,20 @@ def estimate_eta(ctx, a, beta, node_mask=None, month_mask=None, hit_mask=None, c
             "c": c, "a": float(a), "beta": float(beta), "piece_keep": piece_keep}
 
 
+def above_trunc_share(ctx, estimate, k_trunc):
+    """Per node the share of its expected hits E that comes from kept pieces at degree k > k_trunc (D-04); NaN outside the pool or at E = 0."""
+    pieces = ctx["pieces"]
+    node, month = np.asarray(pieces["node"]), np.asarray(pieces["month"])
+    k = np.asarray(pieces["k"])
+    keep = estimate["piece_keep"] & (k > k_trunc)
+    weight = (k[keep].astype(np.float64) + estimate["a"]) ** estimate["beta"] * np.asarray(pieces["seconds"], np.float64)[keep]
+    above = np.bincount(node[keep], weights=estimate["c"][month[keep]] * weight, minlength=int(ctx["n_nodes"]))
+    share = np.full(int(ctx["n_nodes"]), np.nan)
+    use = estimate["in_pool"] & (estimate["expected"] > 0)
+    share[use] = above[use] / estimate["expected"][use]
+    return share
+
+
 # ---------------------------------------------------------------- NB2 overdispersion
 def _nb2_loglik(n, mu, phi):
     """Sum of the NB2 log-pmf (Var = mu + phi mu^2, r = 1 / phi) over the counts n with means mu > 0."""
@@ -174,8 +207,8 @@ def _nb2_loglik(n, mu, phi):
 def fit_phi(n, mu):
     """{phi, loglik, converged, at_bound}: NB2 overdispersion by maximum likelihood over the nodes with mu > 0 (D-06).
 
-    A bounded one-dimensional search on log phi inside PHI_BOUNDS (xatol 1e-6). at_bound is True when phi sits within the search
-    tolerance of a bound (Poisson counts give the lower one: phi is then read as "below PHI_BOUNDS[0] times a small factor").
+    A bounded one-dimensional search on log phi inside PHI_BOUNDS (xatol 1e-6). at_bound is True when log phi sits within 0.01 of a
+    bound (Poisson counts give the lower one, which is then read as "no overdispersion").
     A set with no node of mu > 0 gives NaN phi and converged False.
     """
     n = np.asarray(n, np.float64)
@@ -187,8 +220,27 @@ def fit_phi(n, mu):
     lo, hi = np.log(PHI_BOUNDS[0]), np.log(PHI_BOUNDS[1])
     result = optimize.minimize_scalar(lambda lp: -_nb2_loglik(n, mu, float(np.exp(lp))), bounds=(lo, hi), method="bounded",
                                       options={"xatol": 1e-6})
-    at_bound = bool(result.x - lo < 1e-4 or hi - result.x < 1e-4)
+    at_bound = bool(result.x - lo < 1e-2 or hi - result.x < 1e-2)
     return {"phi": float(np.exp(result.x)), "loglik": float(-result.fun), "converged": bool(result.success), "at_bound": at_bound}
+
+
+def shrink(n, mu, phi):
+    """Gamma-prior posterior mean of eta: (n + s) / (mu + s) with s = 1 / phi (prior mean 1, variance phi); 1 where mu is 0 (no exposure)."""
+    n, mu = np.asarray(n, np.float64), np.asarray(mu, np.float64)
+    s = 1.0 / phi
+    return np.where(mu > 0, (n + s) / (mu + s), 1.0)
+
+
+def rank_p(null_values, observed):
+    """(1 + number of finite null values >= observed) / (1 + number of finite null values); ties count against the observed.
+
+    NaN when the observed value is not finite or no null value is finite. The smallest value is 1 / (1 + n), so 20 seeds cap it at 1/21.
+    """
+    null_values = np.asarray(null_values, np.float64)
+    null_values = null_values[np.isfinite(null_values)]
+    if not np.isfinite(observed) or len(null_values) == 0:
+        return float("nan")
+    return float((1 + np.sum(null_values >= observed)) / (1 + len(null_values)))
 
 
 # ---------------------------------------------------------------- selection and summaries (FIT-04)
