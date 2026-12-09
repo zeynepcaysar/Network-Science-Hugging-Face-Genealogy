@@ -135,7 +135,7 @@ def test_cohort_merge_forward_and_tail():
     assert [(c["month_first"], c["month_last"]) for c in cohorts] == [(0, 2), (3, 4)]
     assert [c["n_with_hit"] for c in cohorts] == [35, 52]
     assert [c["merged"] for c in cohorts] == [True, True]
-    assert [c["n_nodes"] for c in cohorts] == [38, 55]  # every month also has a node without a hit
+    assert [c["n_nodes"] for c in cohorts] == [38, 54]  # every month also has a node without a hit
     np.testing.assert_array_equal(est["cohort"], (entry_month >= 3).astype(int))
     unmerged = fitness.estimate_eta(month_ctx((40, 40))[0], 1.0, 1.0, min_cohort=30)["cohorts"]
     assert [(c["month_first"], c["month_last"], c["merged"]) for c in unmerged] == [(0, 0, False), (1, 1, False)]
