@@ -92,3 +92,112 @@ def build(root):
             os.environ["HFG_RESULTS"] = before
     expected = {"primary_a": dict(PRIMARY_A), "family_nodes": family_node_counts(data), "kernel": kernel_expected}
     return data, results, external, expected
+
+
+# ---------------------------------------------------------------- plan 06-05: outside tables and the stage inputs of the real chain
+FETCHED_AT = "2026-11-05T12:00:00+00:00"  # the one fetch date of the fixture's outside table
+NULL_ARGS = ("--versions", "no_swarm", "--seeds", 2, "--provisional")  # the small null the rule table is tied to
+
+
+def _node_ids_and_children(data_dir):
+    """(ids of nodes.csv in file order, {id: number of children in edges.csv}) counted here from the files."""
+    data_dir = Path(data_dir)
+    with open(data_dir / "nodes.csv", newline="", encoding="utf-8") as handle:
+        ids = [row["id"] for row in csv.DictReader(handle)]
+    children = {}
+    with open(data_dir / "edges.csv", newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            children[row["parent"]] = children.get(row["parent"], 0) + 1
+    return ids, children
+
+
+def write_outside(external_dir, data_dir):
+    """Write outside_measures.parquet and model_size.parquet (with their sidecars) for the ids of data_dir into external_dir.
+
+    The tables carry exactly OUTSIDE_COLUMNS and SIZE_COLUMNS, written through outside.write_frozen. Downloads, likes and the 30-day
+    count are planted to rise with a node's child count (plus noise), all fetched at FETCHED_AT; every 13th node has no likes, every
+    17th no 30-day count, every 19th no all-time count, and every 9th node has no params, so the missing-value paths are real. The
+    official columns are NA (the stage takes the official flag from the frozen list, not from this table). Returns the two paths.
+    """
+    import numpy as np
+    import pandas as pd
+    from rq2lib import outside
+    from rq2lib.sizes import SIZE_COLUMNS
+
+    ids, children = _node_ids_and_children(data_dir)
+    n = len(ids)
+    rng = np.random.default_rng(20261209)
+    kids = np.array([children.get(i, 0) for i in ids], np.int64)
+    index = np.arange(n)
+    all_time = pd.array(1000 * kids + rng.integers(0, 500, n), dtype="Int64")
+    all_time[index % 19 == 5] = pd.NA
+    last_30d = pd.array(40 * kids + rng.integers(0, 30, n), dtype="Int64")
+    last_30d[index % 17 == 3] = pd.NA
+    likes = pd.array(kids + rng.integers(0, 3, n), dtype="Int64")
+    likes[index % 13 == 7] = pd.NA
+    measures = pd.DataFrame({
+        "id": ids, "status": "ok", "resolved_id": ids, "downloads_30d": last_30d, "downloads_all_time": all_time, "likes": likes,
+        "children_model_count": pd.array([pd.NA] * n, dtype="Int64"), "official": pd.array([pd.NA] * n, dtype="boolean"),
+        "is_root": pd.array([pd.NA] * n, dtype="boolean"), "mirror_of": "", "official_families": "", "fetched_at": FETCHED_AT})
+    params = pd.array((10 ** 8 * (1 + (kids % 7)) * (1 + rng.integers(0, 3, n))).astype(np.int64), dtype="Int64")
+    params[index % 9 == 4] = pd.NA
+    size = pd.DataFrame({
+        "id": ids, "params": params, "params_active": pd.array([pd.NA] * n, dtype="Int64"), "is_moe": False,
+        "size_source": "safetensors", "size_confidence": "HIGH", "own_params_safetensors": params,
+        "own_params_gguf": pd.array([pd.NA] * n, dtype="Int64"), "regex_params": pd.array([pd.NA] * n, dtype="Int64"),
+        "is_untyped_adapter": False, "status": "ok"})[list(SIZE_COLUMNS)]
+    external_dir = Path(external_dir)
+    paths = (external_dir / "outside_measures.parquet", external_dir / "model_size.parquet")
+    outside.write_frozen(measures[list(outside.OUTSIDE_COLUMNS)], paths[0], {"note": "fixture outside measures"})
+    outside.write_frozen(size, paths[1], {"note": "fixture size table"})
+    return paths
+
+
+def _calibration():
+    """Synthetic calibration arrays of the four cells that separate cleanly, so build_thresholds gives separated True everywhere."""
+    def cell(phi, gain, kernel_beta, fe_beta):
+        return {"phi": phi, "gain": gain, "kernel_beta": kernel_beta, "fe_beta": fe_beta}
+    m0 = cell([1e-5, 2e-5, 3e-5], [-0.002, 0.0, 0.002], [0.0, 0.1, 0.2], [-1.0, -1.0, -1.0])
+    m1 = cell([1e-5, 2e-5, 3e-5, 2.5e-5], [-0.002, 0.0, 0.002, 0.001], [0.9, 1.0, 1.1], [-0.8, -0.7, -0.9])
+    fitness_only = cell([0.2, 0.3, 0.25], [0.3, 0.4, 0.35], [1.0, 1.1], [-1.0, -1.0, -1.0])
+    m2 = cell([0.2, 0.3, 0.25], [0.3, 0.4, 0.35], [1.0, 1.1], [0.0, 0.1, 0.2])
+    return m1, m0, fitness_only, m2
+
+
+def stage_inputs(root, data_dir, results_dir, external_dir):
+    """Everything a real fitness stage needs before it may run (D-08), on the fixture: the small null, the rule table, the group stub.
+
+    Runs fitness_null.py (NULL_ARGS: no_swarm, 2 seeds, --provisional) into results_dir, writes a passing fitness_rule.csv there for
+    all three versions through fitness_rule.build_thresholds, rule_frame and write_rule (thresholds from synthetic calibration cells,
+    null_md5 = the md5 of the null file just written, no provisional row), and a stub groups.parquet (an id column, written through
+    outside.write_frozen) into external_dir. Returns {"rule": path, "null": path, "groups": path, "null_md5": md5}.
+    """
+    import pandas as pd
+    from rq2lib import fitness_rule, outside, official
+
+    root = Path(root)
+    run_null = run(ROOT / "rq2_growth" / "fitness_null.py", *NULL_ARGS, data=data_dir, results=results_dir, cwd=root / "elsewhere")
+    if run_null.returncode != 0:
+        raise RuntimeError(f"fitness_null.py failed on the fixture: {run_null.stderr}")
+    null_path = Path(results_dir) / "rq2" / "fitness_null.csv"
+    null_md5 = official.file_md5(null_path)
+    rows = []
+    for version in VERSIONS:
+        for row in fitness_rule.build_thresholds(*_calibration()):
+            rows.append({"version": version, "rule_version": fitness_rule.RULE_VERSION, **row, "cutoff": fitness_rule.CUTOFF,
+                         "score": fitness_rule.SCORE, "statistics": ";".join(fitness_rule.STATISTICS),
+                         "min_hits": fitness_rule.MIN_HITS, "calibration_seeds": 3, "test_seeds": 3, "null_md5": null_md5,
+                         "provisional": False})
+    before = os.environ.get("HFG_RESULTS")
+    os.environ["HFG_RESULTS"] = str(results_dir)
+    try:
+        rule_path = fitness_rule.write_rule(fitness_rule.rule_frame(rows))
+    finally:
+        if before is None:
+            os.environ.pop("HFG_RESULTS", None)
+        else:
+            os.environ["HFG_RESULTS"] = before
+    ids, _ = _node_ids_and_children(data_dir)
+    groups_path = Path(external_dir) / "groups.parquet"
+    outside.write_frozen(pd.DataFrame({"id": ids}), groups_path, {"note": "fixture stub of the frozen group table"})
+    return {"rule": rule_path, "null": null_path, "groups": groups_path, "null_md5": null_md5}
