@@ -95,6 +95,78 @@ def test_name_rule_three(model_id, want):
     assert gf.name_class(model_id, "three") == want
 
 
+# Scheme three after the change-rules answer of 2026-12-09: every official Qwen3.x release without an instruct, base or
+# other token is a post-trained hybrid (other), quantised and format copies included; QwQ, Magistral and Devstral are
+# post-trained named releases (instruct). Scheme two stays D-10 as locked.
+QWEN3_OTHER = [
+    "Qwen/Qwen3-8B", "Qwen/Qwen3-8B-FP8", "Qwen/Qwen3-8B-GGUF", "Qwen/Qwen3-32B-AWQ", "Qwen/Qwen3-8B-MLX-4bit",
+    "Qwen/Qwen3-235B-A22B-GPTQ-Int4", "Qwen/Qwen3.5-9B", "Qwen/Qwen3.5-35B-A3B-GPTQ-Int4", "Qwen/Qwen3.6-27B",
+    "Qwen/Qwen3.6-27B-FP8", "Qwen/Qwen3.6-27B-MTP", "Qwen/Qwen3.6-35B-A3B", "Qwen/Qwen3.8-27B", "Qwen/Qwen3.8-27B-FP8",
+    "Qwen/Qwen3.12-7B"]
+POST_TRAINED_INSTRUCT = [
+    "Qwen/QwQ-32B", "Qwen/QwQ-32B-GGUF", "Qwen/QwQ-32B-AWQ", "Qwen/QwQ-32B-Preview", "mistralai/Magistral-Small-2506",
+    "mistralai/Magistral-Small-2506_gguf", "mistralai/Magistral-Small-2509-GGUF", "mistralai/Devstral-Small-2505",
+    "mistralai/Devstral-Small-2507_gguf"]
+SCHEME_THREE_UNCHANGED = {
+    "Qwen/Qwen3-8B-Base": "base", "Qwen/Qwen3.5-9B-Base": "base", "Qwen/Qwen3-Coder-Next-Base": "base",
+    "Qwen/Qwen3-8B-Instruct": "instruct", "Qwen/Qwen3-4B-Thinking-2507": "instruct", "Qwen/Qwen3-Embedding-0.6B": "other",
+    "Qwen/Qwen3-Reranker-4B": "other", "Qwen/Qwen3-ASR-1.7B": "other", "Qwen/Qwen3-TTS-12Hz-1.7B-Base": "base",
+    "mistralai/Devstral-Small-2-24B-Instruct-2512": "instruct", "Qwen/Qwen2.5-7B": "base", "Qwen/Qwen2.5-7B-Instruct": "instruct",
+    "Qwen/Qwen1.5-0.5B": "base", "Qwen/Qwen2-VL-7B": "base", "google/gemma-2b": "base", "google/gemma-2-9b-it": "instruct",
+    "mistralai/Mistral-7B-v0.1": "base", "mistralai/Mistral-7B-Instruct-v0.2": "instruct", "meta-llama/Llama-3.1-8B": "base",
+    "meta-llama/Llama-Guard-3-8B": "other"}
+
+
+@pytest.mark.parametrize("model_id", QWEN3_OTHER)
+def test_scheme_three_qwen3_releases_are_other(model_id):
+    assert gf.name_class(model_id, "three") == "other", model_id
+    assert gf.name_match(model_id, "three")[0] == "other"
+
+
+@pytest.mark.parametrize("model_id", POST_TRAINED_INSTRUCT)
+def test_scheme_three_post_trained_named_releases_are_instruct(model_id):
+    assert gf.name_class(model_id, "three") == "instruct", model_id
+
+
+@pytest.mark.parametrize("model_id, want", sorted(SCHEME_THREE_UNCHANGED.items()))
+def test_scheme_three_other_labels_unchanged(model_id, want):
+    assert gf.name_class(model_id, "three") == want, model_id
+
+
+def test_scheme_three_precedence_is_instruct_then_base_then_other_then_post_trained_then_qwen3():
+    assert gf.POST_TRAINED_TOKENS == ("qwq", "magistral", "devstral")
+    assert gf.name_match("Qwen/Qwen3-8B-Instruct", "three") == ("instruct", "instruct")
+    assert gf.name_match("Qwen/Qwen3-8B-Base", "three") == ("base", "base")
+    assert gf.name_match("Qwen/Qwen3-Embedding-0.6B", "three") == ("other", "embedding")
+    assert gf.name_match("Qwen/QwQ-32B", "three") == ("instruct", "qwq")
+    assert gf.name_match("mistralai/Magistral-Small-2506", "three") == ("instruct", "magistral")
+    assert gf.name_match("Qwen/Qwen3.6-27B", "three")[0] == "other"
+    assert gf.name_match("Qwen/Qwen2.5-7B", "three") == ("base", "")
+
+
+@pytest.mark.parametrize("model_id", QWEN3_OTHER + POST_TRAINED_INSTRUCT + sorted(SCHEME_THREE_UNCHANGED))
+def test_scheme_two_is_unchanged_by_the_scheme_three_fix(model_id):
+    repo = model_id.split("/", 1)[-1].lower()
+    tokens = [t for t in re.split(r"[-_.\s]+", repo) if t]
+    want = "instruct" if set(tokens) & {"instruct", "it", "chat", "thinking", "reasoning", "assistant"} else "base"
+    assert gf.name_class(model_id, "two") == want, model_id
+    assert gf.name_match(model_id, "two")[0] == want
+
+
+def test_scheme_two_token_lists_are_as_locked():
+    assert gf.INSTRUCT_TOKENS == ("instruct", "it", "chat", "thinking", "reasoning", "assistant")
+    assert gf.BASE_TOKENS == ("base", "pt")
+    for model_id in ("Qwen/QwQ-32B", "mistralai/Magistral-Small-2506", "mistralai/Devstral-Small-2505", "Qwen/Qwen3-8B"):
+        assert gf.name_class(model_id, "two") == "base", model_id
+
+
+def test_scheme_three_rule_text_states_the_new_rule():
+    text = gf.LINE_RULE["three"]
+    for needle in ("Qwen3", "QwQ", "Magistral", "Devstral", "other", "instruct"):
+        assert needle in text, needle
+    assert gf.LINE_RULE["three"] == gf.line_rule("three")
+
+
 # ---------------------------------------------------------------- merge nodes
 def test_merge_nodes():
     # 0 -> 1 merge edge; 0 -> 2 and 3 -> 2 finetune (two parents); 0 -> 3 finetune; 0 -> 4 twice (a duplicate pair)
