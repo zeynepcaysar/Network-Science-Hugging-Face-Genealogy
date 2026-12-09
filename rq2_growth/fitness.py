@@ -36,8 +36,14 @@ Steps: per version one worker process. (1) rq2lib.fitness_real.standard_readings
 Output (results/rq2/, HFG_RESULTS replaces results/): fitness_{version}.csv (one row per reading: pooled, Llama, Mistral, Qwen, Gemma),
        fitness_nodes_{version}.csv (per node, only the nodes with at least 10 hits of the family readings: FIT-04 keeps every per-node
        eta below that threshold out of every file), fitness_cohorts_{version}.csv (the cohorts of each family reading with their merged
-       flag). Written only through load.save_table; floats carry 8 significant digits, no file holds a date or a time of the run, and
-       worker results are collected by key and assembled in order, so a rerun gives the same bytes whatever --max-workers is.
+       flag), fitness_params_{version}.csv (the Phase 8 contract of rq2lib.fitness_params: distribution parameters of eta per group, no
+       per-node value; stamped with the md5 of the kernel params file and the group table and the rule version), numbers_fitness.csv,
+       fitness.md (the generated note, marked preliminary: D-15), fitness_eta_ccdf.png (per version, the CCDF of eta of the pooled
+       reading's nodes with at least 10 hits against the min-max band of the M1 null CCDFs) and fitness_holdout.png (per version and
+       reading the held-out gain per hit with its interval, the 95th percentile of the shuffles that the rule uses, the single shuffle and
+       the null maximum). Written only through load.save_table, note.write_note and load.save_fig after load.use_style(); floats carry 8
+       significant digits, no file holds a date or a time of the run, and worker results are collected by key and assembled in order, so a
+       rerun gives the same bytes whatever --max-workers is.
 Time:  not measured on the real data (D-08: no real run before the user has seen the rule); plan 06-09 records it. The fixture run of
        tests/test_fitness_stage.py takes a few seconds per version.
 Matched bases: the four matched base models get their fitness, hold-out and OUT-03 rows in plan 06-12 and their group rows in plan 06-11,
@@ -61,7 +67,9 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import bootstrap, fekernel, fitness, fitness_real, fitness_rule, groups, holdout, kernel, params  # noqa: E402
+from rq2lib import (bootstrap, fekernel, fitness, fitness_params, fitness_real, fitness_rule, groups, holdout, kernel,  # noqa: E402
+                    note, params)
+from rq2lib.numbers import numbers_frame  # noqa: E402
 from rq2lib.stagekit import iso, peak_memory_mb  # noqa: E402
 
 STAGE = "fitness"
@@ -284,6 +292,253 @@ def cohorts_frame(rows):
     return frame
 
 
+# ---------------------------------------------------------------- the Phase 8 file and the numbers
+def params_rows(part):
+    """The fitness_params_{version}.csv rows (one per reading) from the version's rows of the main table."""
+    rows = []
+    for row in part.to_dict("records"):
+        rows.append({"version": row["version"], "group": row["reading"], "a": row["a"], "beta": row["beta"], "kernel_fit": "headline",
+                     "phi": row["phi"], "phi_converged": bool(row["phi_converged"]), "n_pool": row["n_pool"], "n_hits": row["n_hits"],
+                     "n_selected": row["n_selected"], "hit_coverage": row["hit_share"], "sd_log_eta_selected": row["sd_log_eta"],
+                     "phi_null_p97_5": row["phi_null_p97_5"], "phi_null_max": row["phi_null_max"], "cutoff": fitness_rule.CUTOFF,
+                     "kernel_params_md5": row["params_md5"], "groups_md5": row["groups_md5"], "rule_version": row["rule_version"],
+                     "provisional": bool(row["provisional"])})
+    return rows
+
+
+NUMBER_NAMES = ("n_selected", "hit_share", "sd_log_eta", "phi", "phi_ratio", "phi_rank_p", "gain", "gain_lo", "gain_hi", "gain_shuffle",
+                "gain_shuffle_p95", "gain_rank_p", "phi_dedupe", "gain_dedupe", "n_multi_family")  # per version and reading
+
+
+def number_value(value):
+    """A table cell as a numbers value: a missing cell (NaN, NA) is NaN, so its text is empty."""
+    return float("nan") if pd.isna(value) else value
+
+
+def number_rows(table, thresholds):
+    """The numbers-file rows (version, family, series, name, value): per version and reading the NUMBER_NAMES, per version the four
+    thresholds, the pooled label code (LABEL_CODES, -1 for undetermined) and the pooled rule cause ('none' when there is none)."""
+    out = []
+    for version in dict.fromkeys(table["version"]):
+        part = table[table["version"] == version].set_index("reading")
+        for reading in READINGS:
+            out += [(version, reading, "", name, number_value(part.loc[reading, name])) for name in NUMBER_NAMES]
+        out += [(version, "", "", f"threshold_{name}", value) for name, value in thresholds[version].items()]
+        pooled = part.loc["pooled"]
+        out += [(version, "", "", "label_code", LABEL_CODES[pooled["label"]]), (version, "", "", "rule_cause", pooled["rule_cause"] or "none")]
+    return out
+
+
+# ---------------------------------------------------------------- the figures
+COLORS = {"pooled": "#0072B2", "Llama": "#D55E00", "Mistral": "#009E73", "Qwen": "#CC79A7", "Gemma": "#E69F00"}  # Okabe-Ito
+CCDF_CAPTION = (
+    "Share of the nodes with at least 10 hits whose fitness eta is at or above each value (pooled reading; eta = 1 is what the kernel "
+    "predicts for a node of the same age). Blue line: the observed network. Grey band: the minimum to the maximum over the M1 null "
+    "seeds (preferential attachment, no fitness). Above the band is necessary, not sufficient, for fitness. Preliminary.")
+HOLDOUT_CAPTION = (
+    "Held-out gain per hit of kernel x eta over the kernel alone (eta fitted before 2026-05-01, scored on the months after it). Dots with "
+    "bars: the gain and its 95% interval over parent-cluster replicates with the pre-cutoff eta held fixed. Crosses: the 95th percentile "
+    "of 200 within-cohort shuffles of eta, the control the rule uses. Grey dots: one shuffle (secondary). Diamonds: the maximum over the "
+    "M1 null seeds. A reading with no held-out hit shows no marker. Preliminary.")
+
+
+def ccdf_figure(observed, null_ccdf, versions):
+    """One panel per version: the pooled reading's eta CCDF against the min-max band of the null CCDFs (when the null file has them)."""
+    load.use_style()
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, len(versions), sharey=True, figsize=(4.4 * len(versions) + 1.0, 4.6), squeeze=False)
+    for ax, version in zip(axes[0], versions):
+        grid = fitness.ETA_GRID
+        if null_ccdf is not None:
+            part = null_ccdf[(null_ccdf["version"] == version) & (null_ccdf["reading"] == "pooled")]
+            if len(part):
+                wide = part.pivot(index="eta", columns="seed", values="share").reindex(grid, method="nearest")
+                lo, hi = wide.min(axis=1).to_numpy(float), wide.max(axis=1).to_numpy(float)
+                ok = np.isfinite(lo) & np.isfinite(hi)
+                ax.fill_between(grid[ok], np.maximum(lo[ok], 1e-6), np.maximum(hi[ok], 1e-6), color="#999999", alpha=0.45, linewidth=0,
+                                label="M1 null (min to max)")
+        values = np.asarray(observed[version], float)
+        ok = np.isfinite(values) & (values > 0)
+        ax.plot(grid[ok], values[ok], color=COLORS["pooled"], linewidth=1.6, label="observed (pooled)")
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("fitness eta (1 = as the kernel predicts)", fontsize=8)
+        ax.set_title(version)
+        ax.legend(fontsize=7, frameon=False, loc="lower left")
+    axes[0][0].set_ylabel("share of nodes with eta at or above", fontsize=8)
+    fig.text(0.01, 0.005, CCDF_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    return fig
+
+
+def holdout_figure(table, versions):
+    """One panel per version: gain per hit with its interval per reading, the shuffle p95, the single shuffle and the null maximum."""
+    load.use_style()
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, len(versions), sharey=True, figsize=(4.4 * len(versions) + 1.0, 4.8), squeeze=False)
+    x = np.arange(len(READINGS))
+    for ax, version in zip(axes[0], versions):
+        part = table[table["version"] == version].set_index("reading").reindex(list(READINGS))
+        g, lo, hi, p95, one, top = (part[c].to_numpy(float) for c in ("gain", "gain_lo", "gain_hi", "gain_shuffle_p95", "gain_shuffle", "gain_null_max"))
+        ok = np.isfinite(g) & np.isfinite(lo) & np.isfinite(hi)
+        ax.errorbar(x[ok], g[ok], yerr=[np.maximum(g[ok] - lo[ok], 0), np.maximum(hi[ok] - g[ok], 0)], fmt="o", markersize=5,
+                    color=COLORS["pooled"], capsize=2, linewidth=1.1, label="gain, 95% interval")
+        ax.plot(x[np.isfinite(p95)], p95[np.isfinite(p95)], linestyle="none", marker="x", markersize=7, color="#D55E00", label="shuffle p95 (rule)")
+        ax.plot(x[np.isfinite(one)], one[np.isfinite(one)], linestyle="none", marker=".", markersize=6, color="#777777", label="one shuffle")
+        ax.plot(x[np.isfinite(top)], top[np.isfinite(top)], linestyle="none", marker="D", markersize=4.5, markerfacecolor="none",
+                color="#000000", label="M1 null maximum")
+        ax.axhline(0.0, color="grey", linestyle=":", linewidth=1.0)
+        ax.set_xticks(x)
+        ax.set_xticklabels(READINGS, fontsize=7)
+        ax.set_title(version)
+    axes[0][0].set_ylabel("held-out gain per hit", fontsize=8)
+    axes[0][0].legend(fontsize=7, frameon=False, loc="best")
+    fig.text(0.01, 0.005, HOLDOUT_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
+    return fig
+
+
+# ---------------------------------------------------------------- the generated note
+def g(value):
+    """Three significant digits, or 'n/a' for a missing value."""
+    return "n/a" if pd.isna(value) or not np.isfinite(float(value)) else format(float(value), ".3g")
+
+
+def pct(value):
+    return "n/a" if pd.isna(value) or not np.isfinite(float(value)) else f"{float(value):.1%}"
+
+
+def n_of(value):
+    return "n/a" if pd.isna(value) else f"{int(value):,}"
+
+
+def interval_text(row):
+    """'gain [lo, hi]' of one reading, or 'n/a (no held-out hit)'."""
+    if pd.isna(row["gain"]):
+        return "n/a (no held-out hit)"
+    return f"{g(row['gain'])} [{g(row['gain_lo'])}, {g(row['gain_hi'])}]"
+
+
+def rank_text(row, which):
+    """'rank p, above k of n null seeds, x null maximum' of phi or gain against the null rows of the reading."""
+    column = "phi" if which == "phi" else "gain"
+    if not row["n_null_seeds"]:
+        return "no null row"
+    text = f"rank p {g(row[f'{column}_rank_p'])}"
+    if which == "phi" and not pd.isna(row["phi_null_below"]):
+        text += f", above {int(row['phi_null_below'])} of {int(row['n_null_seeds'])} null seeds, {g(row['phi_ratio'])} x the null maximum"
+    return text
+
+
+def verdict_text(row):
+    """The pooled rule reading of one version in plain words, from the label and cause exactly as the rule returned them."""
+    head = f"- **{row['version']}:** label `{row['label']}`. {row['rule_reason']}."
+    if row["label"] != fitness_rule.UNDETERMINED:
+        return head
+    if row["rule_cause"] == "signals_disagree":
+        return (head + " The two fitness signals disagree: the phi test and the hold-out test give different answers, so the rule reads "
+                "neither fitness nor preferential attachment for this version and does not choose between them.")
+    return head + " A signal the rule needs is not finite (cause: not finite), so the rule reads no label for this version."
+
+
+def render_note(ctx):
+    """The note as text (LF line ends, final newline) from ctx: table (typed frame), thresholds ({version: {name: value}}), versions, reps
+    and the run stamps. Nothing in it depends on when or how long the run took."""
+    table, versions, stamps = ctx["table"], ctx["versions"], ctx["stamps"]
+    provisional = bool(table["provisional"].any())
+    pooled = table[table["reading"] == "pooled"]
+    n_shuffles = holdout.N_SHUFFLES
+    lines = ["# Fitness: eta, overdispersion beyond the kernel and the held-out test (FIT-01 to FIT-04)", "",
+             "**Preliminary.** Every fitness number in this note is preliminary until the checkpoint-2 pack is final (D-15)." +
+             (" This run is provisional (a subset of the versions or fewer replicates)." if provisional else ""), "",
+             "Fitness here is derivability, how readily a model is built upon, estimated given the attachment kernel and blind to the "
+             "official flag (FIT-01). Generated by `rq2_growth/fitness.py` from the frozen v1 data, the committed decision rule "
+             f"({stamps['rule_version']}), the committed M1 null and the frozen group table; every number below is read from the tables "
+             "`fitness_{version}.csv`.", "",
+             "![CCDF of eta against the M1 null](fitness_eta_ccdf.png)", "", "![Held-out gain per hit](fitness_holdout.png)", "",
+             "## The rule's reading of the pooled network", "",
+             f"The rule is {stamps['rule_version']}. It was amended twice, each time after it failed on simulated networks and before any real "
+             "fitness number was computed (user decisions U-4 and U-5; the failed runs and the changes are in `fitness_recovery.md`).", "",
+             fitness_rule.RULE_TEXT, ""]
+    lines += [verdict_text(row) for row in pooled.to_dict("records")]
+    lines += ["", "| version | T_phi | T_gain | T_kernel_beta | T_fe_beta |", "|---|---:|---:|---:|---:|"]
+    for version in versions:
+        t = ctx["thresholds"][version]
+        lines.append(f"| {version} | {g(t['phi'])} | {g(t['gain'])} | {g(t['kernel_beta'])} | {g(t['fe_beta'])} |")
+    lines += ["", "Family readings carry no label: the thresholds are calibrated on the pooled reading (D-20).", "",
+              "## Coverage: nodes with at least 10 hits (FIT-04)", "",
+              "A per-node eta is reported only for nodes with at least 10 hits (`fitness_nodes_{version}.csv`); a node with fewer hits has no "
+              "per-node value in any file. The selection is for reporting only: phi and the cohort normaliser use every node of the pool.", ""]
+    for version in versions:
+        part = table[table["version"] == version]
+        lines += [f"### {version}", "", "| reading | pool nodes | nodes with at least 10 hits | share of pool nodes | share of hits |", "|---|---:|---:|---:|---:|"]
+        lines += [f"| {r['reading']} | {n_of(r['n_pool'])} | {n_of(r['n_selected'])} | {pct(r['node_share'])} | {pct(r['hit_share'])} |"
+                  for r in part.to_dict("records")]
+        lines.append("")
+    lines += ["## Overdispersion phi against the M1 null (FIT-02, FIT-03)", "",
+              f"phi is the NB2 overdispersion of the node hit counts around the kernel: {fitness_params.PHI_LABEL}. It is attenuated by "
+              "estimation noise, so it is a floor on the heterogeneity that the kernel does not explain, and it is read against the M1 null, "
+              "the same chain on networks grown by preferential attachment without fitness. The pooled rows are the headline; the per-family "
+              "null rows are secondary (D-20), because a simulated attachment is not restricted to a family and a simulated node gets its "
+              "families by ancestry. A value above the null is necessary, not sufficient, for fitness: the null has no uploader clustering "
+              "(bulk uploads of one account to one parent), so a value above it is consistent with fitness and is not separable from other "
+              "node-level heterogeneity. The rank p is read with its resolution: with n null seeds the smallest rank p is 1 / (1 + n). "
+              "The ratio to the null maximum says how far the observed value is from the largest null value (Pitfall 5).", ""]
+    for version in versions:
+        part = table[table["version"] == version]
+        lines += [f"### {version}", "", "| reading | role | sd log eta | phi | null p97.5 | null maximum | phi against the null |",
+                  "|---|---|---:|---:|---:|---:|---|"]
+        lines += [f"| {r['reading']} | {'headline' if r['role'] == 'pooled' else 'secondary'} | {g(r['sd_log_eta'])} | {g(r['phi'])} | "
+                  f"{g(r['phi_null_p97_5'])} | {g(r['phi_null_max'])} | {rank_text(r, 'phi')} |" for r in part.to_dict("records")]
+        lines.append("")
+    lines += ["## Held-out gain (FIT-02; D-05)", "",
+              f"The kernel point and eta are fitted on the months before {fitness_rule.CUTOFF} only, and scored on the months after it: the "
+              "gain is the Poisson log-likelihood gain per hit of kernel x eta over the kernel alone, with the month factors refitted on the "
+              "held-out months for both models. The interval is the 2.5 and 97.5 percentiles over "
+              f"{ctx['reps']:,} parent-cluster replicates and is conditional on the pre-cutoff eta; it does not reflect the uncertainty of "
+              f"the pre-cutoff fit. The 95th percentile of {n_shuffles} within-cohort shuffles of eta is the control the rule uses: a gain "
+              "that does not beat its shuffles is the cohort normaliser at work, not fitness. One shuffle (gain_shuffle) is a single draw "
+              "and is shown as a secondary number. Positive gain means eta fitted before the cutoff places held-out hits better than the "
+              "kernel alone; it is about prediction, not about why models gain children.", ""]
+    for version in versions:
+        part = table[table["version"] == version]
+        lines += [f"### {version}", "", "| reading | hits before / after the cutoff | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle "
+                  "(secondary) | against the null |", "|---|---:|---|---:|---:|---|"]
+        lines += [f"| {r['reading']} | {n_of(r['n_pre_hits'])} / {n_of(r['n_post_hits'])} | {interval_text(r)} | {g(r['gain_shuffle_p95'])} | "
+                  f"{g(r['gain_shuffle'])} | {rank_text(r, 'gain')} |" for r in part.to_dict("records")]
+        lines.append("")
+    lines += ["## Secondary readings and cohorts", "",
+              "- The dedupe readings (D-19) are secondary: the kernel, phi and the gain are repeated on one hit per uploader, parent and UTC "
+              "day; they never enter the rule.",
+              "- The per-family null rows (D-20) are secondary: the family readings are compared with the per-family null rows, the pooled "
+              "reading with the pooled ones.", ""]
+    for version in versions:
+        part = table[table["version"] == version]
+        lines += [f"### {version}", "", "| reading | phi (dedupe) | kernel beta (dedupe) | gain per hit (dedupe) | cohorts | merged cohorts | "
+                  "share of expected hits above k_trunc |", "|---|---:|---:|---:|---:|---:|---:|"]
+        lines += [f"| {r['reading']} | {g(r['phi_dedupe'])} | {g(r['dedupe_kernel_beta'])} | {g(r['gain_dedupe'])} | {n_of(r['n_cohorts'])} | "
+                  f"{n_of(r['n_merged_cohorts'])} | {pct(r['share_above_ktrunc'])} |" for r in part.to_dict("records")]
+        lines += ["", f"{n_of(part['n_multi_family'].iloc[0])} multi-family node(s) (in two or more families) are read once, in the first of "
+                  f"{', '.join(params.FAMILIES)}; a cohort is a family and a month of entry, and merged cohorts (months joined until a "
+                  "cohort has 30 nodes with a hit) are listed in `fitness_cohorts_{version}.csv`.", ""]
+    lines += ["## Matched base models", "",
+              "The four matched base models (" + ", ".join(params.BASE_LABELS) + ") get their fitness, hold-out and OUT-03 rows in plan 06-12 "
+              "and their group rows in plan 06-11, due Thu 17 Dec 2026, after the checkpoint-2 pack (user decision U-3, D-15); this "
+              "table has the pooled network and the four families only.", "",
+              "## Inputs", "",
+              f"- Pre-registration (D-08): rule table md5 `{stamps['rule_md5']}`, null md5 `{stamps['null_md5']}`, group table md5 "
+              f"`{stamps['groups_md5']}`.",
+              "- Kernel parameter files (md5): " + "; ".join(f"{v} `{pooled[pooled['version'] == v]['params_md5'].iloc[0]}`" for v in versions) + ".",
+              f"- Window: {stamps['window_start']} to {stamps['window_end']} (UTC); {ctx['reps']:,} replicates of the gain interval; the month "
+              "factors c_m are recomputed from (a, beta) on each reading's own pieces (Pitfall 1).",
+              f"- Run state: {'provisional' if provisional else 'final (provisional: False)'}.", "", "## Run", "",
+              "`python rq2_growth/fitness.py --max-workers 3` (after the rule table, the null and the group table are committed; the real run "
+              "is plan 06-09).", ""]
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -341,13 +596,32 @@ def main():
         return 1
     pool.shutdown(wait=True)
 
-    # (c) the tables
+    # (c) the tables, the Phase 8 file, the numbers, the figures and the note
     table = table_frame([row for v in versions for row in results[v]["rows"]], versions, bool(args.provisional))
     for v in versions:
         part = table[table["version"] == v].reset_index(drop=True)
         print(f"wrote {load.save_table(part, f'fitness_{v}', RQ, float_format=params.FLOAT_FORMAT)}")
         print(f"wrote {load.save_table(nodes_frame(results[v]['nodes']), f'fitness_nodes_{v}', RQ, float_format=params.FLOAT_FORMAT)}")
         print(f"wrote {load.save_table(cohorts_frame(results[v]['cohorts']), f'fitness_cohorts_{v}', RQ, float_format=params.FLOAT_FORMAT)}")
+        frame = fitness_params.fitness_params_frame(params_rows(part))
+        print(f"wrote {fitness_params.write_fitness_params(frame, v)}")
+    stamps = {**stamps, "window_start": iso(start), "window_end": iso(end)}
+    rows = [("", "", "", name, value) for name, value in (
+        ("reps", args.reps), ("provisional", bool(args.provisional)), ("n_shuffles_default", holdout.N_SHUFFLES), ("min_hits", fitness.MIN_HITS),
+        ("cutoff", fitness_rule.CUTOFF), ("rule_version", stamps["rule_version"]), ("rule_md5", stamps["rule_md5"]),
+        ("null_md5", stamps["null_md5"]), ("groups_md5", stamps["groups_md5"]), ("window_start", stamps["window_start"]),
+        ("window_end", stamps["window_end"]))]
+    rows += number_rows(table, thresholds)
+    numbers_df = numbers_frame([(STAGE, *row) for row in rows])
+    print(f"wrote {load.save_table(numbers_df, 'numbers_fitness', RQ, float_format=params.FLOAT_FORMAT)}")
+    null_ccdf_path = null_path.with_name("fitness_null_ccdf.csv")
+    null_ccdf = None
+    if null_ccdf_path.is_file():
+        null_ccdf = pd.read_csv(null_ccdf_path, dtype={"version": str, "reading": str}, encoding="utf-8")
+    print(f"wrote {load.save_fig(ccdf_figure({v: results[v]['ccdf'] for v in versions}, null_ccdf, versions), 'fitness_eta_ccdf', RQ)}")
+    print(f"wrote {load.save_fig(holdout_figure(table, versions), 'fitness_holdout', RQ)}")
+    ctx = {"table": table, "thresholds": thresholds, "versions": versions, "reps": args.reps, "stamps": stamps}
+    print(f"wrote {note.write_note(render_note(ctx), load.results_dir(RQ) / 'fitness.md')}")
     return 0
 
 
