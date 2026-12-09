@@ -1,9 +1,11 @@
 """Tests for the 2x2 recovery stage rq2_growth/fitness_recovery.py on the generated four-family dataset (DELIV-04 matrix part, FIT-03;
-D-07, D-08, D-09), plan 06-07.
+D-07, D-08, D-09, U-5), plan 06-07.
 
-The recovery stage runs the rule fitness-rule-2 (U-4): the calibration cells are M0, M1, fitness-only lognormal sigma 1, M2 and the two
-sigma 0.25 cells (the phi floor), M0 and M1 calibration seeds carry the kernel interval, the asserted and power seeds also carry the
-200-shuffle control (gain_shuffle_p95), the test seeds are 201 to 210 and M2 needs the 80% pass mark.
+The recovery stage runs the rule fitness-rule-3 (U-5, on top of U-4): the calibration cells are M0, M1, fitness-only lognormal sigma 1, M2
+and the two sigma 0.25 cells (the phi floor), M0 and M1 calibration seeds carry the kernel interval, the asserted and power seeds also
+carry the 200-shuffle control (gain_shuffle_p95), the test seeds are 301 to 310, and an asserted seed is wrong when its label is neither
+its plant nor an undetermined caused by the two fitness signals disagreeing (a seed undetermined because a signal is not finite is
+wrong): the matrix passes when no asserted seed is wrong, and there is no 80% mark for M2 any more.
 
 The module fixture builds the dataset of tests/fitness_fixture.py, runs the M1 null stage on it (provisional, no_swarm, 2 seeds: the
 committed M1 calibration of the real run is replaced by this one), copies the result folder and runs the recovery stage in
@@ -40,7 +42,8 @@ REPO_RESULTS = ROOT / "results" / "rq2"
 # written independently of the stage (not imported from it)
 TABLE_COLUMNS = ["version", "cell", "seed", "role", "plant", "kernel_a", "kernel_beta", "kernel_beta_lo", "kernel_beta_hi",
                  "kernel_n_boot", "fe_beta", "fe_converged", "fe_at_bound", "phi", "sd_log_eta", "n_selected", "hit_share", "gain",
-                 "gain_shuffle", "gain_shuffle_p95", "phi_dedupe", "gain_dedupe", "spearman_planted", "label", "fitness", "pa", "passed", "provisional"]
+                 "gain_shuffle", "gain_shuffle_p95", "phi_dedupe", "gain_dedupe", "spearman_planted", "label", "cause", "fitness", "pa", "passed", "wrong",
+                 "provisional"]
 OUTPUT_NAMES = ("fitness_recovery.csv", "fitness_rule.csv", "numbers_fitness_recovery.csv", "fitness_recovery.md")
 CALIB = ("M0", "M1", "fitness_only_lognormal", "M2", "fitness_only_lognormal_s0.25", "M2_s0.25")
 INTERVAL_CALIB = ("M0", "M1")  # the calibration cells that carry the kernel interval (their lower limits set T_kernel_beta)
@@ -52,6 +55,10 @@ PLANT = {"M0": "M0", "M1": "M1", "fitness_only_lognormal": "fitness_only", "fitn
 THRESHOLDS = ("phi", "gain", "kernel_beta", "fe_beta")
 ARGS = ("--versions", "no_swarm", "--n-calib", 2, "--test-seeds", 101, 102, "--reps", 10, "--provisional")
 BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
+
+
+def calibration_cause_empty(table):
+    return table.loc[table["role"] == "calibration", "cause"] == ""
 
 
 def listing(folder):
@@ -120,6 +127,9 @@ def test_recovery_fixture_run(runs):
     assert (checked["label"] != "").all() and set(checked["label"]) <= {"M0", "M1", "fitness_only", "M2", "undetermined"}
     asserted = table[table["role"] == "asserted"]
     assert set(asserted["passed"]) <= {"True", "False"} and (asserted["passed"] != "").all()
+    assert set(asserted["wrong"]) <= {"True", "False"} and (asserted["wrong"] != "").all()  # the U-5 flag, set on asserted rows only
+    assert set(checked["cause"]) <= {"", "signals_disagree", "not_finite"} and (calibration_cause_empty(table)).all()
+    assert (table.loc[table["role"] != "asserted", "wrong"] == "").all()
     fitted = checked[checked["kernel_beta"] != ""]
     assert len(fitted) > 0
     assert (fitted["kernel_n_boot"] == "10").all()  # asserted and power rows carry the two-way interval
@@ -159,7 +169,12 @@ def test_recovery_numbers(runs):
         assert len(numbers[(numbers["family"] == cell) & (numbers["series"] == "power") & (numbers["name"] == "share_fitness")]) == 1, cell
     run = numbers[numbers["version"] == ""].set_index("name")["value"]
     assert run["n_calib"] == "2" and run["test_seeds"] == "101;102" and run["n_boot"] == "10" and run["provisional"] == "True"
-    assert run["rule_version"] == "fitness-rule-2" and run["rule_written"] in ("True", "False")
+    assert run["rule_version"] == "fitness-rule-3" and run["rule_written"] in ("True", "False")
+    for cell in ASSERTED:  # right / undetermined (signals disagree) / wrong per asserted cell
+        mine = numbers[(numbers["family"] == cell) & (numbers["series"] == "asserted")].set_index("name")["value"]
+        assert {"n_passed", "n_undetermined", "n_wrong", "pass_mark_met"} <= set(mine.index), cell
+        assert int(mine["n_passed"]) + int(mine["n_undetermined"]) + int(mine["n_wrong"]) == 2, cell
+        assert mine["pass_mark_met"] == str(int(mine["n_wrong"]) == 0), cell
 
 
 def test_rule_written_only_on_success(runs):
@@ -223,10 +238,12 @@ def test_recovery_note(runs):
     assert "fe_at_bound_share" in text or "FE bound" in text
     assert "Provisional run" in text
     assert "proves" not in text
-    # the amendment section of U-4 (disclosure)
+    # the amendment section of U-4 and U-5 (disclosure)
     assert "## Amendment" in text
-    for part in ("fitness-rule-1", "ec040d3", "46 of 50", "8 of 12", "before any real fitness number", "loosens the pass mark",
-                 "not blind", "0.92 to 0.95", "42% to 96%", "on the calibration networks", "one parent", "201 to 210"):
+    for part in ("fitness-rule-1", "fitness-rule-2", "fitness-rule-3", "amended twice", "ec040d3", "85455d5", "46 of 50", "8 of 12",
+                 "47 of 50", "12 of 12", "7 of 10", "before any real fitness number", "loosens the pass mark", "not blind", "0.92 to 0.95",
+                 "42% to 96%", "on the calibration networks", "one parent", "201 to 210", "301 to 310", "after seeing the misses",
+                 "undetermined", "signals disagree", "fitness that was planted and not found", "power"):
         assert part in text, part
 
 
@@ -236,15 +253,19 @@ SIGNAL_SETS = {  # planted label -> (kernel_beta, kernel_beta_lo, fe_beta, phi, 
     "M1": (1.0, 0.9, -1.0, 1e-6, 0.0, 0.0),
     "fitness_only": (0.8, 0.6, -0.9, 0.2, 0.02, -0.01),
     "M2": (1.3, 1.1, 0.8, 0.2, 0.05, -0.02),
+    "phi_only": (1.3, 1.1, 0.8, 0.2, 0.0, 0.0),                 # phi test yes, hold-out test no (the gain is below T_gain)
+    "holdout_only": (1.0, 0.9, -1.0, 1e-6, 0.05, -0.02),       # hold-out test yes, phi test no
+    "not_finite": (1.3, 1.1, 0.8, 0.2, float("nan"), 0.0),     # the gain is not finite: undetermined for another reason
 }
 WEAK_PHI = 0.05  # phi of the sigma 0.25 calibration cells: the phi floor sits here, well above the null edge and below the sigma 1 cells
 
 
-def synthetic_rows(versions, calib_seeds, test_seeds, wrong=(), low_phi=()):
+def synthetic_rows(versions, calib_seeds, test_seeds, wrong=(), low_phi=(), disagree=(), holdout_only=(), not_finite=()):
     """Rows of the stage for every version (calibration) and the matrix version (asserted, power), each seed jittered a little.
 
     wrong is a collection of (cell, seed): that asserted seed gets the signals of an M0 net, or of an M1 net for the M0 cell (a mislabelled cell). low_phi is a collection of
-    (cell, seed) of calibration rows whose phi is set to the M1 level (a fitness seed that the phi threshold misses).
+    (cell, seed) of calibration rows whose phi is set to the M1 level (a fitness seed that the phi threshold misses). disagree, holdout_only
+    and not_finite are collections of (cell, seed): that asserted seed gets phi yes with a hold-out no, the opposite, or a gain that is not finite.
     """
     rows = []
 
@@ -270,6 +291,9 @@ def synthetic_rows(versions, calib_seeds, test_seeds, wrong=(), low_phi=()):
         for cell in cells:
             for s in test_seeds:
                 plant = ("M1" if cell == "M0" else "M0") if (cell, s) in set(wrong) else PLANT[cell]
+                for kind, chosen in (("phi_only", disagree), ("holdout_only", holdout_only), ("not_finite", not_finite)):
+                    if (cell, s) in set(chosen):
+                        plant = kind
                 rows.append(row("no_swarm", cell, role, s, plant, True, True))
     return rows
 
@@ -295,14 +319,14 @@ TEN = tuple(range(201, 211))
 
 
 def test_stage_constants():
-    """The default seeds, calibration cells and pass marks of the amended rule: 201 to 210, six calibration cells, M2 at 80%."""
+    """The default seeds and calibration cells of fitness-rule-3: test seeds 301 to 310, six calibration cells, and no M2 pass share."""
     from rq2lib import fitness_rule
     module = stage_module()
-    assert module.TEST_SEEDS == tuple(range(201, 211)) and module.N_CALIB == 10
+    assert module.TEST_SEEDS == tuple(range(301, 311)) and module.N_CALIB == 10
     assert module.CALIB_CELLS == CALIB
     assert module.ASSERTED_CELLS == ASSERTED and module.POWER_CELLS == POWER
-    assert module.ASSERT_SHARE == {"M2": fitness_rule.PASS_SHARE}  # every other asserted cell needs every seed
-    assert fitness_rule.PASS_SHARE == 0.8
+    assert not hasattr(module, "ASSERT_SHARE")  # U-5: the M2 mark of 8 of 10 is gone; the matrix passes when no asserted seed is wrong
+    assert fitness_rule.PASS_SHARE == 0.8  # the separation checks of T_phi and T_gain keep their 80%
     assert module.COLUMNS == tuple(TABLE_COLUMNS)
 
 
@@ -315,7 +339,7 @@ def test_rule_table_on_success(monkeypatch, tmp_path):
     rule = fitness_rule.read_rule(folder / "fitness_rule.csv")
     fitness_rule.check_rule(rule, versions=["no_swarm"])
     assert list(rule["threshold"]) == list(THRESHOLDS)
-    assert set(rule["null_md5"]) == {"a" * 32} and set(rule["rule_version"]) == {"fitness-rule-2"}
+    assert set(rule["null_md5"]) == {"a" * 32} and set(rule["rule_version"]) == {"fitness-rule-3"}
     assert set(rule["cutoff"]) == {fitness_rule.CUTOFF} and set(rule["score"]) == {fitness_rule.SCORE}
     assert set(rule["min_hits"]) == {10} and set(rule["calibration_seeds"]) == {4} and set(rule["test_seeds"]) == {3}
     assert not rule["provisional"].any() and rule["separated"].all()
@@ -357,33 +381,76 @@ def test_mislabelled_cell_writes_no_rule(monkeypatch, tmp_path):
     assert list(read(tmp_path, "numbers_fitness_recovery.csv").query("name == 'rule_written'")["value"]) == ["False"]
 
 
-@pytest.mark.parametrize("cell", ["M0", "fitness_only_lognormal", "fitness_only_gamma2"])
-def test_no_cell_but_m2_may_miss_a_seed(monkeypatch, tmp_path, cell):
-    """M0, the fitness-only cells (and M1): every test seed must get its plant's label; one miss in ten is a failure."""
+@pytest.mark.parametrize("cell", ["M0", "M1", "fitness_only_lognormal", "fitness_only_gamma2", "M2"])
+def test_one_wrong_seed_in_any_cell_writes_no_rule(monkeypatch, tmp_path, cell):
+    """No cell may have a wrong seed any more, M2 included: one wrong seed in ten is exit 3 and no rule table."""
     rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={(cell, 205)})
     code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
     assert code == 3 and not (folder / "fitness_rule.csv").exists()
+    table = read(tmp_path, "fitness_recovery.csv")
+    asserted = table[table["role"] == "asserted"]
+    assert list(zip(asserted[asserted["wrong"] == "True"]["cell"], asserted[asserted["wrong"] == "True"]["seed"])) == [(cell, "205")]
 
 
-def test_m2_passes_at_eight_of_ten(monkeypatch, tmp_path):
-    """M2 needs 80% of its test seeds (8 of 10): two seeds read as M0 still pass, the rule table is written, and passed is False on those two."""
+@pytest.mark.parametrize("direction", ["disagree", "holdout_only"])
+def test_undetermined_m2_seeds_pass_and_write_the_rule(monkeypatch, tmp_path, direction):
+    """Three of ten M2 seeds undetermined because the two fitness signals disagree (either direction): exit 0, the rule table is written,
+    passed is False and wrong is False on those seeds, and the numbers file counts 7 right, 3 undetermined, 0 wrong."""
     from rq2lib import fitness_rule
-    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={("M2", 203), ("M2", 207)})
+    chosen = {("M2", 203), ("M2", 207), ("M2", 209)}
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, **{direction: chosen})
     code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
     assert code == 0
     fitness_rule.check_rule(fitness_rule.read_rule(folder / "fitness_rule.csv"), versions=["no_swarm"])
     table = read(tmp_path, "fitness_recovery.csv")
     asserted = table[table["role"] == "asserted"]
-    failed = asserted[asserted["passed"] == "False"]
-    assert sorted(zip(failed["cell"], failed["seed"])) == [("M2", "203"), ("M2", "207")]
+    undetermined = asserted[asserted["label"] == "undetermined"]
+    assert sorted(zip(undetermined["cell"], undetermined["seed"])) == [("M2", "203"), ("M2", "207"), ("M2", "209")]
+    assert set(undetermined["cause"]) == {"signals_disagree"} and set(undetermined["passed"]) == {"False"} and set(undetermined["wrong"]) == {"False"}
+    assert set(undetermined["fitness"]) == {""} and set(undetermined["pa"]) == {""}
+    rest = asserted[asserted["label"] != "undetermined"]
+    assert set(rest["passed"]) == {"True"} and set(rest["wrong"]) == {"False"} and set(rest["cause"]) == {""}
     numbers = read(tmp_path, "numbers_fitness_recovery.csv")
-    assert list(numbers.query("series == 'asserted' and family == 'M2' and name == 'n_passed'")["value"]) == ["8"]
+    mine = numbers[(numbers["series"] == "asserted") & (numbers["family"] == "M2")].set_index("name")["value"]
+    assert (mine["n_passed"], mine["n_undetermined"], mine["n_wrong"], mine["pass_mark_met"]) == ("7", "3", "0", "True")
+    assert list(numbers.query("name == 'rule_written'")["value"]) == ["True"]
 
 
-def test_m2_fails_at_seven_of_ten(monkeypatch, tmp_path):
-    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, wrong={("M2", 203), ("M2", 207), ("M2", 209)})
+def test_undetermined_seeds_in_every_asserted_cell_are_not_wrong(monkeypatch, tmp_path):
+    """A disagreement is not a wrong label in the PA cells and the fitness-only cells either (it is a miss of the plant, not a false claim)."""
+    cells = {(cell, 204) for cell in ASSERTED}
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, disagree=cells)
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
+    assert code == 0 and (folder / "fitness_rule.csv").exists()
+
+
+def test_a_not_finite_undetermined_seed_is_wrong(monkeypatch, tmp_path):
+    """A seed that is undetermined because a signal is not finite is wrong: exit 3, no rule table, cause not_finite, wrong True."""
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, not_finite={("M2", 206)})
     code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
     assert code == 3 and not (folder / "fitness_rule.csv").exists()
+    table = read(tmp_path, "fitness_recovery.csv")
+    bad = table[(table["role"] == "asserted") & (table["wrong"] == "True")]
+    assert list(zip(bad["cell"], bad["seed"], bad["label"], bad["cause"])) == [("M2", "206", "undetermined", "not_finite")]
+    mine = read(tmp_path, "numbers_fitness_recovery.csv")
+    mine = mine[(mine["series"] == "asserted") & (mine["family"] == "M2")].set_index("name")["value"]
+    assert (mine["n_passed"], mine["n_undetermined"], mine["n_wrong"], mine["pass_mark_met"]) == ("9", "0", "1", "False")
+
+
+def test_note_counts_right_undetermined_and_wrong_per_cell(monkeypatch, tmp_path):
+    """The asserted-matrix table of the note shows right, undetermined (signals disagree) and wrong per cell, and says that an undetermined
+    M2 seed is fitness that was planted and not found, so the M2 right-count is the power of the rule at sigma 1."""
+    rows = synthetic_rows(["no_swarm"], range(1, 5), TEN, disagree={("M2", 203), ("M2", 207)}, wrong={("M1", 202)})
+    code, folder = finish(monkeypatch, tmp_path, rows, provisional=False, test_seeds=TEN)
+    assert code == 3
+    text = (folder / "fitness_recovery.md").read_text(encoding="utf-8")
+    header = next(line for line in text.splitlines() if line.startswith("| cell | planted |"))
+    for part in ("right", "undetermined", "wrong"):
+        assert part in header, part
+    m2 = next(line for line in text.splitlines() if line.startswith("| M2 | M2 |"))
+    m1 = next(line for line in text.splitlines() if line.startswith("| M1 | M1 |"))
+    assert "| 8 | 2 | 0 |" in m2 and "| 9 | 0 | 1 |" in m1, (m2, m1)
+    assert "fitness that was planted and not found" in text and "the power of the rule at sigma 1" in text
 
 
 def test_fitness_seeds_below_threshold_pass_mark(monkeypatch, tmp_path):

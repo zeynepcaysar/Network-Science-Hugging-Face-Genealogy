@@ -1,13 +1,15 @@
-"""Tests of the pre-registered fitness decision rule rq2lib/fitness_rule.py (D-07, D-08, U-4; FIT-02, FIT-03, DELIV-04), plans 06-06 and 06-07.
+"""Tests of the pre-registered fitness decision rule rq2lib/fitness_rule.py (D-07, D-08, U-4, U-5; FIT-02, FIT-03, DELIV-04), plans 06-06 and 06-07.
 
 The module has no model of its own: it turns calibration values (the signals of simulated M0, M1, fitness-only and M2 nets) into four
 thresholds with separation checks, classifies a cell from its signals, and stores the thresholds as a typed rule table. The tests
 build small synthetic bands by hand, so no simulation and no real data are involved, and the only file written is the rule table in
 a temporary HFG_RESULTS folder.
 
-The rule is fitness-rule-2 (U-4): the kernel beta threshold reads the lower limits of the M0 and M1 calibration seeds, T_phi is the
-larger of a null edge and a phi floor taken from the weakest planted fitness, the shuffle control is the 95th percentile of 200
-shuffles (the signal gain_shuffle_p95), and a fitness class passes a separation check with PASS_SHARE (80%) of its seeds above.
+The rule is fitness-rule-3 (U-5, on top of U-4): the kernel beta threshold reads the lower limits of the M0 and M1 calibration seeds,
+T_phi is the larger of a null edge and a phi floor taken from the weakest planted fitness, the shuffle control is the 95th percentile
+of 200 shuffles (the signal gain_shuffle_p95), a fitness class passes a separation check with PASS_SHARE (80%) of its seeds above, and
+the two fitness signals (the phi test and the hold-out test) must agree: when exactly one is yes the label is undetermined, with the
+cause "signals_disagree" (a signal that is not finite has the cause "not_finite").
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_fitness_rule.py
 """
@@ -94,11 +96,12 @@ def results(tmp_path, monkeypatch):
 # ---------------------------------------------------------------- constants
 def test_rule_constants():
     from rq2lib import fitness_rule
-    assert fitness_rule.RULE_VERSION == "fitness-rule-2"
+    assert fitness_rule.RULE_VERSION == "fitness-rule-3"
     assert fitness_rule.PASS_SHARE == 0.8
     assert fitness_rule.SIGNALS == SIGNALS
     assert fitness_rule.CUTOFF == "2026-05-01T00:00:00Z"
     assert fitness_rule.SCORE == "heldout_loglik_gain_per_hit" and fitness_rule.STATISTICS == ("phi_nb2", "sd_log_eta_min10hits")
+    assert fitness_rule.CAUSES == ("", "signals_disagree", "not_finite")
 
 
 def test_share_ok():
@@ -265,13 +268,16 @@ def test_classify_trap():
 
 
 def test_classify_shuffle_guard():
-    """phi and gain above their thresholds are not fitness when the gain does not beat the 95th percentile of the shuffles."""
+    """phi above T_phi and the gain above T_gain, but not above the 95th percentile of the shuffles: the hold-out test says no while the
+    phi test says yes, so the two fitness signals disagree and the label is undetermined (fitness-rule-3), not M0."""
     from rq2lib import fitness_rule
     guarded = signals(phi=0.2, gain=0.009, gain_shuffle_p95=0.02, kernel_beta_lo=0.1)
     result = fitness_rule.classify(guarded, thresholds())
-    assert result["fitness"] is False and result["label"] == "M0"
+    assert result["label"] == "undetermined" and result["cause"] == "signals_disagree"
+    assert result["fitness"] is None and result["pa"] is None
     tied = signals(phi=0.2, gain=0.009, gain_shuffle_p95=0.009)  # equal is not above
-    assert fitness_rule.classify(tied, thresholds())["fitness"] is False
+    result = fitness_rule.classify(tied, thresholds())
+    assert result["label"] == "undetermined" and result["cause"] == "signals_disagree"
 
 
 def test_classify_reads_the_p95_signal_only():
@@ -283,10 +289,49 @@ def test_classify_reads_the_p95_signal_only():
     assert fitness_rule.classify({**no_p95, "gain_shuffle": 0.0}, thresholds())["label"] == "undetermined"
 
 
-def test_classify_one_signal_is_not_enough():
+def test_classify_phi_yes_holdout_no_is_undetermined():
+    """phi above T_phi with a gain below T_gain: one fitness signal yes, one no. The label is undetermined whatever the PA signals say."""
     from rq2lib import fitness_rule
-    assert fitness_rule.classify(signals(phi=0.2, gain=0.0), thresholds())["fitness"] is False
-    assert fitness_rule.classify(signals(phi=3e-6, gain=0.009, gain_shuffle_p95=-0.004), thresholds())["fitness"] is False
+    for extra in (dict(kernel_beta_lo=0.9, fe_beta=-1.0), dict(kernel_beta_lo=-0.4, fe_beta=0.9)):
+        result = fitness_rule.classify(signals(phi=0.2, gain=0.0, gain_shuffle_p95=-0.001, **extra), thresholds())
+        assert result["label"] == "undetermined" and result["cause"] == "signals_disagree", extra
+        assert result["fitness"] is None and result["pa"] is None, extra
+
+
+def test_classify_holdout_yes_phi_no_is_undetermined():
+    """The other direction: the hold-out test says yes (gain above T_gain and above its shuffles) and phi is at the null level."""
+    from rq2lib import fitness_rule
+    result = fitness_rule.classify(signals(phi=3e-6, gain=0.009, gain_shuffle_p95=-0.004), thresholds())
+    assert result["label"] == "undetermined" and result["cause"] == "signals_disagree"
+    assert result["fitness"] is None and result["pa"] is None
+
+
+def test_classify_disagreement_reason_names_both_tests_and_both_pa_signals():
+    """The reason of a disagreement carries the numbers of both fitness tests and, as information only, both PA signals."""
+    from rq2lib import fitness_rule
+    t = thresholds()
+    result = fitness_rule.classify(signals(phi=0.2, gain=0.0123, gain_shuffle_p95=0.02, kernel_beta_lo=0.77, fe_beta=-0.31), t)
+    reason = result["reason"]
+    fmt = lambda v: format(float(v), ".4g")
+    for part in ("phi test yes", "hold-out test no", fmt(0.2), fmt(t["phi"]), fmt(0.0123), fmt(t["gain"]), fmt(0.02), "T_phi", "T_gain",
+                 "shuffle p95", "kernel_beta_lo", fmt(0.77), fmt(t["kernel_beta"]), "fe_beta", fmt(-0.31), fmt(t["fe_beta"]), "not read"):
+        assert part in reason, (part, reason)
+    other = fitness_rule.classify(signals(phi=3e-6, gain=0.009, gain_shuffle_p95=-0.004), t)["reason"]
+    assert "phi test no" in other and "hold-out test yes" in other
+
+
+def test_classify_disagreement_with_non_finite_pa_signal_is_still_a_disagreement():
+    """A PA signal that is not finite is printed as n/a in the reason of a disagreement; the cause stays signals_disagree."""
+    from rq2lib import fitness_rule
+    result = fitness_rule.classify(signals(phi=0.2, gain=0.0, kernel_beta_lo=np.nan, fe_beta=np.nan), thresholds())
+    assert result["label"] == "undetermined" and result["cause"] == "signals_disagree" and "n/a" in result["reason"]
+
+
+def test_classify_agreement_has_no_cause():
+    """Both tests yes or both no is a reading: the cause is empty."""
+    from rq2lib import fitness_rule
+    for cell in ("M0", "M1", "fitness_only", "M2"):
+        assert fitness_rule.classify(CELL_SIGNALS[cell], thresholds())["cause"] == ""
 
 
 def test_classify_undetermined():
@@ -294,12 +339,13 @@ def test_classify_undetermined():
     cell = CELL_SIGNALS["fitness_only"]
     no_fe = fitness_rule.classify({**cell, "fe_beta": np.nan}, thresholds())
     assert no_fe["label"] == fitness_rule.UNDETERMINED == "undetermined" and "fe_beta" in no_fe["reason"]
-    assert no_fe["fitness"] is True and no_fe["pa"] is None
+    assert no_fe["fitness"] is True and no_fe["pa"] is None and no_fe["cause"] == "not_finite"
     no_lo = fitness_rule.classify({**CELL_SIGNALS["M1"], "kernel_beta_lo": np.nan}, thresholds())
-    assert no_lo["label"] == "undetermined" and "kernel_beta_lo" in no_lo["reason"]
+    assert no_lo["label"] == "undetermined" and "kernel_beta_lo" in no_lo["reason"] and no_lo["cause"] == "not_finite"
     for name in ("phi", "gain", "gain_shuffle_p95"):
         result = fitness_rule.classify({**cell, name: np.nan}, thresholds())
         assert result["label"] == "undetermined" and name in result["reason"] and result["fitness"] is None
+        assert result["cause"] == "not_finite"  # a signal that is not finite is not a disagreement, and it counts as wrong in the matrix
     unused = fitness_rule.classify({**cell, "kernel_beta_lo": np.nan, "kernel_beta": np.nan}, thresholds())
     assert unused["label"] == "fitness_only"  # the kernel beta is not read when fitness is detected
 
@@ -366,10 +412,14 @@ def test_read_rule_refusals(results):
 
 
 def test_rule_text_names_the_amended_rule():
-    """RULE_TEXT is shown verbatim at the next checkpoint: it must name every part of fitness-rule-2."""
+    """RULE_TEXT is shown verbatim at the next checkpoint: it must name every part of fitness-rule-3."""
     from rq2lib import fitness_rule
     text = fitness_rule.RULE_TEXT
     for part in ("phi", "gain", "kernel beta", "lower limit", "FE beta", "2026-05-01", "95th percentile", "200 shuffles", "phi floor",
                  "sigma 0.25", "80%", "weakest", "M1 null", "never retuned"):
         assert part in text, part
-    assert "fitness-rule-1" not in text
+    for part in ("phi test", "hold-out test", "undetermined", "in either direction", "neither fitness nor preferential attachment is read",
+                 "signals disagree", "not finite", "wrong", "power"):
+        assert part in text, part
+    assert "fitness-rule-1" not in text and "fitness-rule-2" not in text
+    assert "8 of 10" not in text and "M2 needs at least 80%" not in text  # the U-4 mark of M2 is gone

@@ -1,5 +1,5 @@
 """Tests of the planted cells and the FE statistic in the simulated fitness chain, and of the rule on a small synthetic 2x2 matrix
-(DELIV-04, FIT-03; D-07, D-08, D-09), plan 06-07.
+(DELIV-04, FIT-03; D-07, D-08, D-09, U-5), plan 06-07.
 
 rq2lib.fitness_sim carries the nine planted cells of the recovery matrix (CELL_SPECS: M0, M1, fitness-only lognormal sigma 1 and
 gamma shape 2, M2 lognormal sigma 1, and the four power cells), gamma_eta, simulate_cell, PLANTS and the keys that
@@ -13,12 +13,13 @@ and nothing is written.
 - test_reading_shuffle_p95_*: the 200-shuffle control of U-4 (fitness-rule-2) is opt-in (n_shuffles, default 0 gives NaN), is the 95th
   percentile of holdout.shuffle_gains from the stream ("fitness_shuffle_p95", version, net_key), and leaves every existing key, the
   single-draw gain_shuffle included, bit-identical (the committed fitness_null.csv stays valid).
-- test_synthetic_matrix_labels (slow): the pre-registered rule of rq2lib.fitness_rule (fitness-rule-2) on a synthetic schedule. Calibration
+- test_synthetic_matrix_labels (slow): the pre-registered rule of rq2lib.fitness_rule (fitness-rule-3) on a synthetic schedule. Calibration
   seeds 1 to 5 of M0 and M1 (with the kernel interval from 50 bootstrap replicates), fitness-only lognormal, M2 and the two sigma 0.25
   cells set the four thresholds through fitness_rule.build_thresholds, and the test seeds 101 to 103 of the five asserted cells, with the
-  kernel interval and the 200 shuffles, get the label of their plant (M2 needs the 80% pass mark, which for 3 seeds is all of them).
-  Calibration and test seeds are disjoint. Every separation check is asserted: if one fails under the amended rule it is reported, and
-  the rule is not changed to make the synthetic layout pass.
+  kernel interval and the 200 shuffles, are read by the rule. A seed is wrong when its label is neither the label of its plant nor an
+  undetermined caused by the two fitness signals disagreeing (the matrix criterion of U-5); no seed may be wrong. Calibration and test
+  seeds are disjoint. Every separation check is asserted: if one fails under the rule it is reported, and the rule is not changed to
+  make the synthetic layout pass.
 - test_synthetic_phi_threshold_formula (slow): T_phi is max(null edge of the M0 calibration and M1 null seeds pooled, phi floor), and its
   separation flag is the honest result of the check. Under fitness-rule-1 the M0 phi was noisy at the 1e-3 level (no hubs) and sat above
   the M1-only edge (measured on this schedule, 20,000 nodes: M0 maximum 1.4e-3, M1 edge 1.1e-4); the pooled edge of fitness-rule-2
@@ -250,7 +251,8 @@ def calibration():
 
 @pytest.mark.slow
 def test_synthetic_matrix_labels():
-    """Test seeds 101 to 103 of the five asserted cells get the label of their plant (M2 at the 80% pass mark); every check separates."""
+    """Test seeds 101 to 103 of the five asserted cells: none is wrong (U-5: the label of the plant, or undetermined because the two fitness
+    signals disagree); every check separates."""
     from rq2lib import fitness_rule
     assert not set(SYN_CALIB_SEEDS) & set(SYN_TEST_SEEDS)
     rows, thresholds = calibration()
@@ -259,17 +261,13 @@ def test_synthetic_matrix_labels():
     assert not unseparated, f"separation failed (reported, the rule is not changed): {unseparated}"
     wrong = []
     for cell in ASSERTED:
-        passed = 0
         for seed in SYN_TEST_SEEDS:
             got = signals(cell, seed, "big", SYN_END, SYN_CUTOFF, reps=SYN_REPS, n_shuffles=200)
             assert got["kernel_n_boot"] == SYN_REPS and np.isfinite(got["gain_shuffle_p95"])
             verdict = fitness_rule.classify(got, thresholds)
-            if verdict["label"] == EXPECTED_PLANTS[cell]:
-                passed += 1
-            else:
-                wrong.append((cell, seed, verdict["label"], verdict["reason"]))
-        need = fitness_rule.share_ok(passed, len(SYN_TEST_SEEDS)) if cell == "M2" else passed == len(SYN_TEST_SEEDS)
-        assert need, f"{cell}: {passed} of {len(SYN_TEST_SEEDS)} labelled as planted; wrong: {[w for w in wrong if w[0] == cell]}"
+            if verdict["label"] != EXPECTED_PLANTS[cell] and verdict["cause"] != "signals_disagree":
+                wrong.append((cell, seed, verdict["label"], verdict["cause"], verdict["reason"]))
+    assert not wrong, f"wrong labels (reported, the rule is not changed): {wrong}"
 
 
 @pytest.mark.slow
