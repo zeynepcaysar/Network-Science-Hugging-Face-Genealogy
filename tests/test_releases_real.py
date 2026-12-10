@@ -135,6 +135,15 @@ def test_versions_pairs_and_bases(committed):
     assert stamp["n_reps"] == "1000" and stamp["provisional"] == "False"
 
 
+def test_note_names_the_models_left_out():
+    """The delayed parents of a side are in no share: the note names the one matched base and the two large Qwen 2.5 models, with counts."""
+    text = blob("results/rq2/releases.md").decode("utf-8")
+    part = text.split("## Models left out", 1)[1].split("\n## ", 1)[0]
+    for name in ("`google/gemma-2-9b`", "`Qwen/Qwen2.5-1.5B-Instruct`", "`Qwen/Qwen2.5-3B-Instruct`"):
+        assert name in part, name
+    assert "instruct model alone" in part
+
+
 def test_point_id_matches_params(committed):
     """Every row names the point of the committed joint aging row of its version, and the numbers file names the same point."""
     shares, numbers = committed["shares"], committed["numbers"]

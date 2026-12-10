@@ -59,7 +59,7 @@ SHARE_FLOATS = ("observed", "predicted", "gap", "effect", "lo", "hi", "n_hits", 
 GENERATION_COLUMNS = ("version", "family", "generation", "n_models", "children", "event_month", "qualifies")
 STAT_NAMES = ("event_month", "effect_mean_after", "effect_mean_after_lo", "effect_mean_after_hi", "effect_at_event", "gap_mean_before",
               "gap_mean_after", "observed_mean_before", "observed_mean_after", "predicted_mean_before", "predicted_mean_after",
-              "n_months_before", "n_months_after", "n_hits_after", "coverage_mean")
+              "n_months_before", "n_months_after", "n_hits_after", "coverage_mean", "n_models_left_out", "children_left_out")
 SIDE_COLORS = {"old": "#0072B2", "new": "#D55E00"}   # Okabe-Ito, colour-blind safe
 NAN = float("nan")
 
@@ -72,8 +72,15 @@ def finite_mean(values):
     return float(values.mean()) if len(values) else NAN
 
 
+def left_out(net, delayed, mask):
+    """[(id, children)] of the models in mask that are delayed parents, most children first (ties by id); they are in no share."""
+    degree = np.bincount(net.parent, minlength=net.n_nodes)
+    nodes = np.flatnonzero(np.asarray(mask, bool) & np.asarray(delayed, bool))
+    return sorted(((str(net.ids[n]), int(degree[n])) for n in nodes), key=lambda row: (-row[1], row[0]))
+
+
 def side_stats(version, side, result, event_month, point_id):
-    """The numbers of one side: dict of STAT_NAMES plus version, family, pair (text) and side."""
+    """The numbers of one side: dict of STAT_NAMES plus version, family, pair (text), side and left_out."""
     rel = result["rel_month"]
     before, after = rel < 0, rel >= 0
     return {"version": version, "family": side["pair"][0], "pair": release.pair_name(side["pair"]), "side": side["side"],
@@ -84,7 +91,8 @@ def side_stats(version, side, result, event_month, point_id):
             "predicted_mean_before": finite_mean(result["predicted"][before]), "predicted_mean_after": finite_mean(result["predicted"][after]),
             "n_months_before": int(np.isfinite(result["gap"][before]).sum()), "n_months_after": int(np.isfinite(result["gap"][after]).sum()),
             "n_hits_after": float(np.nansum(result["n_hits"][after])), "coverage_mean": finite_mean(result["coverage"]),
-            "aging_point_id": point_id}
+            "n_models_left_out": len(side["left_out"]), "children_left_out": sum(c for _, c in side["left_out"]),
+            "left_out": side["left_out"], "aging_point_id": point_id}
 
 
 def version_task(spec):
@@ -114,7 +122,7 @@ def version_task(spec):
             if side["event"] is None:
                 print(f"note: {version} {release.pair_name(side['pair'])} {side['side']}: the newer generation has no event, no rows", flush=True)
             else:
-                run.append({**side, "event_index": int(side["event"]) - first})
+                run.append({**side, "event_index": int(side["event"]) - first, "left_out": left_out(net, rep["delayed"], side["mask"])})
         if not run:
             continue
         study = release.study_data(ages, ctx, rep, point, groups.family_mask(net, family))
@@ -262,6 +270,31 @@ def limits_text(row):
     return f"{note.g3(row['effect_mean_after'])} [{note.g3(row['effect_mean_after_lo'])}, {note.g3(row['effect_mean_after_hi'])}]"
 
 
+def left_out_section(stats, pairs):
+    """The lines of "Models left out" (one version): per side the delayed parents that no share contains, the five largest by name."""
+    lines = ["## Models left out", "", "A model dated after its first child (a delayed parent) has no known age, so the aging curve cannot "
+             "predict its share and it is in neither the observed nor the predicted one. Left out, with their children:", ""]
+    names = {(release.pair_name(pair), side): pair[1] if side == "old" else pair[2] for pair in pairs for side in ("old", "new")}
+    base = {f"base:{label}": label for label, _ in release.BASE_RELEASE}
+    got = False
+    for _, r in stats.iterrows():
+        rows = r["left_out"]
+        if not rows:
+            continue
+        label = base.get(r["side"]) or names[(r["pair"], r["side"])]
+        text = ", ".join(f"`{name}` ({children:,})" for name, children in rows[:5])
+        more = f" and {len(rows) - 5} more" if len(rows) > 5 else ""
+        pair_ids = dict((lab, (b, i)) for lab, b, i in groups.BASE_PAIRS).get(label, ("", ""))
+        alone = f" So this matched base is read from its {'instruct' if rows[0][0] == pair_ids[0] else 'base'} model alone." if r["side"] in base else ""
+        lines += [f"- {label}: {len(rows)} model{'s' if len(rows) > 1 else ''} with {int(r['children_left_out']):,} child{'' if r['children_left_out'] == 1 else 'ren'}: {text}{more}.{alone}"]
+        got = True
+    if not got:
+        lines += ["- none on this data."]
+    lines += ["", "The models left out differ by version (`n_models_left_out` and `children_left_out` in numbers_releases.csv), so the columns of the "
+              "version table do not always compare the same set of models."]
+    return lines + [""]
+
+
 def render_note(stats, generations, pairs, versions, reps, provisional, aging):
     """The note as text (LF line ends, final newline) from the statistics and the generation table."""
     shown = "no_swarm" if "no_swarm" in versions else versions[0]
@@ -323,10 +356,11 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging):
     lines += table(["matched base", "release of", "event month", f"mean observed share after ({shown})", "mean predicted share after",
                     "mean effect after [limits]"], rows)
     lines += ["", f"The limits of a matched base contain 0 whatever the data show. Every draw gives each model a Poisson(1) weight, and a base "
-              f"is two models: in about {100 * math.exp(-2):.1f} percent of the draws both weigh 0 and the effect of that draw is exactly 0, "
+              f"is two models (or one, see the models left out): in about {100 * math.exp(-2):.1f} percent of the draws both weigh 0 and the effect of that draw is exactly 0, "
               f"more than the 2.5 percent on each side that the limits cut off. So a base whose limits contain 0 is not evidence that nothing "
               f"happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree "
               f"(Llama 3 has five official models in the list).", ""]
+    lines += left_out_section(stats[stats["version"] == shown], pairs)
     lines += ["## Other releases inside the windows", ""]
     got = False
     part = generations[generations["version"] == shown]

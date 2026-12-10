@@ -39,7 +39,18 @@ A matched base model is the base and its paired instruct model together, read ar
 | Gemma-2-9B | Gemma 2 | 2024-06 | 0.096 | 0.0555 | 0.0405 [0, 0.122] |
 | Mistral-7B | Mistral 7B v0.2 | 2023-12 | 0.352 | 0.385 | -0.228 [-0.482, 0.0451] |
 
-The limits of a matched base contain 0 whatever the data show. Every draw gives each model a Poisson(1) weight, and a base is two models: in about 13.5 percent of the draws both weigh 0 and the effect of that draw is exactly 0, more than the 2.5 percent on each side that the limits cut off. So a base whose limits contain 0 is not evidence that nothing happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree (Llama 3 has five official models in the list).
+The limits of a matched base contain 0 whatever the data show. Every draw gives each model a Poisson(1) weight, and a base is two models (or one, see the models left out): in about 13.5 percent of the draws both weigh 0 and the effect of that draw is exactly 0, more than the 2.5 percent on each side that the limits cut off. So a base whose limits contain 0 is not evidence that nothing happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree (Llama 3 has five official models in the list).
+
+## Models left out
+
+A model dated after its first child (a delayed parent) has no known age, so the aging curve cannot predict its share and it is in neither the observed nor the predicted one. Left out, with their children:
+
+- Llama 3: 1 model with 1 child: `meta-llama/Llama-3-8B` (1).
+- Qwen 2: 1 model with 361 children: `Qwen/Qwen2-7B` (361).
+- Qwen 2.5: 2 models with 7,887 children: `Qwen/Qwen2.5-1.5B-Instruct` (4,267), `Qwen/Qwen2.5-3B-Instruct` (3,620).
+- Gemma-2-9B: 1 model with 459 children: `google/gemma-2-9b` (459). So this matched base is read from its instruct model alone.
+
+The models left out differ by version (`n_models_left_out` and `children_left_out` in numbers_releases.csv), so the columns of the version table do not always compare the same set of models.
 
 ## Other releases inside the windows
 

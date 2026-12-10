@@ -175,6 +175,19 @@ def test_note_wording(runs):
     assert "releases.png" in text
 
 
+def test_left_out_lists_the_delayed_models():
+    """The delayed models of a side come back with their children, most children first; a side of dated models gives none."""
+
+    import releases
+    net = SimpleNamespace(n_nodes=5, ids=np.array(["o/a", "o/b", "o/c", "x/1", "x/2"], dtype=object),
+                          parent=np.array([0, 1, 1, 2]), child=np.array([3, 3, 4, 4]))
+    delayed = np.array([True, True, False, False, False])
+    old, new = np.array([1, 1, 1, 0, 0], bool), np.array([0, 0, 1, 0, 0], bool)
+    assert releases.left_out(net, delayed, old) == [("o/b", 2), ("o/a", 1)]
+    assert releases.left_out(net, delayed, new) == []
+
+
+
 def test_figure_is_a_png(runs):
     """The figure is written through load.save_fig: a PNG file of some size."""
     data = (runs.res1 / "rq2" / "releases.png").read_bytes()
