@@ -331,13 +331,36 @@ def test_amendment_disclosure_scope(pm, full):
     """U-4, U-5 and the correction: amended twice before any real number; the attachment half is not blind; digit-free."""
     text = pm.AMENDMENT_DISCLOSURE
     assert not re.search(r"\d", text)
-    for phrase in ("amended twice", "before any real fitness number was computed", "loosened the pass mark after a failure",
+    for phrase in ("amended twice", "before the first real fitness run", "loosened the pass mark after a failure",
                    "after seeing the failed seeds", "changes what counts as a pass", "fitness_recovery.md", "not blind",
                    "kernel beta interval", "within-node fixed-effect beta", "already known", "all three versions",
                    "could only be popularity without fitness, popularity with fitness, or undetermined",
                    "only the fitness half of the verdict was open"):
         assert phrase in text, phrase
     assert text in section(full["text"], S_PRE)
+
+
+def test_wording_for_the_instructor(full, pm):
+    """Read as the instructor: terms explained at first use, no sentence in conflict with the disclosure or the committed numbers (06-13)."""
+    text = full["text"]
+    guide = text.split("\n## Pre-registration")[0]
+    assert pm.READING_GUIDE in guide  # the terms come before their first use
+    for term in ("hit", "eta", "preferential attachment", "M0", "M1", "M2", "fitness_only", "n/a", "NB2", "preliminary"):
+        assert term in pm.READING_GUIDE, term
+    assert "before any real fitness number was computed" not in text  # D-18 says the research look saw real numbers earlier
+    assert "before the first real fitness run" in section(text, S_PRE) and pm.DISCLOSURE in section(text, S_PRE)
+    kernel = section(text, S_KERNEL)
+    assert "not an estimate of beta" in kernel and "edge of the range" in kernel
+    fitness = section(text, S_FITNESS)
+    assert pm.LABEL_READING in fitness and "carry no label" in pm.LABEL_READING and "consistent with fitness" in pm.LABEL_READING
+    assert "no value for that cell" in pm.READING_GUIDE
+    assert "mark met" in section(text, S_MATRIX) and "many of their seeds" not in section(text, S_MATRIX)
+    outside = section(text, S_OUTSIDE)
+    assert "role says how" in outside.lower() and "partly built in" in outside and "bootstrap" in outside
+    question_four = section(text, S_QUESTIONS).split("### Question 4")[1]
+    assert "empty by construction" in question_four and "has no fit" in question_four and "instruct release" in question_four
+    for word in ("proves", "proven", "causes", "caused by"):  # the wording rules: never a causal claim
+        assert word not in text.split("\n## Number sources")[0].replace(pm.RULE_TEXT, ""), word
 
 
 def test_attachment_claim_matches_committed_files():

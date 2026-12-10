@@ -103,13 +103,22 @@ DISCLOSURE = (  # D-18, verbatim; one sentence, no number
     "those throwaway scripts lived outside the repository and their numbers are not quoted anywhere; the rule and its thresholds came only "
     "from the simulated cells and the calibration seeds.")
 AMENDMENT_DISCLOSURE = (  # U-4, U-5 and the correction of the coordinator: the attachment half of the rule is not blind
-    "The rule was amended twice, each time after it failed on simulated networks and before any real fitness number was computed. The first "
+    "The rule was amended twice, each time after it failed on simulated networks and before the first real fitness run. The first "
     "amendment loosened the pass mark after a failure; the second was designed after seeing the failed seeds and changes what counts as a "
     "pass, which is why it was tested on new seeds. The changes and the failed runs are listed in fitness_recovery.md. The attachment half "
     "of the rule is not blind: both attachment signals of the real network, the kernel beta interval and the within-node fixed-effect "
     "beta, were already known from the committed kernel results when the rule was written, and both lie above their thresholds on all "
     "three versions, so the real label could only be popularity without fitness, popularity with fitness, or undetermined, and only the "
     "fitness half of the verdict was open.")
+READING_GUIDE = (  # the terms of the pack, explained once before their first use
+    "**How to read this pack.** Codes such as D-08, U-4, FIT-04 or 06-09 are the ids of the project's decision, requirement and plan "
+    "records; they give traceability and can be skipped. Phase 5 is the kernel stage and Phase 6 the fitness stage. Under preferential attachment (PA) the chance of a model to gain a child "
+    "grows with the children it already has; the attachment kernel Pi(k) describes that growth. A hit is one new child that attaches to "
+    "a model. The fitness of a model, written eta, is its hits relative to what the kernel predicts for its degree, within models of the same "
+    "age and family. M0, M1, M2 and fitness_only name four kinds of network: neither attachment nor fitness (M0), attachment without "
+    "fitness (M1, the null that the real network is compared with), both (M2) and fitness without attachment (fitness_only). phi is "
+    "the NB2 (negative-binomial) overdispersion of the hit counts. A cell that reads n/a means that the committed file has no value for "
+    "that cell. Fitness results are preliminary and are worded as what the data are consistent with, not as a proof or a cause.")
 CHECKPOINT_TEXT = (  # D-08: only when the real fitness tables exist
     "The rule and its thresholds above were shown to the analysis owner and approved at the 06-09 checkpoint before the first real "
     "fitness run (D-08); the real fitness numbers below were computed afterwards.")
@@ -125,7 +134,10 @@ BASES_MATRIX_INTRO = "The matched base models do not enter the 2x2 matrix:"
 KERNEL_INTRO = (
     "The attachment kernel is Pi(k), proportional to (k + a) to the power beta: a beta of one is linear preferential attachment. The "
     "rows are the four families pooled, each family and the four matched base models (their own window), all parents. Intervals are "
-    "two-way (parent and uploader) cluster-bootstrap intervals. These numbers are final (Phase 5).")
+    "two-way (parent and uploader) cluster-bootstrap intervals; a limit equal to minus one or four is the edge of the range in which "
+    "beta is fitted, not a measured limit. The within-node beta is a statistic that is read against simulated networks, not an estimate "
+    "of beta; the truncated beta is the pooled beta of the same rows, fitted on the degrees up to the truncation degree. These numbers "
+    "are final (Phase 5).")
 FITNESS_INTRO = (
     "Fitness here is derivability, how readily a model is built upon, estimated given the attachment kernel and blind to the official "
     "flag. Per-node values exist only for nodes with at least 10 hits (FIT-04); coverage is the number of those nodes and their share "
@@ -138,7 +150,13 @@ PHI_READING = (
 GAIN_READING = (
     "The held-out gain per hit scores eta, fitted before the hold-out cutoff, on the months after it. The shuffle p95 is the p95 of the "
     "same gain over within-cohort shuffles of eta (the number of shuffles is in the last column), the control the rule reads: a gain "
-    "that does not beat it is the cohort normaliser at work, not fitness.")
+    "that does not beat it is the cohort normaliser at work, not fitness. The interval of the gain is a percentile interval over "
+    "parent-cluster replicates and is conditional on the eta fitted before the cutoff.")
+LABEL_READING = (
+    "The rule reads the pooled row only: the family rows carry no label, because the thresholds are calibrated on the pooled reading, "
+    "so a family whose gain does not beat its shuffle p95 does not show fitness on its own. The reason line of each version lists the "
+    "values that the rule compared with each threshold. The label is a preliminary reading that is consistent with fitness; it is "
+    "not a statement about why models gain children.")
 LABEL_MEANING = {
     "M0": "Neither preferential attachment nor fitness is found.",
     "M1": "Preferential attachment is found without fitness (popularity without fitness).",
@@ -154,18 +172,21 @@ MATRIX_INTRO = (
     "The asserted matrix is scored on networks grown on the observed arrival schedule of no_swarm (D-09). A seed is right when its label "
     "is the planted one, undetermined when the two fitness signals disagree, and wrong otherwise. An undetermined seed of a cell with "
     "planted fitness is fitness that was planted and not found, so the right count of such a cell is the power of the rule and is not "
-    "a success rate to read without the undetermined columns.")
+    "a success rate to read without the undetermined columns. Mark met says that no seed of the cell is wrong.")
 MATRIX_NO_ASSERTED_TEXT = ("No asserted matrix on this version: the 2x2 matrix is scored on the no_swarm schedule only (D-09); the "
                            "calibration seeds of the fitness-only cell are shown below.")
 SPURIOUS_TEXT = (
     "The fitness-only cells plant no attachment, yet their pooled kernel beta is not zero: gamma fitness without attachment is a birth "
     "process that looks like linear attachment with hyperbolic ageing (Polya-Lundberg), so the kernel beta is reported for these cells and "
-    "not asserted (D-07). The within-node fixed-effect beta sits on its lower bound for many of their seeds; the share is in the last "
-    "column.")
+    "not asserted (D-07). The within-node fixed-effect beta sits on its lower bound for a share of their seeds, which depends on the "
+    "cell and is given in the last column of the tables above.")
 OUTSIDE_INTRO = (
     "OUT-03: the partial Spearman correlation between the growth-based fitness eta and outside measures, controlling for entry month and "
     "family, on the nodes with at least 10 hits (the headline set). Downloads, likes and model size are correlates, not a measure of "
-    "quality; the finding is an association. The official uploader is the control: fitness is blind to it.")
+    "quality; the finding is an association, and eta is itself computed from growth, so a correlation with popularity is partly built "
+    "in. Role says how a measure was declared: primary measures were fixed beforehand, secondary measures are shown beside them. The "
+    "interval is a percentile interval of a parent bootstrap. The official uploader is the control: fitness is blind to it, so a "
+    "positive value in that row is consistent with official releases attracting more children than the kernel predicts for their degree.")
 QUOTED = {"alpha_rq1": ("alpha is about 1.87 to 1.92",
                         "RQ1 degree-distribution fit, owned by Person A; quoted in D-16, not an RQ2 output")}
 QUESTIONS = (
@@ -186,8 +207,10 @@ QUESTIONS = (
              "that framing sound? Pooled four families, per version:",
      "figure": ("kernel_official_pi_k.png", "Attachment kernel of official and community parents")},
     {"title": "Question 4: the matched-base reading",
-     "text": "The matched-base kernels are wide, and their official series is empty by construction. Should they be reported as descriptive "
-             "only? The beta interval of each matched base model, per version:",
+     "text": "The matched-base kernels are wide, and their official series is empty by construction: in a base pool the official nodes are "
+             "the base, its instruct release and any other official model in its subtree, and no degree class of that series reaches the "
+             "number of parents the fit needs, so it has no fit (kernel_official.md). Should the base kernels be reported as descriptive "
+             "only? The beta interval of each matched base model, per version, and the official nodes that the Qwen base pool holds:",
      "figure": ("kernel_families_bases.png", "Attachment kernel of the four matched base models")})
 PENDING = (  # D-15: scheduled after the pack, (item, decision, plan)
     ("FIT-05 group shrinkage of fitness", "D-13", "06-11"),
@@ -358,7 +381,8 @@ def interval(value, lo, hi):
 def section_prereg(state, title):
     """The pre-registration paragraph: the rule, its thresholds, the seeds, the checkpoint sentence and both disclosures (D-08, D-18)."""
     lines = [f"## {title}", ""] + provisional_lines(state, "prereg")
-    lines += ["This section states what was fixed before any real fitness number was computed (D-08).", "",
+    lines += ["This section states what was fixed before the first real fitness run (D-08), and what the analysis had seen before that run "
+              "(D-18).", "",
               f"**Rule {RULE_VERSION}.** {RULE_TEXT} The hold-out cutoff is {CUTOFF[:10]} (D-05).", ""]
     rule = read_input(state, "fitness_rule.csv", 6)
     recovery = read_input(state, "numbers_fitness_recovery.csv", 6)
@@ -457,7 +481,7 @@ def pooled_reading_lines(state, version, name):
 
 def section_fitness(state, title):
     """The fitness section (preliminary, D-15): per version and reading the coverage, phi against the null and the held-out gain."""
-    lines = [f"## {title}", ""] + provisional_lines(state, "fitness") + [FITNESS_INTRO, "", PHI_READING, "", GAIN_READING, ""]
+    lines = [f"## {title}", ""] + provisional_lines(state, "fitness") + [FITNESS_INTRO, "", PHI_READING, "", GAIN_READING, "", LABEL_READING, ""]
     missing = wait_for(state, PHASE6_INPUTS["fitness"], title)
     if missing:
         lines += [pending_line(missing), ""]
@@ -655,7 +679,7 @@ def build(state):
     head = ["# Checkpoint 2 pack: the attachment kernel and fitness of the Hugging Face genealogy", "",
             "Generated by `rq2_growth/checkpoint_pack.py` from the committed stage outputs in `results/rq2`. It computes nothing: every "
             "number is read from a file and listed under Number sources. Kernel numbers are final (Phase 5); fitness numbers are "
-            "preliminary (D-15).", ""]
+            "preliminary (D-15).", "", READING_GUIDE, ""]
     if state.provisional:
         head += [PROVISIONAL_TEXT.format(files=", ".join(sorted(state.provisional))), ""]
     return "\n".join(head + body + section_sources(state) + section_inputs(state))
