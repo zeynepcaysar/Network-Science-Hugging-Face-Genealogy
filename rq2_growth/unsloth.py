@@ -215,7 +215,7 @@ FIGURE_CAPTION = (
     "in quant_collapsed) stands at the bottom. Orange: models of the unsloth account; blue: other models whose rank changes; grey: "
     "models with the same rank. Labels are shown for the models that move.")
 COLORS = {"unsloth": "#E69F00", "moved": "#0072B2", "same": "#999999"}  # Okabe-Ito, colour-blind safe
-LABEL_WIDTH = 34
+LABEL_WIDTH = 42
 
 
 def short(text):
@@ -266,7 +266,7 @@ def slope_figure(pairs, top=TOP):
     ax.yaxis.set_ticks_position("both")
     ax.tick_params(axis="y", labelleft=True, labelright=True, labelsize=7)
     ax.axhline(top + 0.75, color="black", linestyle=":", linewidth=0.8)
-    ax.text(0.5, top + 0.75, f"outside the top {top} of the version", ha="center", va="bottom", fontsize=6.5, parse_math=False)
+    ax.text(-1.12, top + 0.75, f"outside the top {top} of the version", ha="left", va="bottom", fontsize=6.5, parse_math=False)
     ax.set_xlim(-1.15, 2.15)
     ax.set_ylim(top + max(n_below, 1) + 1.0, 0.4)
     ax.set_ylabel("rank (children, ties by node index)")
