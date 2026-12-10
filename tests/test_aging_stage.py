@@ -1,16 +1,20 @@
-"""Tests for the aging stage rq2_growth/aging.py on the generated four-family dataset (AGE-01; D-01, D-02, D-03), plan 07-01.
+"""Tests for the aging stage rq2_growth/aging.py on the generated four-family dataset (AGE-01; D-01, D-02, D-03, D-04), plans 07-01
+and 07-09.
 
 The module fixture builds the dataset of tests/kernel_fixture.py (four families, the eight base seeds, a swarm hub, quantised
-copies, merges, delayed parents) and runs the stage in subprocesses from a folder that is neither the repo root nor rq2_growth/,
-with HFG_DATA at the dataset and HFG_RESULTS at a temporary folder (list-form arguments, no PYTHONPATH). The tracer tests read
-what the stage wrote: one file for the version run, 2 fits x 12 age bins, the parameter file read back by its typed reader, and
-one network grown from the file with load.simulate. A second pair of runs (all three versions, 5 provisional replicates, one and
-two workers) checks that the bytes do not depend on the worker count and that the interval columns are filled. Nothing is written to
-the repo.
+copies, merges, delayed parents) with the params and fitness_params files the control networks read (tests/hubs_fixture.py), and runs
+the stage in subprocesses from a folder that is neither the repo root nor rq2_growth/, with HFG_DATA at the dataset and HFG_RESULTS
+at a temporary copy of the fixture's results (list-form arguments, no PYTHONPATH). The tracer tests read what the stage wrote: the
+parameter file of the version run (2 fits x 12 age bins, read back by its typed reader, and one network grown from the file with
+load.simulate), and, without control networks (--seeds 0), the curve and controls tables. A second pair of runs (all three versions, 5
+provisional replicates, 2 seeds of each control, one and two workers) checks that the bytes do not depend on the worker count, that
+the interval columns are filled and that the control networks of D-04 are in the tables, each without aging. Nothing is written to the
+repo.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_aging_stage.py
 """
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -20,7 +24,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import kernel_fixture
+import hubs_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "rq2_growth" / "aging.py"
@@ -31,6 +35,10 @@ N_BINS = 12
 FITS = ("joint", "beta1")
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
 REPS = 5
+SEEDS = 2
+CONTROLS = ("M0", "M1", "M2_measured", "gamma")
+INPUTS = tuple(f"{kind}_{v}.csv" for kind in ("params", "fitness_params") for v in VERSIONS)  # the files the fixture's results folder starts with
+STAGE_TABLES = ("aging_curve.csv", "aging_controls.csv")
 
 
 # ---------------------------------------------------------------- helpers
@@ -51,23 +59,30 @@ def listing(folder):
 
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
-    """Build the dataset and run the stage for no_swarm: a provisional run without replicates and the same run without --provisional."""
+    """Build the dataset and run the stage for no_swarm without control networks (--seeds 0): a provisional run without replicates and
+    the same run without --provisional; then all versions with 5 replicates and 2 seeds per control, with one and two workers."""
     base = tmp_path_factory.mktemp("aging_stage")
     before = listing(REPO_RESULTS)
-    data, expected = kernel_fixture.build(base)
+    data, results, expected = hubs_fixture.build(base)
     elsewhere = base / "elsewhere"
     elsewhere.mkdir()
-    res1, res2 = base / "res1", base / "res2"
-    args = ("--versions", "no_swarm", "--reps", 0, "--max-workers", 1)
+    res1, res2, res3, res4 = (base / f"res{i}" for i in (1, 2, 3, 4))
+    for res in (res1, res2, res3, res4):
+        shutil.copytree(results, res)
+    args = ("--versions", "no_swarm", "--reps", 0, "--seeds", 0, "--max-workers", 1)
     first = run(STAGE, *args, "--provisional", data=data, results=res1, cwd=elsewhere)
     refused = run(STAGE, *args, data=data, results=res2, cwd=elsewhere)
-    boot_args = ("--reps", REPS, "--provisional")
-    res3, res4 = base / "res3", base / "res4"
+    boot_args = ("--reps", REPS, "--seeds", SEEDS, "--provisional")
     boot1 = run(STAGE, *boot_args, "--max-workers", 1, data=data, results=res3, cwd=elsewhere)
     boot2 = run(STAGE, *boot_args, "--max-workers", 2, data=data, results=res4, cwd=elsewhere)
     return SimpleNamespace(base=base, data=data, expected=expected, first=first, refused=refused, res1=res1, res2=res2,
                            res3=res3, res4=res4, boot1=boot1, boot2=boot2, elsewhere=elsewhere, before=before,
                            after=listing(REPO_RESULTS))
+
+
+def written(folder):
+    """The names the stage wrote under folder/rq2 (the fixture's own input files left out), sorted."""
+    return sorted(set(p.name for p in (folder / "rq2").iterdir()) - set(INPUTS))
 
 
 def frame_of(runs):
@@ -78,9 +93,9 @@ def frame_of(runs):
 
 # ---------------------------------------------------------------- the tracer
 def test_aging_end_to_end(runs):
-    """The stage fits the fixture and writes only the file of the version run; the reader gives 2 fits x 12 bins with the stated values."""
+    """The stage fits the fixture and writes the file of the version run and the curve tables; the reader gives 2 fits x 12 bins with the stated values."""
     assert runs.first.returncode == 0, runs.first.stderr
-    assert sorted(p.name for p in (runs.res1 / "rq2").iterdir()) == ["aging_params_no_swarm.csv"]
+    assert written(runs.res1) == sorted(["aging_params_no_swarm.csv", *STAGE_TABLES])
     assert runs.after == runs.before  # nothing written to the repo's own results/rq2
     frame = frame_of(runs)
     assert len(frame) == len(FITS) * N_BINS
@@ -122,7 +137,7 @@ def test_aging_needs_provisional(runs):
     """A subset of versions or fewer replicates than the default without --provisional exits 2 and writes no file."""
     assert runs.refused.returncode == 2, runs.refused.stderr
     assert "--provisional" in runs.refused.stderr
-    assert not runs.res2.exists() or not list(runs.res2.rglob("*.csv"))
+    assert written(runs.res2) == []  # only the fixture's own input files are there
 
 
 # ---------------------------------------------------------------- the full estimator
@@ -130,9 +145,9 @@ def test_stage_byte_identical(runs):
     """--max-workers 1 and 2 write identical bytes for all three versions with 5 provisional replicates; the repo's results are untouched."""
     for done in (runs.boot1, runs.boot2):
         assert done.returncode == 0, done.stderr
-    names = sorted(f"aging_params_{v}.csv" for v in VERSIONS)
+    names = sorted([f"aging_params_{v}.csv" for v in VERSIONS] + list(STAGE_TABLES))
     for res in (runs.res3, runs.res4):
-        assert sorted(p.name for p in (res / "rq2").iterdir()) == names
+        assert written(res) == names
     for name in names:
         assert (runs.res3 / "rq2" / name).read_bytes() == (runs.res4 / "rq2" / name).read_bytes(), name
     assert runs.after == runs.before
@@ -166,3 +181,78 @@ def test_point_values_do_not_depend_on_the_replicate_count(runs):
         some = aging_params.fit_rows(aging_params.read_aging_params(
             "no_swarm", path=runs.res3 / "rq2" / "aging_params_no_swarm.csv"), fit)
         assert aging_params.point_id(none) == aging_params.point_id(some)
+
+
+# ================================================================ the curve against the aging-free controls (plan 07-09, Task 1)
+def table(folder, name):
+    """A table the stage wrote, as strings (no NA conversion)."""
+    return pd.read_csv(Path(folder) / "rq2" / name, dtype=str, keep_default_na=False)
+
+
+def test_stage_writes_controls(runs):
+    """--seeds 2 writes the curve and the controls tables: the four controls, both fits, 12 bins, a claim column, two seeds each."""
+    assert runs.boot1.returncode == 0, runs.boot1.stderr
+    controls = table(runs.res3, "aging_controls.csv")
+    assert {"version", "control", "seed", "fit", "beta", "bin", "value"} <= set(controls.columns)
+    for version in VERSIONS:
+        part = controls[controls["version"] == version]
+        assert set(part["control"]) == set(CONTROLS), version
+        assert set(part["fit"]) == set(FITS)
+        for control in CONTROLS:
+            one = part[part["control"] == control]
+            assert sorted(set(one["seed"].astype(int))) == [701, 702], (version, control)
+            for (seed, fit), rows in one.groupby(["seed", "fit"]):
+                assert sorted(rows["bin"].astype(int)) == list(range(N_BINS)), (version, control, seed, fit)
+    curve = table(runs.res3, "aging_curve.csv")
+    assert {"version", "row", "fit", "bin", "age_bin", "value", "lo", "hi", "claim"} <= set(curve.columns)
+    for control in CONTROLS:
+        assert {f"{control}_lo", f"{control}_hi"} <= set(curve.columns), control
+    head = curve[curve["row"] == "headline"]
+    for version in VERSIONS:
+        for fit in FITS:
+            rows = head[(head["version"] == version) & (head["fit"] == fit)].sort_values("bin", key=lambda c: c.astype(int))
+            assert list(rows["bin"].astype(int)) == list(range(N_BINS))
+            assert set(rows["claim"]) <= {"True", "False", ""}
+            # a bin at or below the reference bin (5, 30-60 days) is never claimed
+            assert (rows[rows["bin"].astype(int) <= 5]["claim"] == "").all()
+            lo, hi = rows["M0_lo"].replace("", np.nan).astype(float), rows["M0_hi"].replace("", np.nan).astype(float)
+            ok = lo.notna() & hi.notna()
+            assert ok.any() and (lo[ok] <= hi[ok]).all()
+
+
+def test_claim_column_follows_the_rule(runs):
+    """The claim of every headline bin is the rule applied to the control values of the controls table (recomputed here with the hand rule)."""
+    assert runs.boot1.returncode == 0, runs.boot1.stderr
+    controls = table(runs.res3, "aging_controls.csv")
+    controls["value"] = controls["value"].replace("", np.nan).astype(float)
+    curve = table(runs.res3, "aging_curve.csv")
+    head = curve[curve["row"] == "headline"]
+    for version in VERSIONS:
+        for fit in FITS:
+            rows = head[(head["version"] == version) & (head["fit"] == fit)].sort_values("bin", key=lambda c: c.astype(int))
+            for _, r in rows.iterrows():
+                b = int(r["bin"])
+                real = float(r["value"]) if r["value"] != "" else np.nan
+                expected = ""
+                if b > 5 and np.isfinite(real):
+                    lows = []
+                    for control in CONTROLS:
+                        seeds = controls[(controls["version"] == version) & (controls["fit"] == fit) & (controls["control"] == control)
+                                         & (controls["bin"].astype(int) == b)]["value"].to_numpy(float)
+                        seeds = seeds[np.isfinite(seeds)]
+                        lows.append(np.percentile(seeds, 2.5) if len(seeds) else np.nan)
+                    if all(np.isfinite(lows)):
+                        expected = str(bool(all(real < low for low in lows)))
+                assert r["claim"] == expected, (version, fit, b)
+
+
+def test_controls_have_no_aging():
+    """A control network with meta["aging"] set raises; one without passes."""
+    import sim_helpers
+    import aging
+    net = sim_helpers.make_net([("a", 100, "Llama", "u", False), ("b", 200, "Llama", "u", False)], [("a", "b", "finetune")])
+    net.meta["aging"] = None
+    aging.require_aging_free(net, "M1")
+    net.meta["aging"] = ("exp", 30.0)
+    with pytest.raises(ValueError, match="M1"):
+        aging.require_aging_free(net, "M1")
