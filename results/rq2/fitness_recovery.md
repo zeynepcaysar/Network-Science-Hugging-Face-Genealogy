@@ -8,7 +8,7 @@ Fitness is read from two tests. The phi test is yes when the NB2 overdispersion 
 
 ## Amendments (U-4, U-5): fitness-rule-1 became fitness-rule-2, then fitness-rule-3
 
-The rule was amended twice, by the user's decisions U-4 and U-5 (06-CONTEXT.md), each time after it failed on simulated networks and before any real fitness number was computed (D-08). The failed runs are commit ec040d3, where fitness-rule-1 labelled 46 of 50 asserted test seeds as planted (every miss was an M2 seed read as M1) and 8 of 12 separation checks held, and commit 85455d5, where fitness-rule-2 labelled 47 of 50 as planted, all 12 separation checks held (12 of 12) and M2 stood at 7 of 10 against a mark of 8. In neither run was a seed falsely given an attachment or a fitness that was not planted.
+The rule was amended twice, by the user's decisions U-4 and U-5 (06-CONTEXT.md), each time after it failed on simulated networks and before the first real fitness run (D-08; what the research had already seen of the real data by then is disclosed in checkpoint2.md, D-18). The failed runs are commit ec040d3, where fitness-rule-1 labelled 46 of 50 asserted test seeds as planted (every miss was an M2 seed read as M1) and 8 of 12 separation checks held, and commit 85455d5, where fitness-rule-2 labelled 47 of 50 as planted, all 12 separation checks held (12 of 12) and M2 stood at 7 of 10 against a mark of 8. In neither run was a seed falsely given an attachment or a fitness that was not planted.
 
 U-4, fitness-rule-1 to fitness-rule-2, four changes:
 
@@ -47,6 +47,8 @@ Calibration seeds 1 to 10 (M0, M1, fitness-only lognormal sigma 1, M2 and the tw
 | quant_collapsed | fe_beta | -0.0708 | midpoint | fitness_only (n 10) | -0.745 | M2 (n 10) | 0.603 | 1 | yes |
 
 T_phi and T_gain pass when every no-fitness value (M0 calibration seeds, M1 null seeds) is at or below the value and at least 80% of the seeds of each sigma 1 fitness cell are above it (the share column is the smaller of the two cells; for the two midpoint thresholds it is the share of the upper class above the midpoint). The lower and upper edges are the largest no-fitness and the smallest fitness value. A failed check is stored and reported and the threshold is not moved.
+
+The kernel_beta threshold of no_swarm is not comparable with that of the other versions: the interval of every M0 calibration seed reaches the lower bound of the kernel fit (beta = -1), so that bound is its lower edge. This threshold is read only when fitness is not found.
 
 ## Asserted matrix (no_swarm, label counts over 10 test seeds)
 
