@@ -305,7 +305,7 @@ VARIABLE_ROLES = {"licence_class": "primary", "uploader_type": "primary", "line"
 OUTPUT_NAMES = ("fitness_groups.csv", "numbers_fitness_groups.csv", "fitness_groups.md", "fitness_groups.png", "fitness_groups_bases.png")
 TABLE_COLUMNS = ["version", "reading", "role", "variable", "variable_role", "class", "n_nodes", "n_hits", "sum_mu", "ratio_raw", "tau",
                  "phi", "reading_mean", "reading_ratio", "post_mean", "post_median", "cri_lo", "cri_hi", "at_grid_edge", "boot_lo", "boot_hi", "n_boot", "n_boot_nan",
-                 "different", "groups_md5", "params_md5", "provisional"]
+                 "different", "boot_avg_lo", "boot_avg_hi", "different_avg", "groups_md5", "params_md5", "provisional"]
 
 
 @pytest.fixture(scope="module")
@@ -349,6 +349,9 @@ def test_groups_table(runs):
     outside_one = lambda a, b: (a > 1) | (b < 1)  # noqa: E731
     want = outside_one(lo, hi) & outside_one(blo, bhi) & both & (pd.to_numeric(table["n_hits"]) > 0)
     assert list(table["different"] == "True") == list(want)
+    alo, ahi = floats(table["boot_avg_lo"]), floats(table["boot_avg_hi"])
+    robust = outside_one(lo, hi) & outside_one(alo, ahi) & alo.notna() & ahi.notna() & (pd.to_numeric(table["n_hits"]) > 0)
+    assert list(table["different_avg"] == "True") == list(robust)
     pooled = table[(table["reading"] == "pooled") & (table["variable"] == "licence_class")]
     assert pooled["n_nodes"].astype(int).sum() == table[(table["reading"] == "pooled") & (table["variable"] == "size_class")]["n_nodes"].astype(int).sum()
     assert (pooled.loc[pooled["class"] == "rest", "n_nodes"] == "0").all()  # the fixture leaves one licence class empty
@@ -379,6 +382,42 @@ def test_groups_reading_mean(runs, inproc):
         tau = float(rows["tau"].iloc[0])
         for k, row in enumerate(rows.to_dict("records")):
             assert float(row["post_median"]) == pytest.approx(grouppost.posterior(ll[k], tau)["post_median"], rel=1e-5), (reading, k)
+
+
+def test_groups_bootstrap_reference(runs, inproc):
+    """boot_lo and boot_hi are the percentiles of the plain class ratio over the reading's own ratio (a fixed number); boot_avg_lo and
+    boot_avg_hi re-estimate the reading's ratio in every replicate (the robustness reading)."""
+    table = read(runs.res1, "fitness_groups")
+    groups = pd.read_parquet(runs.groups).set_index("id")
+    ctx, classes = inproc.inp["ctx"], CLASSES["uploader_type"]
+    for reading, family, mask in (("pooled", "pooled", None), ("base:" + BASES[2], FAMILIES[2], inproc.masks[BASES[2]])):
+        est = inproc.readings[family]["estimate"]
+        idx = np.flatnonzero(est["in_pool"] if mask is None else est["in_pool"] & mask)
+        codes = np.array([classes.index(v) for v in groups.loc[inproc.inp["net"].ids[idx], "uploader_type"]])
+        tables = [(idx, codes, est["mu"][idx], len(classes))]
+        whole = est["n"][idx].sum() / est["mu"][idx].sum()
+        plain = grouppost.ratio_replicates(ctx, None, tables, REPS)[0] / whole
+        own = grouppost.ratio_replicates(ctx, None, tables, REPS, relative=True)[0]
+        rows = table[(table["reading"] == reading) & (table["variable"] == "uploader_type")].to_dict("records")
+        for k, row in enumerate(rows):
+            for got, want in ((("boot_lo", "boot_hi"), plain), (("boot_avg_lo", "boot_avg_hi"), own)):
+                limits = grouppost.percentile_limits(want[:, k])
+                for name, value in zip(got, limits):
+                    if np.isnan(value):
+                        assert row[name] == "", (reading, k, name)
+                    else:
+                        assert float(row[name]) == pytest.approx(value, rel=1e-6), (reading, k, name)
+
+
+def test_groups_note_direction():
+    """A class whose two intervals exclude 1 on opposite sides is named as such; robustness calls that differ are listed."""
+    import importlib
+    stage = importlib.import_module("fitness_groups")
+    row = {"class": "regular", "n_nodes": 10, "cri_lo": 1.1, "post_median": 1.2, "cri_hi": 1.3, "boot_lo": 0.5, "boot_hi": 0.8,
+           "variable_role": "primary", "variable": "uploader_type"}
+    assert "disagree on the direction" in stage.class_phrase(row)
+    assert "disagree" not in stage.class_phrase({**row, "boot_lo": 1.05, "boot_hi": 1.9})
+    assert "(sensitivity)" in stage.call_phrase({**row, "variable_role": "sensitivity"})
 
 
 def test_groups_bases_present(runs, inproc):
@@ -437,7 +476,8 @@ def test_groups_note(runs):
         assert variable in text, variable
     for phrase in ("gamma-poisson", "credible interval", "two-way", "both intervals exclude 1", "conditional on", "grid edge", "preliminary",
                    "consistent with", "sensitivity", "official-blind", "uploader type", "average model of its reading",
-                   "changed after the first results were seen", "e6fc7e8", "no hits is never called different"):
+                   "changed after the first results were seen", "e6fc7e8", "no hits is never called different",
+                   "## robustness of the calls", "re-estimated in every replicate"):
         assert phrase in low, phrase
     for label in BASES:
         assert label in text, label

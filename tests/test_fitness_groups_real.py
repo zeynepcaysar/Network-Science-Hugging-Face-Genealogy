@@ -150,6 +150,23 @@ def test_groups_reading_mean():
         assert (lo > 1).any() and (hi < 1).any(), version  # classes lie on both sides of the average model
 
 
+def test_groups_pooled_bootstrap_unchanged():
+    """The change of 2026-12-10 moves the credible intervals only: on the pooled and family rows the bootstrap limits are those of the first
+    run (commit e6fc7e8) up to the reading's ratio of 1."""
+    table = frame("fitness_groups.csv")
+    first = subprocess.run(["git", "show", "e6fc7e8:results/rq2/fitness_groups.csv"], cwd=ROOT, capture_output=True)
+    if first.returncode:
+        pytest.skip("the first run's commit is not in this clone")
+    old = pd.read_csv(BytesIO(first.stdout), dtype=str, keep_default_na=False)
+    keys = ["version", "reading", "variable", "class"]
+    assert (old[keys].to_numpy() == table[keys].to_numpy()).all()
+    for column in ("n_nodes", "n_hits", "sum_mu", "ratio_raw", "phi"):
+        assert list(old[column]) == list(table[column]), column
+    whole = (table["role"] != "base").to_numpy()
+    for column in ("boot_lo", "boot_hi"):
+        assert np.allclose(floats(old[column])[whole], floats(table[column])[whole], rtol=1e-6, equal_nan=True), column
+
+
 def test_groups_moe_count():
     """n_moe_reclassed is positive for every version and at most the frozen table's rows whose two size classes differ."""
     groups = pd.read_parquet(BytesIO(blob(GROUPS_PATH)))
@@ -171,7 +188,8 @@ def test_groups_note():
         assert label in text, label
     for phrase in ("sensitivity", "size_class_active", "both intervals exclude 1", "conditional on", "preliminary", "consistent with",
                    "gamma-poisson", "grid edge", "official-blind", "average model of its reading",
-                   "changed after the first results were seen", "no hits is never called different"):
+                   "changed after the first results were seen", "no hits is never called different",
+                   "## robustness of the calls", "re-estimated in every replicate"):
         assert phrase in low, phrase
     for variable in CLASSES:
         assert variable in text, variable
