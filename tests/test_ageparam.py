@@ -179,17 +179,17 @@ def test_estimator_is_named():
 def test_bin_average_is_weighted():
     """The bin average of a hand table is the weighted mean of the piece means, relative to the reference bin, not the midpoint value."""
     tau = 2.0
-    # three bins (0-1, 1-3, 3+ days); bin 0 holds two pieces of weight 3 and 1, the others one piece each
+    # three bins (0-1, 1-3, 3-9 days; unequal widths, so an exponential average differs from its midpoint value); bin 0 holds two pieces of weight 3 and 1, the others one piece each
     lo = np.array([0.0, 0.5, 1.0, 3.0])
-    hi = np.array([0.5, 1.0, 3.0, 5.0])
+    hi = np.array([0.5, 1.0, 3.0, 9.0])
     ages = {"node": np.zeros(4, np.int64), "lo": lo * DAY, "seconds": (hi - lo) * DAY, "age_bin": np.array([0, 0, 1, 2]), "n_bins": 3}
     weights = np.array([3.0, 1.0, 2.0, 5.0]) * (hi - lo) * DAY
     out = ageparam.bin_average("exp", (tau,), ages, weights, entry_sec=np.zeros(1, np.int64), ref_bin=1)
     mean = lambda a, b: tau * (np.exp(-a / tau) - np.exp(-b / tau)) / (b - a)
     avg0 = (3 * 0.5 * mean(0, 0.5) + 1 * 0.5 * mean(0.5, 1)) / (3 * 0.5 + 1 * 0.5)
-    avg1, avg2 = mean(1, 3), mean(3, 5)
+    avg1, avg2 = mean(1, 3), mean(3, 9)
     np.testing.assert_allclose(out, [avg0 / avg1, 1.0, avg2 / avg1], rtol=1e-12)
-    midpoint = np.exp(-np.array([0.5, 2.0, 4.0]) / tau)
+    midpoint = np.exp(-np.array([0.5, 2.0, 6.0]) / tau)
     assert abs(out[0] - midpoint[0] / midpoint[1]) > 1e-3 * out[0]  # the average is not the curve at the midpoint
     assert abs(out[2] - midpoint[2] / midpoint[1]) > 1e-3 * out[2]
 
