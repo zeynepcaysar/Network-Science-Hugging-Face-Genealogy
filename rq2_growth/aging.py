@@ -5,6 +5,11 @@ step curve, numbers and figure), and plan 07-13 adds the note, which is a mode t
 no note.
 
 Run:   python rq2_growth/aging.py [--versions full no_swarm quant_collapsed] [--reps 1000] [--seeds 20] [--max-workers 1] [--provisional]
+       python rq2_growth/aging.py --note
+       --note (last, after aging_recovery, aging_spread, aging_rule, aging_beta, aging_groups and aging_checks if it was run) renders
+       results/rq2/aging.md from the committed tables of those stages (rq2lib.aging_note), computes nothing, takes no other argument and
+       exits 1 naming the first missing or provisional input; with results/rq2/aging_checks.csv present the claim is stated on five
+       controls.
        A subset of versions, fewer than 1000 replicates or fewer than 20 seeds need --provisional: the run then marks every row of
        the parameter files provisional and exits 2 without it, writing nothing. --seeds 0 runs no control network (the claim column
        is then empty). The controls need results/rq2/params_{version}.csv and fitness_params_{version}.csv (not for --seeds 0).
@@ -76,7 +81,9 @@ import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
 from kernel_age import separability_of  # noqa: E402  (the stage that measured the separability of the 5-bin model; used as is)
-from rq2lib import age_claim, agefit, ageparam, aging_params, bootstrap, control_nets, events, exposure, heldout, params, stagekit  # noqa: E402
+from rq2lib import age_claim, agefit, ageparam, aging_note, aging_params, bootstrap, control_nets, events, exposure, heldout, params, stagekit  # noqa: E402
+from rq2lib.aging_note import FAMILIES_OPEN, FIVE_CONTROLS, FOUR_CONTROLS, NoteInputError  # noqa: E402, F401  (the fixed sentences of the note)
+from rq2lib.note import write_note  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "aging"
@@ -518,8 +525,25 @@ def curve_figure(curve, versions, seeds):
     return fig
 
 
+# ---------------------------------------------------------------- the note
+def note_main():
+    """Render aging.md from the committed tables of results/rq2/ (nothing is computed); 0 done, 1 a missing or provisional input."""
+    try:
+        text, _ = aging_note.render(load.results_dir(RQ), heldout.HELD_OUT_DECLARATION)
+    except aging_note.NoteInputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"wrote {write_note(text, load.results_dir(RQ) / 'aging.md')}")
+    return 0
+
+
 # ---------------------------------------------------------------- main
 def main():
+    if "--note" in sys.argv[1:]:
+        if len(sys.argv) != 2:
+            print("error: --note takes no other argument (it reads the committed tables and computes nothing)", file=sys.stderr)
+            return 2
+        return note_main()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions to fit (default: all three)")
     ap.add_argument("--reps", type=int, default=DEFAULT_REPS, help=f"bootstrap replicates per fit (default {DEFAULT_REPS}; fewer need --provisional)")
@@ -527,6 +551,7 @@ def main():
                     help=f"seeds of every control network (default {DEFAULT_SEEDS}; fewer need --provisional; 0 runs no control)")
     ap.add_argument("--max-workers", type=int, default=1, help="tasks run at a time, each in its own process")
     ap.add_argument("--provisional", action="store_true", help="mark every row provisional; required for a subset of versions, fewer replicates or fewer seeds than the default")
+    ap.add_argument("--note", action="store_true", help="render results/rq2/aging.md from the committed tables and exit (no other argument)")
     args = ap.parse_args()
     if args.reps < 0:
         ap.error("--reps must be at least 0")

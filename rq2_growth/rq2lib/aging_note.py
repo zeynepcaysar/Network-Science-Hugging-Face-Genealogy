@@ -1,0 +1,611 @@
+"""The aging note aging.md, rendered from committed tables only (AGE-01; plan 07-13, D-13, D-15, D-16).
+
+`aging.py --note` calls render(); this module reads the files of results/rq2/ that the stages of the phase wrote, computes nothing
+beyond counts, ranges and differences of what they hold, and returns the text. No estimator, no simulator, no network and no
+data file is touched, so one pass of the stages in run order (aging, aging_recovery, aging_spread, aging_rule, aging_beta,
+aging_groups, aging_checks when it was run) and then `aging.py --note` gives every byte again (Phase 9). Every number of the note
+goes through Inputs.cell, Inputs.fact or Inputs.derived, which record it in a ledger with the file it came from; the test of the
+note checks the text against that ledger. The wording stays with what the data are consistent with: no sentence says why models gain
+children.
+
+The first paragraph, in this order: a failed recovery of plan 07-04; a version on which M3 has no fitness to plant; the population
+check (the age bins whose verdict changes when all parents are kept, as the control networks keep them, or that none does); the
+fixed sentence FOUR_CONTROLS (FIVE_CONTROLS when results/rq2/aging_checks.csv exists, with the bins the fifth control removed); only
+then the claimed span per version. aging_checks.csv is read with numbers_aging_checks.csv, whose rows are (version, family = fit,
+series = headline) and the names claimed_span, claim_changed_bins and bins_removed (plan 07-10).
+
+    text, ledger = aging_note.render(results_dir, declaration)    # NoteInputError names the first missing or provisional input
+"""
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+
+from rq2lib import aging_verdict
+from rq2lib.note import count, g3, percent
+
+VERSIONS = ("full", "no_swarm", "quant_collapsed")  # load.VERSIONS, spelled here so the note reads no data module
+FITS = ("joint", "beta1")
+CONTROLS = ("M0", "M1", "M2_measured", "gamma")
+CONTROL_WORDS = {"M0": "M0", "M1": "M1", "M2_measured": "M2 at the measured strength", "gamma": "gamma (fitness without attachment)"}
+SETTING_OF = {"joint": "step_joint", "beta1": "step_beta1"}  # the recovery setting that plants the curve of each fit
+CHECK_ROWS = ("headline", "all_parents", "k_ge_1", "first_bin_reference")
+SHOWN_BINS = (0, 4, 6, 8, 11)  # the bins of the short curve per version
+YOUNG_BINS = 3  # the bins younger than 7 days, where the recovery of the step curve failed
+INPUTS = ("numbers_aging.csv", "aging_curve.csv", "aging_parametric.csv", "numbers_aging_recovery.csv", "aging_recovery.csv",
+          "numbers_aging_rule.csv", "aging_rule.csv", "aging_fitness.csv", "numbers_aging_spread.csv", "numbers_aging_beta.csv",
+          "aging_groups.csv", "numbers_aging_groups.csv") + tuple(f"params_{v}.csv" for v in VERSIONS)
+CHECK_INPUTS = ("aging_checks.csv", "numbers_aging_checks.csv")  # read only when aging_checks.csv exists
+
+FOUR_CONTROLS = ("The claim rests on four networks grown without aging. The fifth, with stronger fitness than we measured, is "
+                 "cut-list work and is not part of it.")
+FIVE_CONTROLS = "The claim rests on all five networks grown without aging, the fifth having stronger fitness than we measured."
+FAMILIES_OPEN = ("The family rows were not run for this note. They are open for Phase 9: the code that would run them is "
+                 "aging_groups.py with its default groups.")
+NO_GROUP_CLAIM = ("No group row carries a claim that models age. The networks grown without aging are pooled networks, so a group is "
+                  "described here and not tested, and Phase 8 reads the pooled parameter files only.")
+CUT_LIST = ("Cut-list work that this note does not depend on: the control with stronger fitness than we measured and the two check "
+            "runs of the curve without launch activity (aging_checks.md), the count of unsloth mirrors (unsloth_mirrors.md), the "
+            "smaller releases (release_small.md), and the family rows of the hub and spread blocks (hub_families.md and "
+            "aging_spread_families.md). Each of them exists only if it was run. When aging_checks.csv exists, this note states the "
+            "claim on five controls instead of four; no other cut-list file changes it.")
+FITNESS_TESTS = ("These are two different tests. The rule of the first reads networks in which age is not in the kernel; the second "
+                 "puts age in the kernel. The second is a secondary reading, it has no label, and it does not change the agreed "
+                 "sentence.")
+SECOND_LIMIT = ("The aging of these simulated networks is the same for every degree and uses the twelve age bins of the estimator, so "
+                "neither test can show whether aging that differs by degree would read as fitness.")
+HEADLINE_KERNEL = "The Phase 5 kernel stays the headline kernel; the joint beta is a second reading, with age in the model."
+NOT_AVERAGED = "The curve is an average over degrees: one value per age bin for every parent, whatever its number of children."
+
+
+class NoteInputError(Exception):
+    """A missing or provisional input; the message names the file."""
+
+
+class Inputs:
+    """The committed tables of results/rq2/ as text frames, and the ledger of every number put into the note."""
+
+    def __init__(self, results):
+        self.results = Path(results)
+        self.frames = {}
+        self.ledger = []  # (file, what, text)
+        names = list(INPUTS)
+        if (self.results / CHECK_INPUTS[0]).exists():
+            names += list(CHECK_INPUTS)
+        self.with_checks = len(names) > len(INPUTS)
+        for name in names:
+            path = self.results / name
+            if not path.is_file():
+                raise NoteInputError(f"{name} is not in {self.results}: run the stage that writes it")
+            try:
+                frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+            except (ValueError, pd.errors.ParserError) as e:
+                raise NoteInputError(f"{name} cannot be read: {e}") from e
+            if self._provisional(frame):
+                raise NoteInputError(f"{name} is marked provisional; rerun the stage in full")
+            self.frames[name] = frame
+        if self.with_checks:
+            checks = self.frames["aging_checks.csv"]
+            if "check" not in checks.columns or "sigma1" not in set(checks["check"]):
+                raise NoteInputError("aging_checks.csv has no sigma1 rows: the fifth control was not run, so the claim on five controls "
+                                     "cannot be stated")
+
+    @staticmethod
+    def _provisional(frame):
+        if "provisional" in frame.columns:
+            values = frame["provisional"]
+        elif {"name", "value"} <= set(frame.columns):
+            values = frame.loc[frame["name"] == "provisional", "value"]
+        else:
+            return False
+        return any(v == "True" for v in values)
+
+    # ---- the ledger
+    def put(self, file, what, text):
+        self.ledger.append((file, what, text))
+        return text
+
+    def derived(self, files, what, value, fmt=g3):
+        """A number computed from the named files (a count, a range end, a difference); recorded as such."""
+        return self.put("+".join(files) if not isinstance(files, str) else files, f"derived: {what}", fmt(value))
+
+    def fact(self, file, what, text):
+        """Text that is part of a table, such as an age-bin label, a model name or an estimator name."""
+        return self.put(file, what, str(text))
+
+    # ---- reading
+    def rows(self, file, **where):
+        frame = self.frames[file]
+        keep = pd.Series(True, index=frame.index)
+        for column, value in where.items():
+            keep &= frame[column] == str(value)
+        return frame[keep]
+
+    def raw(self, file, column, **where):
+        rows = self.rows(file, **where)
+        if len(rows) != 1:
+            raise NoteInputError(f"{file}: {len(rows)} rows for {where}, expected one")
+        return rows[column].iloc[0]
+
+    def cell(self, file, column, fmt=g3, **where):
+        """One cell of a table, formatted and recorded; 'n/a' for an empty cell."""
+        text = self.raw(file, column, **where)
+        if text == "":
+            return "n/a"
+        return self.put(file, f"{column} {where}", fmt(text))
+
+    def number(self, version, name, family="", series="", file="numbers_aging.csv"):
+        rows = self.rows(file, version=version, family=family, series=series, name=name)
+        if len(rows) != 1:
+            raise NoteInputError(f"{file}: {len(rows)} rows for version={version!r} family={family!r} series={series!r} name={name!r}")
+        return rows["value"].iloc[0]
+
+    def figure(self, file, name, version="", family="", series="", fmt=g3):
+        return self.put(file, name, fmt(self.number(version, name, family, series, file)))
+
+
+def join(items):
+    items = [str(i) for i in items]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def number_text(n):
+    return count(n)
+
+
+def labels(curve):
+    """age_bin label by bin number, from the headline joint rows of one version."""
+    return {int(b): a for b, a in zip(curve["bin"], curve["age_bin"])}
+
+
+def curve_of(inputs, version, row, fit):
+    frame = inputs.rows("aging_curve.csv", version=version, row=row, fit=fit).copy()
+    for column in frame.columns:
+        if column not in ("version", "row", "fit", "age_bin", "claim"):
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    return frame.sort_values("bin").reset_index(drop=True)
+
+
+def bin_list(numbers_text):
+    """The bins of a 'a;b;c' text (claim_changed_bins, bins_removed), as ints; empty for ''."""
+    return [int(part) for part in numbers_text.split(";") if part != ""]
+
+
+# ---------------------------------------------------------------- the facts, computed from the tables
+def claim_state(inputs):
+    """{(version, fit): {'span', 'bins' (set, the claim as stated), 'changed' (list), 'removed' (list), 'headline_bins' (the four-control claim)}}."""
+    out = {}
+    for version in VERSIONS:
+        for fit in FITS:
+            head = curve_of(inputs, version, "headline", fit)
+            four = {int(b) for b, c in zip(head["bin"], head["claim"]) if c == "True"}
+            if inputs.with_checks:
+                file = "numbers_aging_checks.csv"
+                span = inputs.put(file, f"claimed_span {version} {fit}", inputs.number(version, "claimed_span", fit, "headline", file))
+                changed = bin_list(inputs.number(version, "claim_changed_bins", fit, "headline", file))
+                removed = bin_list(inputs.number(version, "bins_removed", fit, "headline", file))
+            else:
+                file = "numbers_aging.csv"
+                span = inputs.put(file, f"claimed_span {version} {fit}", inputs.number(version, "claimed_span", fit, "headline", file))
+                changed = bin_list(inputs.number(version, "claim_changed_bins", fit, "headline", file))
+                removed = []
+            out[(version, fit)] = {"span": span, "bins": four - set(removed), "changed": changed, "removed": removed, "four": four,
+                                   "head": head}
+    return out
+
+
+def recovery_facts(inputs):
+    """The failure of the planted-curve recovery: counts of checks, of the planted shape parameters and of the step bins."""
+    n_checks = int(inputs.number("", "n_checks", file="numbers_aging_recovery.csv"))
+    n_passed = int(inputs.number("", "n_checks_passed", file="numbers_aging_recovery.csv"))
+    rec = inputs.frames["aging_recovery.csv"]
+    asserted = rec[rec["role"] == "asserted"]
+    shape = asserted[asserted["quantity"].isin(("tau", "nu", "beta"))]
+    steps = asserted[asserted["quantity"] == "bin"]
+    failed = steps[steps["passed"] != "True"]
+    young = failed[failed["bin"].astype(float) < YOUNG_BINS]
+    return {"n_checks": n_checks, "n_passed": n_passed, "n_shape": len(shape), "n_shape_ok": int((shape["passed"] == "True").sum()),
+            "n_bins": len(steps), "n_bins_failed": len(failed), "n_young_failed": len(young)}
+
+
+def recovery_error(inputs, version, fit, bin_number):
+    """Mean error (estimate minus planted) of the step value of one bin over the asserted seeds of the recovery setting of the fit."""
+    rec = inputs.frames["aging_recovery.csv"]
+    rows = rec[(rec["role"] == "asserted") & (rec["setting"] == SETTING_OF[fit]) & (rec["quantity"] == "bin") & (rec["version"] == version)]
+    rows = rows[rows["bin"].astype(float) == bin_number]
+    if not len(rows):
+        return None
+    return float((pd.to_numeric(rows["estimate"]) - pd.to_numeric(rows["planted"])).mean())
+
+
+def point_not_interval(inputs, state):
+    """Claimed bins whose real 95% upper limit is not below the 2.5 percentile of every control: the claim compares the point value."""
+    found = []
+    for (version, fit), s in state.items():
+        head = s["head"]
+        for _, r in head.iterrows():
+            b = int(r["bin"])
+            if b not in s["bins"]:
+                continue
+            lows = {c: float(r[f"{c}_lo"]) for c in CONTROLS}
+            lowest = min(lows.values())
+            if float(r["hi"]) >= lowest:
+                found.append({"version": version, "fit": fit, "bin": b, "label": r["age_bin"], "value": float(r["value"]),
+                              "hi": float(r["hi"]), "lowest": lowest, "closest": min(lows, key=lows.get),
+                              "margin": lowest - float(r["value"]), "error": recovery_error(inputs, version, fit, b)})
+    return found
+
+
+def closest_controls(state, ref):
+    """Per (version, fit): Counter of the control with the lowest 2.5 percentile in every bin of the claim, and in every bin left open."""
+    out = {}
+    for key, s in state.items():
+        claimed, open_bins = Counter(), Counter()
+        for _, r in s["head"].iterrows():
+            b = int(r["bin"])
+            if b <= ref:  # the reference bin and the younger bins carry no claim
+                continue
+            lows = {c: float(r[f"{c}_lo"]) for c in CONTROLS}
+            (claimed if b in s["bins"] else open_bins)[min(lows, key=lows.get)] += 1
+        out[key] = (claimed, open_bins)
+    return out
+
+
+def phase5_beta(inputs, version):
+    rows = inputs.rows(f"params_{version}.csv", group="pooled", series="all", fit="headline")
+    if len(rows) != 1:
+        raise NoteInputError(f"params_{version}.csv: {len(rows)} rows for the pooled headline kernel, expected one")
+    return rows.iloc[0]
+
+
+# ---------------------------------------------------------------- the sections
+def first_section(inputs, state, rec, ref):
+    out = ["## What was found", ""]
+    ledger_file = "numbers_aging_recovery.csv+aging_recovery.csv"
+    para = []
+    if rec["n_passed"] < rec["n_checks"]:
+        para.append(
+            f"The test on synthetic data failed: {inputs.derived(ledger_file, 'checks passed', rec['n_passed'], count)} of "
+            f"{inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} checks passed. The planted decay time, the planted power "
+            f"and the joint beta came back in {inputs.derived(ledger_file, 'shape checks passed', rec['n_shape_ok'], count)} of "
+            f"{inputs.derived(ledger_file, 'shape checks', rec['n_shape'], count)} checks. The planted step curve did not come back in "
+            f"{inputs.derived(ledger_file, 'failed bins', rec['n_bins_failed'], count)} of "
+            f"{inputs.derived(ledger_file, 'bins', rec['n_bins'], count)} age bins, and "
+            f"{inputs.derived(ledger_file, 'failed young bins', rec['n_young_failed'], count)} of those lie in the three youngest bins, "
+            "so no claim is made for them.")
+    else:
+        para.append(f"The test on synthetic data passed: {inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} of its checks.")
+    flagged = [v for v in VERSIONS if inputs.number(v, "m3_without_fitness", "M3", "", "numbers_aging_beta.csv") == "True"]
+    if flagged:
+        import aging_beta  # the fixed sentence of the stage that grew these networks
+        para.append(aging_beta.M3_WITHOUT_FITNESS.format(versions=join(flagged)))
+    changed = [(v, fit, [state[(v, fit)]["head"].set_index("bin")["age_bin"][b] for b in state[(v, fit)]["changed"]])
+               for v in VERSIONS for fit in FITS if state[(v, fit)]["changed"]]
+    if changed:
+        parts = [f"{v} ({'joint fit' if fit == 'joint' else 'beta = 1 fit'}): {join(inputs.fact('aging_curve.csv', 'age bin', b) for b in bins)}"
+                 for v, fit, bins in changed]
+        para.append("Keeping all parents, as the networks grown without aging do, changes the verdict in these age bins: "
+                    + "; ".join(parts) + ".")
+    else:
+        para.append("Keeping all parents, as the networks grown without aging do, changes the verdict in no age bin on any version.")
+    para.append(FIVE_CONTROLS if inputs.with_checks else FOUR_CONTROLS)
+    if inputs.with_checks:
+        parts = []
+        for v in VERSIONS:
+            for fit in FITS:
+                s = state[(v, fit)]
+                names = [inputs.fact("aging_curve.csv", "age bin", s["head"].set_index("bin")["age_bin"][b]) for b in s["removed"]]
+                parts.append(f"{v} ({'joint fit' if fit == 'joint' else 'beta = 1 fit'}): " + (join(names) if names else "none"))
+        para.append("Bins that the fifth control removed from the claim: " + "; ".join(parts) + ".")
+    spans = "; ".join(f"{v} {state[(v, 'joint')]['span']}" for v in VERSIONS)
+    para.append(f"With beta free (the joint fit) the rate at which a model gains children falls with its age faster than in every "
+                f"network grown without aging, in these ages: {spans}.")
+    out += [" ".join(para), ""]
+
+    spans1 = "; ".join(f"{v} {state[(v, 'beta1')]['span']}" for v in VERSIONS)
+    closest = closest_controls(state, ref)
+    beta1_open = Counter()
+    for v in VERSIONS:
+        beta1_open.update(closest[(v, "beta1")][1])
+    names1 = join(CONTROL_WORDS[c] for c in sorted(beta1_open)) if beta1_open else ""
+    out += ["The claim depends on beta being free. With beta fixed at 1, the fit that M3 of Phase 8 reads, the claim "
+            f"is smaller: {spans1}."
+            + (f" In the age bins left open the control that comes closest is {names1}, which falls as far as the real "
+               "curve or further, in the lower part of its seed range." if beta1_open else ""), ""]
+
+    found = point_not_interval(inputs, state)
+    if found:
+        lines = []
+        for f in found:
+            text = (f"{f['version']}, {'joint fit' if f['fit'] == 'joint' else 'beta = 1 fit'}, {inputs.fact('aging_curve.csv', 'age bin', f['label'])}: "
+                    f"point {inputs.derived('aging_curve.csv', 'point', f['value'])}, upper limit {inputs.derived('aging_curve.csv', 'hi', f['hi'])}, "
+                    f"lowest control {inputs.figure('numbers_aging.csv', 'claim_low_percentile')} percentile "
+                    f"{inputs.derived('aging_curve.csv', 'lowest', f['lowest'])} "
+                    f"({f['closest']}); the point lies {inputs.derived('aging_curve.csv', 'margin', f['margin'])} below it")
+            if f["error"] is not None:
+                err = inputs.derived("aging_recovery.csv", "mean recovery error", f["error"])
+                if f["error"] < 0 and -f["error"] >= f["margin"]:
+                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
+                             "planted), which is more than the margin, so a bias of that size and sign would remove it")
+                else:
+                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
+                             "planted), which does not remove the margin")
+            lines.append(text)
+        out += ["The rule compares the real point value with the controls, not its interval. In these claimed bins the real upper "
+                "limit is not below every control:", ""] + [f"- {line}" for line in lines] + ["",
+                "These bins are claimed by the rule as it stands; the rule was not changed after seeing them.", ""]
+    else:
+        out += ["The rule compares the real point value with the controls, not its interval. In every claimed bin the real upper limit "
+                "is also below every control.", ""]
+
+    out += ["Per version, the age curve at a few bins (relative to the reference bin; with bootstrap limits; the youngest bin carries "
+            "launch activity and no claim) and the beta of the joint fit beside the beta of the Phase 5 kernel:", ""]
+    for v in VERSIONS:
+        head = state[(v, "joint")]["head"].set_index("bin")
+        cells = []
+        for b in SHOWN_BINS:
+            r = head.loc[b]
+            cells.append(f"{inputs.fact('aging_curve.csv', 'age bin', r['age_bin'])} {inputs.derived('aging_curve.csv', 'value', r['value'])} "
+                         f"[{inputs.derived('aging_curve.csv', 'lo', r['lo'])}, {inputs.derived('aging_curve.csv', 'hi', r['hi'])}]")
+        beta = inputs.figure("numbers_aging.csv", "beta", v, "joint", "headline")
+        lo = inputs.figure("numbers_aging.csv", "beta_lo", v, "joint", "headline")
+        hi = inputs.figure("numbers_aging.csv", "beta_hi", v, "joint", "headline")
+        p5 = phase5_beta(inputs, v)
+        p5text = (f"{inputs.put(f'params_{v}.csv', 'beta', g3(p5['beta']))} "
+                  f"[{inputs.put(f'params_{v}.csv', 'beta_lo', g3(p5['beta_lo']))}, {inputs.put(f'params_{v}.csv', 'beta_hi', g3(p5['beta_hi']))}]")
+        out.append(f"- {v}: {'; '.join(cells)}. Joint beta {beta} [{lo}, {hi}], Phase 5 beta {p5text}.")
+    out += ["", HEADLINE_KERNEL, ""]
+    return out
+
+
+def decided_section(inputs, state, ref):
+    ref_label = inputs.fact("aging_curve.csv", "reference age bin", state[("full", "joint")]["head"].set_index("bin")["age_bin"][ref])
+    out = ["## How it was decided", "",
+           f"A bin older than the reference bin ({ref_label}) is claimed where the real value lies below the "
+           f"{inputs.figure('numbers_aging.csv', 'claim_low_percentile')} percentile of every control. A control is a network grown on the "
+           f"observed arrivals of the version without aging, {inputs.figure('numbers_aging.csv', 'n_seeds', fmt=count)} seeds each, read "
+           "by the same chain as the real network: "
+           f"{join(CONTROL_WORDS[c] for c in CONTROLS)}. The rule was fixed and tested before the final run and was not changed after "
+           "seeing a result. A claim says that the rate per model falls with age faster than in any of these networks; it does not "
+           "say why.", ""]
+    closest = closest_controls(state, ref)
+    out.append("The control that comes closest, bin by bin:")
+    out.append("")
+    for fit in FITS:
+        total = Counter()
+        for v in VERSIONS:
+            total.update(closest[(v, fit)][0])
+        if not total:
+            continue
+        n_all = inputs.derived("aging_curve.csv", "claimed bins", sum(total.values()), count)
+        parts = [f"{CONTROL_WORDS[c]} in {inputs.derived('aging_curve.csv', 'bins', n, count)}" for c, n in total.most_common()]
+        out.append(f"- {'joint fit' if fit == 'joint' else 'beta = 1 fit'}: of {n_all} claimed bins on all versions, the closest is "
+                   f"{join(parts)}.")
+    joint = [(v, state[(v, "joint")]["head"]) for v in VERSIONS]
+    near, m2 = [], []
+    for v, head in joint:
+        old = head[head["bin"].astype(int) > ref]
+        near += [float(x) for c in ("M0", "M1") for col in (f"{c}_lo", f"{c}_hi") for x in old[col]]
+        m2 += [float(x) for col in ("M2_measured_lo", "M2_measured_hi") for x in head[head["bin"].astype(int) == head["bin"].astype(int).max()][col]]
+    out += ["", f"M0 and M1 stay near one in every bin older than the reference: their seeds range from "
+                f"{inputs.derived('aging_curve.csv', 'near-one low', min(near))} to {inputs.derived('aging_curve.csv', 'near-one high', max(near))} "
+                "in all these bins on all versions. "
+                f"M2 at the measured strength falls to {inputs.derived('aging_curve.csv', 'M2 oldest low', min(m2))} to "
+                f"{inputs.derived('aging_curve.csv', 'M2 oldest high', max(m2))} in the oldest bin. The closest control is the one the "
+                "real curve has to lie below.", ""]
+    return out
+
+
+def fitness_section(inputs):
+    rule_file = "numbers_aging_rule.csv"
+    n_called = int(inputs.number("", "n_nofitness_called", file=rule_file))
+    n_nets = int(inputs.number("", "n_nofitness_networks", file=rule_file))
+    n_und = int(inputs.number("", "n_nofitness_undetermined", file=rule_file))
+    triggered = inputs.number("", "verdict_triggered", file=rule_file) in ("1", "True")
+    finding = aging_verdict.finding({"triggered": triggered, "n_networks": n_nets, "n_undetermined": n_und})
+    out = ["## What it means for the fitness finding", "",
+           f"The finding, agreed before any network was labelled: {inputs.put(rule_file, 'finding', finding)}. The rule called fitness in "
+           f"{inputs.derived(rule_file, 'called', n_called, count)} of {inputs.derived(rule_file, 'networks', n_nets, count)} networks grown "
+           f"with popularity and aging but without fitness; {inputs.derived(rule_file, 'undetermined', n_und, count)} were undetermined.", ""]
+    fit = inputs.frames["aging_fitness.csv"]
+    pooled = fit[fit["group"] == "pooled"]
+    n_rows = len(pooled)
+    above = pooled[(pooled["phi"].astype(float) > pooled["phi_null_max"].astype(float))
+                   & (pooled["gain"].astype(float) > pooled["gain_null_max"].astype(float))]
+    n_null = inputs.figure("numbers_aging_spread.csv", "n_seeds", fmt=count)
+    phi_lo, phi_hi = pooled["phi"].astype(float).min(), pooled["phi"].astype(float).max()
+    out += [f"A second reading puts age in the kernel. It was made on {inputs.derived('aging_fitness.csv', 'rows', n_rows, count)} rows "
+            f"(three versions, two kernel fits). With age in the kernel, the phi and the held-out gain of the real network lie above "
+            f"the largest value of all {n_null} networks grown without fitness in {inputs.derived('aging_fitness.csv', 'rows above', len(above), count)} "
+            f"of the {n_rows} rows; its phi lies between "
+            f"{inputs.derived('aging_fitness.csv', 'phi low', phi_lo)} and {inputs.derived('aging_fitness.csv', 'phi high', phi_hi)}.",
+            "", FITNESS_TESTS, ""]
+    rule = inputs.frames["aging_rule.csv"].copy()
+    rule["phi"] = pd.to_numeric(rule["phi"])
+    lines = []
+    for v in VERSIONS:
+        real = inputs.cell("aging_fitness.csv", "phi_plain", g3, version=v, group="pooled", kernel_fit="joint")
+        nofit = inputs.derived("aging_rule.csv", "mean phi no fitness", rule[(rule["version"] == v) & (rule["cell"] == "pop_aging")]["phi"].mean())
+        withfit = inputs.derived("aging_rule.csv", "mean phi with fitness", rule[(rule["version"] == v) & (rule["cell"] == "pop_fitness_aging")]["phi"].mean())
+        lines.append(f"- {v}: no fitness {nofit}, with fitness {withfit}, real network {real}.")
+    out += ["The first test has a limit. The networks it reads are not close to the real network on phi, the signal the rule reads "
+            "(mean phi of the simulated networks beside phi of the real network):", ""] + lines + [
+            "", "So the test shows that aging of this kind can be read as fitness by the rule, not that the phi of the real network "
+            "comes from aging.", "", SECOND_LIMIT, ""]
+    sep = ", ".join(f"{v} {inputs.figure('numbers_aging.csv', 'separability_share', v, 'pooled')}" for v in VERSIONS)
+    out += [f"For the real curve, the share of what age adds to the model of month and degree that one age profile accounts for is: "
+            f"{sep}.", ""]
+    beta = inputs.frames["numbers_aging_beta.csv"]
+    n_cmp = inputs.figure("numbers_aging_beta.csv", "n_comparisons", fmt=count)
+    n_hit = inputs.figure("numbers_aging_beta.csv", "n_hit", fmt=count)
+    n_miss = inputs.figure("numbers_aging_beta.csv", "n_miss", fmt=count)
+    own = beta[(beta["family"] == "joint") & (beta["series"] == "beta_joint") & (beta["name"] == "outcome")]
+    n_own = inputs.derived("numbers_aging_beta.csv", "joint candidate hits on the joint beta", int((own["value"] == "0").sum()), count)
+    out += [f"Growing networks from the fitted rows and reading beta on them as on the real network: of {n_cmp} comparisons, {n_hit} hit "
+            f"and {n_miss} miss. {n_own} of the hits are the joint candidate returning the joint beta that was planted in it; that "
+            "is the estimator giving back its own input, not independent support.", ""]
+    return out
+
+
+def recovery_section(inputs, rec):
+    n = inputs.frames["numbers_aging_recovery.csv"]
+    out = ["## Proof on synthetic data", "",
+           f"Networks were grown on the observed arrivals of each version with a known aging curve, and the estimators were asked to "
+           f"return it. The planted decay time was {inputs.figure('numbers_aging_recovery.csv', 'planted_tau_days')} days and the planted "
+           f"power {inputs.figure('numbers_aging_recovery.csv', 'planted_nu')}. Checks passed, by version and setting "
+           f"(seeds asserted in brackets):", "",
+           "| setting | " + " | ".join(VERSIONS) + " |", "|---|" + "---|" * len(VERSIONS)]
+    for setting in ("exp_tau120", "power_nu1", "step_beta1", "step_joint"):
+        cells = []
+        for v in VERSIONS:
+            passed = inputs.figure("numbers_aging_recovery.csv", "n_passed", v, "pooled", setting, fmt=count)
+            seeds = inputs.figure("numbers_aging_recovery.csv", "n_assert_seeds", v, "pooled", setting, fmt=count)
+            cells.append(f"{passed} of {seeds}")
+        out.append(f"| {setting} | " + " | ".join(cells) + " |")
+    out += ["", f"In all, {inputs.figure('numbers_aging_recovery.csv', 'n_checks_passed', fmt=count)} of "
+                f"{inputs.figure('numbers_aging_recovery.csv', 'n_checks', fmt=count)} checks passed. "
+                + ("The decay time, the power and the joint beta each came back on every check; the step curve did not, mostly in the "
+                   "youngest bins. The details are in aging_recovery.md." if rec["n_shape_ok"] == rec["n_shape"] else
+                   "Not every shape parameter came back; the details are in aging_recovery.md."), ""]
+    return out
+
+
+def shapes_section(inputs, state):
+    out = ["## Check rows and smooth shapes", "",
+           "The headline curve is printed beside its check rows: all parents (the delayed parents kept), parents that already have a "
+           "child, and the curve relative to the youngest bin. Joint fit, value per age bin:", ""]
+    for v in VERSIONS:
+        head = state[(v, "joint")]["head"]
+        out.append(f"{v}:")
+        out.append("")
+        out.append("| row | " + " | ".join(inputs.fact("aging_curve.csv", "age bin", a) for a in head["age_bin"]) + " |")
+        out.append("|---|" + "---|" * len(head))
+        for row in CHECK_ROWS:
+            frame = curve_of(inputs, v, row, "joint")
+            out.append(f"| {row} | " + " | ".join(inputs.derived("aging_curve.csv", f"{row} value", x) for x in frame["value"]) + " |")
+        out.append("")
+    param = inputs.frames["aging_parametric.csv"]
+    estimator = inputs.fact("aging_parametric.csv", "estimator", param["estimator"].iloc[0])
+    out += [f"Three smooth shapes were fitted to the same pieces by the estimator {estimator}: exponential (tau, in days), power law "
+            "(nu) and lognormal. They describe the curve and Phase 8 reads the step curve whichever is closest. The deviance is "
+            "against the step model; a smaller deviance is closer.", "",
+            "| version | exponential tau | power law nu | lognormal mu and sigma | closest |", "|---|---|---|---|---|"]
+    for v in VERSIONS:
+        rows = {r["kind"]: r for _, r in param[param["version"] == v].iterrows()}
+        dev = {k: float(r["deviance_vs_step"]) for k, r in rows.items()}
+        closest = min(dev, key=dev.get)
+        out.append(f"| {v} | {inputs.derived('aging_parametric.csv', 'tau', rows['exp']['param_1'], g3)} | "
+                   f"{inputs.derived('aging_parametric.csv', 'nu', rows['power']['param_1'], g3)} | "
+                   f"{inputs.derived('aging_parametric.csv', 'mu', rows['lognormal']['param_1'], g3)} and "
+                   f"{inputs.derived('aging_parametric.csv', 'sigma', rows['lognormal']['param_2'], g3)} | {closest} |")
+    out.append("")
+    return out
+
+
+def group_table(inputs, groups):
+    out = ["| version | group | grid | joint beta [limits] | hits |", "|---|---|---|---|---|"]
+    for v in VERSIONS:
+        for g in groups:
+            rows = inputs.rows("aging_groups.csv", version=v, group=g, fit="joint")
+            first = rows.iloc[0]
+            grid = inputs.fact("aging_groups.csv", "grid", first["grid"])
+            n_hits = inputs.derived("aging_groups.csv", "n_hits", first["n_hits"], count)
+            if first["beta"] == "":
+                beta = f"n/a ({inputs.fact('aging_groups.csv', 'fit_note', first['fit_note'])})" if first["fit_note"] else "n/a"
+            else:
+                lo = inputs.derived("aging_groups.csv", "beta_lo", first["beta_lo"]) if first["beta_lo"] != "" else "n/a"
+                hi = inputs.derived("aging_groups.csv", "beta_hi", first["beta_hi"]) if first["beta_hi"] != "" else "n/a"
+                beta = f"{inputs.derived('aging_groups.csv', 'beta', first['beta'])} [{lo}, {hi}]"
+            wide = " (wide)" if first["wide"] == "True" else ""
+            out.append(f"| {v} | {g} | {grid}{wide} | {beta} | {n_hits} |")
+    return out
+
+
+def bases_section(inputs):
+    frame = inputs.frames["aging_groups.csv"]
+    bases = list(dict.fromkeys(g for g in frame["group"] if g.startswith("base:")))
+    out = ["## Matched base models", "",
+           "The four matched base models on their first twenty-five calendar months, on the five-bin grid and flagged wide. Their curves are in "
+           "aging_groups.png and their rows in aging_groups.csv.", ""]
+    out += group_table(inputs, bases) + [""]
+    left = [(v, g, frame[(frame["version"] == v) & (frame["group"] == g)]["left_out"].iloc[0]) for v in VERSIONS for g in bases]
+    left = [(v, g, m) for v, g, m in left if m != ""]
+    if left:
+        models = sorted({inputs.fact("aging_groups.csv", "left out", m) for _, _, m in left})
+        groups = sorted({g.split(":", 1)[1] for _, g, _ in left})
+        versions = [v for v in VERSIONS if any(x[0] == v for x in left)]
+        out += [f"Base models left out: {join(models)} ({join(inputs.fact('aging_groups.csv', 'group', g) for g in groups)}), on "
+                f"{join(versions)}. It is a delayed parent (undated, or created after its first child), and delayed parents leave "
+                "hits and exposure, so the row of that group rests on the other model of its pair.", ""]
+    else:
+        out += ["No base model is left out: none of them is a delayed parent.", ""]
+    out += [NO_GROUP_CLAIM, ""]
+    return out
+
+
+def families_section(inputs):
+    frame = inputs.frames["aging_groups.csv"]
+    families = list(dict.fromkeys(g for g in frame["group"] if not g.startswith("base:")))
+    out = ["## Families", ""]
+    if not families:
+        return out + [FAMILIES_OPEN, "", NO_GROUP_CLAIM, ""]
+    out += ["Each family on the whole window, on the twelve bins of the headline when every bin has at least "
+            f"{inputs.figure('numbers_aging_groups.csv', 'grid_min_hits', fmt=count)} hits and "
+            f"{inputs.figure('numbers_aging_groups.csv', 'grid_min_parents', fmt=count)} parents with a hit, else on the five bins "
+            "(flagged wide). The rule was set before any family row was computed.", ""]
+    out += group_table(inputs, families) + ["", NO_GROUP_CLAIM, ""]
+    return out
+
+
+def coverage_section(inputs):
+    parts = []
+    for v in VERSIONS:
+        share = inputs.figure("numbers_aging.csv", "dated_hit_share", v, "pooled", fmt=percent)
+        hits = inputs.figure("numbers_aging.csv", "n_hits_all", v, "pooled", fmt=count)
+        parts.append(f"{v} {share} of {hits} hits")
+    return ["## Coverage", "",
+            f"Hits that belong to dated parents, the part the headline curve is fitted on: {'; '.join(parts)}. The other hits belong to "
+            "delayed parents, which leave hits and exposure; their degrees stay as they are. The headline counts launch activity: "
+            "children uploaded by the parent's own account in its first days are in the curve, which is one reason for the height of the "
+            "youngest bins.", "", NOT_AVERAGED + " The check rows above print beside it the same curve with all parents kept, "
+            "with parents that already have a child, and relative to the youngest bin.", ""]
+
+
+def phase8_section(inputs):
+    n = "numbers_aging_recovery.csv"
+    step = [inputs.figure(n, name, "no_swarm", "pooled", "step_beta1") for name in ("bin_default_abs_error", "bin_half_abs_error")]
+    power = [inputs.figure(n, name, "no_swarm", "pooled", "power_nu1") for name in ("bin_default_abs_error", "bin_half_abs_error")]
+    return ["## What Phase 8 reads", "",
+            "The pooled parameter files aging_params_{version}.csv: for each version the twelve-step curve of the joint fit and of the "
+            "fit with beta fixed at 1, with the kernel offset a and beta. Model M3 reads the beta = 1 row. The claim, the "
+            "group rows of the matched bases and families, and this note are not read.", "",
+            "A network grown from the step curve ages slightly differently from the curve, mostly in the youngest bins: the "
+            "simulator reads a model's age at the first second of a batch. On no_swarm, with three seeds, the mean absolute error of "
+            f"the step values was {step[0]} at the default step and {step[1]} at half the step; for the power law it was {power[0]} and "
+            f"{power[1]}. Halving the step reduces the error and does not remove it. load.py and its simulator step are not changed "
+            "by this phase.", ""]
+
+
+def render(results, declaration):
+    """(text, ledger): the aging note from the committed tables of the results folder. NoteInputError names a missing or provisional input."""
+    inputs = Inputs(results)
+    state = claim_state(inputs)
+    rec = recovery_facts(inputs)
+    ref = int(inputs.number("", "ref_bin"))
+    lines = ["# Aging of attachment", ""]
+    lines += first_section(inputs, state, rec, ref)
+    lines += decided_section(inputs, state, ref)
+    lines += fitness_section(inputs)
+    lines += recovery_section(inputs, rec)
+    lines += shapes_section(inputs, state)
+    lines += bases_section(inputs)
+    lines += families_section(inputs)
+    lines += coverage_section(inputs)
+    lines += ["## Cut list", "", CUT_LIST, ""]
+    lines += ["## Held-out data", "", declaration, ""]
+    lines += phase8_section(inputs)
+    lines += ["Generated by `rq2_growth/aging.py --note` from the committed files of results/rq2/: " + ", ".join(
+        list(INPUTS[:12]) + [f"params_{{version}}.csv"] + (list(CHECK_INPUTS) if inputs.with_checks else [])) + ".", ""]
+    return "\n".join(lines), inputs.ledger

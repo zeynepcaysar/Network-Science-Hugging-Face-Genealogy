@@ -21,8 +21,8 @@ import aging_note_fixture as fx
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "rq2_growth" / "aging.py"
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1|M\d)\b")  # names of the project written with digits
+NUMBER = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
+ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1)")  # names of the project written with digits
 
 
 def render(folder):
@@ -268,8 +268,8 @@ def test_note_numbers_are_sourced(tmp_path):
                       aging_note.FAMILIES_OPEN, aging_note.NO_GROUP_CLAIM, aging_note.FITNESS_TESTS, aging_note.SECOND_LIMIT,
                       aging_note.HEADLINE_KERNEL, aging_note.NOT_AVERAGED):
             stripped = stripped.replace(fixed, "")
+        stripped = ALLOWED.sub(" ", stripped)
         stripped = re.sub(r"[A-Za-z][\w.:/+-]*", " ", stripped)        # names with digits: Llama-3.1-8B, exp_tau120, aging_params_{version}.csv
         stripped = re.sub(r"\d+(?:-\d+)?d\+?|\d+d\b", " ", stripped)   # age bin labels
-        stripped = ALLOWED.sub(" ", stripped)
         unsourced = sorted(set(NUMBER.findall(stripped)) - sourced)
         assert not unsourced, f"{name}: numbers in the note that no quoted file gave: {unsourced}"
