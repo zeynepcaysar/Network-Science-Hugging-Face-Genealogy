@@ -6,8 +6,9 @@ numbers_kernel_fe.csv, numbers_kernel_official.csv, params_{version}.csv, kernel
 four Phase 5 figures (tiny PNGs). It returns the values written as text, as a dict that the tests compare the rendered pack with.
 
 write_phase6(results_dir, provisional=False, labels=None, seeds=None) writes the Phase 6 inputs in the layouts of the stage writers
-(fitness_rule.csv, numbers_fitness_recovery.csv, fitness_{version}.csv, fitness_outside.csv and the three Phase 6 figures) and returns
-the values written the same way. labels is {version: (label, rule_cause)} for the pooled reading of fitness_{version}.csv; seeds is
+(fitness_rule.csv, numbers_fitness_recovery.csv, fitness_{version}.csv, fitness_outside.csv, the null maxima of the upload-burst check in
+numbers_fitness_null.csv, the matched-base rows in fitness_sensitivity.csv and fitness_sensitivity_outside.csv, the two notes the pack links
+to and the three Phase 6 figures) and returns the values written the same way. labels is {version: (label, rule_cause)} for the pooled reading of fitness_{version}.csv; seeds is
 (n_calib, test seed list) of the recovery numbers (default 3 and 11, 12, 15, a list that is not a range).
 
 The numbers are fixture numbers with many distinct digits, never real results.
@@ -21,6 +22,8 @@ FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
 PHASE5_FIGURES = ("kernel_families_pi_k.png", "kernel_families_bases.png", "kernel_fe_beta.png", "kernel_official_pi_k.png")
 PHASE6_FIGURES = ("fitness_eta_ccdf.png", "fitness_holdout.png", "fitness_outside_forest.png")
+PHASE6_NOTES = ("fitness_groups.md", "fitness_sensitivity.md")  # linked by the pack, never read
+BASE_FILES = ("fitness_sensitivity.csv", "fitness_sensitivity_outside.csv")
 NUMBER_COLUMNS = ("stage", "version", "family", "series", "name", "value")
 THRESHOLDS = ("phi", "gain", "kernel_beta", "fe_beta")
 READINGS = ("pooled",) + FAMILIES
@@ -164,7 +167,7 @@ def write_phase6(results_dir, provisional=False, labels=None, seeds=None):
     n_calib, test_seeds = seeds if seeds is not None else (3, [11, 12, 15])
     flag = text(bool(provisional))
     values = {"labels": labels, "n_calib": str(n_calib), "test_seeds": ";".join(map(str, test_seeds)), "rule": {}, "matrix": {},
-              "fitness": {}, "outside": {}, "provisional": flag}
+              "fitness": {}, "outside": {}, "burst_null": {}, "bases": {}, "bases_outside": {}, "provisional": flag}
 
     # fitness_rule.csv
     rows = []
@@ -222,6 +225,8 @@ def write_phase6(results_dir, provisional=False, labels=None, seeds=None):
                      "gain_hi": text(number(r + v, 0.02, 0.0007)) if held_out else "",
                      "gain_shuffle": text(number(r + v, 0.003, 0.0004)) if held_out else "",
                      "gain_shuffle_p95": text(number(r + v, 0.006, 0.0008)) if held_out else "", "n_shuffles": "200" if held_out else "0",
+                     "gain_null_max": text(number(r + v, 0.0002, 0.0000003)) if held_out else "", "phi_dedupe": text(number(r + v, 0.4, 0.0021)),
+                     "gain_dedupe": text(number(r + v, 0.015, 0.0009)) if held_out else "",
                      "label": label if reading == "pooled" else "", "rule_cause": cause if reading == "pooled" else "",
                      "rule_reason": reason_text(label, cause, v) if reading == "pooled" else "", "rule_version": fitness_rule.RULE_VERSION,
                      "provisional": flag}
@@ -243,5 +248,46 @@ def write_phase6(results_dir, provisional=False, labels=None, seeds=None):
                 rows.append({"version": version, "set": name, "measure": measure, **shown, "n_dropped": "0", "rho_unadjusted": "0.5",
                              "reps": "20", "provisional": flag})
     write_table(folder, "fitness_outside.csv", pd.DataFrame(rows))
+    write_null_numbers(folder, values, flag)
+    write_bases(folder, values, flag)
+    for name in PHASE6_NOTES:
+        (folder / name).write_text("# fixture note\n", encoding="utf-8")
     write_figures(folder, PHASE6_FIGURES)
     return values
+
+
+def write_null_numbers(folder, values, flag="False"):
+    """numbers_fitness_null.csv: the pooled null maxima of the deduplicated phi and gain (shown), with a family row and other names as decoys."""
+    rows = [("fitness_null", "", "", "", "provisional", flag)]
+    for v, version in enumerate(VERSIONS):
+        entry = {"phi_dedupe_max": text(number(v, 0.013, 0.00017)), "gain_dedupe_max": text(number(v, 0.0071, 0.00019))}
+        values["burst_null"][version] = entry
+        rows += [("fitness_null", version, "pooled", "", name, raw) for name, raw in entry.items()]
+        rows += [("fitness_null", version, "pooled", "", "phi_max", text(number(v + 30, 3.0))),  # decoys
+                 ("fitness_null", version, "Llama", "", "phi_dedupe_max", text(number(v + 31, 3.0)))]
+    write_numbers(folder, "numbers_fitness_null.csv", rows)
+
+
+def write_bases(folder, values, flag="False"):
+    """The matched-base rows: fitness_sensitivity.csv (run primary shown) and fitness_sensitivity_outside.csv (set headline shown)."""
+    rows, outside = [], []
+    for v, version in enumerate(VERSIONS):
+        values["bases"][version], values["bases_outside"][version] = {}, {}
+        for b, base in enumerate(BASES):
+            entry = {"n_selected": str(40 + 13 * b + v), "hit_share": text(number(b + v, 0.6, 0.0007)), "sd_log_eta": text(number(b + v, 0.31, 0.0009)),
+                     "phi": text(number(b + v, 0.051, 0.0004)), "gain": text(number(b + v, 0.031, 0.0006)), "gain_lo": text(number(b + v, -0.021, 0.0003)),
+                     "gain_hi": text(number(b + v, 0.081, 0.0005)), "gain_shuffle_p95": text(number(b + v, 0.0031, 0.0002)), "n_shuffles": "200"}
+            values["bases"][version][base] = entry
+            rows.append({"version": version, "reading": f"base:{base}", "role": "base", "run": "primary", **entry, "provisional": flag})
+            rows.append({"version": version, "reading": f"base:{base}", "role": "base", "run": "all_k", **{k: "77" for k in entry},  # decoy
+                         "provisional": flag})
+            values["bases_outside"][version][base] = {}
+            for m, (measure, role) in enumerate(MEASURES):
+                shown = {"n": str(50 + 7 * b + m + v), "rho": text(number(b + m + v, 0.41, -0.03)), "rho_lo": text(number(b + m + v, 0.21, -0.04)),
+                         "rho_hi": text(number(b + m + v, 0.61, -0.01))}
+                values["bases_outside"][version][base][measure] = shown
+                for name in ("headline", "shrunk_all_parents"):
+                    cells = shown if name == "headline" else {"n": "88", "rho": "0.88", "rho_lo": "0.87", "rho_hi": "0.89"}
+                    outside.append({"version": version, "base": base, "set": name, "measure": measure, "role": role, **cells, "provisional": flag})
+    write_table(folder, "fitness_sensitivity.csv", pd.DataFrame(rows))
+    write_table(folder, "fitness_sensitivity_outside.csv", pd.DataFrame(outside))

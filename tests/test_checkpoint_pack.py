@@ -10,10 +10,11 @@ What the groups prove:
   run, fit* or estimate*.
 - Tracer: a pooled kernel table flows from numbers_kernel_families.csv through the ledger into the text; a missing Phase 5 input
   exits 1 and writes nothing; two runs give the same bytes and the text holds no date-time.
-- Contents: the pre-registration paragraph with both disclosures, the kernel, fitness (both causes of an undetermined label), matrix
-  and OUT-03 sections on all three versions with the four matched bases named, the four D-16 questions, the pending list, the
-  refusals (provisional inputs exit 2, missing figures), and the CHECKPOINT_TEXT that depends on whether the real fitness tables exist.
-- Ledger: every row of Number sources is re-read from its file, no numeric token of the text is unsourced, and the string
+- Contents: the summary at the top, the pre-registration paragraph with both disclosures, the kernel, fitness (both causes of an
+  undetermined label, the upload-burst check and the ageing caveat), matrix and OUT-03 sections on all three versions with the four
+  matched bases, the four D-16 questions, the list of what comes after the pack, the full rule text at the end, the refusals
+  (provisional inputs exit 2, missing figures), and the CHECKPOINT_TEXT that depends on whether the real fitness tables exist.
+- Ledger: the sources are their own file beside the pack; every row of Number sources is re-read from its file, no numeric token of the text is unsourced, and the string
   constants of the script hold digits only in decision, plan and requirement ids, dates and the labelled QUOTED constant.
 - Stage outputs (slow): the pack reads what the Phase 6 stages themselves write on the fitness fixture, so its keys match the writers.
 
@@ -73,6 +74,12 @@ def sources(text):
     return rows
 
 
+def sources_path(out):
+    """The sources file the pack writes beside its output: <name>_sources.md."""
+    out = Path(out)
+    return out.with_name(f"{out.stem}_sources.md")
+
+
 def section(text, title):
     """The text of the '## title' section (up to the next '## ')."""
     start = text.index(f"\n## {title}") + 1
@@ -97,7 +104,7 @@ def test_pack_tracer(phase5):
     assert done.returncode == 0, done.stderr
     text = phase5["out"].read_text(encoding="utf-8")
     kernel = section(text, "Kernel (final, Phase 5)")
-    entries = sources(text)
+    entries = sources(sources_path(phase5["out"]).read_text(encoding="utf-8"))
     for version in VERSIONS:
         v = phase5["values"]["kernel_families"][version]
         assert f"{g3(v['beta'])} [{g3(v['beta_lo'])}, {g3(v['beta_hi'])}]" in kernel, version
@@ -167,13 +174,15 @@ def test_pack_imports_no_estimator():
 def test_rerun_byte_identical(phase5):
     """A second run gives the same bytes, and the text holds no date-time of the run."""
     first = phase5["out"].read_bytes()
-    again = phase5["base"] / "again.md"
+    again = phase5["base"] / "again" / "pack.md"  # the same name: the pack names its sources file after itself
+    again.parent.mkdir()
     done = run_pack(phase5["folder"], out=again)
     assert done.returncode == 0, done.stderr
     assert again.read_bytes() == first
-    text = first.decode("utf-8")
-    assert not re.search(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d", text)
-    assert "\r" not in text and text.endswith("\n")
+    assert sources_path(again).read_bytes() == sources_path(phase5["out"]).read_bytes()
+    for text in (first.decode("utf-8"), sources_path(again).read_bytes().decode("utf-8")):
+        assert not re.search(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d", text)
+        assert "\r" not in text and text.endswith("\n")
 
 
 def inputs_table(text):
@@ -185,21 +194,22 @@ def inputs_table(text):
 
 def test_inputs_section_md5(phase5):
     """The Inputs section lists each file read with the md5 of its bytes."""
-    listed = inputs_table(phase5["out"].read_text(encoding="utf-8"))
+    listed = inputs_table(sources_path(phase5["out"]).read_text(encoding="utf-8"))
     assert "numbers_kernel_families.csv" in listed
     for name, md5 in listed.items():
         assert hashlib.md5((phase5["folder"] / name).read_bytes()).hexdigest() == md5, name
 
 
 def test_default_output_name(tmp_path):
-    """Without --out the pack is results/rq2/checkpoint2.md of the folder given, and nothing else is created there."""
+    """Without --out the pack is results/rq2/checkpoint2.md of the folder given, with its sources file, and nothing else is created there."""
     folder = tmp_path / "rq2"
     pack_fixture.write_phase5(folder)
     before = sorted(p.name for p in folder.iterdir())
     done = run_pack(folder)
     assert done.returncode == 0, done.stderr
     after = sorted(p.name for p in folder.iterdir())
-    assert sorted(set(after) - set(before)) == ["checkpoint2.md"]
+    assert sorted(set(after) - set(before)) == ["checkpoint2.md", "checkpoint2_sources.md"]
+    assert "](checkpoint2_sources.md)" in (folder / "checkpoint2.md").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- helpers of the content tests
@@ -221,7 +231,8 @@ def build_case(base, name, phase6=True, args=(), **kwargs):
     out = Path(base) / f"{name}.md"
     done = run_pack(folder, *args, out=out)
     text = out.read_text(encoding="utf-8") if out.exists() else None
-    return {"folder": folder, "v5": v5, "v6": v6, "out": out, "done": done, "text": text}
+    src = sources_path(out).read_text(encoding="utf-8") if sources_path(out).exists() else None
+    return {"folder": folder, "v5": v5, "v6": v6, "out": out, "done": done, "text": text, "sources": src}
 
 
 @pytest.fixture(scope="module")
@@ -249,7 +260,8 @@ def rule_only(tmp_path_factory):
     folder = Path(base) / "rule_only" / "rq2"
     pack_fixture.write_phase5(folder)
     values = pack_fixture.write_phase6(folder)
-    for name in ("fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv", "fitness_outside.csv", *pack_fixture.PHASE6_FIGURES):
+    for name in ("fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv", "fitness_outside.csv", *pack_fixture.BASE_FILES,
+                 *pack_fixture.PHASE6_NOTES, *pack_fixture.PHASE6_FIGURES):
         (folder / name).unlink()
     out = Path(base) / "rule_only.md"
     done = run_pack(folder, out=out)
@@ -287,16 +299,19 @@ def or_na(raw, fmt=g3):
 
 S_PRE, S_KERNEL, S_FITNESS = "Pre-registration", "Kernel (final, Phase 5)", "Fitness (preliminary)"
 S_MATRIX, S_OUTSIDE = "2x2 recovery matrix (preliminary)", "Fitness and outside measures, OUT-03 (preliminary)"
-S_QUESTIONS, S_PENDING = "Open questions for the instructor", "Pending by Thu 17 Dec"
+S_QUESTIONS, S_PENDING = "Open questions for the instructor", "After this pack"
+S_SUMMARY, S_RULE = "Summary", "The full decision rule"
+BURST_HEAD, AGEING_HEAD = "### Upload-burst check", "### Ageing"
 BASES = pack_fixture.BASES
 
 
 # ---------------------------------------------------------------- pre-registration (D-08, D-18, U-4, U-5)
 def test_preregistration_paragraph(full, pm):
-    """RULE_TEXT, RULE_VERSION, both disclosures and CHECKPOINT_TEXT verbatim; per version the four thresholds with their separation flags; the seeds."""
+    """The rule in short, RULE_VERSION, both disclosures and CHECKPOINT_TEXT verbatim; per version the four thresholds with their separation flags; the seeds."""
     block = section(full["text"], S_PRE)
-    for constant in (pm.RULE_TEXT, pm.RULE_VERSION, pm.DISCLOSURE, pm.AMENDMENT_DISCLOSURE, pm.CHECKPOINT_TEXT):
+    for constant in (pm.RULE_SHORT, pm.RULE_VERSION, pm.CUTOFF[:10], pm.DISCLOSURE, pm.AMENDMENT_DISCLOSURE, pm.CHECKPOINT_TEXT):
         assert constant in block
+    assert pm.RULE_TEXT not in block and S_RULE in block  # the full wording is the last section (user decision 2026-12-10)
     assert pm.NOT_YET_TEXT not in block
     rule = full["v6"]["rule"]
     for version in VERSIONS:
@@ -308,6 +323,17 @@ def test_preregistration_paragraph(full, pm):
             assert table_row(part, threshold) == expected, (version, threshold)
     assert table_row(version_block(block, "quant_collapsed"), "gain")[-1] == "no"  # the fixture has one failed separation: shown, not hidden
     assert "1 to 3" in block and "11, 12, 15" in block  # read from numbers_fitness_recovery.csv, not hard-coded
+
+
+def test_rule_text_at_the_end(full, rule_only, pm):
+    """The full rule text is the last section of the pack, once; the short form before it names both tests, the disagreement and both attachment signals."""
+    for case in (full, rule_only):
+        text = case["text"]
+        assert text.count(pm.RULE_TEXT) == 1 and pm.RULE_TEXT in section(text, S_RULE)
+        assert re.findall(r"^## (.+)$", text, flags=re.M)[-1] == S_RULE
+    for phrase in ("phi", "held-out gain", "shuffle", "undetermined", "within-node beta", "kernel beta"):
+        assert phrase in pm.RULE_SHORT, phrase
+    assert len(pm.RULE_SHORT) < len(pm.RULE_TEXT) / 3 and not re.search(r"\d", pm.RULE_SHORT)
 
 
 def test_seeds_are_read_not_hard_coded(tmp_path):
@@ -381,7 +407,7 @@ def test_wording_for_the_instructor(full, pm):
     question_four = section(text, S_QUESTIONS).split("### Question 4")[1]
     assert "empty by construction" in question_four and "has no fit" in question_four and "instruct release" in question_four
     for word in ("proves", "proven", "causes", "caused by"):  # the wording rules: never a causal claim
-        assert word not in text.split("\n## Number sources")[0].replace(pm.RULE_TEXT, ""), word
+        assert word not in text.replace(pm.RULE_TEXT, ""), word
 
 
 def test_attachment_claim_matches_committed_files():
@@ -412,7 +438,7 @@ def test_checkpoint_text_depends_on_fitness_tables(full, rule_only, pm):
     without = section(rule_only["text"], S_PRE)
     assert pm.NOT_YET_TEXT in without and pm.CHECKPOINT_TEXT not in without
     assert "No fitness number of the real network has been computed yet" in pm.NOT_YET_TEXT
-    assert pm.RULE_TEXT in without and pm.DISCLOSURE in without and pm.AMENDMENT_DISCLOSURE in without
+    assert pm.RULE_SHORT in without and pm.DISCLOSURE in without and pm.AMENDMENT_DISCLOSURE in without
     for version in VERSIONS:  # the committed rule is shown either way
         assert version_block(without, version)
     for title in (S_FITNESS, S_OUTSIDE):
@@ -421,19 +447,119 @@ def test_checkpoint_text_depends_on_fitness_tables(full, rule_only, pm):
 
 
 def test_pending_without_phase6(phase5, pm):
-    """With the Phase 5 outputs only the run exits 0; the Phase 6 sections read pending; the pending list holds the four D-15 items."""
+    """With the Phase 5 outputs only the run exits 0; the Phase 6 sections read pending, and so do the D-15 items and the missing files."""
     assert phase5["done"].returncode == 0, phase5["done"].stderr
     text = phase5["out"].read_text(encoding="utf-8")
     for title in (S_FITNESS, S_MATRIX, S_OUTSIDE):
         assert "pending" in section(text, title), title
     assert pm.NOT_YET_TEXT in section(text, S_PRE)
     pending = section(text, S_PENDING)
-    for keyword, plan in (("FIT-05", "06-11"), ("MoE", "06-11"), ("12-month", "06-12"), ("matched-base", "06-12")):
+    for keyword, plan in (("FIT-05", "06-11"), ("12-month", "06-12")):
         line = [x for x in pending.splitlines() if x.startswith("- ") and keyword in x]
-        assert len(line) == 1 and plan in line[0], keyword
+        assert len(line) == 1 and plan in line[0] and "pending by Thu 17 Dec" in line[0], keyword
     for name in ("fitness_rule.csv", "numbers_fitness_recovery.csv", "fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv",
-                 "fitness_outside.csv"):
+                 "fitness_outside.csv", "numbers_fitness_null.csv", *pack_fixture.BASE_FILES):
         assert name in pending, name
+
+
+def test_after_the_pack(full, rule_only):
+    """What is done points to its note instead of reading pending; the ageing, turnover and model-ladder work is named as still to come."""
+    done, waiting = section(full["text"], S_PENDING), section(rule_only["text"], S_PENDING)
+    for keyword, note_file in (("FIT-05", "fitness_groups.md"), ("12-month", "fitness_sensitivity.md")):
+        line = [x for x in done.splitlines() if x.startswith("- ") and keyword in x]
+        assert len(line) == 1 and f"]({note_file})" in line[0] and "pending" not in line[0], keyword
+        line = [x for x in waiting.splitlines() if x.startswith("- ") and keyword in x]
+        assert len(line) == 1 and "pending by Thu 17 Dec" in line[0] and "](" not in line[0], keyword
+    assert "not committed yet" not in done
+    for phrase in ("Phase 7", "ageing", "hub turnover", "Phase 8", "growth models"):
+        assert phrase in done, phrase
+
+
+# ---------------------------------------------------------------- the summary (user decision 2026-12-10)
+def test_summary_at_the_top(full, pm):
+    """The first section: the question, the label of each version, the evidence table, what could change the reading and the four questions; short."""
+    text = full["text"]
+    assert re.findall(r"^## (.+)$", text, flags=re.M)[0] == S_SUMMARY
+    block = section(text, S_SUMMARY)
+    assert "preliminary" in block.lower() and len([x for x in block.splitlines() if x]) <= 40
+    assert "preferential attachment" in block and "fitness" in block
+    for version in VERSIONS:
+        label = full["v6"]["labels"][version][0]
+        line = [x for x in block.splitlines() if x.startswith("- ") and version in x and f"label `{label}`" in x]
+        assert len(line) == 1, version
+        e, pooled = full["v6"]["fitness"][version]["pooled"], full["v5"]["kernel_families"][version]
+        assert table_row(block, version) == [version, f"{g3(pooled['beta'])} [{g3(pooled['beta_lo'])}, {g3(pooled['beta_hi'])}]", g3(e["phi"]),
+                                             g3(e["phi_null_max"]), g3(e["gain"]), g3(e["gain_shuffle_p95"])]
+    for phrase in ("can produce the same pattern", "age", "Phase 7", "upload burst", "no_swarm", "adapter swarms", "quantised copies"):
+        assert phrase in block, phrase
+    for question in pm.QUESTIONS:
+        assert f"- {question['title']}" in block
+    assert not re.search(r"\b(?:D-\d\d|U-\d|FIT-\d\d|OUT-\d\d)\b", block)  # no project codes before the reading guide
+
+
+def test_summary_groups_equal_labels(tmp_path):
+    """Versions with the same label share one line; an undetermined label says what disagrees."""
+    labels = {"full": ("M2", ""), "no_swarm": ("M2", ""), "quant_collapsed": ("undetermined", "signals_disagree")}
+    case = build_case(tmp_path, "same", labels=labels)
+    assert case["done"].returncode == 0, case["done"].stderr
+    block = section(case["text"], S_SUMMARY)
+    assert "- full, no_swarm: label `M2`" in block
+    line = [x for x in block.splitlines() if x.startswith("- quant_collapsed: label `undetermined`")]
+    assert len(line) == 1 and "disagree" in line[0]
+
+
+def test_summary_without_fitness(phase5, rule_only):
+    """Without the real fitness tables the summary says so, shows the kernel beta and claims nothing about fitness."""
+    for text in (phase5["out"].read_text(encoding="utf-8"), rule_only["text"]):
+        block = section(text, S_SUMMARY)
+        assert "pending" in block and "label `" not in block and "upload burst" not in block.lower()
+        for version in VERSIONS:
+            pooled = phase5["values"]["kernel_families"][version]
+            assert f"{g3(pooled['beta'])} [{g3(pooled['beta_lo'])}, {g3(pooled['beta_hi'])}]" in table_row(block, version)
+
+
+# ---------------------------------------------------------------- the sources file (user decision 2026-12-10)
+def test_sources_in_their_own_file(full):
+    """The pack holds neither the sources table nor the md5 list; it links the file beside it that does, and says so at the top."""
+    text, src = full["text"], full["sources"]
+    assert "## Number sources" not in text and "## Inputs" not in text and not re.search(r"[0-9a-f]{32}", text)
+    assert src is not None and "\n## Number sources" in src and "\n## Inputs" in src
+    name = sources_path(full["out"]).name
+    assert f"[{name}]({name})" in text.split("\n## ")[0]
+    assert full["out"].name in src.split("\n## ")[0]
+
+
+# ---------------------------------------------------------------- upload bursts and ageing (user decision 2026-12-10)
+def test_burst_check(full, pm):
+    """Per version the pooled phi and gain on all hits and on one hit per burst, each beside the null maximum of the same kind; labelled secondary."""
+    block = section(full["text"], S_FITNESS)
+    part = block.split(BURST_HEAD, 1)[1].split("\n### ", 1)[0]
+    assert pm.BURST_TEXT in part
+    for phrase in ("secondary", "not part of the rule", "one hit per uploader, parent and day", "does not catch"):
+        assert phrase in pm.BURST_TEXT, phrase
+    rows = [cells(x) for x in part.splitlines() if x.startswith("| ")]
+    for version in VERSIONS:
+        e, null = full["v6"]["fitness"][version]["pooled"], full["v6"]["burst_null"][version]
+        assert [version, "phi", g3(e["phi"]), g3(e["phi_null_max"]), g3(e["phi_dedupe"]), g3(null["phi_dedupe_max"])] in rows, version
+        assert [version, "gain per hit", g3(e["gain"]), g3(e["gain_null_max"]), g3(e["gain_dedupe"]), g3(null["gain_dedupe_max"])] in rows, version
+
+
+def test_ageing_caveat(full, pm):
+    """The fitness section says that ageing is not in the model, that it can look like fitness, and that Phase 7 measures it."""
+    block = section(full["text"], S_FITNESS)
+    part = block.split(AGEING_HEAD, 1)[1].split("\n### ", 1)[0]
+    assert pm.AGEING_TEXT in part
+    for phrase in ("not in the model", "may be ageing", "within-node beta", "Phase 7"):
+        assert phrase in pm.AGEING_TEXT, phrase
+
+
+def test_question_one_is_the_problem(full):
+    """Question 1 states that popularity and fitness can produce the same pattern as the problem, not as a reason for the rule (D-16, changed)."""
+    part = section(full["text"], S_QUESTIONS).split("### Question 1")[1].split("### Question 2")[0]
+    for phrase in ("Popularity and fitness can produce the same pattern", "Polya-Lundberg", "the problem we ask about", "not an argument for our rule",
+                   "none of those networks has ageing"):
+        assert phrase in part, phrase
+    assert "make our combined decision rule an accepted way" not in full["text"]
 
 
 # ---------------------------------------------------------------- refusal
@@ -480,7 +606,7 @@ def test_kernel_section(full):
 
 
 def test_versions_and_bases(full):
-    """Each block names the three versions; the kernel block shows the four bases; fitness and OUT-03 list them as pending; the matrix says not applicable."""
+    """Each block names the three versions and the four bases: rows in the kernel, fitness and OUT-03 blocks, not applicable in the matrix."""
     text = full["text"]
     for title in (S_KERNEL, S_FITNESS, S_MATRIX, S_OUTSIDE):
         block = section(text, title)
@@ -488,12 +614,34 @@ def test_versions_and_bases(full):
             assert f"### {version}\n" in block, (title, version)
     for base in BASES:
         assert f"{base} (matched base)" in section(text, S_KERNEL)
-        for title in (S_FITNESS, S_OUTSIDE):
-            lines = [x for x in section(text, title).splitlines() if base in x]
-            assert len(lines) == 1, (title, base)
-            assert "pending by Thu 17 Dec" in lines[0] and "D-15" in lines[0] and "06-12" in lines[0]
+        for version in VERSIONS:
+            e = full["v6"]["bases"][version][base]
+            row = table_row(version_block(section(text, S_FITNESS), version), f"{base} (matched base)")
+            assert row == [f"{base} (matched base)", count_text(e["n_selected"]), percent_text(e["hit_share"]), g3(e["sd_log_eta"]), g3(e["phi"]),
+                           "n/a", "n/a", "n/a", f"{g3(e['gain'])} [{g3(e['gain_lo'])}, {g3(e['gain_hi'])}]", g3(e["gain_shuffle_p95"]),
+                           count_text(e["n_shuffles"])], (version, base)
+            o = full["v6"]["bases_outside"][version][base]
+            row = table_row(version_block(section(text, S_OUTSIDE), version), f"{base} (matched base)")
+            assert row == [f"{base} (matched base)"] + [cell for m in ("downloads_per_day", "log_params") for cell in (
+                count_text(o[m]["n"]), f"{g3(o[m]['rho'])} [{g3(o[m]['rho_lo'])}, {g3(o[m]['rho_hi'])}]")], (version, base)
         lines = [x for x in section(text, S_MATRIX).splitlines() if base in x]
         assert len(lines) == 1 and "not applicable" in lines[0], base
+    assert "pending" not in section(text, S_FITNESS) and "pending" not in section(text, S_OUTSIDE)
+
+
+def test_bases_pending_without_their_tables(rule_only, tmp_path):
+    """Without the matched-base tables the fitness and OUT-03 sections list the four bases as pending by Thu 17 Dec, once each."""
+    case = build_case(tmp_path, "nobases")
+    for name in pack_fixture.BASE_FILES:
+        (case["folder"] / name).unlink()
+    done = run_pack(case["folder"], out=case["out"])
+    assert done.returncode == 0, done.stderr
+    for text in (rule_only["text"], case["out"].read_text(encoding="utf-8")):
+        for base in BASES:
+            for title in (S_FITNESS, S_OUTSIDE):
+                lines = [x for x in section(text, title).splitlines() if base in x]
+                assert len(lines) == 1, (title, base)
+                assert "pending by Thu 17 Dec" in lines[0] and "D-15" in lines[0] and "06-12" in lines[0]
 
 
 # ---------------------------------------------------------------- the fitness section
@@ -683,10 +831,10 @@ def resolve(folder, entry):
 
 def test_ledger_resolves(full, pm):
     """Every Number sources row, re-read from its file by key and column and formatted, equals the text shown; the ledger numbers run 1..N."""
-    entries = sources(full["text"])
+    entries = sources(full["sources"])
     assert len(entries) > 200
     assert [int(e["n"]) for e in entries] == list(range(1, len(entries) + 1))
-    body = full["text"].split("\n## Number sources")[0]
+    body = full["text"]
     for entry in entries:
         if entry["file"] == pm.QUOTED_FILE:
             assert pm.QUOTED[entry["key"]][0] == entry["text"]
@@ -694,7 +842,8 @@ def test_ledger_resolves(full, pm):
             assert resolve(full["folder"], entry) == entry["text"], entry
         assert entry["text"] in body, entry
     assert {e["file"] for e in entries} >= {"numbers_kernel_families.csv", "fitness_rule.csv", "fitness_full.csv", "fitness_outside.csv",
-                                            "numbers_fitness_recovery.csv", "params_no_swarm.csv", "kernel_official_tests.csv"}
+                                            "numbers_fitness_recovery.csv", "params_no_swarm.csv", "kernel_official_tests.csv",
+                                            "numbers_fitness_null.csv", *pack_fixture.BASE_FILES}
 
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -715,8 +864,8 @@ def test_no_unsourced_numbers(full, pm):
     tree = ast.parse(PACK.read_text(encoding="utf-8"))
     vetted = [n.value for n in string_constants(tree)] + [pm.RULE_TEXT, pm.RULE_VERSION, pm.CUTOFF, *pm.params.BASE_LABELS]
     allowed = {tok for text in vetted for tok in NUMBER.findall(text)}
-    allowed |= {tok for entry in sources(full["text"]) for tok in NUMBER.findall(entry["text"])}
-    body = full["text"].split("\n## Number sources")[0]
+    allowed |= {tok for entry in sources(full["sources"]) for tok in NUMBER.findall(entry["text"])}
+    body = full["text"]
     body = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", body)
     body = re.sub(r"^\s*[-*]\s", "", body, flags=re.M)
     stray = sorted({tok for tok in NUMBER.findall(body) if tok not in allowed})
@@ -767,7 +916,7 @@ def test_figures_linked(full, tmp_path):
 
 def test_inputs_cover_every_file_read(full, pm):
     """The Inputs section lists every Phase 5 file and the Phase 6 files read, each with the md5 of its bytes."""
-    listed = inputs_table(full["text"])
+    listed = inputs_table(full["sources"])
     expected = set(pm.PHASE5_INPUTS) | {f for files in pm.PHASE6_INPUTS.values() for f in files}
     assert set(listed) == expected
     for name, md5 in listed.items():
@@ -825,6 +974,10 @@ def test_pack_on_stage_outputs(tmp_path_factory):
                                "--outside", external / "outside_measures.parquet", "--size", external / "model_size.parquet",
                                "--official", external / "official_list.csv", "--max-workers", 2, data=data, results=results, cwd=elsewhere)
     assert done.returncode == 0, done.stderr
+    done = fitness_fixture.run(ROOT / "rq2_growth" / "fitness_sensitivity.py", "--versions", *VERSIONS, "--reps", 20, "--provisional", *paths,
+                               "--outside", external / "outside_measures.parquet", "--size", external / "model_size.parquet",
+                               "--official", external / "official_list.csv", "--max-workers", 2, data=data, results=results, cwd=elsewhere)
+    assert done.returncode == 0, done.stderr
     second = base / "second"
     shutil.copytree(results, second)  # a second results folder for the recovery run; it holds the small null and the params files
     recovery = fitness_fixture.run(ROOT / "rq2_growth" / "fitness_recovery.py", "--versions", "no_swarm", "--n-calib", 2, "--test-seeds", 101, 102,
@@ -834,8 +987,9 @@ def test_pack_on_stage_outputs(tmp_path_factory):
     pack_fixture.write_phase5(folder)
     stage = Path(results) / "rq2"
     for name in ("fitness_rule.csv", "fitness_full.csv", "fitness_no_swarm.csv", "fitness_quant_collapsed.csv", "fitness_outside.csv",
-                 *pack_fixture.PHASE6_FIGURES):
+                 *pack_fixture.BASE_FILES, *pack_fixture.PHASE6_FIGURES):
         shutil.copy2(stage / name, folder / name)
+    pack_fixture.write_null_numbers(folder, {"burst_null": {}}, "True")  # the fixture's null has no_swarm only, the pack needs all three versions
     shutil.copy2(Path(second) / "rq2" / "numbers_fitness_recovery.csv", folder / "numbers_fitness_recovery.csv")
     out = base / "pack.md"
     done = run_pack(folder, "--allow-provisional", out=out)
@@ -843,7 +997,7 @@ def test_pack_on_stage_outputs(tmp_path_factory):
     text = out.read_text(encoding="utf-8")
     for title in (S_PRE, S_FITNESS, S_MATRIX, S_OUTSIDE):
         block = section(text, title)
-        assert "pending: " not in block, title  # the matched-base lines read "pending by Thu 17 Dec" by design
+        assert "pending" not in block, title
         assert "provisional run" in block, title
     pooled = pd.read_csv(folder / "fitness_no_swarm.csv", dtype=str, keep_default_na=False).query("reading == 'pooled'").iloc[0]
     assert f"label `{pooled['label']}`" in version_block(section(text, S_FITNESS), "no_swarm")
