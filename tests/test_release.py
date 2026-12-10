@@ -227,3 +227,221 @@ def test_event_month_ignores_undated_children_and_gives_none_without_an_outside_
              ("user/undated", None, "Qwen", "undated-user", False)]
     net = sim_helpers.make_net(nodes, [("Qwen/a", "Qwen/own", "finetune"), ("Qwen/a", "user/undated", "finetune")])
     assert release.event_month(net, net.index_of(np.array(["Qwen/a"], dtype=object)), "Qwen") is None
+
+
+# ================================================================ Task 2: observed and predicted shares, the gap (D-11)
+# The helpers below build the arrays that release.study_data reads (the age pieces and counted hits of one net) by hand, so that a
+# test can compute the prediction with a pencil. SPEC is a two-bin curve: 1 for the first 30 days, 0.25 after.
+SPEC = ("piecewise", (0.0, 30.0), (1.0, 0.25))
+MONTHS = [650, 651, 652, 653]            # four calendar months (months since 1970-01); the last one has no exposure at all
+
+
+def hand_study(a=0.5, beta=1.0):
+    """study_data of a hand family of four nodes (node 3 is a delayed parent) in four calendar months, and the pieces by hand."""
+    from rq2lib import release
+    ages = {"node": np.array([0, 0, 0, 1, 1, 1, 2, 2, 3]), "calendar_month": np.array([0, 0, 1, 0, 1, 1, 1, 2, 0]),
+            "age_bin": np.array([0, 1, 1, 0, 0, 1, 0, 0, 0]), "k": np.array([0, 0, 2, 3, 3, 4, 0, 1, 0]),
+            "seconds": np.array([100, 50, 200, 150, 100, 100, 300, 100, 999]), "n_bins": 2, "calendar_months": np.array(MONTHS),
+            "hit_calendar_month": np.array([0, 0, 1, 1, 2, 0])}
+    ctx = {"hit_parent": np.array([0, 1, 1, 2, 2, 3]), "hit_uploader": np.array([0, 1, 1, 2, 2, 3]), "n_nodes": 4}
+    rep = {"delayed": np.array([False, False, False, True])}
+    point = {"a": a, "beta": beta, "spec": SPEC}
+    return release.study_data(ages, ctx, rep, point, np.ones(4, bool)), ages
+
+
+def test_predicted_shares_sum_to_one():
+    """Over all models of a family the predicted shares sum to 1 in every month with exposure; a month without exposure gives NaN."""
+    from rq2lib import release
+    study, _ = hand_study()
+    total = np.zeros(4)
+    for node in range(3):
+        mask = np.zeros(4, bool)
+        mask[node] = True
+        total = total + release.point_series(study, mask)["predicted"]
+    assert np.allclose(total[:3], 1.0, atol=1e-12)
+    assert np.isnan(total[3])
+    one = np.zeros(4, bool)
+    one[0] = True
+    assert np.isnan(release.point_series(study, one)["observed"][3])  # no hit in the month: the observed share is undefined too
+
+
+def test_delayed_parents_leave_the_prediction_and_the_hits():
+    """The delayed parent's exposure and hit are not in the shares; coverage is the dated share of the family's hits."""
+    from rq2lib import release
+    study, _ = hand_study()
+    assert 3 not in set(study["node"].tolist()) and 3 not in set(study["hit_parent"].tolist())
+    series = release.point_series(study, np.array([True, True, True, False]))
+    assert series["n_hits_family"].tolist() == [2.0, 2.0, 1.0, 0.0]
+    assert series["coverage"][0] == pytest.approx(2 / 3) and series["coverage"][1] == 1.0   # month 0 holds the delayed parent's hit
+    assert np.isnan(series["coverage"][3])
+
+
+@pytest.mark.parametrize("beta", [1.0, 2.0])
+def test_share_hand_example(beta):
+    """Two models of hand-set age and child count: the predicted share is the pencil value, each piece with the value of its own age bin."""
+    from rq2lib import release
+    a = 0.5
+    study, _ = hand_study(a=a, beta=beta)
+    w0 = (0 + a) ** beta * 1.0 * 100 + (0 + a) ** beta * 0.25 * 50        # node 0 in month 0: bins 0 and 1
+    w1 = (3 + a) ** beta * 1.0 * 150                                       # node 1 in month 0: bin 0
+    mask = np.array([True, False, False, False])
+    got = release.point_series(study, mask)
+    assert got["predicted"][0] == pytest.approx(w0 / (w0 + w1), rel=1e-12)
+    month1 = (0.5 + 0) ** 0  # month 1 holds node 0 (bin 1, k 2), node 1 (bin 0, k 3 and bin 1, k 4) and node 2 (bin 0, k 0)
+    w0m = (2 + a) ** beta * 0.25 * 200
+    w1m = (3 + a) ** beta * 1.0 * 100 + (4 + a) ** beta * 0.25 * 100
+    w2m = (0 + a) ** beta * 1.0 * 300
+    assert got["predicted"][1] == pytest.approx(w0m / (w0m + w1m + w2m), rel=1e-12)
+    assert got["observed"][0] == pytest.approx(1 / 2) and got["observed"][1] == pytest.approx(0 / 2) and month1 == 1
+    assert got["gap"][0] == pytest.approx(got["observed"][0] - got["predicted"][0])
+
+
+def test_effect_is_relative_to_before():
+    """The pre-event mean effect is 0 by construction; a NaN month stays NaN; no finite month before the event gives no effect."""
+    from rq2lib import release
+    rng = np.random.default_rng(3)
+    gap = rng.normal(0.02, 0.05, release.N_REL)
+    gap[2] = np.nan
+    effect = release.relative_effect(gap)
+    assert abs(np.nanmean(effect[:release.WINDOW_MONTHS])) < 1e-15
+    assert np.isnan(effect[2])
+    assert np.allclose(effect[release.WINDOW_MONTHS:] - gap[release.WINDOW_MONTHS:], -np.nanmean(gap[:release.WINDOW_MONTHS]))
+    gap[:release.WINDOW_MONTHS] = np.nan
+    assert np.isnan(release.relative_effect(gap)).all()
+
+
+def test_rel_slice_cuts_thirteen_months_and_pads_outside_the_window():
+    """rel_slice reads months -6..+6 around the event index and gives NaN for a month outside the series."""
+    from rq2lib import release
+    series = np.arange(10, dtype=float)
+    got = release.rel_slice(series, 3)
+    assert len(got) == 13 and np.isnan(got[:3]).all() and got[3:10].tolist() == [0, 1, 2, 3, 4, 5, 6] and got[10:].tolist() == [7, 8, 9]
+    assert np.isnan(release.rel_slice(series, 40)).all()
+
+
+def test_replicates_with_unit_weights_give_the_point_and_none_gives_nan_limits():
+    """A replicate with every weight 1 reproduces the point effect; with no replicate the limits are NaN."""
+    from rq2lib import release
+    study, _ = hand_study()
+    side = {"mask": np.array([True, False, False, False]), "event_index": 2}
+    ones = [(np.ones(4), np.ones(4)) for _ in range(3)]
+    got = release.run_sides(study, [side], ones)[0]
+    assert np.allclose(got["lo"], got["effect"], equal_nan=True) and np.allclose(got["hi"], got["effect"], equal_nan=True)
+    assert np.allclose(got["gap"][release.WINDOW_MONTHS:release.WINDOW_MONTHS + 2], release.point_series(study, side["mask"])["gap"][2:4], equal_nan=True)
+    none = release.run_sides(study, [side], [])[0]
+    assert np.isnan(none["lo"]).all() and np.isnan(none["hi"]).all() and np.isfinite(none["observed"]).any()
+
+
+# ---------------------------------------------------------------- a network grown from the prediction's own rule
+def chain(net, start, end, edges_days, point, family=None):
+    """The study data of a net: replay, age pieces at edges_days, counted hits; the whole net is one family unless a mask is given."""
+    from rq2lib import agekernel, bootstrap, events, exposure, release
+    months, bounds = exposure.month_bounds(start, end)
+    rep = events.replay(net, start, end)
+    ages = agekernel.age_pieces(net, rep, bounds, months, edges_days=edges_days)
+    ctx = bootstrap.net_context(net, rep, bounds, months, "no_swarm", "release_test", pieces=ages)
+    in_family = np.ones(net.n_nodes, bool) if family is None else family
+    return release.study_data(ages, ctx, rep, point, in_family), months, rep, ages, ctx
+
+
+def test_no_effect_gives_no_gap():
+    """On a network grown from the very (a, beta, aging) the prediction uses, the mean gap of each generation after the event is within
+    3 standard errors of zero. The generations are chosen without looking at the attachments: the old one is every node that entered
+    before the event month, the new one every node that entered from it on, and a third of all nodes is a control."""
+    import load
+    from rq2lib import aging_sim, release
+    edges, values = (0.0, 7.0, 30.0, 90.0), (1.0, 0.6, 0.3, 0.1)
+    point = {"a": 0.5, "beta": 1.0, "spec": ("piecewise", edges, values)}
+    n_roots, n_slots, span = 5, 24000, 20 * 30 * 86400
+    sec = 1 + (np.arange(n_slots, dtype=np.int64) * span) // n_slots
+    schedule = load.Schedule(np.zeros(n_roots, np.int64), sec, meta={"source": "test"})
+    net = aging_sim.simulate_aged(schedule, point, None, ("release_no_effect", 1))
+    start = int(load.month_start_sec(int(load.month_of(1))))
+    end = int(load.month_start_sec(int(load.month_of(span)) + 1))
+    study, months, rep, ages, ctx = chain(net, start, end, edges[1:], point)
+    event = 9                                    # calendar index of the event month (the tenth month of the window)
+    cut = int(ages["calendar_months"][event])
+    old = np.asarray(rep["entry_sec"], np.int64) < int(load.month_start_sec(cut))
+    for name, mask in (("old", old), ("new", ~old), ("third", (np.arange(net.n_nodes) % 3) == 0)):
+        series = release.point_series(study, mask)
+        post = release.rel_slice(series["gap"], event)[release.WINDOW_MONTHS:]
+        post = post[np.isfinite(post)]
+        assert len(post) >= 6, name
+        se = post.std(ddof=1) / np.sqrt(len(post))
+        assert abs(post.mean()) <= 3 * se, (name, post.mean(), se, post)
+
+
+# ---------------------------------------------------------------- the sides of a study, on a hand network
+IDS = {"Llama 3": ["meta-llama/Llama-3-8B"], "Llama 3.1": ["meta-llama/Llama-3.1-8B", "meta-llama/Llama-3.1-8B-Instruct"]}
+
+
+def day(month, d):
+    import datetime
+    return int(datetime.datetime(2024, month, d, tzinfo=datetime.timezone.utc).timestamp())
+
+
+def llama_net():
+    """Llama 3 (January), the Llama 3.1 base (April) and its instruct model (April, the base's own child), and ten outside children."""
+    nodes = [("meta-llama/Llama-3-8B", day(1, 10), "Llama", "meta-llama", False),
+             ("meta-llama/Llama-3.1-8B", day(4, 5), "Llama", "meta-llama", False),
+             ("meta-llama/Llama-3.1-8B-Instruct", day(4, 20), "Llama", "meta-llama", False)]
+    edges = [("meta-llama/Llama-3.1-8B", "meta-llama/Llama-3.1-8B-Instruct", "finetune")]
+    plan = [("meta-llama/Llama-3-8B", 2, 3), ("meta-llama/Llama-3-8B", 2, 20), ("meta-llama/Llama-3-8B", 3, 5),
+            ("meta-llama/Llama-3-8B", 3, 25), ("meta-llama/Llama-3.1-8B", 5, 2), ("meta-llama/Llama-3.1-8B", 5, 9),
+            ("meta-llama/Llama-3.1-8B-Instruct", 5, 15), ("meta-llama/Llama-3.1-8B-Instruct", 6, 1),
+            ("meta-llama/Llama-3-8B", 6, 10), ("meta-llama/Llama-3-8B", 6, 12)]
+    for i, (parent, month, d) in enumerate(plan):
+        nodes.append((f"user{i}/child", day(month, d), "Llama", f"user{i}", False))
+        edges.append((parent, f"user{i}/child", "finetune"))
+    return sim_helpers.make_net(nodes, edges)
+
+
+def test_base_rows():
+    """A base side counts the children of the base and the instruct model only, predicts 0 before either is in the pool, and a base
+    of a pair outside DETAIL_PAIRS gets base rows and no old or new rows."""
+    import load
+    from rq2lib import release
+    net = llama_net()
+    pair = release.DETAIL_PAIRS[0]
+    got = release.sides_for(net, IDS, {"Llama 3": 3, "Llama 3.1": 1}, [pair], base_release=(release.BASE_RELEASE[0],))
+    assert [(s["pair"], s["side"]) for s in got] == [(pair, "old"), (pair, "new"), (pair, "base:Llama-3.1-8B")]
+    old, new, base = got
+    assert net.ids[old["mask"]].tolist() == ["meta-llama/Llama-3-8B"]
+    assert sorted(net.ids[new["mask"]].tolist()) == sorted(IDS["Llama 3.1"])
+    assert sorted(net.ids[base["mask"]].tolist()) == sorted(IDS["Llama 3.1"])   # the base and its paired instruct model
+    assert old["event"] == new["event"] == base["event"] == 1                   # the event of the newer generation
+    start = int(load.month_start_sec(2024 * 12 - 1970 * 12))
+    end = int(load.month_start_sec(2024 * 12 - 1970 * 12 + 7))
+    study, months, rep, ages, ctx = chain(net, start, end, (30.0,), {"a": 1.0, "beta": 1.0, "spec": SPEC})
+    series = release.point_series(study, base["mask"])
+    assert series["predicted"][:3].tolist() == [0.0, 0.0, 0.0]                  # January to March: neither model is in the pool yet
+    assert series["observed"][1:3].tolist() == [0.0, 0.0] and np.isnan(series["observed"][0])   # no hit at all in January
+    assert series["n_hits"].sum() == 5 and series["n_hits_family"].sum() == 11   # five children of the two models, eleven edges in the family
+    assert (series["predicted"][3:] > 0).all()
+    gemma = sim_helpers.make_net([("google/gemma-7b", day(1, 1), "Gemma", "google", False), ("google/gemma-2-9b", day(3, 1), "Gemma", "google", False),
+                                  ("google/gemma-2-9b-it", day(3, 2), "Gemma", "google", False)], [])
+    only = release.sides_for(gemma, {}, {"Gemma 2": 5}, [], base_release=(release.BASE_RELEASE[2],))
+    assert [(s["pair"], s["side"]) for s in only] == [(release.BASE_RELEASE[2][1], "base:Gemma-2-9B")]   # base rows, no old or new rows
+
+
+def test_sides_name_a_missing_base():
+    """A matched base that is not in the net stops the study with a message naming it."""
+    from rq2lib import release
+    with pytest.raises(ValueError, match="gemma-2-9b"):
+        release.sides_for(llama_net(), {}, {"Gemma 2": 5}, [], base_release=(release.BASE_RELEASE[2],))
+
+
+def test_generation_rows_count_children_and_events():
+    """One row per generation of the table: models in the net, children (out-degree), the event month text and whether it qualifies."""
+    from rq2lib import release
+    rows = release.generation_rows(llama_net(), IDS, "no_swarm")
+    frame = pd.DataFrame(rows)
+    assert list(frame.columns) == ["version", "family", "generation", "n_models", "children", "event_month", "qualifies"]
+    assert len(frame) == len(release.GENERATIONS)
+    llama3 = frame[frame["generation"] == "Llama 3"].iloc[0]
+    assert (llama3["n_models"], llama3["children"], llama3["event_month"], llama3["qualifies"]) == (1, 6, "2024-02", False)
+    llama31 = frame[frame["generation"] == "Llama 3.1"].iloc[0]
+    assert (llama31["n_models"], llama31["children"], llama31["event_month"]) == (2, 5, "2024-05")   # the base's child instruct is the publisher's own
+    qwen = frame[frame["generation"] == "Qwen 2"].iloc[0]
+    assert (qwen["n_models"], qwen["children"], qwen["event_month"]) == (0, 0, "")
+    assert (frame["version"] == "no_swarm").all() and set(frame["family"]) == {"Llama", "Qwen", "Gemma", "Mistral"}
