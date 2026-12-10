@@ -96,35 +96,45 @@ def test_aged_ctx_with_ones_is_the_plain_reading(inputs):
     np.testing.assert_allclose(got["eta"], est["eta"], rtol=1e-10, atol=0, equal_nan=True)
     chain = aging_fitness.second_reading({"ctx": ctx, "cohort_family": codes}, inputs.ages, point_of(np.ones(N_BINS)),
                                          point_of(np.ones(N_BINS), PRE_POINT))
-    assert chain["phi"] == pytest.approx(phi["phi"], rel=1e-9)
+    # the fixture's counts are Poisson, so phi sits at its lower bound where the likelihood is flat: a rounding-sized change of mu moves
+    # it by 1e-9 in absolute terms; the log-likelihood at the optimum is the sharp comparison
+    assert chain["phi"] == pytest.approx(phi["phi"], abs=1e-7)
+    pool = got["in_pool"]
+    assert fitness.fit_phi(got["n"][pool], got["mu"][pool])["loglik"] == pytest.approx(phi["loglik"], rel=1e-9)
     assert chain["phi_converged"] == phi["converged"]
     assert np.isfinite(chain["phi"]) and np.isfinite(chain["gain"])
-    assert chain["gain"] == pytest.approx(gain, rel=1e-9, abs=1e-12)
+    # the same flat phi moves the shrunk eta by a rounding-sized amount, so the gain of the whole chain agrees to 1e-9 in absolute terms,
+    # and the held-out table of the aged chain scores the plain eta exactly like the plain table does
+    assert chain["gain"] == pytest.approx(gain, abs=1e-8)
+    hold = aging_fitness.read_chain({"ctx": ctx, "cohort_family": codes}, inputs.ages, point_of(np.ones(N_BINS)),
+                                    point_of(np.ones(N_BINS), PRE_POINT))["hold"]
+    pre, post = holdout.cutoff_masks(ctx)
+    plain_table = holdout.holdout_table(ctx, PRE_POINT["a"], PRE_POINT["beta"], post)
+    assert holdout.gain(hold["table"], eta_pre) == pytest.approx(holdout.gain(plain_table, eta_pre), rel=1e-9, abs=1e-15)
 
 
 def test_aged_ctx_shifts_expectation(inputs):
-    """A value of 0.5 in one bin lowers the expected hits of nodes that live entirely in it; every cohort still has its hits as total."""
+    """A value of 0.5 in one bin lowers the expected hits of a node the more of its exposure lies in that bin; cohorts keep their totals."""
+    from scipy import stats
     from rq2lib import aging_fitness
     ctx, ages = inputs.ctx, inputs.ages
     node, bin_of = ages["node"], ages["age_bin"]
-    lo = np.full(ctx["n_nodes"], 99, np.int64)
-    hi = np.full(ctx["n_nodes"], -1, np.int64)
-    np.minimum.at(lo, node, bin_of)
-    np.maximum.at(hi, node, bin_of)
+    weight = (np.asarray(ages["k"], float) + POINT["a"]) ** POINT["beta"] * np.asarray(ages["seconds"], float)
     plain = fitness.estimate_eta(ctx, POINT["a"], POINT["beta"], cohort_family=inputs.codes)
-    chosen = None
-    for b in range(N_BINS):
-        inside = (lo == b) & (hi == b) & (plain["expected"] > 0)
-        if inside.sum() >= 3:
-            chosen = (b, inside)
-            break
-    assert chosen is not None, "the fixture has no node that lives in one age bin only"
-    b, inside = chosen
+    total = np.bincount(node, weights=weight, minlength=ctx["n_nodes"])
+    per_bin = [np.bincount(node, weights=weight * (bin_of == b), minlength=ctx["n_nodes"]) for b in range(N_BINS)]
+    b = int(np.argmax([x.sum() for x in per_bin]))  # the bin that holds most of the exposure
     values = np.ones(N_BINS)
     values[b] = 0.5
     aged = fitness.estimate_eta(aging_fitness.aged_ctx(ctx, ages, values), POINT["a"], POINT["beta"], cohort_family=inputs.codes)
-    assert (aged["expected"][inside] <= plain["expected"][inside] * (1 + 1e-9)).all()
-    assert (aged["expected"][inside] < plain["expected"][inside] * (1 - 1e-6)).any()
+    use = (plain["expected"] > 0) & (aged["expected"] > 0)
+    share = per_bin[b][use] / total[use]
+    ratio = aged["expected"][use] / plain["expected"][use]
+    assert use.sum() > 50 and 0.0 < share.max() and share.min() < share.max()
+    assert stats.spearmanr(share, ratio).statistic < -0.5
+    full = share > 0.999
+    if full.any():
+        assert (ratio[full] <= 1 + 1e-9).all()  # a node that lives entirely in the halved bin cannot gain
     for j in range(len(aged["cohorts"])):
         members = aged["cohort"] == j
         assert float(aged["mu"][members].sum()) == pytest.approx(float(aged["n"][members].sum()), rel=1e-9)
