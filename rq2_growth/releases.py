@@ -28,6 +28,7 @@ Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partia
 """
 import argparse
 import gc
+import math
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -321,7 +322,12 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging):
         rows.append([label, pair[2], r["event_month"], note.g3(r["observed_mean_after"]), note.g3(r["predicted_mean_after"]), limits_text(r)])
     lines += table(["matched base", "release of", "event month", f"mean observed share after ({shown})", "mean predicted share after",
                     "mean effect after [limits]"], rows)
-    lines += ["", "## Other releases inside the windows", ""]
+    lines += ["", f"The limits of a matched base contain 0 whatever the data show. Every draw gives each model a Poisson(1) weight, and a base "
+              f"is two models: in about {100 * math.exp(-2):.1f} percent of the draws both weigh 0 and the effect of that draw is exactly 0, "
+              f"more than the 2.5 percent on each side that the limits cut off. So a base whose limits contain 0 is not evidence that nothing "
+              f"happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree "
+              f"(Llama 3 has five official models in the list).", ""]
+    lines += ["## Other releases inside the windows", ""]
     got = False
     part = generations[generations["version"] == shown]
     for pair in pairs:

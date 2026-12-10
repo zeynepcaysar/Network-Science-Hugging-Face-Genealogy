@@ -167,6 +167,9 @@ def test_note_wording(runs):
     for phrase in ("no_swarm", "first dated child", "another account", "held fixed", "matched base", "Llama-3.1-8B", "Qwen2.5-7B",
                    "Gemma-2-9B", "Mistral-7B", "other releases", "describes what happened", "provisional"):
         assert phrase in text, phrase
+    # two models: both Poisson(1) weights are 0 in exp(-2) = 13.5 percent of the draws, so a base's limits contain 0 by construction
+    for phrase in ("13.5 percent", "contain 0 whatever the data show", "not evidence that nothing happened"):
+        assert phrase in text, phrase
     assert not CAUSAL.search(text), CAUSAL.search(text)
     assert "\r" not in text and text.endswith("\n")
     assert "releases.png" in text

@@ -39,6 +39,8 @@ A matched base model is the base and its paired instruct model together, read ar
 | Gemma-2-9B | Gemma 2 | 2024-06 | 0.096 | 0.0555 | 0.0405 [0, 0.122] |
 | Mistral-7B | Mistral 7B v0.2 | 2023-12 | 0.352 | 0.385 | -0.228 [-0.482, 0.0451] |
 
+The limits of a matched base contain 0 whatever the data show. Every draw gives each model a Poisson(1) weight, and a base is two models: in about 13.5 percent of the draws both weigh 0 and the effect of that draw is exactly 0, more than the 2.5 percent on each side that the limits cut off. So a base whose limits contain 0 is not evidence that nothing happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree (Llama 3 has five official models in the list).
+
 ## Other releases inside the windows
 
 - Llama 3 to 3.1: Llama 3 (-3 months, 5,115 children), Llama 3.2 (+2 months, 9,610 children), Llama 3.3 (+4 months, 1,357 children).
