@@ -20,8 +20,8 @@ Steps: per version one worker process; three runs of the D-01 estimator through 
        months before the window end are dropped (fitness.estimate_eta span_months=12); checks that the spread of eta is not an artefact
        of long exposure. all_k (D-04): the same chain at the reading's all_k row (a, beta) of the same params file; checks that the
        kernel truncation at k_trunc does not drive the result. Per reading and run: the pool, the nodes with at least 10 hits and their
-       share of the hits (FIT-04), sd of log eta over those nodes, the NB2 overdispersion phi over the pool, and for the primary run the
-       share of expected hits above k_trunc. A non-primary run adds the Spearman rank correlation of its eta with the primary eta over
+       share of the hits (FIT-04), sd of log eta over those nodes, the NB2 overdispersion phi over the pool, and the share of
+       expected hits above k_trunc (empty where the run's kernel row has no k_trunc). A non-primary run adds the Spearman rank correlation of its eta with the primary eta over
        the nodes selected in both runs (rho_selected, the headline of the comparison) and of the gamma-shrunk eta over the nodes in both
        pools (rho_shrunk, secondary), each with its node count.
        Readings: the pooled network, the four families and the four matched bases (D-15, U-3). A matched base reads the family reading
@@ -43,7 +43,9 @@ Output (results/rq2/, HFG_RESULTS replaces results/): fitness_sensitivity.csv (o
        preliminary: D-15) and fitness_sensitivity.png. Written only through load.save_table, note.write_note and load.save_fig after
        load.use_style(); floats carry 8 significant digits, no file holds a date or a time of the run, and worker results are collected by
        key and assembled in order, so a rerun gives the same bytes whatever --max-workers is.
-Time:  see the measured run time recorded in the plan 06-12 summary (1,000 replicates, --max-workers 3, one task per version).
+Time:  measured on the real data (plan 06-12, 1,000 replicates, --max-workers 3, one task per version): 112 s (full), 93 s (no_swarm) and
+       89 s (quant_collapsed), about 118 s of wall time for the three tasks together plus the output files; peak memory per task 1.45 GB
+       (full), 1.21 GB (no_swarm) and 1.29 GB (quant_collapsed). The fixture run of tests/test_fitness_sensitivity.py takes a few seconds.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional (nothing is written); 4 refused
        by the D-08 preflight (nothing is written).
 """
@@ -440,7 +442,7 @@ def render_note(ctx):
              "eta is not an artefact of exposure that differs between old and young nodes.",
              "- **all_k, the D-04 check.** The same chain at the reading's all_k row (a, beta) of the same params file, without the k_trunc "
              "truncation. It checks that the result does not hinge on where the kernel is truncated; the share of expected hits above "
-             "k_trunc is reported for the primary run.",
+             "k_trunc is reported for every run that has a k_trunc row.",
              "- Comparison with the whole-life run: the Spearman rank correlation of the two eta vectors over the nodes selected (at least "
              "10 hits) in both runs is the headline of the comparison; the same correlation of the gamma-shrunk eta over the nodes in both "
              "pools is secondary. A high correlation is consistent with the ordering of nodes not depending on the run; it does not say "
@@ -453,7 +455,7 @@ def render_note(ctx):
         for r in part.to_dict("records"):
             same = r["run"] == "primary"
             lines.append(f"| {r['reading']} | {RUN_TEXT[r['run']]} | {n_of(r['n_pool'])} | {n_of(r['n_selected'])} | {pct(r['hit_share'])} | "
-                         f"{g(r['sd_log_eta'])} | {g(r['phi'])} | {pct(r['share_above_ktrunc']) if same else 'n/a'} | "
+                         f"{g(r['sd_log_eta'])} | {g(r['phi'])} | {pct(r['share_above_ktrunc'])} | "
                          f"{'reference' if same else rho_text(r['rho_selected'], r['n_both_selected'])} | "
                          f"{'reference' if same else rho_text(r['rho_shrunk'], r['n_both_pool'])} |")
         lines.append("")
