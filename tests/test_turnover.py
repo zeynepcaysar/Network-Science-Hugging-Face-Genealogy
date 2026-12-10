@@ -387,13 +387,17 @@ def test_first_twelve_months():
 
 
 def test_first_movers_leap_day_does_not_overflow():
-    """A model uploaded on 29 February has its 12 months end with the following February (28 days), not in March."""
+    """A model uploaded on 29 February 12:00 has its 12 months end on 28 February 12:00 of the next year, not in March."""
     from rq2lib import turnover
     born = sec(2024, 2, 29, 12)
-    net = hit_net({"P": born}, [("P", sec(2025, 2, 28, 23, 59, 59)), ("P", sec(2025, 3, 1))])
+    net = hit_net({"P": born}, [("P", sec(2025, 2, 28, 11, 59, 59)), ("P", sec(2025, 2, 28, 12)), ("P", sec(2025, 3, 1))])
     frame = turnover.first_movers(net, events.replay(net, sec(2022, 1, 1), sec(2026, 1, 1)), sec(2026, 1, 1))
     row = frame[frame["node"] == int(net.index_of(np.array(["P"], dtype=object))[0])].iloc[0]
-    assert row["final_children"] == 2 and row["first_year_children"] == 1
+    assert row["final_children"] == 3 and row["first_year_children"] == 1
+    plus = lambda start, months: int(turnover._plus_months(np.array([start]), months)[0])
+    assert plus(sec(2023, 1, 31, 5), 1) == sec(2023, 2, 28, 5)  # 31 January plus a month: 28 February, same time of day
+    assert plus(sec(2023, 11, 30, 7), 3) == sec(2024, 2, 29, 7)  # into a leap year: 29 February
+    assert plus(sec(2024, 12, 31, 23, 59, 59), 12) == sec(2025, 12, 31, 23, 59, 59)
 
 
 def test_trajectory_is_cumulative():

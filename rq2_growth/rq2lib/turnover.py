@@ -195,13 +195,13 @@ def young_share_by_month(net, rep, months, days):
 
 # ---------------------------------------------------------------- first movers (D-09)
 def _plus_months(sec, months):
-    """Epoch seconds of the same moment `months` calendar months later; a day that the target month lacks gives that month's end."""
+    """Epoch seconds of the same day and time of day `months` calendar months later; a day the target month lacks gives that month's last day."""
     moment = np.asarray(sec, np.int64).astype("datetime64[s]")
     first = moment.astype("datetime64[M]")
-    offset = moment - first.astype("datetime64[s]")
-    shifted = (first + np.timedelta64(months, "M")).astype("datetime64[s]") + offset
-    limit = (first + np.timedelta64(months + 1, "M")).astype("datetime64[s]")  # the first second after the target month
-    return np.minimum(shifted, limit).astype(np.int64)
+    since = (moment - first.astype("datetime64[s]")).astype(np.int64)  # seconds since the first second of the month
+    target = first + np.timedelta64(months, "M")
+    in_target = ((target + np.timedelta64(1, "M")).astype("datetime64[D]") - target.astype("datetime64[D]")).astype(np.int64)
+    return target.astype("datetime64[s]").astype(np.int64) + np.minimum(since // 86400, in_target - 1) * 86400 + since % 86400
 
 
 def first_movers(net, rep, end):
