@@ -65,7 +65,7 @@ The gap describes what happened in a month next to what popularity and age predi
 
 ## Inputs and status
 
-The aging parameter file is provisional (200 bootstrap replicates): its point values are final and its intervals are not. `results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.
+The aging parameter file is final. `results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.
 
 ## Run
 

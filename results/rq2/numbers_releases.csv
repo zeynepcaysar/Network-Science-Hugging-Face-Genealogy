@@ -10,9 +10,9 @@ releases,,,,supplement_md5,3c9c2fd9959f2875c68f2efe85baf68c
 releases,,,,window_end,2026-11-01T00:00:00Z
 releases,,,,window_months,6
 releases,,,,window_start,2023-07-01T00:00:00Z
-releases,full,,,aging_n_boot,200
+releases,full,,,aging_n_boot,1000
 releases,full,,,aging_point_id,07e1d6d560d6df0375e0ca83ddf8b5d3
-releases,full,,,aging_provisional,True
+releases,full,,,aging_provisional,False
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,aging_point_id,07e1d6d560d6df0375e0ca83ddf8b5d3
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,children_left_out,459
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,coverage_mean,0.99069098
@@ -157,9 +157,9 @@ releases,full,Qwen,Qwen 2 to 2.5 old,observed_mean_after,0.048672702
 releases,full,Qwen,Qwen 2 to 2.5 old,observed_mean_before,0.030707091
 releases,full,Qwen,Qwen 2 to 2.5 old,predicted_mean_after,0.028225223
 releases,full,Qwen,Qwen 2 to 2.5 old,predicted_mean_before,0.067460552
-releases,no_swarm,,,aging_n_boot,200
+releases,no_swarm,,,aging_n_boot,1000
 releases,no_swarm,,,aging_point_id,2fefd07899e6263f7760c9d7619938c1
-releases,no_swarm,,,aging_provisional,True
+releases,no_swarm,,,aging_provisional,False
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,aging_point_id,2fefd07899e6263f7760c9d7619938c1
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,children_left_out,459
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,coverage_mean,0.96852626
@@ -304,9 +304,9 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 old,observed_mean_after,0.1602273
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,observed_mean_before,0.25549219
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,predicted_mean_after,0.23757039
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,predicted_mean_before,0.21622471
-releases,quant_collapsed,,,aging_n_boot,200
+releases,quant_collapsed,,,aging_n_boot,1000
 releases,quant_collapsed,,,aging_point_id,87e6ad41cd6fe9f7e0986335726f0511
-releases,quant_collapsed,,,aging_provisional,True
+releases,quant_collapsed,,,aging_provisional,False
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,aging_point_id,87e6ad41cd6fe9f7e0986335726f0511
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,children_left_out,932
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,coverage_mean,0.98057468
