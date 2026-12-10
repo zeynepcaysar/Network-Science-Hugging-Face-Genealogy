@@ -30,6 +30,7 @@ REPO_RESULTS = ROOT / "results" / "rq2"
 
 # written independently of the stage (not imported from it)
 OUTPUTS = ("release_generations.csv", "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")
+AGING_OUTPUTS = ("aging_curve.csv", "aging_controls.csv", "aging_parametric.csv", "numbers_aging.csv", "aging_curve.png")  # the aging stage the fixture runs first
 SHARE_COLUMNS = ["version", "pair", "side", "month", "rel_month", "observed", "predicted", "gap", "effect", "lo", "hi", "n_hits",
                  "n_hits_family", "coverage", "aging_point_id"]
 GENERATION_COLUMNS = ["version", "family", "generation", "n_models", "children", "event_month", "qualifies"]
@@ -72,7 +73,7 @@ def runs(tmp_path_factory):
     freeze = run(FREEZE, "--out", external, data=data, results=base / "res_freeze", cwd=elsewhere)
     official_csv = external / "official_list.csv"
     res1, res2, res3 = base / "res1", base / "res2", base / "res3"
-    aged = [run(AGING, "--reps", 0, "--provisional", data=data, results=r, cwd=elsewhere) for r in (res1, res2, res3)]
+    aged = [run(AGING, "--reps", 0, "--seeds", 0, "--provisional", data=data, results=r, cwd=elsewhere) for r in (res1, res2, res3)]
     args = ("--official", official_csv, "--reps", REPS, "--provisional")
     first = run(STAGE, *args, "--max-workers", 1, data=data, results=res1, cwd=elsewhere)
     second = run(STAGE, *args, "--max-workers", 2, data=data, results=res2, cwd=elsewhere)
@@ -94,7 +95,7 @@ def test_outputs_and_byte_identity(runs):
     for res in (runs.res1, runs.res2):
         names = {p.name for p in (res / "rq2").iterdir()}
         assert set(OUTPUTS) <= names
-        assert names - set(OUTPUTS) == {f"aging_params_{v}.csv" for v in VERSIONS}
+        assert names - set(OUTPUTS) == {f"aging_params_{v}.csv" for v in VERSIONS} | set(AGING_OUTPUTS)
     for name in OUTPUTS:
         assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res2 / "rq2" / name).read_bytes(), name
     assert runs.after == runs.before

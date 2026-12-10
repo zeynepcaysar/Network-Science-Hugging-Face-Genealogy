@@ -197,7 +197,7 @@ def runs(tmp_path_factory):
     data, results, _ = hubs_fixture.build(base)
     elsewhere = base / "elsewhere"
     elsewhere.mkdir()
-    made = run(AGING, "--versions", "no_swarm", "--reps", 0, "--provisional", data=data, results=results, cwd=elsewhere)
+    made = run(AGING, "--versions", "no_swarm", "--reps", 0, "--seeds", 0, "--provisional", data=data, results=results, cwd=elsewhere)
     assert made.returncode == 0, made.stderr
     folders = {}
     for name in ("res1", "res2", "res3", "res4", "res5"):
