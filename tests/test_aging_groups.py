@@ -298,3 +298,136 @@ def test_groups_stay_out_of_the_parameter_files(runs):
     assert not numbers["name"].str.contains("claim").any()
     text = STAGE.read_text(encoding="utf-8")
     assert "write_aging_params" not in text  # the stage cannot write a parameter file
+
+
+# ================================================================ Task 2: the grid rule and the aging rows of the four families
+FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
+N_FINE = 12
+
+
+def test_grid_rule():
+    """All twelve bins at 100 hits and 30 parents give the twelve bins; a bin at 99 hits or 29 parents the five; a coarse reference below 100 none."""
+    import aging_groups
+    hits, parents = np.full(N_FINE, 100), np.full(N_FINE, 30)
+    assert aging_groups.grid_for(hits, parents) == "12 bins"
+    assert aging_groups.grid_for(hits * 50, parents * 50) == "12 bins"
+    for b in (0, 5, 6, 11):  # one bin short of the hits, whichever bin it is: the five bins, because the coarse reference has hits
+        short = hits.copy()
+        short[b] = 99
+        assert aging_groups.grid_for(short, parents) == "5 bins", b
+        few = parents.copy()
+        few[b] = 29
+        assert aging_groups.grid_for(hits, few) == "5 bins", b
+    # the coarse reference bin (30 to 90 days) holds the fine bins 5 and 6 (30-60 and 60-90 days)
+    low = np.full(N_FINE, 1000)
+    low[5], low[6] = 60, 39
+    assert aging_groups.grid_for(low, parents) is None  # 99 hits in the coarse reference bin
+    low[6] = 40
+    assert aging_groups.grid_for(low, parents) == "5 bins"  # exactly 100
+    thin = np.full(N_FINE, 5)
+    assert aging_groups.grid_for(thin, np.full(N_FINE, 5)) is None
+    spread = np.full(N_FINE, 5)
+    spread[5] = 100
+    assert aging_groups.grid_for(spread, np.full(N_FINE, 1)) == "5 bins"  # the parents do not matter for the coarse grid
+
+
+def test_grid_rule_constants():
+    """The constants of the rule are those fixed before any family row was computed; the coarse grid is the Phase 5 one."""
+    import aging_groups
+    from rq2lib import agekernel
+    assert aging_groups.GRID_MIN_HITS == 100 and aging_groups.GRID_MIN_PARENTS == 30 and aging_groups.COARSE_REF_BIN == 1
+    assert tuple(aging_groups.COARSE_EDGES) == tuple(agekernel.AGE_EDGES_DAYS) == (30, 90, 180, 365)
+    assert aging_groups.N_REPS == 200
+
+
+@pytest.fixture(scope="module")
+def family_runs(runs):
+    """A default run (families, bases and the figure) with 5 provisional replicates on the fixture, after the parameter files it draws."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    stage = ROOT / "rq2_growth" / "aging.py"
+    prep, res_a, res_b = runs.base / "res_prep", runs.base / "res_fam", runs.base / "res_nofig"
+    made = run(stage, "--reps", 0, "--seeds", 0, "--provisional", data=runs.data, results=prep, cwd=runs.elsewhere)
+    assert made.returncode == 0, made.stderr
+    shutil.copytree(prep, res_a)
+    shutil.copytree(prep, res_b)
+    args = ("--reps", REPS, "--provisional")
+    default = run(STAGE, *args, "--max-workers", 2, data=runs.data, results=res_a, cwd=runs.elsewhere)
+    families_only = run(STAGE, "--groups", "families", *args, "--max-workers", 1, data=runs.data, results=res_b, cwd=runs.elsewhere)
+    return SimpleNamespace(prep=prep, res=res_a, res_families=res_b, default=default, families_only=families_only)
+
+
+def test_family_rows_on_fixture(family_runs):
+    """Four families on three versions with their grid and the fine-bin minima that chose it; n/a with a fit_note where the rule gives none."""
+    assert family_runs.default.returncode == 0, family_runs.default.stderr
+    assert "aging_groups.png" in written(family_runs.res)
+    assert not [n for n in written(family_runs.res) if n.startswith("aging_params") and n not in
+                {f"aging_params_{v}.csv" for v in VERSIONS}]
+    frame = pd.read_csv(family_runs.res / "rq2" / "aging_groups.csv", dtype=str, keep_default_na=False)
+    rows = frame[frame["group"].isin(FAMILIES)]
+    assert set(rows["group"]) == set(FAMILIES) and set(rows["version"]) == set(VERSIONS) and set(rows["window"]) == {"family"}
+    seen = set()
+    for (version, group), part in rows.groupby(["version", "group"]):
+        grid = part["grid"].iloc[0]
+        seen.add(grid)
+        assert set(part["grid"]) == {grid} and set(part["min_hits_fine"]) != {""}, (version, group)
+        enough = int(part["min_hits_fine"].iloc[0]) >= 100 and int(part["min_parents_fine"].iloc[0]) >= 30
+        assert (grid == "12 bins") == enough, (version, group, grid)  # the rule written out again
+        if grid == "12 bins":
+            assert len(part) == 2 * 12 and set(part["ref_bin"]) == {"5"} and set(part["wide"]) == {"False"}
+        elif grid == "5 bins":
+            assert len(part) == 2 * 5 and set(part["ref_bin"]) == {"1"} and set(part["wide"]) == {"True"}
+        else:
+            assert grid == "none" and len(part) == 2 and set(part["value"]) == {""} and set(part["bin"]) == {""}
+            assert part["fit_note"].ne("").all() and set(part["fit"]) == {"joint", "beta1"}
+    assert seen <= {"12 bins", "5 bins", "none"}
+    bases = frame[frame["group"].isin(BASES)]
+    assert set(bases["min_hits_fine"]) == {""} and set(bases["grid"]) == {"5 bins"}  # a base never chooses its grid
+    assert not [c for c in frame.columns if "claim" in c.lower()]
+    numbers = pd.read_csv(family_runs.res / "rq2" / "numbers_aging_groups.csv", dtype=str, keep_default_na=False)
+    run_level = numbers[numbers["version"] == ""].set_index("name")["value"]
+    assert run_level["grid_min_hits"] == "100" and run_level["grid_min_parents"] == "30"
+
+
+def test_model_of_two_families():
+    """A parent of two families adds its hits to both family rows (as in Phase 5) and the pooled net holds it once."""
+    import aging_groups
+    from rq2lib import agefit, events, exposure
+    def t(y, m, d):
+        return int(datetime(y, m, d, tzinfo=timezone.utc).timestamp())
+
+    nodes = [("a/root-l", t(2024, 1, 5), "Llama", "a", False), ("b/root-m", t(2024, 1, 6), "Mistral", "b", False),
+             ("c/merge", t(2024, 2, 1), "Llama;Mistral", "c", False), ("d/only-l", t(2024, 2, 2), "Llama", "d", False),
+             ("e/k1", t(2024, 3, 1), "Llama", "e", False), ("e/k2", t(2024, 3, 2), "Mistral", "e", False),
+             ("e/k3", t(2024, 3, 3), "Llama", "e", False), ("e/k4", t(2024, 3, 4), "Llama", "e", False)]
+    edges = [("a/root-l", "c/merge", "merge"), ("b/root-m", "c/merge", "merge"), ("c/merge", "e/k1", "finetune"),
+             ("c/merge", "e/k2", "finetune"), ("c/merge", "e/k3", "finetune"), ("d/only-l", "e/k4", "finetune")]
+    net = sim_helpers.make_net(nodes, edges)
+    start, end = events.family_window(net)
+    months, bounds = exposure.month_bounds(start, end)
+    rep = events.replay(net, start, end)
+    ctx, ages = agefit.age_context(net, rep, bounds, months, "hand", "pooled4", edges_days=aging_groups.COARSE_EDGES)
+    units = {family: mask for family, mask in aging_groups.family_units(net, rep)}
+    assert list(units) == list(FAMILIES)
+    ids = list(net.ids)
+    assert units["Llama"][ids.index("c/merge")] and units["Mistral"][ids.index("c/merge")]
+    llama = agefit.age_row(ctx, ages, node_mask=units["Llama"])["n_hits_all"]
+    mistral = agefit.age_row(ctx, ages, node_mask=units["Mistral"])["n_hits_all"]
+    pooled = agefit.age_row(ctx, ages, node_mask=agefit.dated_mask(rep))["n_hits_all"]
+    assert (llama, mistral, pooled) == (5, 4, 6)  # the 3 hits on the merge parent are in both rows
+    assert llama + mistral > pooled  # a model of two families counts in both rows, the pooled net once
+
+
+def test_base_rows_do_not_move(runs, family_runs):
+    """A default run writes the figure and the same base rows as --groups bases; --groups families writes the family rows and no figure."""
+    assert family_runs.default.returncode == 0, family_runs.default.stderr
+    assert runs.first.returncode == 0, runs.first.stderr
+    bases_only = pd.read_csv(runs.res1 / "rq2" / "aging_groups.csv", dtype=str, keep_default_na=False)
+    default = pd.read_csv(family_runs.res / "rq2" / "aging_groups.csv", dtype=str, keep_default_na=False)
+    pick = lambda frame: frame[frame["group"].isin(BASES)].reset_index(drop=True)
+    assert pick(default).equals(pick(bases_only))
+    assert (family_runs.res / "rq2" / "aging_groups.png").stat().st_size > 10_000
+    assert family_runs.families_only.returncode == 0, family_runs.families_only.stderr
+    assert "aging_groups.png" not in written(family_runs.res_families)
+    fam = pd.read_csv(family_runs.res_families / "rq2" / "aging_groups.csv", dtype=str, keep_default_na=False)
+    assert set(fam["group"]) == set(FAMILIES)
+    assert fam.equals(default[default["group"].isin(FAMILIES)].reset_index(drop=True))
