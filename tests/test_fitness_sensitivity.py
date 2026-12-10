@@ -242,7 +242,7 @@ def test_base_rows(runs, monkeypatch):
             assert primary["n_shuffles"] == "200"
         else:
             assert (primary[list(HOLDOUT[1:])] == "").all() or primary["n_shuffles"] == "0"
-    assert (table[table["role"] == "base"]["n_post_hits"].astype(int) > 0).any()  # the fixture has a base with held-out hits
+    assert (table[(table["role"] == "base") & (table["run"] == "primary")]["n_post_hits"].astype(int) > 0).any()  # the fixture has a base with held-out hits
 
 
 def test_base_outside_rows(runs):
@@ -277,8 +277,14 @@ def test_sensitivity_never_official():
         names |= {n.attr for a in (*call.args, *[k.value for k in call.keywords]) for n in ast.walk(a) if isinstance(n, ast.Attribute)}
         names |= {k.arg for k in call.keywords}
         assert not any("official" in str(name).lower() for name in names), (callee(call), names)
-    flags = [c.lineno for c in calls if callee(c) == "official_flags"]
-    assert flags and min(flags) > max(c.lineno for c in calls if callee(c) == "standard_readings")
+    # the official flag is computed in a helper that run_task calls only after its last standard_readings call
+    helper = [f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
+              and any(isinstance(c, ast.Call) and callee(c) == "official_flags" for c in ast.walk(f))]
+    assert helper and "run_task" not in helper
+    task = next(f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name == "run_task")
+    inside = [c for c in ast.walk(task) if isinstance(c, ast.Call)]
+    last_reading = max(c.lineno for c in inside if callee(c) == "standard_readings")
+    assert all(c.lineno > last_reading for c in inside if callee(c) in helper)
 
 
 def test_sensitivity_note(runs):

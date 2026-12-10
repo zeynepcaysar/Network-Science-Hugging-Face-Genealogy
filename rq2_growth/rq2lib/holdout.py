@@ -184,16 +184,20 @@ def shuffle_gains(table, eta, cohort, labels, n=N_SHUFFLES):
     return out
 
 
-def bootstrap_gain(table, eta, ctx, reps, start_rep=0):
+def bootstrap_gain(table, eta, ctx, reps, start_rep=0, node_weight=None):
     """The gain of each of reps replicates that weight every parent by its Poisson(1) draw (bootstrap.draw_weights, mode "parent").
 
     Replicate r uses the stream of bootstrap.draw_weights(ctx, r), numbered start_rep, start_rep + 1, ..., so the same call gives
     the same numbers. eta is held fixed (the interval is conditional on the pre-cutoff estimate). Returns a float array of length reps.
+    node_weight (one weight per node, default None) restricts the score to a set of parents, as a matched base unit: the replicate
+    weight of a node is its Poisson draw times node_weight; None leaves the replicate weights exactly as drawn.
     """
     out = np.full(int(reps), np.nan)
+    if node_weight is not None:
+        node_weight = np.asarray(node_weight, np.float64)
     for i in range(int(reps)):
         weights, _ = bootstrap.draw_weights(ctx, start_rep + i, mode="parent")
-        out[i] = gain(table, eta, node_weight=weights)
+        out[i] = gain(table, eta, node_weight=weights if node_weight is None else weights * node_weight)
     return out
 
 
