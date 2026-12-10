@@ -262,9 +262,8 @@ AGEING_TESTED_LOUD = (
     "this rule we therefore cannot tell fitness from ageing, and the finding reads: {sentence}. Part of what is read as fitness may be "
     "ageing.")
 AGEING_TESTED_SCOPE = (
-    "The kernel and fitness numbers of this pack are those without ageing: they were not computed again with ageing in the kernel. The "
-    "networks we grew age by one curve for every degree, so they cannot show whether an ageing curve that differs by degree would read as "
-    "fitness.")
+    "The kernel and fitness numbers of this pack are those without ageing. The networks we grew age by one curve for every degree, so "
+    "they cannot show whether an ageing curve that differs by degree would read as fitness.")
 QUESTION_ONE_OLD = "but none of those networks has ageing, so attachment with ageing is the case it has not been tested on."
 QUESTION_ONE_QUIET = (
     "and we also grew {n} networks that age and have no fitness and read them with the same rule: it read fitness in {called} of them, "

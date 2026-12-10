@@ -242,7 +242,7 @@ A model may attract fewer children as it gets older. To see what that does to ou
 
 The rule read fitness in 28 of the 30 networks that age and have no fitness, and 2 of them were undetermined. With this rule we therefore cannot tell fitness from ageing, and the finding reads: popularity, plus fitness or aging that we cannot separate. Part of what is read as fitness may be ageing.
 
-The kernel and fitness numbers of this pack are those without ageing: they were not computed again with ageing in the kernel. The networks we grew age by one curve for every degree, so they cannot show whether an ageing curve that differs by degree would read as fitness.
+The kernel and fitness numbers of this pack are those without ageing. The networks we grew age by one curve for every degree, so they cannot show whether an ageing curve that differs by degree would read as fitness.
 
 ## 2x2 recovery matrix (preliminary)
 
