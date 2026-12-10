@@ -218,7 +218,8 @@ def figure(shares, generations, pairs, versions):
                     continue
                 left.axvline(rel, color="grey", linestyle=":", linewidth=0.9)
                 left.text(rel, 0.02, f" {label} ", rotation=90, fontsize=6.5, color="dimgrey", va="bottom", ha="right" if rel < 0 else "left",
-                          transform=left.get_xaxis_transform())
+                          transform=left.get_xaxis_transform(),
+                          bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 0.6})
         left.set_title(f"{text}: share of the {pair[0]} family's new children ({shown})", fontsize=9)
         left.set_xlabel("months from the first outside child of the newer generation")
         left.set_ylabel("share of the family's counted hits")
