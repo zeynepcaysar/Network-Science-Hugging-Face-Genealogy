@@ -376,7 +376,7 @@ def groups_figure(frame, versions):
     kinds = (("families", tuple(params.FAMILIES)), ("bases", tuple("base:" + label for label in params.BASE_LABELS)))
     colour = {**{f: load.FAMILY_COLORS[f] for f in params.FAMILIES},
               **{"base:" + label: load.FAMILY_COLORS[family] for family, label in zip(params.FAMILIES, params.BASE_LABELS)}}
-    fig, axes = plt.subplots(len(kinds), len(versions), sharex=True, sharey=True, figsize=(4.6 * len(versions) + 0.8, 3.9 * len(kinds) + 1.7),
+    fig, axes = plt.subplots(len(kinds), len(versions), sharex=True, sharey=True, figsize=(4.6 * len(versions) + 0.8, 3.9 * len(kinds) + 1.2),
                              squeeze=False)
     shown = []
     what = {}  # group -> {version: what is drawn: its grid, "no joint fit" or "no grid"}
@@ -385,7 +385,7 @@ def groups_figure(frame, versions):
             ax = axes[r][c]
             pooled = read_pooled(version)
             ax.axhline(1.0, color="0.6", linewidth=0.6, zorder=1)
-            ax.stairs(pooled, np.array(PLOT_EDGES[FINE_NAME]), color="0.55", linewidth=2.6, zorder=2)
+            ax.stairs(pooled, np.array(PLOT_EDGES[FINE_NAME]), baseline=None, color="0.55", linewidth=2.6, zorder=2)
             shown.extend(pooled[np.isfinite(pooled) & (pooled > 0)].tolist())
             for group in members:
                 part = frame[(frame["version"] == version) & (frame["group"] == group) & (frame["fit"] == "joint")].sort_values("bin")
@@ -397,7 +397,7 @@ def groups_figure(frame, versions):
                     if np.isfinite(lo).all():
                         ax.stairs(hi, edges, baseline=lo, fill=True, color=colour[group], alpha=0.10, linewidth=0, zorder=3)
                         shown.extend(lo[lo > 0].tolist() + hi[hi > 0].tolist())
-                    ax.stairs(values, edges, color=colour[group], linestyle="-" if grid == FINE_NAME else "--", linewidth=1.5, zorder=4)
+                    ax.stairs(values, edges, baseline=None, color=colour[group], linestyle="-" if grid == FINE_NAME else "--", linewidth=1.5, zorder=4)
                     shown.extend(values[np.isfinite(values) & (values > 0)].tolist())
                     what.setdefault(group, {})[version] = f"{grid}, {REF_TEXT[grid]}"
                 else:
@@ -424,9 +424,9 @@ def groups_figure(frame, versions):
         dashed = kinds_here and kinds_here[0].startswith(COARSE_NAME)
         handles.append(Line2D([0], [0], color=colour[group], linestyle="--" if dashed else "-", linewidth=1.5,
                               label=f"{group.replace('base:', '')} ({text})"))
-    fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, 0.075))
+    fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, 0.062))
     fig.text(0.01, 0.005, FIGURE_CAPTION, fontsize=5.8, ha="left", va="bottom", wrap=True)
-    fig.tight_layout(rect=(0, 0.19, 1, 0.99))
+    fig.tight_layout(rect=(0, 0.16, 1, 0.99))
     return fig
 
 
