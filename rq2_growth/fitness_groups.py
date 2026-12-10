@@ -15,10 +15,11 @@ Steps: per version, rq2lib.fitness_real.standard_readings gives, for the pooled 
        families is read in the first family of params.FAMILIES), the counted hits N_i, the cohort-normalised expected hits mu_i and the
        NB2 phi of the reading. A matched base model is its family reading restricted to the nodes of that base's unit
        (groups.base_masks), with the family's kernel row and phi. For every reading and one grouping variable at a time the stage
-       computes rq2lib.grouppost's grid posterior of each class's fitness multiplier mu_g (relative to the family mean of 1) from every
-       pool node of the class, the zero-hit nodes included, with an empirical-Bayes normal prior on log mu_g (tau per reading and
-       variable), and a parent x uploader two-way cluster-bootstrap interval of sum(w N) / sum(w mu) (conditional on mu_i). A class is
-       called different only when both intervals exclude 1.
+       computes rq2lib.grouppost's grid posterior of each class's fitness multiplier mu_g (relative to the average model of its reading,
+       the NB2 mean of the reading's nodes; D-13 as changed on 2026-12-10) from every pool node of the class, the zero-hit nodes
+       included, with an empirical-Bayes normal prior on log mu_g (tau per reading and variable), and a parent x uploader two-way
+       cluster-bootstrap interval of the class's sum(w N) / sum(w mu) divided by that of the whole reading (conditional on mu_i). A
+       class is called different only when both intervals exclude 1 and it has at least one hit.
 Output: see OUTPUTS (results/rq2/, HFG_RESULTS replaces results/), written only through load.save_table, load.save_fig and
        note.write_note; floats carry 8 significant digits, no file holds a date or a time of the run, and worker results are collected
        by key and assembled in order, so a rerun gives the same bytes whatever --max-workers is.
@@ -57,7 +58,7 @@ CLASSES = {"licence_class": groupsfreeze.LICENCE_CLASSES, "uploader_type": group
 READINGS = ("pooled",) + tuple(params.FAMILIES) + tuple("base:" + label for label in params.BASE_LABELS)
 OUTPUTS = ("fitness_groups.csv", "numbers_fitness_groups.csv", "fitness_groups.md", "fitness_groups.png", "fitness_groups_bases.png")
 COLUMNS = ("version", "reading", "role", "variable", "variable_role", "class", "n_nodes", "n_hits", "sum_mu", "ratio_raw", "tau", "phi",
-           "post_mean", "post_median", "cri_lo", "cri_hi", "at_grid_edge", "boot_lo", "boot_hi", "n_boot", "n_boot_nan", "different",
+           "reading_mean", "reading_ratio", "post_mean", "post_median", "cri_lo", "cri_hi", "at_grid_edge", "boot_lo", "boot_hi", "n_boot", "n_boot_nan", "different",
            "groups_md5", "params_md5", "provisional")
 TEXT = ("version", "reading", "role", "variable", "variable_role", "class", "groups_md5", "params_md5")
 INTS = ("n_nodes", "n_hits", "n_boot", "n_boot_nan")
@@ -115,7 +116,10 @@ def run_task(spec):
     for label, role, pool, est, phi in reading_units(inp, readings, spec["readings"]):
         idx = np.flatnonzero(pool)
         n, mu = est["n"][idx], est["mu"][idx]
-        lls = grouppost.group_logliks_multi(n, mu, [codes[c][idx] for c, _ in VARIABLES], [len(CLASSES[c]) for c, _ in VARIABLES], phi)
+        mean = grouppost.reading_mean(n, mu, phi)  # mu_g = 1 is the average model of the reading
+        whole = float(n.sum() / mu.sum()) if mu.sum() > 0 else NAN
+        lls = grouppost.group_logliks_multi(n, mu * (mean if np.isfinite(mean) else 1.0), [codes[c][idx] for c, _ in VARIABLES],
+                                            [len(CLASSES[c]) for c, _ in VARIABLES], phi)
         for (column, variable_role), ll in zip(VARIABLES, lls):
             k, cls = len(CLASSES[column]), codes[column][idx]
             used = np.bincount(cls[mu > 0], minlength=k) > 0
@@ -132,7 +136,8 @@ def run_task(spec):
                     post["at_grid_edge"] = False  # the prior was returned: no data, so no statement about the grid edge
                 rows.append({"version": version, "reading": label, "role": role, "variable": column, "variable_role": variable_role,
                              "class": name, "n_nodes": int(n_nodes[c]), "n_hits": int(round(n_hits[c])), "sum_mu": float(sum_mu[c]),
-                             "ratio_raw": float(n_hits[c] / sum_mu[c]) if sum_mu[c] > 0 else NAN, "tau": tau, "phi": float(phi), **post,
+                             "ratio_raw": float(n_hits[c] / sum_mu[c]) if sum_mu[c] > 0 else NAN, "tau": tau, "phi": float(phi),
+                             "reading_mean": mean, "reading_ratio": whole, **post,
                              "boot_lo": NAN, "boot_hi": NAN, "n_boot": int(spec["reps"]), "n_boot_nan": int(spec["reps"]),
                              "params_md5": inp["params_md5"]})
     # the check: the unit-weight ratio of every table is the raw ratio, so the hits the bootstrap sees are the hits of the readings
@@ -142,7 +147,7 @@ def run_task(spec):
         raw = np.array([rows[slot + c]["ratio_raw"] for c in range(k)])
         if not np.allclose(ratio, raw, rtol=1e-9, atol=0, equal_nan=True):
             raise ValueError(f"{version}: the hits of the bootstrap tables do not add up to the hits of the readings")
-    boot = grouppost.ratio_replicates(ctx, None, tables, spec["reps"])
+    boot = grouppost.ratio_replicates(ctx, None, tables, spec["reps"], relative=True)
     for slot, (_, _, _, k), draws in zip(slots, tables, boot):
         for c in range(k):
             lo, hi = grouppost.percentile_limits(draws[:, c])
@@ -159,7 +164,8 @@ def run_task(spec):
 def table_frame(rows, versions, provisional, groups_md5):
     """fitness_groups.csv as a typed frame in the order of versions, READINGS, VARIABLES and class order."""
     frame = pd.DataFrame(rows)
-    frame["different"] = [grouppost.different(*limits) for limits in zip(frame["cri_lo"], frame["cri_hi"], frame["boot_lo"], frame["boot_hi"])]
+    frame["different"] = [grouppost.different(*limits) for limits in zip(frame["cri_lo"], frame["cri_hi"], frame["boot_lo"], frame["boot_hi"],
+                                                                                       frame["n_hits"])]
     frame["groups_md5"] = groups_md5
     frame["provisional"] = provisional
     frame = frame[list(COLUMNS)].copy()
@@ -182,12 +188,13 @@ def table_frame(rows, versions, provisional, groups_md5):
 
 # ---------------------------------------------------------------- numbers
 def summary_frame(table):
-    """One row per (version, reading, variable): n_nodes, n_classes_nonempty, n_different, n_edge, tau, phi, in table order."""
+    """One row per (version, reading, variable): n_nodes, n_classes_nonempty, n_different, n_edge, tau, phi, reading_mean, in table order."""
     keys = ["version", "reading", "variable"]
     rows = []
     for (version, reading, variable), part in table.groupby(keys, sort=False):
         rows.append({"version": version, "reading": reading, "variable": variable, "tau": float(part["tau"].iloc[0]),
-                     "phi": float(part["phi"].iloc[0]), "n_nodes": int(part["n_nodes"].sum()),
+                     "phi": float(part["phi"].iloc[0]), "reading_mean": float(part["reading_mean"].iloc[0]),
+                     "n_nodes": int(part["n_nodes"].sum()),
                      "n_classes_nonempty": int((part["n_nodes"] > 0).sum()), "n_different": int(part["different"].sum()),
                      "n_edge": int(part["at_grid_edge"].sum())})
     return pd.DataFrame(rows)
@@ -197,7 +204,7 @@ def number_rows(table, summary):
     """Numbers rows: per (version, reading, variable) tau, class counts and differing classes; per class the posterior and the limits."""
     out = []
     for row in summary.to_dict("records"):
-        for name in ("tau", "phi", "n_nodes", "n_classes_nonempty", "n_different", "n_edge"):
+        for name in ("tau", "phi", "reading_mean", "n_nodes", "n_classes_nonempty", "n_different", "n_edge"):
             out.append((row["version"], row["reading"], row["variable"], name, row[name]))
     for row in table.to_dict("records"):
         series = f"{row['variable']}:{row['class']}"
@@ -208,10 +215,10 @@ def number_rows(table, summary):
 
 # ---------------------------------------------------------------- the figures
 FIGURE_CAPTION = (
-    "Fitness multiplier mu_g of each class relative to the family mean of 1 (vertical line). Dot: posterior median; thick bar: 95% "
-    "credible interval of the empirical-Bayes gamma-Poisson model; thin bar: 95% parent x uploader two-way bootstrap interval of the "
-    "ratio of weighted hits to weighted expected hits, conditional on the expected hits. A class is called different only when both "
-    "intervals exclude 1. Classes with no node are not drawn. Preliminary; consistent with, not a causal statement.")
+    "Fitness multiplier mu_g of each class relative to the average model of its reading (vertical line at 1). Dot: posterior median; thick "
+    "bar: 95% credible interval of the empirical-Bayes gamma-Poisson model; thin bar: 95% parent x uploader two-way bootstrap interval of "
+    "the class's ratio of hits to expected hits divided by its reading's, conditional on the expected hits. A class is called different "
+    "only when both intervals exclude 1 and it has a hit. Classes with no node are not drawn. Preliminary; consistent with, not a causal statement.")
 POOLED_COLOR = "#444444"
 PRIMARY = tuple(column for column, role in VARIABLES if role == "primary")
 
@@ -264,7 +271,7 @@ def forest_figure(table, version, readings):
         ax.set_yticklabels(shown, fontsize=8)
         ax.set_ylim(len(shown) - 0.5, -0.5)
         ax.set_title(variable)
-        ax.set_xlabel("fitness multiplier relative to the family mean (log scale)", fontsize=8)
+        ax.set_xlabel("fitness multiplier relative to the average model (log scale)", fontsize=8)
     handles = [Line2D([0], [0], color=reading_color(r), linewidth=4.0, alpha=0.6, label=reading_text(r)) for r in readings]
     handles.append(Line2D([0], [0], marker="D", color="#222222", linestyle="none", label="called different"))
     fig.legend(handles=handles, loc="lower center", ncol=min(len(handles), 6), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.045))
@@ -292,19 +299,20 @@ def render_note(ctx):
     provisional = bool(table["provisional"].any())
     pooled_head = table[(table["version"] == head) & (table["reading"] == "pooled") & (table["variable_role"] == "primary")]
     called = pooled_head[pooled_head["different"]]
+    head_mean = float(pooled_head["reading_mean"].iloc[0])
     unknown = {v: int(table[(table["version"] == v) & (table["reading"] == "pooled") & (table["variable"] == "line") &
                             (table["class"] == "unknown")]["n_nodes"].iloc[0]) for v in versions}
     lines = ["# Group fitness (FIT-05): licence, uploader type, base/instruct line and size class", "",
-             "Fitness multiplier of groups of models, relative to the family mean, within each family, pooled over the four families and in "
-             "the four matched base models, on every network version. Generated by `rq2_growth/fitness_groups.py` from the frozen v1 data "
+             "Fitness multiplier of groups of models, relative to the average model of the same reading, within each family, pooled over the "
+             "four families and in the four matched base models, on every network version. Generated by `rq2_growth/fitness_groups.py` from the frozen v1 data "
              "and the frozen group table. All fitness numbers are preliminary until the checkpoint-2 pack is final, and every statement here is "
              "what the data are consistent with, not a causal claim." +
              (" This run is provisional (a subset of the versions or fewer replicates)." if provisional else ""), "",
              f"![Group fitness, {head}](fitness_groups.png)", "", "![Group fitness in the four matched base models](fitness_groups_bases.png)", "",
              "## Headline", "",
              f"**{head}, pooled four-family reading, primary variables:** {len(called)} of {int((pooled_head['n_nodes'] > 0).sum())} non-empty "
-             "classes are called different from the family mean of 1, which needs both the credible interval and the bootstrap interval to "
-             "exclude 1." + ("" if called.empty else " Called different: " + "; ".join(f"{r['variable']} {class_phrase(r)}" for r in called.to_dict("records")) + "."),
+             "classes are called different from the average model of the reading, which needs both the credible interval and the bootstrap "
+             "interval to exclude 1." + ("" if called.empty else " Called different: " + "; ".join(f"{r['variable']} {class_phrase(r)}" for r in called.to_dict("records")) + "."),
              "", "Per variable, pooled reading, " + head + " (nodes in the pool, posterior median [95% credible interval], bootstrap interval, different):", ""]
     for variable in PRIMARY:
         lines += [f"**{variable}**", "", "| class | nodes | hits | ratio of hits to expected hits | median [credible interval] | bootstrap interval | different |",
@@ -316,34 +324,40 @@ def render_note(ctx):
                          f"{fmt_interval(row['cri_lo'], row['post_median'], row['cri_hi'])} | {boot} | {'yes' if row['different'] else 'no'} |")
         lines.append("")
     lines += ["## Method", "",
-              "- mu_g is the fitness multiplier of a group of nodes relative to the family mean of 1 (the normalisation of the node fitness eta of "
-              "D-01): the group's hits divided by the hits the kernel predicts for its nodes, up to the between-node spread described next.",
+              "- mu_g is the fitness multiplier of a class of nodes relative to the average model of its reading: 1 means that the class gets "
+              "as many hits, given its degrees and months, as the average model of the same reading.",
+              "- The average model is the one multiplier of the kernel's expected hits that fits all nodes of the reading best under the "
+              "model described next (column `reading_mean`; " + note.g3(head_mean) + f" for {head}, pooled). It is not the plain ratio of hits to "
+              "expected hits, which the cohort normalisation fixes at 1 for a whole reading: that ratio is set by the few nodes that hold many "
+              "expected hits, and the model counts the nodes more evenly.",
+              "- **This reference was changed after the first results were seen** (decision of 2026-12-10). The first version, in commit "
+              "`e6fc7e8`, compared every class with the plain ratio of 1, so nearly every class read as below average, the average ones included. "
+              "Three things changed together: the prior and the posterior are centred on the average model, the bootstrap ratio is divided by the "
+              "ratio of the whole reading in the same replicate, and a class with no hits is never called different. The group table, the "
+              "model, the tau grid and the rule of two intervals are as before. The fitness verdict (D-08) does not use group fitness.",
               "- Model (D-13): each node's hits N_i follow the gamma-Poisson model with expected hits mu_g x mu_i, where mu_i is the node's "
               "cohort-normalised expected hits from the kernel row of its reading and the node fitness is gamma distributed around mu_g with "
               "shape 1 / phi, phi being the reading's overdispersion. In its marginal form this is the negative binomial (NB2) likelihood used "
-              "here, so the spread between nodes widens each group's interval. D-13's shrinkage toward the family mean is a normal prior on "
-              "log mu_g centred at log 1 with standard deviation tau; tau is chosen per reading and variable by empirical Bayes (the value of "
+              "here, so the spread between nodes widens each group's interval. D-13's shrinkage toward the mean is a normal prior on "
+              "log mu_g centred at log 1, the average model, with standard deviation tau; tau is chosen per reading and variable by empirical Bayes (the value of "
               f"a grid of {len(grouppost.TAU_GRID)} that maximises the summed log marginal likelihood of the variable's classes). The posterior of "
               f"mu_g is computed exactly on a fixed grid of {len(grouppost.LOG_MU_GRID)} log-spaced points from 0.05 to 20; the credible interval "
               "is the 2.5 and 97.5 percent posterior quantiles. A class with no node returns the prior.",
               "- Every pool node of a class enters, the nodes with no hit included; nodes are not selected on their hit count, because that would "
               "bias mu_g upward. One grouping variable at a time; there is no joint model.",
               f"- Check: a parent x uploader two-way cluster bootstrap with {ctx['reps']:,} replicates (Poisson(1) weights per parent node and per "
-              "uploader, as in the kernel stages) of the ratio of weighted hits to weighted expected hits per class. It is conditional on the "
-              "expected hits mu_i: the kernel row, the month factors and the cohort normalisers are not re-estimated inside a replicate. "
+              "uploader, as in the kernel stages) of the ratio of weighted hits to weighted expected hits per class, divided by that ratio over "
+              "all nodes of the reading in the same replicate. It is conditional on the expected hits mu_i: the kernel row, the month factors and the cohort normalisers are not re-estimated inside a replicate. "
               "The limits are the 2.5 and 97.5 percent percentiles of the replicates.",
-              "- A class is called different only when both intervals exclude 1; a class with no node, or with an interval limit that is not "
-              "finite, is never called different. A class counts as at the grid edge when the posterior holds more than 0.1% of its mass in "
+              "- A class is called different only when both intervals exclude 1. A class with no node, or with an interval limit that is not "
+              "finite, is never called different, and a class with no hits is never called different (its bootstrap interval is the single "
+              "point 0, which says nothing about it). A class counts as at the grid edge when the posterior holds more than 0.1% of its mass in "
               "the outer five grid points on either side, so its interval is cut by the grid.",
-              "- Reading the two intervals. The NB2 likelihood weights node i by 1 / (1 + phi m_i), so the nodes that hold many expected "
-              "hits, where the hits are concentrated, count for less than in the plain ratio of hits to expected hits that the cohort "
-              "normalisation fixes at 1 for each cohort. A class's posterior median can therefore lie away from its `ratio_raw`, which "
-              "the table reports beside it, and the classes of a reading can sit below 1 together; the credible interval, which does not "
-              "model the clustering of hits on parents and uploaders, is narrower than the bootstrap interval. The credible interval is "
-              "a statement about mu_g under the model, the bootstrap interval about the plain ratio, and the both-intervals rule is the "
-              "guard against reading either alone.",
-              "- A class with no hit has a bootstrap interval that is a single point at 0, which excludes 1 by construction; read a "
-              "call on such a class together with its `n_hits` in the table.",
+              "- Reading the two intervals. The credible interval is a statement about mu_g under the model, in which the node i counts by "
+              "1 / (1 + phi m_i); the bootstrap interval is about the plain ratio, in which a node counts by its expected hits. Both are read "
+              "against the same reading's average, but they can still differ for one class. The credible interval does not model the clustering of "
+              "hits on parents and uploaders and takes the average model as known, so it is narrower than the bootstrap interval; the rule of two "
+              "intervals is the guard against reading either alone.",
               "- Fitness itself stays official-blind (FIT-01). The official uploader enters here only as the uploader-type class `official` "
               "(FIT-05), after the node fitness exists; the group table was frozen before any fitness number was computed (D-11).", "",
               "## Classes", "",
@@ -374,18 +388,21 @@ def render_note(ctx):
               "are in the sections below; the nodes and hits of each base are in the table `fitness_groups.csv`.", ""]
     for version in versions:
         part = table[table["version"] == version]
-        lines += [f"## {version}", "", "| reading | variable | nodes | non-empty classes | different | at grid edge | tau | phi |",
-                  "|---|---|---:|---:|---:|---:|---:|---:|"]
+        lines += [f"## {version}", "", "| reading | variable | nodes | non-empty classes | different | at grid edge | tau | phi | average model |",
+                  "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
         for row in summary[summary["version"] == version].to_dict("records"):
             lines.append(f"| {row['reading']} | {row['variable']} | {note.count(row['n_nodes'])} | {row['n_classes_nonempty']} | "
-                         f"{row['n_different']} | {row['n_edge']} | {note.g3(row['tau']) if np.isfinite(row['tau']) else 'n/a'} | {note.g3(row['phi'])} |")
+                         f"{row['n_different']} | {row['n_edge']} | {note.g3(row['tau']) if np.isfinite(row['tau']) else 'n/a'} | {note.g3(row['phi'])} | "
+                         f"{note.g3(row['reading_mean']) if np.isfinite(row['reading_mean']) else 'n/a'} |")
         lines.append("")
         diff = part[part["different"]]
         lines.append("Classes called different (both intervals exclude 1): " + ("none." if diff.empty else ""))
         for reading in READINGS:
             mine = diff[diff["reading"] == reading]
             if len(mine):
-                lines.append(f"- {reading}: " + "; ".join(f"{r['variable']} {class_phrase(r)}" for r in mine.to_dict("records")) + ".")
+                lines.append(f"- {reading}: " + "; ".join(
+                    f"{r['variable']}{' (sensitivity)' if r['variable_role'] == 'sensitivity' else ''} {class_phrase(r)}"
+                    for r in mine.to_dict("records")) + ".")
         edge = part[part["at_grid_edge"]]
         lines += ["", f"Classes at the grid edge: {'none' if edge.empty else str(len(edge))}." +
                   ("" if edge.empty else " " + "; ".join(f"{r['reading']} {r['variable']}:{r['class']}" for r in edge.head(30).to_dict('records')) +
