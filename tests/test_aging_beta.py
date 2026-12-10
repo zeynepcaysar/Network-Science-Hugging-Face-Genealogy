@@ -475,9 +475,15 @@ def test_real_values_are_quoted(runs):
     numbers = read(runs.res1, "numbers_aging_beta.csv")
 
     def value(family, series, name):
+        """The number as float; an empty cell (a limit the aging stage did not bootstrap in the fixture) is NaN."""
         part = numbers[(numbers["family"] == family) & (numbers["series"] == series) & (numbers["name"] == name)]
         assert len(part) == 1, (family, series, name)
-        return float(part["value"].iloc[0])
+        text = part["value"].iloc[0]
+        return float("nan") if text == "" else float(text)
+
+    def cell(frame, column):
+        text = frame[column].iloc[0]
+        return float("nan") if text == "" else float(text)
 
     params_file = read(runs.res1, f"params_{VERSION}.csv")
     ages = read(runs.res1, f"kernel_age_fits_{VERSION}.csv")
@@ -494,10 +500,10 @@ def test_real_values_are_quoted(runs):
         for name, column in (("real", "beta"), ("real_lo", "beta_lo"), ("real_hi", "beta_hi")):
             family = group if group != "pooled" else None
             if family is not None:
-                assert value(family, measure, name) == pytest.approx(float(frame[column].iloc[0]), rel=1e-7), (group, measure, name)
+                assert value(family, measure, name) == pytest.approx(cell(frame, column), rel=1e-7, nan_ok=True), (group, measure, name)
             else:  # the pooled values are repeated under every candidate
                 for candidate in CANDIDATES:
-                    assert value(candidate, measure, name) == pytest.approx(float(frame[column].iloc[0]), rel=1e-7), (candidate, measure, name)
+                    assert value(candidate, measure, name) == pytest.approx(cell(frame, column), rel=1e-7, nan_ok=True), (candidate, measure, name)
     text = (runs.res1 / "rq2" / "aging_beta.md").read_text(encoding="utf-8")
     for label in BASES:
         assert label in text
