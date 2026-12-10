@@ -211,3 +211,45 @@ def stage_inputs(root, data_dir, results_dir, external_dir):
     groups_path = Path(external_dir) / "groups.parquet"
     outside.write_frozen(pd.DataFrame({"id": ids}), groups_path, {"note": "fixture stub of the frozen group table"})
     return {"rule": rule_path, "null": null_path, "groups": groups_path, "null_md5": null_md5}
+
+
+# ---------------------------------------------------------------- plan 06-11: a group table for the FIT-05 stage
+def write_groups(external_dir, data_dir, name="groups_fixture.parquet"):
+    """Write a frozen group table (every groupsfreeze.GROUP_COLUMNS column) for the node ids of data_dir; return its path.
+
+    Classes are assigned from the node index alone (deterministic, different strides per variable so the variables are not
+    confounded): licence_class cycles through every class of LICENCE_CLASSES except the last ("rest", left empty on purpose), the
+    other variables through every class of their tuple. Every 11th node is a mixture-of-experts row whose size_class_active is the
+    next size class (so the two size columns differ there), unless its size class is unknown. The table goes through
+    outside.write_frozen with a provenance dict in the layout of freeze_groups.py (parquet_name and parquet_md5 are added), so the
+    preflight and outside.read_frozen accept it. The stub groups.parquet of stage_inputs is a different file and is not touched.
+    """
+    import numpy as np
+    import pandas as pd
+    from rq2lib import groupsfreeze, outside
+
+    ids, _ = _node_ids_and_children(data_dir)
+    n = len(ids)
+    index = np.arange(n)
+
+    def cycle(classes, stride):
+        return np.array(classes, dtype=object)[(index // stride) % len(classes)]
+
+    licence = cycle(groupsfreeze.LICENCE_CLASSES[:-1], 1)
+    size = cycle(groupsfreeze.SIZE_CLASSES, 5)
+    moe = (index % 11 == 0) & (size != "unknown")
+    order = {cls: k for k, cls in enumerate(groupsfreeze.SIZE_CLASSES)}
+    active = size.copy()
+    active[moe] = [groupsfreeze.SIZE_CLASSES[(order[s] + 1) % (len(groupsfreeze.SIZE_CLASSES) - 1)] for s in size[moe]]
+    frame = pd.DataFrame({
+        "id": ids, "licence_raw": np.where(licence == "none", "", licence), "licence_source": np.where(licence == "none", "no_tag", "tag"),
+        "licence_class": licence, "uploader": [i.split("/")[0] for i in ids], "uploader_type": cycle(groupsfreeze.UPLOADER_TYPES, 2),
+        "n_uploads": 1, "quant_share": 0.0, "line": cycle(groupsfreeze.LINE_CLASSES, 3), "line_seed": False, "line_distance": 1,
+        "size_class": size, "size_class_active": active, "is_moe": pd.array(moe, dtype="boolean")})
+    frame = frame.astype({"id": "str", "licence_raw": "str", "licence_source": "str", "licence_class": "str", "uploader": "str",
+                          "uploader_type": "str", "line": "str", "size_class": "str", "size_class_active": "str",
+                          "is_moe": "boolean"})[list(groupsfreeze.GROUP_COLUMNS)]
+    path = Path(external_dir) / name
+    outside.write_frozen(frame, path, {"note": "fixture group table for the FIT-05 stage", "script": "tests/fitness_fixture.py",
+                                       "licence_scheme": "literal", "line_scheme": "three", "n_nodes": n})
+    return path
