@@ -10,7 +10,7 @@ This section states what was fixed before the first real fitness run (D-08), and
 
 **Rule fitness-rule-3.** Fitness is read from two tests. The phi test is yes when the NB2 overdispersion phi beyond the kernel exceeds T_phi. The hold-out test is yes when the held-out gain per hit (Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months after it) exceeds T_gain and also exceeds the 95th percentile of the same gain over 200 shuffles of eta within cohort. When both tests are yes, fitness is found. When both are no, fitness is not found. When exactly one is yes, in either direction, the label is undetermined and neither fitness nor preferential attachment is read; the cause is called signals disagree. T_gain is the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is the larger of two values: the same edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds together, and the phi floor, the smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and with attachment), so that fitness means at least as strong as the weakest planted fitness used for calibration. With no fitness, preferential attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader cluster bootstrap) exceeds T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With fitness, the kernel beta is not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the within-node FE beta exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. The label is (PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not finite gives the label undetermined with the cause not finite. Every threshold comes from calibration seeds only and carries a separation check that is reported when it fails and never retuned: the two midpoint thresholds need the lower class strictly below the upper class, and T_phi and T_gain need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the threshold and at least 80% of the calibration seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the recovery matrix a test seed of an asserted cell is wrong when its label is neither the label of its plant nor an undetermined caused by signals disagree; an undetermined caused by a signal that is not finite is wrong. The matrix passes when no asserted seed is wrong. An undetermined seed of a cell with planted fitness is fitness that was planted and not found, so the count of right labels in such a cell is the power of the rule; it is reported and not asserted. The hold-out cutoff is 2026-05-01 (D-05).
 
-**Thresholds.** Each threshold comes from calibration seeds only. The edges are the extreme calibration values of the two classes it has to separate, and separated says whether it lies between them. For the phi and gain thresholds the rule asks that most, not all, of the fitness seeds lie above the threshold (see the rule text), so an upper edge can lie below a lower edge.
+**Thresholds.** Each threshold comes from simulated networks only. The edges are the extreme calibration values of the two classes it has to separate, and separated says whether it lies between them. For the phi and gain thresholds the rule asks that most, not all, of the fitness seeds lie above the threshold (see the rule text), so an upper edge can lie below a lower edge.
 
 ### full
 
@@ -38,6 +38,8 @@ This section states what was fixed before the first real fitness run (D-08), and
 | gain | 0.000472 | null_edge | 0.0002 | -0.00277 | yes |
 | kernel_beta | 0.492 | midpoint | -0.00667 | 0.991 | yes |
 | fe_beta | -0.0708 | midpoint | -0.745 | 0.603 | yes |
+
+The kernel_beta threshold of no_swarm is not comparable with that of the other versions: the interval of every M0 calibration seed reaches the lower bound of the kernel fit, so that bound is its lower edge. This threshold is read only when fitness is not found.
 
 **Seeds.** The thresholds come from the calibration seeds 1 to 10 and the committed M1 null. The recovery matrix is scored on the test seeds 301 to 310, which are disjoint from them. Both are read from numbers_fitness_recovery.csv.
 
@@ -112,7 +114,7 @@ The attachment kernel is Pi(k), proportional to (k + a) to the power beta: a bet
 
 Fitness here is derivability, how readily a model is built upon, estimated given the attachment kernel and blind to the official flag. Per-node values exist only for nodes with at least 10 hits (FIT-04); coverage is the number of those nodes and their share of all hits. These numbers are preliminary until the outputs of Thu 17 Dec (D-15).
 
-phi is the overdispersion of the node hit counts beyond the kernel. It is read against the M1 null, the same chain on networks grown by preferential attachment without fitness. A value above the null is necessary, not sufficient, for fitness: the null has no uploader clustering, so a value above it is consistent with fitness and is not separable from other node-level heterogeneity. The rank p is the share of null seeds at or above the observed value.
+phi is the overdispersion of the node hit counts beyond the kernel. It is read against the M1 null, the same chain on networks grown by preferential attachment without fitness. A value above the null is necessary, not sufficient, for fitness: the null has no uploader clustering, so a value above it is consistent with fitness and is not separable from other node-level heterogeneity. The rank p is one plus the number of null seeds at or above the observed value, over one plus the number of null seeds, so it is never zero.
 
 The held-out gain per hit scores eta, fitted before the hold-out cutoff, on the months after it. The shuffle p95 is the p95 of the same gain over within-cohort shuffles of eta (the number of shuffles is in the last column), the control the rule reads: a gain that does not beat it is the cohort normaliser at work, not fitness. The interval of the gain is a percentile interval over parent-cluster replicates and is conditional on the eta fitted before the cutoff.
 
@@ -944,10 +946,10 @@ Every number above is read from one cell of a committed file. File, row key, col
 
 | file | md5 |
 |---|---|
-| `fitness_full.csv` | fcdadea4f913159004f525e372d2e42b |
-| `fitness_no_swarm.csv` | c9fe86582f1e055c347b20076f2a42ad |
+| `fitness_full.csv` | 02d0cf55f6c240250b6f706130f75ceb |
+| `fitness_no_swarm.csv` | e0788af056db759c131a0d5d6ece7c26 |
 | `fitness_outside.csv` | 0a6e02b433003bbb2819a53c48e8a6e8 |
-| `fitness_quant_collapsed.csv` | cb4c3863d7b4382b0944abeb7fb5dc66 |
+| `fitness_quant_collapsed.csv` | 425975e7d87618774a981e0878a057dc |
 | `fitness_rule.csv` | ca7d420c2f226c3592f18f7863d37dd4 |
 | `kernel_families_tests.csv` | a4b024663d397bc87a9b10c8f5ff52ca |
 | `kernel_official_tests.csv` | 65d1a56dbb6100c4f23711b10e78c003 |

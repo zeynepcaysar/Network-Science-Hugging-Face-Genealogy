@@ -10,7 +10,7 @@ Fitness here is derivability, how readily a model is built upon, estimated given
 
 ## The rule's reading of the pooled network
 
-The rule is fitness-rule-3. It was amended twice, each time after it failed on simulated networks and before any real fitness number was computed (user decisions U-4 and U-5; the failed runs and the changes are in `fitness_recovery.md`).
+The rule is fitness-rule-3. It was amended twice, each time after it failed on simulated networks and before the first real fitness run (user decisions U-4 and U-5; the failed runs and the changes are in `fitness_recovery.md`). What the research had already seen of the real data by then is disclosed in `checkpoint2.md` (D-18).
 
 Fitness is read from two tests. The phi test is yes when the NB2 overdispersion phi beyond the kernel exceeds T_phi. The hold-out test is yes when the held-out gain per hit (Poisson log-likelihood of kernel x eta against the kernel alone, eta fitted before 2026-05-01 and scored on the months after it) exceeds T_gain and also exceeds the 95th percentile of the same gain over 200 shuffles of eta within cohort. When both tests are yes, fitness is found. When both are no, fitness is not found. When exactly one is yes, in either direction, the label is undetermined and neither fitness nor preferential attachment is read; the cause is called signals disagree. T_gain is the larger of the maximum and the mean plus 4 sd of the M1 null seeds of the version. T_phi is the larger of two values: the same edge (maximum, or mean plus 4 sd) taken over the M0 calibration seeds and the M1 null seeds together, and the phi floor, the smallest phi among the calibration seeds of the weakest planted fitness (lognormal sigma 0.25, fitness-only and with attachment), so that fitness means at least as strong as the weakest planted fitness used for calibration. With no fitness, preferential attachment is found when the lower limit of the kernel beta interval (two-way parent x uploader cluster bootstrap) exceeds T_kernel_beta, the midpoint between the largest M0 and the smallest M1 calibration lower limit. With fitness, the kernel beta is not used (gamma fitness without attachment mimics beta near 1) and preferential attachment is found when the within-node FE beta exceeds T_fe_beta, the midpoint between the largest fitness-only and the smallest M2 calibration FE beta. The label is (PA, fitness): (no, no) M0, (yes, no) M1, (no, yes) fitness_only, (yes, yes) M2; a needed signal that is not finite gives the label undetermined with the cause not finite. Every threshold comes from calibration seeds only and carries a separation check that is reported when it fails and never retuned: the two midpoint thresholds need the lower class strictly below the upper class, and T_phi and T_gain need every no-fitness value (M0 calibration seeds, M1 null seeds) at or below the threshold and at least 80% of the calibration seeds of each lognormal sigma 1 fitness cell (fitness-only and M2) above it. In the recovery matrix a test seed of an asserted cell is wrong when its label is neither the label of its plant nor an undetermined caused by signals disagree; an undetermined caused by a signal that is not finite is wrong. The matrix passes when no asserted seed is wrong. An undetermined seed of a cell with planted fitness is fitness that was planted and not found, so the count of right labels in such a cell is the power of the rule; it is reported and not asserted.
 
@@ -62,71 +62,73 @@ A per-node eta is reported only for nodes with at least 10 hits (`fitness_nodes_
 
 ## Overdispersion phi against the M1 null (FIT-02, FIT-03)
 
-phi is the NB2 overdispersion of the node hit counts around the kernel: overdispersion beyond the kernel, not the spread of fitness itself (Pitfall 3). It is attenuated by estimation noise, so it is a floor on the heterogeneity that the kernel does not explain, and it is read against the M1 null, the same chain on networks grown by preferential attachment without fitness. The pooled rows are the headline; the per-family null rows are secondary (D-20), because a simulated attachment is not restricted to a family and a simulated node gets its families by ancestry. A value above the null is necessary, not sufficient, for fitness: the null has no uploader clustering (bulk uploads of one account to one parent), so a value above it is consistent with fitness and is not separable from other node-level heterogeneity. The rank p is read with its resolution: with n null seeds the smallest rank p is 1 / (1 + n). The ratio to the null maximum says how far the observed value is from the largest null value (Pitfall 5).
+phi is the NB2 overdispersion of the node hit counts around the kernel: overdispersion beyond the kernel, not the spread of fitness itself (Pitfall 3). It is attenuated by estimation noise, so it is a floor on the heterogeneity that the kernel does not explain, and it is read against the M1 null, the same chain on networks grown by preferential attachment without fitness. The pooled rows are the headline; the per-family null rows are secondary (D-20), because a simulated attachment is not restricted to a family and a simulated node gets its families by ancestry. A value above the null is necessary, not sufficient, for fitness: the null has no uploader clustering (bulk uploads of one account to one parent), so a value above it is consistent with fitness and is not separable from other node-level heterogeneity. The rank p is read with its resolution: with n usable null seeds the smallest rank p is 1 / (1 + n). A null seed is usable when the kernel of the reading can be fitted on its simulated network; that fails for many seeds of the family rows, so the rank p of a family can be coarse or missing. The ratio to the null maximum says how far the observed value is from the largest null value (Pitfall 5).
 
 ### full
 
 | reading | role | sd log eta | phi | null p97.5 | null maximum | phi against the null |
 |---|---|---:|---:|---:|---:|---|
-| pooled | headline | 0.382 | 0.0416 | 0.000665 | 0.000689 | rank p 0.0476, above 20 of 20 null seeds, 60.4 x the null maximum |
-| Llama | secondary | 0.414 | 0.0542 | 0.000687 | 0.000688 | rank p 0.0476, above 20 of 20 null seeds, 78.8 x the null maximum |
-| Mistral | secondary | 0.369 | 0.0372 | n/a | n/a | rank p n/a |
-| Qwen | secondary | 0.366 | 0.0358 | 0.106 | 0.123 | rank p 0.3, above 7 of 20 null seeds, 0.292 x the null maximum |
-| Gemma | secondary | 0.33 | 0.0189 | n/a | n/a | rank p n/a |
+| pooled | headline | 0.382 | 0.0416 | 0.000665 | 0.000689 | rank p 0.0476, above 20 of 20 usable null seeds, 60.4 x the null maximum |
+| Llama | secondary | 0.414 | 0.0542 | 0.000687 | 0.000688 | rank p 0.0476, above 20 of 20 usable null seeds, 78.8 x the null maximum |
+| Mistral | secondary | 0.369 | 0.0372 | n/a | n/a | no usable null seed (0 of 20) |
+| Qwen | secondary | 0.366 | 0.0358 | 0.106 | 0.123 | rank p 0.3, above 7 of 9 usable null seeds, 0.292 x the null maximum |
+| Gemma | secondary | 0.33 | 0.0189 | n/a | n/a | no usable null seed (0 of 20) |
 
 ### no_swarm
 
 | reading | role | sd log eta | phi | null p97.5 | null maximum | phi against the null |
 |---|---|---:|---:|---:|---:|---|
-| pooled | headline | 0.398 | 0.0503 | 0.000351 | 0.000379 | rank p 0.0476, above 20 of 20 null seeds, 133 x the null maximum |
-| Llama | secondary | 0.414 | 0.0542 | 0.000365 | 0.000403 | rank p 0.0476, above 20 of 20 null seeds, 135 x the null maximum |
-| Mistral | secondary | 0.369 | 0.0372 | 0.00903 | 0.00903 | rank p 0.5, above 1 of 20 null seeds, 4.12 x the null maximum |
-| Qwen | secondary | 0.439 | 0.0629 | 0.00193 | 0.00207 | rank p 0.0769, above 12 of 20 null seeds, 30.5 x the null maximum |
-| Gemma | secondary | 0.301 | 0.0243 | n/a | n/a | rank p n/a |
+| pooled | headline | 0.398 | 0.0503 | 0.000351 | 0.000379 | rank p 0.0476, above 20 of 20 usable null seeds, 133 x the null maximum |
+| Llama | secondary | 0.414 | 0.0542 | 0.000365 | 0.000403 | rank p 0.0476, above 20 of 20 usable null seeds, 135 x the null maximum |
+| Mistral | secondary | 0.369 | 0.0372 | 0.00903 | 0.00903 | rank p 0.5, above 1 of 1 usable null seed, 4.12 x the null maximum |
+| Qwen | secondary | 0.439 | 0.0629 | 0.00193 | 0.00207 | rank p 0.0769, above 12 of 12 usable null seeds, 30.5 x the null maximum |
+| Gemma | secondary | 0.301 | 0.0243 | n/a | n/a | no usable null seed (0 of 20) |
 
 ### quant_collapsed
 
 | reading | role | sd log eta | phi | null p97.5 | null maximum | phi against the null |
 |---|---|---:|---:|---:|---:|---|
-| pooled | headline | 0.421 | 0.0667 | 0.00324 | 0.00331 | rank p 0.0476, above 20 of 20 null seeds, 20.1 x the null maximum |
-| Llama | secondary | 0.456 | 0.0688 | 0.00326 | 0.00334 | rank p 0.0476, above 20 of 20 null seeds, 20.6 x the null maximum |
-| Mistral | secondary | 0.383 | 0.0447 | n/a | n/a | rank p n/a |
-| Qwen | secondary | 0.41 | 0.0759 | 0.0179 | 0.0179 | rank p 0.5, above 1 of 20 null seeds, 4.25 x the null maximum |
-| Gemma | secondary | 0.398 | 0.0403 | n/a | n/a | rank p n/a |
+| pooled | headline | 0.421 | 0.0667 | 0.00324 | 0.00331 | rank p 0.0476, above 20 of 20 usable null seeds, 20.1 x the null maximum |
+| Llama | secondary | 0.456 | 0.0688 | 0.00326 | 0.00334 | rank p 0.0476, above 20 of 20 usable null seeds, 20.6 x the null maximum |
+| Mistral | secondary | 0.383 | 0.0447 | n/a | n/a | no usable null seed (0 of 20) |
+| Qwen | secondary | 0.41 | 0.0759 | 0.0179 | 0.0179 | rank p 0.5, above 1 of 1 usable null seed, 4.25 x the null maximum |
+| Gemma | secondary | 0.398 | 0.0403 | n/a | n/a | no usable null seed (0 of 20) |
 
 ## Held-out gain (FIT-02; D-05)
+
+The first count of each row is the hits that the pre-cutoff kernel is fitted on, at degrees up to the truncation degree only; the second is every hit after the cutoff, so the two do not add up to all hits.
 
 The kernel point and eta are fitted on the months before 2026-05-01T00:00:00Z only, and scored on the months after it: the gain is the Poisson log-likelihood gain per hit of kernel x eta over the kernel alone, with the month factors refitted on the held-out months for both models. The interval is the 2.5 and 97.5 percentiles over 1,000 parent-cluster replicates and is conditional on the pre-cutoff eta; it does not reflect the uncertainty of the pre-cutoff fit. The 95th percentile of 200 within-cohort shuffles of eta is the control the rule uses: a gain that does not beat its shuffles is the cohort normaliser at work, not fitness. One shuffle (gain_shuffle) is a single draw and is shown as a secondary number. Positive gain means eta fitted before the cutoff places held-out hits better than the kernel alone; it is about prediction, not about why models gain children.
 
 ### full
 
-| reading | hits before / after the cutoff | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle (secondary) | against the null |
+| reading | hits in the pre-cutoff fit / held-out hits | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle (secondary) | against the null |
 |---|---:|---|---:|---:|---|
-| pooled | 220,522 / 95,679 | 0.0777 [0.0343, 0.121] | 0.0416 | -0.00363 | rank p 0.0476 |
-| Llama | 31,407 / 10,159 | 0.0772 [0.0242, 0.124] | 0.0018 | -0.000577 | rank p 0.0476 |
-| Mistral | 17,921 / 4,056 | 0.0506 [-0.0085, 0.108] | 0.0162 | 0.00804 | rank p n/a |
-| Qwen | 86,402 / 67,301 | 0.0571 [0.00756, 0.102] | 0.105 | 0.0627 | rank p 0.111 |
-| Gemma | 17,989 / 14,163 | 0.0213 [-0.0316, 0.0535] | 0.0187 | 0.152 | rank p n/a |
+| pooled | 220,522 / 95,679 | 0.0777 [0.0343, 0.121] | 0.0416 | -0.00363 | rank p 0.0476 (20 usable null seeds) |
+| Llama | 31,407 / 10,159 | 0.0772 [0.0242, 0.124] | 0.0018 | -0.000577 | rank p 0.0476 (20 usable null seeds) |
+| Mistral | 17,921 / 4,056 | 0.0506 [-0.0085, 0.108] | 0.0162 | 0.00804 | no usable null seed (0 of 20) |
+| Qwen | 86,402 / 67,301 | 0.0571 [0.00756, 0.102] | 0.105 | 0.0627 | rank p 0.111 (8 usable null seeds) |
+| Gemma | 17,989 / 14,163 | 0.0213 [-0.0316, 0.0535] | 0.0187 | 0.152 | no usable null seed (0 of 20) |
 
 ### no_swarm
 
-| reading | hits before / after the cutoff | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle (secondary) | against the null |
+| reading | hits in the pre-cutoff fit / held-out hits | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle (secondary) | against the null |
 |---|---:|---|---:|---:|---|
-| pooled | 210,750 / 95,667 | 0.0738 [0.038, 0.109] | 0.00481 | 0.0019 | rank p 0.0476 |
-| Llama | 31,407 / 10,159 | 0.0772 [0.026, 0.122] | 0.00165 | -0.000934 | rank p 0.0476 |
-| Mistral | 17,921 / 4,056 | 0.0506 [-0.00553, 0.101] | 0.00806 | 0.00268 | rank p n/a |
-| Qwen | 83,779 / 67,300 | 0.0523 [0.00917, 0.0902] | 0.00592 | 0.00263 | rank p 0.0909 |
-| Gemma | 17,824 / 14,152 | 0.00894 [-0.0177, 0.0373] | 0.00252 | 2.8e-05 | rank p n/a |
+| pooled | 210,750 / 95,667 | 0.0738 [0.038, 0.109] | 0.00481 | 0.0019 | rank p 0.0476 (20 usable null seeds) |
+| Llama | 31,407 / 10,159 | 0.0772 [0.026, 0.122] | 0.00165 | -0.000934 | rank p 0.0476 (20 usable null seeds) |
+| Mistral | 17,921 / 4,056 | 0.0506 [-0.00553, 0.101] | 0.00806 | 0.00268 | no usable null seed (0 of 20) |
+| Qwen | 83,779 / 67,300 | 0.0523 [0.00917, 0.0902] | 0.00592 | 0.00263 | rank p 0.0909 (10 usable null seeds) |
+| Gemma | 17,824 / 14,152 | 0.00894 [-0.0177, 0.0373] | 0.00252 | 2.8e-05 | no usable null seed (0 of 20) |
 
 ### quant_collapsed
 
-| reading | hits before / after the cutoff | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle (secondary) | against the null |
+| reading | hits in the pre-cutoff fit / held-out hits | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle (secondary) | against the null |
 |---|---:|---|---:|---:|---|
-| pooled | 161,295 / 68,744 | 0.0888 [0.044, 0.13] | 0.0393 | 0.0162 | rank p 0.0476 |
-| Llama | 18,686 / 8,864 | 0.0282 [-0.0234, 0.0843] | 0.00225 | -0.00156 | rank p 0.0476 |
-| Mistral | 8,587 / 2,775 | 0.0438 [-0.0365, 0.114] | 0.00425 | -0.0429 | rank p n/a |
-| Qwen | 61,492 / 48,086 | 0.0836 [0.0356, 0.13] | 0.174 | 0.176 | rank p 0.5 |
-| Gemma | 7,323 / 9,019 | 0.0378 [-0.124, 0.137] | 0.0188 | 0.00458 | rank p n/a |
+| pooled | 161,295 / 68,744 | 0.0888 [0.044, 0.13] | 0.0393 | 0.0162 | rank p 0.0476 (20 usable null seeds) |
+| Llama | 18,686 / 8,864 | 0.0282 [-0.0234, 0.0843] | 0.00225 | -0.00156 | rank p 0.0476 (20 usable null seeds) |
+| Mistral | 8,587 / 2,775 | 0.0438 [-0.0365, 0.114] | 0.00425 | -0.0429 | no usable null seed (0 of 20) |
+| Qwen | 61,492 / 48,086 | 0.0836 [0.0356, 0.13] | 0.174 | 0.176 | rank p 0.5 (1 usable null seed) |
+| Gemma | 7,323 / 9,019 | 0.0378 [-0.124, 0.137] | 0.0188 | 0.00458 | no usable null seed (0 of 20) |
 
 ## Secondary readings and cohorts
 
