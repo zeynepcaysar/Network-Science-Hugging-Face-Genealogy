@@ -26,7 +26,8 @@ Output: see OUTPUTS (results/rq2/, HFG_RESULTS replaces results/), written only 
        by key and assembled in order, so a rerun gives the same bytes whatever --max-workers is.
 Time:  measured on the real data (plan 06-11, 1,000 replicates, --max-workers 3, one task per version, max_tasks_per_child=1): 48 s
        (full), 37 s (no_swarm) and 39 s (quant_collapsed), about 54 s of wall time for the three tasks together plus the output
-       files; peak memory per task 1.40 GB (full), 1.16 GB (no_swarm) and 1.24 GB (quant_collapsed).
+       files; peak memory per task 1.40 GB (full), 1.16 GB (no_swarm) and 1.24 GB (quant_collapsed). The robustness reading of
+       2026-12-10 runs the bootstrap a second time, which adds less than the first run.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional (nothing is written); 4
        refused by the D-08 preflight (nothing is written).
 """
@@ -222,7 +223,8 @@ FIGURE_CAPTION = (
     "Fitness multiplier mu_g of each class relative to the average model of its reading (vertical line at 1). Dot: posterior median; thick "
     "bar: 95% credible interval of the empirical-Bayes gamma-Poisson model; thin bar: 95% parent x uploader two-way bootstrap interval of "
     "the class's ratio of hits to expected hits over its reading's, conditional on the expected hits. A class is called different "
-    "only when both intervals exclude 1 and it has a hit. Classes with no node are not drawn. Preliminary; consistent with, not a causal statement.")
+    "only when both intervals exclude 1 and it has a hit. The dot counts the models of a class almost evenly, the thin bar counts them by "
+    "expected hits, so a dot can lie outside its thin bar. Classes with no node are not drawn. Preliminary; consistent with, not a causal statement.")
 POOLED_COLOR = "#444444"
 PRIMARY = tuple(column for column, role in VARIABLES if role == "primary")
 
@@ -322,7 +324,7 @@ def render_note(ctx):
              f"![Group fitness, {head}](fitness_groups.png)", "", "![Group fitness in the four matched base models](fitness_groups_bases.png)", "",
              "## Headline", "",
              f"**{head}, pooled four-family reading, primary variables:** {len(called)} of {int((pooled_head['n_nodes'] > 0).sum())} non-empty "
-             "classes are called different from the average model of the reading, which needs both the credible interval and the bootstrap "
+             f"classes {'is' if len(called) == 1 else 'are'} called different from the average model of the reading, which needs both the credible interval and the bootstrap "
              "interval to exclude 1." + ("" if called.empty else " Called different: " + "; ".join(call_phrase(r) for r in called.to_dict("records")) +
                                f". The robustness reading below keeps {int(called['different_avg'].sum())} of these calls."),
              "", "Per variable, pooled reading, " + head + " (nodes in the pool, posterior median [95% credible interval], bootstrap interval, different):", ""]
@@ -368,7 +370,8 @@ def render_note(ctx):
               "the outer five grid points on either side, so its interval is cut by the grid.",
               "- Reading the two intervals. The credible interval is a statement about mu_g under the model, in which the node i counts by "
               "1 / (1 + phi m_i); the bootstrap interval is about the plain ratio, in which a node counts by its expected hits. Both are read "
-              "against the same reading's average, but they can still differ for one class. The credible interval does not model the clustering of "
+              "against the same reading's average, but they can still differ for one class, and a posterior median can lie outside the bootstrap "
+              "interval: a class whose models with few expected hits are the fit ones reads higher by the model than by the plain ratio. The credible interval does not model the clustering of "
               "hits on parents and uploaders and takes the average model as known, so it is narrower than the bootstrap interval; the rule of two "
               "intervals is the guard against reading either alone.",
               "- Fitness itself stays official-blind (FIT-01). The official uploader enters here only as the uploader-type class `official` "
