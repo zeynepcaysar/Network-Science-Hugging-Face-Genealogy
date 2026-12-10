@@ -15,6 +15,7 @@ Run from the repo root after activating the venv and copying the data (see data/
 """
 import functools
 import hashlib
+import re
 import subprocess
 from io import StringIO
 from pathlib import Path
@@ -119,6 +120,30 @@ def test_nodes_min_hits_real():
         families = table[table["reading"].isin(FAMILIES)]
         assert len(nodes) == int(families["n_selected"].astype(int).sum()), version
         assert set(nodes["family"]) <= set(FAMILIES), version
+
+
+def test_null_counts_are_usable_seeds():
+    """The null seeds behind every rank p are the ones with a value: the counts equal the committed null's finite rows, and each rank p
+    follows from them (WR-02)."""
+    null = frame("fitness_null.csv")
+    for version in load.VERSIONS:
+        for row in frame(f"fitness_{version}.csv").to_dict("records"):
+            part = null[(null["version"] == version) & (null["reading"] == row["reading"])]
+            assert int(row["n_null_seeds"]) == len(part) == 20
+            for signal in ("phi", "gain"):
+                finite = int((part[signal] != "").sum())
+                assert int(row[f"{signal}_null_finite"]) == finite, (version, row["reading"], signal)
+                assert (row[f"{signal}_rank_p"] == "") == (finite == 0), (version, row["reading"], signal)
+            if row["phi_rank_p"]:
+                below, finite = int(row["phi_null_below"]), int(row["phi_null_finite"])
+                assert float(row["phi_rank_p"]) == pytest.approx((1 + finite - below) / (1 + finite), rel=1e-6)
+
+
+def test_note_never_counts_unusable_seeds():
+    """No sentence of the committed note reads a rank against null seeds that gave no value (WR-02)."""
+    text = committed("fitness.md").decode("utf-8")
+    assert "usable null seeds" in text and "no usable null seed (0 of 20)" in text
+    assert not re.search(r"above (\d+) of 20 null seeds", text)
 
 
 def test_fe_beta_matches_phase5():

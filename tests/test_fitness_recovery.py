@@ -238,10 +238,11 @@ def test_recovery_note(runs):
     assert "fe_at_bound_share" in text or "FE bound" in text
     assert "Provisional run" in text
     assert "proves" not in text
+    assert "before any real fitness number" not in text  # the research look saw real numbers earlier (D-18)
     # the amendment section of U-4 and U-5 (disclosure)
     assert "## Amendment" in text
     for part in ("fitness-rule-1", "fitness-rule-2", "fitness-rule-3", "amended twice", "ec040d3", "85455d5", "46 of 50", "8 of 12",
-                 "47 of 50", "12 of 12", "7 of 10", "before any real fitness number", "loosens the pass mark", "not blind", "0.92 to 0.95",
+                 "47 of 50", "12 of 12", "7 of 10", "before the first real fitness run", "D-18", "loosens the pass mark", "not blind", "0.92 to 0.95",
                  "42% to 96%", "on the calibration networks", "one parent", "201 to 210", "301 to 310", "after seeing the misses",
                  "undetermined", "signals disagree", "fitness that was planted and not found", "power"):
         assert part in text, part
@@ -328,6 +329,18 @@ def test_stage_constants():
     assert not hasattr(module, "ASSERT_SHARE")  # U-5: the M2 mark of 8 of 10 is gone; the matrix passes when no asserted seed is wrong
     assert fitness_rule.PASS_SHARE == 0.8  # the separation checks of T_phi and T_gain keep their 80%
     assert module.COLUMNS == tuple(TABLE_COLUMNS)
+
+
+def test_bound_lines():
+    """The note names a kernel beta threshold whose lower edge is the bound of the kernel fit (WR-04), and only that one."""
+    from rq2lib import kernel
+    module = stage_module()
+    rows = {"full": [{"threshold": "kernel_beta", "lower_edge": -0.0047}],
+            "no_swarm": [{"threshold": "kernel_beta", "lower_edge": kernel.BETA_MIN}, {"threshold": "fe_beta", "lower_edge": kernel.BETA_MIN}]}
+    lines = module.bound_lines(rows)
+    assert len(lines) == 2 and "no_swarm" in lines[0] and "full" not in lines[0] and lines[1] == ""
+    assert "only when fitness is not found" in lines[0] and "not comparable" in lines[0]
+    assert module.bound_lines({"full": rows["full"]}) == []
 
 
 def test_rule_table_on_success(monkeypatch, tmp_path):

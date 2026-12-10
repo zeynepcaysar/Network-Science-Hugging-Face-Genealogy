@@ -340,6 +340,26 @@ def test_amendment_disclosure_scope(pm, full):
     assert text in section(full["text"], S_PRE)
 
 
+def test_rank_p_wording(pm):
+    """The rank p is (1 + null seeds at or above) / (1 + null seeds): the sentence says so and does not call it a share (WR-03)."""
+    assert "share of null seeds" not in pm.PHI_READING
+    assert "one plus the number of null seeds at or above the observed value" in pm.PHI_READING
+    assert "over one plus the number of null seeds" in pm.PHI_READING and "never zero" in pm.PHI_READING
+
+
+def test_threshold_on_the_fit_bound(pm):
+    """A kernel beta threshold whose lower edge is the bound of the kernel fit is named, with what it is used for (WR-04)."""
+    from rq2lib import kernel
+    assert pm.BETA_FLOOR == kernel.BETA_MIN  # the pack imports no estimator, so it carries the bound itself
+    rule = pd.DataFrame([{"version": v, "threshold": t, "lower_edge": edge} for v, t, edge in (
+        ("full", "kernel_beta", "-0.0047"), ("no_swarm", "kernel_beta", "-1.0"), ("no_swarm", "fe_beta", "-1.0"))])
+    lines = pm.bound_lines(rule)
+    assert len(lines) == 2 and lines[1] == ""
+    assert "no_swarm" in lines[0] and "full" not in lines[0]
+    assert "not comparable" in lines[0] and "only when fitness is not found" in lines[0]
+    assert pm.bound_lines(rule.iloc[:1]) == []
+
+
 def test_wording_for_the_instructor(full, pm):
     """Read as the instructor: terms explained at first use, no sentence in conflict with the disclosure or the committed numbers (06-13)."""
     text = full["text"]
@@ -347,6 +367,7 @@ def test_wording_for_the_instructor(full, pm):
     assert pm.READING_GUIDE in guide  # the terms come before their first use
     for term in ("hit", "eta", "preferential attachment", "M0", "M1", "M2", "fitness_only", "n/a", "NB2", "preliminary"):
         assert term in pm.READING_GUIDE, term
+    assert "Each threshold comes from calibration seeds only" not in text  # T_gain and T_phi also read the M1 null
     assert "before any real fitness number was computed" not in text  # D-18 says the research look saw real numbers earlier
     assert "before the first real fitness run" in section(text, S_PRE) and pm.DISCLOSURE in section(text, S_PRE)
     kernel = section(text, S_KERNEL)

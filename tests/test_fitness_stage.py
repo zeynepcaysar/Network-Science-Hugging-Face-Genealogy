@@ -14,6 +14,7 @@ first real run is after the user has seen the rule (plan 06-09). Nothing is writ
 Run from the repo root after activating the venv:  python -m pytest tests/test_fitness_stage.py
 """
 import ast
+import importlib.util
 import re
 import shutil
 from pathlib import Path
@@ -39,10 +40,10 @@ TABLE_COLUMNS = [
     "version", "reading", "role", "kernel_group", "a", "beta", "k_trunc", "n_pool", "n_hits", "n_selected", "node_share", "hit_share",
     "sd_log_eta", "phi", "phi_converged", "phi_dedupe", "dedupe_kernel_beta", "n_multi_family", "n_cohorts", "n_merged_cohorts",
     "share_above_ktrunc", "pre_a", "pre_beta", "n_pre_hits", "n_post_hits", "gain", "gain_lo", "gain_hi", "gain_shuffle",
-    "gain_shuffle_p95", "n_shuffles", "gain_dedupe", "n_null_seeds", "phi_null_p97_5", "phi_null_max", "phi_ratio", "phi_rank_p",
-    "phi_null_below", "sd_null_max", "sd_rank_p", "gain_null_max", "gain_rank_p", "kernel_beta", "kernel_beta_lo", "fe_a", "fe_beta",
-    "fe_converged", "label", "pa", "fitness", "rule_cause", "rule_reason", "rule_version", "rule_md5", "params_md5", "groups_md5",
-    "null_md5", "reps", "provisional"]
+    "gain_shuffle_p95", "n_shuffles", "gain_dedupe", "n_null_seeds", "phi_null_finite", "phi_null_p97_5", "phi_null_max", "phi_ratio",
+    "phi_rank_p", "phi_null_below", "sd_null_max", "sd_rank_p", "gain_null_finite", "gain_null_max", "gain_rank_p", "kernel_beta",
+    "kernel_beta_lo", "fe_a", "fe_beta", "fe_converged", "label", "pa", "fitness", "rule_cause", "rule_reason", "rule_version",
+    "rule_md5", "params_md5", "groups_md5", "null_md5", "reps", "provisional"]
 POOLED_ONLY = ("kernel_beta", "kernel_beta_lo", "fe_a", "fe_beta", "fe_converged", "label", "pa", "fitness", "rule_cause", "rule_reason")
 NODE_COLUMNS = ["id", "family", "entry_month", "n_hits", "expected", "eta", "eta_shrunk", "share_above_ktrunc"]
 COHORT_COLUMNS = ["family", "month_first", "month_last", "n_nodes", "n_with_hit", "hits", "expected", "ratio", "merged"]
@@ -387,6 +388,44 @@ def test_undetermined_reaches_outputs(runs):
     assert "the two fitness signals disagree" not in low and "not finite" in low
 
 
+def stage_module():
+    """The stage imported from its file (its name is also that of rq2lib.fitness); main is not run."""
+    spec = importlib.util.spec_from_file_location("fitness_stage_under_test", STAGE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_null_counts_usable_seeds():
+    """A null seed without a value (no kernel fit for that family in the simulated network) is counted as a row and not as a usable
+    seed, and 'above k of n' is read against the usable seeds (WR-02 of the Phase 6 review)."""
+    stage, nan = stage_module(), float("nan")
+    null = pd.DataFrame({"reading": ["some"] * 4 + ["none"] * 2, "phi": [0.1, nan, 0.3, nan, nan, nan],
+                         "sd_log_eta": [0.1, nan, 0.3, nan, nan, nan], "gain": [nan, nan, 0.2, nan, nan, nan]})
+    observed = {"phi": 0.2, "sd_log_eta": 0.2, "gain": 0.1}
+    some = stage.null_columns(null, "some", observed)
+    assert (some["n_null_seeds"], some["phi_null_finite"], some["phi_null_below"], some["gain_null_finite"]) == (4, 2, 1, 1)
+    assert some["phi_rank_p"] == pytest.approx(2 / 3) and some["gain_rank_p"] == pytest.approx(1.0)
+    assert stage.rank_text(some, "phi").startswith("rank p 0.667, above 1 of 2 usable null seeds")
+    assert stage.rank_text(some, "gain") == "rank p 1 (1 usable null seed)"
+    none = stage.null_columns(null, "none", observed)
+    assert (none["n_null_seeds"], none["phi_null_finite"], none["gain_null_finite"]) == (2, 0, 0)
+    for which in ("phi", "gain"):
+        assert stage.rank_text(none, which) == "no usable null seed (0 of 2)"
+    assert stage.rank_text(stage.null_columns(null, "absent", observed), "phi") == "no null row"
+
+
+def test_note_hit_counts_and_order(runs):
+    """The hold-out table says that its first count is the hits of the pre-cutoff fit (k up to k_trunc only), not all hits before the
+    cutoff (WR-01); the note does not say that no real number had been seen before the rule (D-18)."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    text = (runs.res1 / "rq2" / "fitness.md").read_text(encoding="utf-8")
+    assert "hits before / after the cutoff" not in text
+    assert "| reading | hits in the pre-cutoff fit / held-out hits |" in text
+    assert "do not add up to all hits" in text and "up to the truncation degree" in text
+    assert "before any real fitness number" not in text and "before the first real fitness run" in text and "D-18" in text
+
+
 def test_note_wording(runs):
     """The note says preliminary, names phi as overdispersion beyond the kernel, gives the 10-hit threshold with the coverage per family,
     states 'necessary, not sufficient', marks the dedupe and per-family null rows secondary, reports the rank p as above k of n null
@@ -405,7 +444,7 @@ def test_note_wording(runs):
     assert "necessary, not sufficient" in low and "consistent with" in low and "not separable" in low
     assert any("secondary" in line.lower() and "dedupe" in line.lower() for line in lines)
     assert any("secondary" in line.lower() and "per-family null" in line.lower() for line in lines)
-    assert re.search(r"above \d+ of 2 null seeds", low) and "null maximum" in low
+    assert re.search(r"above \d+ of 2 usable null seeds", low) and "null maximum" in low
     assert "95th percentile" in low and "the control the rule uses" in low
     assert fitness_rule.RULE_TEXT in text and "fitness-rule-3" in text and "amended twice" in low
     for label in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):

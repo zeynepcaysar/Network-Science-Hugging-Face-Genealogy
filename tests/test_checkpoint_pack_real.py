@@ -122,6 +122,8 @@ def test_pack_disclosure_and_questions(text, pm):
     """The D-18 disclosure and the amendment disclosure verbatim; the four D-16 questions in order with their numbers and figures."""
     block = tcp.section(text, tcp.S_PRE)
     assert pm.DISCLOSURE in block and pm.AMENDMENT_DISCLOSURE in block and pm.CHECKPOINT_TEXT in block
+    bound = [line for line in block.splitlines() if "lower bound of the kernel fit" in line]
+    assert len(bound) == 1 and "no_swarm" in bound[0] and "full" not in bound[0] and "quant_collapsed" not in bound[0]  # WR-04
     for phrase in ("per-family sd of log eta", "overdispersion phi", "hold-out gains"):
         assert phrase in pm.DISCLOSURE
     questions = tcp.section(text, tcp.S_QUESTIONS)
