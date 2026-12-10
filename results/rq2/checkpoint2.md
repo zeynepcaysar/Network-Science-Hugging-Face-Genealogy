@@ -27,7 +27,7 @@ The network is read in three versions: all models (full), without the automated 
 
 - Popularity and fitness can produce the same pattern, so this reading may not separate them (Question 1).
 - Models may attract fewer children as they age. Ageing is not in the model yet (Phase 7), and part of what is read as fitness may be ageing.
-- An upload burst, many models that one account puts on the same parent on one day, does not explain the result: the excess over the null stays when each burst is counted once.
+- Some of the excess over the null may come from upload bursts (many models that one account puts on the same parent on one day), but not all of it: relative to the null it is smaller but still there when each burst is counted once.
 
 **What we ask you:**
 
@@ -214,7 +214,7 @@ The matched-base rows apply the fit of their family to the models of the base's 
 
 ### Upload-burst check (secondary, D-19)
 
-One account often puts many models on the same parent at once. The null networks do not reproduce this clustering, so it alone could raise phi. This check is secondary and not part of the rule: it counts a burst once, by keeping one hit per uploader, parent and day, and refits the kernel, phi and the gain. Counting bursts once raises phi in the null networks as well, so each value is compared with the null counted the same way. On the pooled reading of every version phi and the gain stay above the largest null value, so bursts of one account on one day do not explain the excess, although the ratio to the null is smaller than for all hits. The check does not catch bursts over several days or accounts, its gain has no shuffle control, and one family reading, Llama on quant_collapsed, has a negative gain (fitness.md).
+One account often puts many models on the same parent at once. The null networks do not reproduce this clustering, so it alone could raise phi. This check is secondary and not part of the rule: it counts a burst once, by keeping one hit per uploader, parent and day, and refits the kernel, phi and the gain. Counting bursts once raises phi in the null networks as well, so each value is compared with the null counted the same way. On the pooled reading of every version phi and the gain stay above the largest null value, so bursts of one account on one day do not explain all of the excess; the ratio to the null is smaller than for all hits. The check does not catch bursts over several days or accounts, its gain has no shuffle control, and one family reading, Llama on quant_collapsed, has a negative gain (fitness.md).
 
 | network version | statistic | all hits | largest null value | bursts counted once | largest null value, bursts counted once |
 |---|---|---:|---:|---:|---:|

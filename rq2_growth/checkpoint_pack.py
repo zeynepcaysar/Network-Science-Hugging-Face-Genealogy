@@ -135,8 +135,8 @@ SUMMARY_CAVEATS = (
     "- Popularity and fitness can produce the same pattern, so this reading may not separate them (Question 1).",
     "- Models may attract fewer children as they age. Ageing is not in the model yet (Phase 7), and part of what is read as fitness may be "
     "ageing.",
-    "- An upload burst, many models that one account puts on the same parent on one day, does not explain the result: the excess over the "
-    "null stays when each burst is counted once.")
+    "- Some of the excess over the null may come from upload bursts (many models that one account puts on the same parent on one day), but "
+    "not all of it: relative to the null it is smaller but still there when each burst is counted once.")
 DISCLOSURE = (  # D-18, verbatim; one sentence, no number
     "While prototyping, the research agent ran the fitness estimator and the hold-out on real no_swarm data with the headline rows and saw "
     "the per-family sd of log eta, the negative-binomial overdispersion phi and the hold-out gains before any decision rule was committed; "
@@ -219,7 +219,7 @@ BURST_TEXT = (
     "raise phi. This check is secondary and not part of the rule: it counts a burst once, by keeping one hit per uploader, parent and day, "
     "and refits the kernel, phi and the gain. Counting bursts once raises phi in the null networks as well, so each value is compared "
     "with the null counted the same way. On the pooled reading of every version phi and the gain stay above the largest null value, so "
-    "bursts of one account on one day do not explain the excess, although the ratio to the null is smaller than for all hits. The check "
+    "bursts of one account on one day do not explain all of the excess; the ratio to the null is smaller than for all hits. The check "
     "does not catch bursts over several days or accounts, its gain has no shuffle control, and one family reading, Llama on "
     "quant_collapsed, has a negative gain (fitness.md).")
 AGEING_TITLE = "Ageing is not in the model yet"
