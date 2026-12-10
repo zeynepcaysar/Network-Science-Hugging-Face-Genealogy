@@ -36,7 +36,7 @@ N_COARSE = 5
 REPS = 5
 GROUP_COLUMNS = ("version", "group", "window", "grid", "ref_bin", "fit", "bin", "age_bin", "value", "lo", "hi", "hits", "n_parents", "a",
                  "beta", "beta_lo", "beta_hi", "n_hits", "hit_share", "min_hits_fine", "min_parents_fine", "k_trunc", "n_boot",
-                 "n_boot_failed", "converged", "wide", "fit_note", "provisional")
+                 "n_boot_failed", "converged", "wide", "left_out", "fit_note", "provisional")
 
 
 # ---------------------------------------------------------------- helpers
@@ -108,6 +108,9 @@ def test_base_rows_on_fixture(runs):
                     assert float(rows[rows["bin"] == "1"]["value"].iloc[0]) == 1.0  # the 30-90 day reference bin
             beta1 = part[part["fit"] == "beta1"]
             assert set(beta1["beta"]) <= {"1", ""}  # beta = 1 is fixed
+    left_out = frame.groupby("group")["left_out"].agg(lambda x: ";".join(sorted(set(x))))
+    assert left_out["base:Gemma-2-9B"] == "google/gemma-2-9b"  # the base is created after its first child (delayed): its unit rests on the instruct model
+    assert [left_out[g] for g in BASES[:3]] == ["", "", ""]
     numbers = pd.read_csv(runs.res1 / "rq2" / "numbers_aging_groups.csv", dtype=str, keep_default_na=False)
     assert list(numbers.columns) == ["stage", "version", "family", "series", "name", "value"]
     assert set(numbers["stage"]) == {"aging_groups"}
