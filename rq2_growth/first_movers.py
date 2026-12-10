@@ -15,10 +15,11 @@ Steps: (1) Young share (D-08): per month from 2024-01 to 2026-10, the share of c
        per upload month (month of the pool entry) the mean final children and the mean children in the model's first 12 months (models
        at least 12 months old at the window end), for the real network and the popularity-only networks M1 only; the Spearman
        correlation of upload month with both counts among models with at least one such child, and the share of the 20 models with
-       most final children by upload year. (3) The 20 models with most final children: their cumulative children k_i(t) by month.
+       most final children (all models, ties by node index) by upload year, those without an upload month in a row of their own. (3) The 20 models with most final children: their cumulative children k_i(t) by month.
        (4) The four matched base models: upload month, final children, rank, months in the monthly top 20 both ways, first-year children.
        A control row carries the median over the seeds and the 2.5% and 97.5% percentiles. Delayed parents (undated, or dated after
-       their first child) have no upload month and are left out of the first-mover tables; their number is reported.
+       their first child) have no upload month and are left out of the monthly means and the correlations; their number is
+       reported, and a delayed parent among the 20 models with most children stays in the list, in a row of its own.
 Output (results/rq2/, HFG_RESULTS replaces results/): hub_young.csv (version, network, days, month, share, lo, hi, n_seeds),
        hub_first_movers.csv (version, network, upload_month, n_models, mean_final_children, mean_first_year_children and their bands
        final_lo, final_hi, first_year_lo, first_year_hi, n_seeds; network is real or M1), hub_trajectories.csv (version, id,
@@ -100,24 +101,40 @@ def spearman(x, y):
     return float(np.corrcoef(rx, ry)[0, 1])
 
 
-def mover_summary(frame):
+def top_models(net, frame, end):
+    """(final_all, top, upload): the children dated before `end` of every node, the 20 nodes with most (ties by node index) and their
+    upload months (-1 for a node without one, a delayed parent). `frame` is turnover.first_movers of the same net."""
+    final_all = np.bincount(net.parent[net.t < end], minlength=net.n_nodes)
+    top = np.lexsort((np.arange(net.n_nodes), -final_all))[:turnover.TOP]
+    nodes = frame["node"].to_numpy(np.int64)
+    upload = np.full(len(top), -1, np.int64)
+    if len(nodes):
+        pos = np.minimum(np.searchsorted(nodes, top), len(nodes) - 1)
+        known = nodes[pos] == top
+        upload[known] = frame["upload_month"].to_numpy(np.int64)[pos[known]]
+    return final_all, top, upload
+
+
+def mover_summary(frame, top_upload):
     """The numbers of one network that the first-mover tables need, from turnover.first_movers: per upload month the models, the sum of
     their final children, the models old enough for the first year and the sum of their first-year children; the Spearman correlations
-    of upload month with both counts among models with at least one such child; the number of the top-20 models (by final children,
-    ties by node index) in each upload year."""
+    of upload month with both counts among models with at least one such child; the number of the 20 models with most final children
+    (top_upload: their upload months, -1 for none) in each upload year, under year 0 for those without an upload month."""
     month = frame["upload_month"].to_numpy(np.int64)
     final = frame["final_children"].to_numpy(np.float64)
     first = frame["first_year_children"].to_numpy(np.float64)
+    top_years = {}
+    for u in np.asarray(top_upload, np.int64):
+        year = int(1970 + u // 12) if u >= 0 else 0
+        top_years[year] = top_years.get(year, 0) + 1
     if not len(month):
         return {"month0": 0, "n": np.zeros(0), "sum_final": np.zeros(0), "n_first": np.zeros(0), "sum_first": np.zeros(0),
-                "top_years": {}, **{name: float("nan") for name in MOVER_SCALARS}}
+                "top_years": top_years, **{name: float("nan") for name in MOVER_SCALARS}}
     month0 = int(month.min())
     slot = month - month0
     size = int(slot.max()) + 1
     old = np.isfinite(first)
     has, has_first = final > 0, old & (first > 0)
-    top = np.lexsort((frame["node"].to_numpy(), -final))[:turnover.TOP]
-    years, counts = np.unique(1970 + month[top] // 12, return_counts=True)
     return {"month0": month0, "n": np.bincount(slot, minlength=size).astype(float),
             "sum_final": np.bincount(slot, weights=final, minlength=size),
             "n_first": np.bincount(slot[old], minlength=size).astype(float),
@@ -125,7 +142,7 @@ def mover_summary(frame):
             "spearman_final_children": spearman(month[has], final[has]),
             "spearman_first_year_children": spearman(month[has_first], first[has_first]),
             "n_with_child": float(has.sum()), "n_with_first_year_child": float(has_first.sum()),
-            "top_years": {int(y): int(c) for y, c in zip(years, counts)}}
+            "top_years": top_years}
 
 
 def base_rows(net, version, frame, final_all, end):
@@ -162,22 +179,19 @@ def real_task(spec):
     print(f"note: {version}: {net.n_nodes:,} nodes, {net.n_edges:,} edges", flush=True)
     rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
     frame = turnover.first_movers(net, rep, end)
-    final_all = np.bincount(net.parent[net.t < end], minlength=net.n_nodes)
-    nodes = frame["node"].to_numpy(np.int64)
-    final = frame["final_children"].to_numpy(np.int64)
-    top = nodes[np.lexsort((nodes, -final))[:turnover.TOP]]
-    everyone = np.lexsort((np.arange(net.n_nodes), -final_all))[:turnover.TOP]
-    upload = frame["upload_month"].to_numpy()[np.searchsorted(nodes, top)]  # frame rows are in node order
-    months = turnover.window_months(turnover.month_label(upload.min() if len(top) else turnover.month_index(turnover.FIRST_MONTH)),
+    final_all, top, upload = top_models(net, frame, end)
+    known = upload >= 0
+    months = turnover.window_months(turnover.month_label(upload[known].min() if known.any() else turnover.month_index(turnover.FIRST_MONTH)),
                                     turnover.LAST_MONTH)
     k_t = turnover.trajectories(net, top, months)
-    trajectories = [{"version": version, "id": str(net.ids[node]), "upload_month": turnover.month_label(upload[i]),
+    trajectories = [{"version": version, "id": str(net.ids[node]), "upload_month": turnover.month_label(upload[i]) if known[i] else "",
                      "month": turnover.month_label(month), "children": int(k_t[i, j])}
                     for i, node in enumerate(top) for j, month in enumerate(months)]
-    return {"young": young_summary(net, rep), "movers": mover_summary(frame), "trajectories": trajectories,
+    return {"young": young_summary(net, rep), "movers": mover_summary(frame, upload), "trajectories": trajectories,
             "bases": base_rows(net, version, frame, final_all, end),
+            "top_without": [(rank, str(net.ids[node])) for rank, node, ok in zip(range(1, len(top) + 1), top, known) if not ok],
             "counts": {"n_models": len(frame), "n_delayed_left_out": frame.attrs["n_delayed"], "n_undated_left_out": frame.attrs["n_undated"],
-                       "top20_without_upload_month": int((~np.isin(everyone, nodes)).sum())}}
+                       "top20_without_upload_month": int((~known).sum())}}
 
 
 def control_task(spec):
@@ -195,7 +209,8 @@ def control_task(spec):
         rep = events.replay(sim, spec["start"], spec["end"])
         run = {"seed": seed, "young": young_summary(sim, rep)}
         if name == control_nets.POPULARITY_ONLY:
-            run["movers"] = mover_summary(turnover.first_movers(sim, rep, spec["end"]))
+            frame = turnover.first_movers(sim, rep, spec["end"])
+            run["movers"] = mover_summary(frame, top_models(sim, frame, spec["end"])[2])
         runs.append(run)
         del sim, rep
         gc.collect()
@@ -316,14 +331,15 @@ def mover_numbers(version, network, merged, first_year):
         if network != REAL:
             lo, hi = band_of(values)
             out += [(version, network, "", name + "_lo", lo), (version, network, "", name + "_hi", hi)]
-    for year in range(first_year, int(turnover.LAST_MONTH[:4]) + 1):
+    for year in [*range(first_year, int(turnover.LAST_MONTH[:4]) + 1), 0]:  # year 0: the models without an upload month
         values = [s["top_years"].get(year, 0) / turnover.TOP for s in summaries]
-        out.append((version, network, str(year), "top20_share_upload_year", median_of(values)))
-        if network == REAL:
-            out.append((version, network, str(year), "upload_year", year))  # the row label of the note's table is a number of the file too
+        series = str(year) if year else "none"
+        out.append((version, network, series, "top20_share_upload_year", median_of(values)))
+        if network == REAL and year:
+            out.append((version, network, series, "upload_year", year))  # the row label of the note's table is a number of the file too
         if network != REAL:
             lo, hi = band_of(values)
-            out += [(version, network, str(year), "top20_share_upload_year_lo", lo), (version, network, str(year), "top20_share_upload_year_hi", hi)]
+            out += [(version, network, series, "top20_share_upload_year_lo", lo), (version, network, series, "top20_share_upload_year_hi", hi)]
     return out
 
 
@@ -345,7 +361,8 @@ MOVER_CAPTION = (
     "popularity only on the same arrival schedule. Means include models without children.")
 TRAJECTORY_CAPTION = (
     "Cumulative children k_i(t) at the end of each month of the 20 models with most children at the end of the window (ties by node "
-    "index), four families pooled. Colour: the year the model was uploaded. A model has no line before its first child.")
+    "index), four families pooled. Colour: the year the model was uploaded; dashed grey: a model without an upload month (a delayed parent). A "
+    "model has no line before its first child.")
 
 
 def year_ticks(ax, first_month, last_month):
@@ -385,9 +402,9 @@ def young_figure(table, versions):
             if c == 0:
                 ax.set_ylabel(f"share of new links to\nmodels under {days} days")
     handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.035))
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.03))
     fig.text(0.01, 0.005, YOUNG_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
-    fig.tight_layout(rect=(0, 0.1, 1, 0.99))
+    fig.tight_layout(rect=(0, 0.08, 1, 0.99))
     return fig
 
 
@@ -429,9 +446,9 @@ def mover_figure(table, versions):
             if r == len(columns) - 1:
                 ax.set_xlabel("upload month")
     handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.045))
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.04))
     fig.text(0.01, 0.005, MOVER_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
-    fig.tight_layout(rect=(0, 0.12, 1, 0.99))
+    fig.tight_layout(rect=(0, 0.095, 1, 0.99))
     return fig
 
 
@@ -442,15 +459,17 @@ def trajectory_figure(table, versions):
     from matplotlib.lines import Line2D
 
     fig, axes = plt.subplots(1, len(versions), sharex=True, sharey=True, figsize=(4.4 * len(versions) + 0.8, 4.6), squeeze=False)
-    years = sorted({int(m[:4]) for m in table["upload_month"]})
+    years = sorted({int(m[:4]) for m in table["upload_month"] if m})
     color = {year: YEAR_COLORS[i % len(YEAR_COLORS)] for i, year in enumerate(years)}
+    color[0] = "#7f7f7f"  # a model without an upload month (a delayed parent)
     for ax, version in zip(axes[0], versions):
         part = table[table["version"] == version]
         for _, one in part.groupby("id", sort=True):
             one = one.sort_values("month")
             x = np.array([turnover.month_index(m) for m in one["month"]])
             y = one["children"].astype(float).to_numpy()
-            ax.plot(x, np.where(y > 0, y, np.nan), color=color[int(one["upload_month"].iloc[0][:4])], linewidth=1.1, alpha=0.9)
+            year = int(one["upload_month"].iloc[0][:4]) if one["upload_month"].iloc[0] else 0
+            ax.plot(x, np.where(y > 0, y, np.nan), color=color[year], linewidth=1.1, alpha=0.9, linestyle="-" if year else "--")
         ax.set_yscale("log")
         ax.set_title(version)
         ax.set_xlabel("month")
@@ -458,6 +477,8 @@ def trajectory_figure(table, versions):
             year_ticks(ax, part["month"].min(), part["month"].max())
     axes[0][0].set_ylabel("children so far, k_i(t)")
     handles = [Line2D([0], [0], color=color[y], linewidth=1.6, label=f"uploaded {y}") for y in years]
+    if (table["upload_month"] == "").any():
+        handles.append(Line2D([0], [0], color=color[0], linewidth=1.6, linestyle="--", label="no upload month"))
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.06))
     fig.text(0.01, 0.005, TRAJECTORY_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
     fig.tight_layout(rect=(0, 0.14, 1, 0.99))
@@ -472,8 +493,11 @@ WORDING = ("Wording: results are what the data are consistent with under these c
 
 
 def plain(value):
-    """A count as 1,234 when it is whole (a median over seeds can be a half), else with 3 significant digits."""
-    return note.count(value) if float(value) == int(float(value)) else note.g3(value)
+    """A count as 1,234 when it is whole; a median over seeds can be a half, which gets 3 significant digits (written in full from 1,000)."""
+    value = float(value)
+    if value == int(value):
+        return note.count(value)
+    return f"{float(format(value, '.3g')):,.0f}" if abs(value) >= 1000 else note.g3(value)
 
 
 def escape_id(text):
@@ -535,9 +559,11 @@ def render_note(ctx):
     for version in versions:
         lines += [f"**{version}**", "",
                   f"| network | {head} days, last {recent} months | {short} days, last {recent} months | {long_} days, last {recent} months | "
-                  f"{head} days, first {recent} months | real network, {head} days, last {recent} months |", "|---|---|---|---|---|---|"]
+                  f"{head} days, first {recent} months | real network against the band, {head} days, last / first {recent} months |",
+                  "|---|---|---|---|---|---|"]
         for network in NETWORKS:
-            where = "" if network == REAL else against(version, series["headline"], "young_share_recent", network)
+            where = "" if network == REAL else (f"{against(version, series['headline'], 'young_share_recent', network)} / "
+                                                f"{against(version, series['headline'], 'young_share_early', network)}")
             lines.append(f"| {'real network' if network == REAL else network} | "
                          f"{cell(version, network, series['headline'], 'young_share_recent')} | "
                          f"{cell(version, network, series['short'], 'young_share_recent')} | "
@@ -551,7 +577,7 @@ def render_note(ctx):
               f"does not correct for that. The equal-age view counts only the children in each model's first {first_year} months, for "
               f"models that were at least {first_year} months old at the end of the window, so every model had the same time. Each is "
               "set beside M1, networks grown by popularity only on the same arrival schedule. Upload month is the month of the model's "
-              "pool entry; models without one (delayed parents) are left out.", ""]
+              "pool entry; models without one (delayed parents) are left out of the means and the correlations.", ""]
     for version in versions:
         lines += [f"**{version}**", "", "| network | Spearman, upload month and final children | Spearman, upload month and first-year children | "
                   "models with a child | models with a first-year child |", "|---|---|---|---:|---:|"]
@@ -564,30 +590,40 @@ def render_note(ctx):
                   f"{against(version, '', 'spearman_first_year_children', control_nets.POPULARITY_ONLY)}.", ""]
     lines += [f"## The {top} models with most children, by upload year", "",
               f"Share of the {top} models with most final children (ties by node index) that were uploaded in each year; M1 is the median "
-              "over its seeds with the band in brackets.", ""]
+              "over its seeds with the band in brackets. A delayed parent has no upload month and sits in the last row.", ""]
     for version in versions:
-        years = sorted({int(s) for s in numbers[(numbers["version"] == version) & (numbers["name"] == "top20_share_upload_year")]["series"]})
+        years = sorted({int(s) for s in numbers[(numbers["version"] == version) & (numbers["name"] == "top20_share_upload_year")]["series"]
+                        if s != "none"})
         lines += [f"**{version}**", "", "| upload year | real network | M1 |", "|---:|---:|---:|"]
-        for year in years:
-            lines.append(f"| {year} | {cell(version, REAL, str(year), 'top20_share_upload_year')} | "
+        for year in [*years, "none"]:
+            lines.append(f"| {year if year != 'none' else 'no upload month'} | {cell(version, REAL, str(year), 'top20_share_upload_year')} | "
                          f"{cell(version, control_nets.POPULARITY_ONLY, str(year), 'top20_share_upload_year')} |")
         lines.append("")
     lines += ["![Cumulative children of the top models](hub_trajectories.png)", "",
               "## Matched base models", "",
               f"The four matched base models: the month they were uploaded, their children at the end of the window, their rank among all models "
               f"by those children, the months they spent in the monthly top {top} (ranked by the children received in the month, and by all "
-              f"children so far) and their children in the first {first_year} months.", ""]
+              f"children so far) and their children in the first {first_year} months. A base model without an upload month is a delayed "
+              "parent: it was dated after its first child.", ""]
     for version in versions:
         lines += [f"**{version}**", "", f"| base model | upload month | children | rank | months in the top {top}, new | months in the top {top}, total | "
                   f"children in the first {first_year} months |", "|---|---|---:|---:|---:|---:|---:|"]
         for label in params.BASE_LABELS:
             group = f"base:{label}"
             first_text = get(version, group, "", "first_year_children")
-            lines.append(f"| {label} | {get(version, group, '', 'upload_month') or 'n/a'} | {note.count(get(version, group, '', 'children'))} | "
+            upload = get(version, group, "", "upload_month")
+            lines.append(f"| {label} | {upload or 'n/a'} | {note.count(get(version, group, '', 'children'))} | "
                          f"{note.count(get(version, group, '', 'rank'))} | {note.count(get(version, group, '', 'months_in_top_new'))} | "
                          f"{note.count(get(version, group, '', 'months_in_top_total'))} | "
-                         f"{'not yet old enough' if first_text == '' else note.count(first_text)} |")
+                         f"{('n/a (no upload month)' if not upload else 'not yet old enough') if first_text == '' else note.count(first_text)} |")
         lines.append("")
+    def missing(version):
+        """The top-20 models of a version without an upload month, by rank among all models (rank and id from the numbers file)."""
+        rows = numbers[(numbers["version"] == version) & (numbers["name"] == "top20_without_upload_month_id")]
+        rows = rows.assign(order=rows["series"].astype(int)).sort_values("order")
+        found = [f"rank {get(version, REAL, r, 'top20_without_upload_month_rank')} {escape_id(i)}" for r, i in zip(rows["series"], rows["value"])]
+        return ", ".join(found) if found else "none"
+
     left = "; ".join(f"{v}: {plain(get(v, REAL, '', 'n_delayed_left_out'))} delayed parents and {plain(get(v, REAL, '', 'n_undated_left_out'))} "
                      "other undated models" for v in versions)
     lines += ["## Held-out data", "", heldout.HELD_OUT_DECLARATION, "", WARNING, "",
@@ -598,8 +634,8 @@ def render_note(ctx):
               "the sigma = 1 control of D-04 is not part of this stage.",
               f"- First movers: the real network and M1 only; upload months from the month of the first model to the window end; models "
               f"without an upload month are left out, namely {left}.",
-              f"- Of the {top} models with most final children, the number without an upload month is "
-              + ", ".join(f"{plain(get(v, REAL, '', 'top20_without_upload_month'))} ({v})" for v in versions) + ".",
+              f"- Of the {top} models with most final children, those without an upload month are counted in the last row of the upload-year "
+              "tables and are in the trajectories: " + "; ".join(f"{v}: {missing(v)}" for v in versions) + ".",
               f"- {WORDING}", "", "## Run", "", "`python rq2_growth/first_movers.py --max-workers 8`", ""]
     return "\n".join(lines)
 
@@ -695,6 +731,8 @@ def main():
         trajectories += done["trajectories"]
         bases += done["bases"]
         numbers += [(version, REAL, "", name, value) for name, value in done["counts"].items()]
+        for rank, model in done["top_without"]:
+            numbers += [(version, REAL, str(rank), "top20_without_upload_month_rank", rank), (version, REAL, str(rank), "top20_without_upload_month_id", model)]
         for row in done["bases"]:
             group = f"base:{row['base']}"
             numbers += [(version, group, "", name, row[name]) for name in BASE_COLUMNS[2:]]
