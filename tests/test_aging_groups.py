@@ -1,0 +1,297 @@
+"""Tests for the stage rq2_growth/aging_groups.py: the aging rows of the four matched base models (plan 07-13, Task 1; AGE-01).
+
+The module fixture builds the dataset of tests/kernel_fixture.py (four families, the eight base seeds, a swarm hub, quantised copies,
+merges, delayed parents) and runs the stage in subprocesses from a folder that is neither the repo root nor rq2_growth/, with HFG_DATA
+at the dataset and HFG_RESULTS at a temporary folder (list-form arguments, no PYTHONPATH). A hand network checks which hits a base unit
+counts (dated parents only, inside the unit and inside its first 25 calendar months); fake estimators check that a joint fit on a
+bound or without convergence is written as n/a and keeps its beta = 1 row; a real net checks that a hit mask removes hits and leaves
+the exposure. Nothing is written to the repo.
+
+Run from the repo root after activating the venv:  python -m pytest tests/test_aging_groups.py
+"""
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import kernel_fixture
+import sim_helpers
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGE = ROOT / "rq2_growth" / "aging_groups.py"
+REPO_RESULTS = ROOT / "results" / "rq2"
+
+# written independently of the stage (not imported from it)
+VERSIONS = ("full", "no_swarm", "quant_collapsed")
+BASES = tuple("base:" + label for label, _, _ in kernel_fixture.SEEDS)
+FITS = ("joint", "beta1")
+N_COARSE = 5
+REPS = 5
+GROUP_COLUMNS = ("version", "group", "window", "grid", "ref_bin", "fit", "bin", "age_bin", "value", "lo", "hi", "hits", "n_parents", "a",
+                 "beta", "beta_lo", "beta_hi", "n_hits", "hit_share", "min_hits_fine", "min_parents_fine", "k_trunc", "n_boot",
+                 "n_boot_failed", "converged", "wide", "fit_note", "provisional")
+
+
+# ---------------------------------------------------------------- helpers
+def run(script, *args, data, results, cwd):
+    """Run a script in a subprocess with HFG_DATA and HFG_RESULTS set and no PYTHONPATH; list-form arguments, no shell."""
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    env.update(HFG_DATA=str(data), HFG_RESULTS=str(results))
+    return subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True,
+                          encoding="utf-8", cwd=cwd, env=env)
+
+
+def listing(folder):
+    """Sorted (relative path, size, mtime) of every file under folder, or None when it does not exist."""
+    if not folder.exists():
+        return None
+    return sorted((str(p.relative_to(folder)), p.stat().st_size, p.stat().st_mtime_ns) for p in folder.rglob("*") if p.is_file())
+
+
+def written(folder):
+    """The names under folder/rq2 (empty list when there is no such folder), sorted."""
+    return sorted(p.name for p in (folder / "rq2").iterdir()) if (folder / "rq2").is_dir() else []
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory):
+    """Build the dataset; run --groups bases with 5 provisional replicates (1 and 2 workers), a refused partial run and a short run."""
+    base = tmp_path_factory.mktemp("aging_groups")
+    before = listing(REPO_RESULTS)
+    data, expected = kernel_fixture.build(base)
+    elsewhere = base / "elsewhere"
+    elsewhere.mkdir()
+    res1, res2, res3 = (base / f"res{i}" for i in (1, 2, 3))
+    args = ("--groups", "bases", "--reps", REPS, "--provisional")
+    first = run(STAGE, *args, "--max-workers", 1, data=data, results=res1, cwd=elsewhere)
+    second = run(STAGE, *args, "--max-workers", 2, data=data, results=res2, cwd=elsewhere)
+    refused = run(STAGE, "--groups", "bases", "--versions", "no_swarm", "--reps", REPS, data=data, results=res3, cwd=elsewhere)
+    return SimpleNamespace(base=base, data=data, expected=expected, first=first, second=second, refused=refused, res1=res1, res2=res2,
+                           res3=res3, elsewhere=elsewhere, before=before, after=listing(REPO_RESULTS))
+
+
+def groups_table(runs):
+    assert runs.first.returncode == 0, runs.first.stderr
+    return pd.read_csv(runs.res1 / "rq2" / "aging_groups.csv", dtype=str, keep_default_na=False)
+
+
+# ---------------------------------------------------------------- the tracer
+def test_base_rows_on_fixture(runs):
+    """--groups bases writes the two tables: four bases on three versions, both fits, five bins, the wide flag, and no figure."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    assert written(runs.res1) == ["aging_groups.csv", "numbers_aging_groups.csv"]  # no figure, no parameter file
+    assert runs.after == runs.before  # nothing written to the repo's own results/rq2
+    frame = groups_table(runs)
+    assert list(frame.columns) == list(GROUP_COLUMNS)
+    assert set(frame["version"]) == set(VERSIONS) and set(frame["group"]) == set(BASES)
+    assert set(frame["window"]) == {"base_25m"} and set(frame["grid"]) == {"5 bins"} and set(frame["ref_bin"]) == {"1"}
+    assert set(frame["wide"]) == {"True"} and set(frame["provisional"]) == {"True"}
+    for version in VERSIONS:
+        for group in BASES:
+            part = frame[(frame["version"] == version) & (frame["group"] == group)]
+            assert len(part) == len(FITS) * N_COARSE, (version, group)
+            for fit in FITS:
+                rows = part[part["fit"] == fit]
+                assert list(rows["bin"]) == [str(b) for b in range(N_COARSE)], (version, group, fit)
+                assert list(rows["age_bin"]) == ["0-30d", "30-90d", "90-180d", "180-365d", "365d+"]
+                values = rows["value"]
+                if values.eq("").all():  # a fit that cannot be made says why
+                    assert rows["fit_note"].ne("").all(), (version, group, fit)
+                else:
+                    assert float(rows[rows["bin"] == "1"]["value"].iloc[0]) == 1.0  # the 30-90 day reference bin
+            beta1 = part[part["fit"] == "beta1"]
+            assert set(beta1["beta"]) <= {"1", ""}  # beta = 1 is fixed
+    numbers = pd.read_csv(runs.res1 / "rq2" / "numbers_aging_groups.csv", dtype=str, keep_default_na=False)
+    assert list(numbers.columns) == ["stage", "version", "family", "series", "name", "value"]
+    assert set(numbers["stage"]) == {"aging_groups"}
+
+
+# ---------------------------------------------------------------- which hits a base unit counts
+def hand_net():
+    """A hand network with the eight seeds. Llama unit: base A (Jul 2024), instruct B, children c1 (A), c2 (B), c3 (A, after the 25
+    months), d1 (child of c1), z (A, created after its own first child y, so a delayed parent) and y2 (second child of z)."""
+    def t(y, m, d):
+        return int(datetime(y, m, d, tzinfo=timezone.utc).timestamp())
+
+    nodes = [
+        ("meta-llama/Llama-3.1-8B", t(2024, 7, 10), "Llama", "meta-llama", False),
+        ("meta-llama/Llama-3.1-8B-Instruct", t(2024, 7, 12), "Llama", "meta-llama", False),
+        ("mistralai/Mistral-7B-v0.1", t(2024, 5, 20), "Mistral", "mistralai", False),
+        ("mistralai/Mistral-7B-Instruct-v0.2", t(2024, 8, 5), "Mistral", "mistralai", False),
+        ("Qwen/Qwen2.5-7B", t(2024, 9, 1), "Qwen", "Qwen", False),
+        ("Qwen/Qwen2.5-7B-Instruct", t(2024, 9, 2), "Qwen", "Qwen", False),
+        ("google/gemma-2-9b", t(2024, 6, 27), "Gemma", "google", False),
+        ("google/gemma-2-9b-it", t(2024, 6, 28), "Gemma", "google", False),
+        ("u1/m1", t(2024, 6, 5), "Mistral", "u1", False),
+        ("u1/c1", t(2024, 9, 10), "Llama", "u1", False),
+        ("u2/c2", t(2024, 9, 11), "Llama", "u2", False),
+        ("u3/c3", t(2026, 9, 10), "Llama", "u3", False),
+        ("u4/d1", t(2025, 1, 5), "Llama", "u4", False),
+        ("u5/z", t(2025, 3, 1), "Llama", "u5", False),
+        ("u6/y", t(2025, 2, 1), "Llama", "u6", False),
+        ("u7/y2", t(2025, 4, 1), "Llama", "u7", False),
+    ]
+    edges = [("mistralai/Mistral-7B-v0.1", "u1/m1", "finetune"), ("meta-llama/Llama-3.1-8B", "u1/c1", "finetune"),
+             ("meta-llama/Llama-3.1-8B-Instruct", "u2/c2", "finetune"), ("meta-llama/Llama-3.1-8B", "u3/c3", "finetune"),
+             ("u1/c1", "u4/d1", "finetune"), ("meta-llama/Llama-3.1-8B", "u5/z", "finetune"), ("u5/z", "u6/y", "finetune"),
+             ("u5/z", "u7/y2", "finetune")]
+    return sim_helpers.make_net(nodes, edges)
+
+
+def test_base_window_and_dated_parents():
+    """Of a unit only hits of dated parents, inside the unit and inside its first 25 calendar months, enter the row."""
+    import aging_groups
+    import load
+    from rq2lib import agefit, events, exposure
+    net = hand_net()
+    start, end = events.family_window(net)
+    months, bounds = exposure.month_bounds(start, end)
+    rep = events.replay(net, start, end)
+    assert bool(rep["delayed"][list(net.ids).index("u5/z")])  # z is created after its own first child
+    ctx, ages = agefit.age_context(net, rep, bounds, months, "hand", "pooled4", edges_days=aging_groups.COARSE_EDGES)
+    units = {group: (mask, window, calendar) for group, mask, window, calendar in aging_groups.base_units(net, rep, bounds, months)}
+    assert list(units) == list(BASES)
+    mask, window, calendar = units["base:Llama-3.1-8B"]
+    assert window == "base_25m"
+    labels = [load.month_of(int(s)) for s in (datetime(2024, 7, 1, tzinfo=timezone.utc).timestamp(),
+                                              datetime(2026, 7, 1, tzinfo=timezone.utc).timestamp(),
+                                              datetime(2026, 8, 1, tzinfo=timezone.utc).timestamp(),
+                                              datetime(2024, 6, 1, tzinfo=timezone.utc).timestamp())]
+    where = {int(label): i for i, label in enumerate(months)}
+    assert calendar[where[int(labels[0])]] and calendar[where[int(labels[1])]]  # July 2024 and July 2026 are months 1 and 25
+    assert not calendar[where[int(labels[2])]] and not calendar[where[int(labels[3])]]  # Aug 2026 is month 26, June 2024 is before
+    ids = list(net.ids)
+    assert not mask[ids.index("u5/z")] and mask[ids.index("u1/c1")] and not mask[ids.index("u1/m1")]  # z delayed, m1 in another unit
+    rd = agefit.age_row(ctx, ages, node_mask=mask, calendar_mask=calendar)
+    # hits on A from c1 and z, on B from c2, on c1 from d1; not c3 (month 26), not y2 (a delayed parent), not y (its first child)
+    assert rd["n_hits_all"] == 4
+    assert agefit.age_row(ctx, ages, node_mask=mask)["n_hits_all"] == 5  # without the window c3 counts
+    unit_only = np.asarray(units["base:Llama-3.1-8B"][0]) | (np.arange(net.n_nodes) == ids.index("u5/z"))
+    assert agefit.age_row(ctx, ages, node_mask=unit_only, calendar_mask=calendar)["n_hits_all"] == 5  # without the dated cut y2 counts
+
+
+# ---------------------------------------------------------------- group_row
+class FakeFit:
+    """Stands in for agefit: a fixed row, a point fit that the test chooses and no bootstrap work."""
+    REF_BIN = 5
+
+    def __init__(self, beta, converged, n_bins=5):
+        self.beta, self.converged, self.n_bins = beta, converged, n_bins
+        self.calls = []
+
+    def age_row(self, ctx, ages, node_mask=None, hit_mask=None, bins=None, calendar_mask=None, k_min=0):
+        n = self.n_bins
+        return {"hits_bin": np.arange(1, n + 1) * 100, "parents_bin": np.arange(1, n + 1) * 40, "expo_bin": np.ones(n), "k_trunc": 12,
+                "n_hits": 1500, "n_hits_all": 1600, "hit_share": 0.5, "n_edges_pool": 3000, "fit_note": ""}
+
+    def prepare(self, rd, n_bins):
+        return {"rd": rd}
+
+    def fit(self, p, beta=None, start=None, ref_bin=5):
+        self.calls.append(("fit", beta, ref_bin))
+        b = 1.0 if beta is not None else self.beta
+        return {"a": 0.1, "beta": b, "values": np.linspace(2.0, 0.5, self.n_bins), "loglik": -1.0,
+                "converged": True if beta is not None else self.converged, "a_at_bound": False, "fit_note": "", "n_hits": 1500.0,
+                "active": np.ones(self.n_bins, bool)}
+
+    def replicates(self, ctx, rd, n_bins, point, reps, beta=None, start_rep=0, ref_bin=5):
+        self.calls.append(("replicates", beta, reps))
+        n = self.n_bins
+        return {"a": np.full(reps, 0.1), "beta": np.full(reps, point["beta"]), "values": np.tile(point["values"], (reps, 1)),
+                "converged": np.ones(reps, bool)}
+
+    def summarise(self, point, boot):
+        n = len(point["values"])
+        return {"a_lo": 0.05, "a_hi": 0.2, "beta_lo": 0.9, "beta_hi": 1.1, "values_lo": point["values"] * 0.9,
+                "values_hi": point["values"] * 1.1, "n_boot": int(len(boot["a"])), "n_boot_failed": 0}
+
+
+@pytest.mark.parametrize("beta, converged, reason", [(4.0, True, "bound"), (-1.0, True, "bound"), (1.2, False, "converge")])
+def test_joint_on_a_bound_is_na(monkeypatch, beta, converged, reason):
+    """A joint fit that did not converge, or whose beta sits on a bound of the kernel fit, has no values and says why; beta = 1 stays."""
+    import aging_groups
+    fake = FakeFit(beta, converged)
+    monkeypatch.setattr(aging_groups, "agefit", fake)
+    row = aging_groups.group_row({}, {"n_bins": 5}, np.ones(3, bool), 1, 3)
+    joint, beta1 = row["fits"]["joint"], row["fits"]["beta1"]
+    assert joint["point"] is None and joint["limits"] is None and reason in joint["fit_note"]
+    assert beta1["point"] is not None and beta1["fit_note"] == "" and beta1["point"]["beta"] == 1.0
+    assert beta1["limits"]["n_boot"] == 3
+    assert ("replicates", None, 3) not in fake.calls  # no bootstrap work for a fit that is n/a
+
+
+def test_joint_inside_the_bounds_is_kept(monkeypatch):
+    """A converged joint fit with beta inside the bounds keeps its values and its interval."""
+    import aging_groups
+    fake = FakeFit(1.3, True)
+    monkeypatch.setattr(aging_groups, "agefit", fake)
+    row = aging_groups.group_row({}, {"n_bins": 5}, np.ones(3, bool), 1, 3)
+    joint = row["fits"]["joint"]
+    assert joint["point"]["beta"] == 1.3 and joint["limits"]["beta_lo"] == 0.9 and joint["fit_note"] == ""
+    assert ("fit", None, 1) in fake.calls and ("fit", 1.0, 1) in fake.calls  # both fits use the given reference bin
+
+
+# ---------------------------------------------------------------- the hit mask
+@pytest.fixture(scope="module")
+def real_net(runs):
+    """The pooled four-family net of the fixture's no_swarm version with its 5-bin age context, loaded in this process."""
+    import load
+    from rq2lib import agefit, events, exposure, params
+    saved = load.DATA
+    load.DATA = Path(runs.data)
+    try:
+        net = load.load_net("no_swarm", families=params.FAMILIES)
+        start, end = events.family_window(net)
+        months, bounds = exposure.month_bounds(start, end)
+        rep = events.replay(net, start, end)
+        ctx, ages = agefit.age_context(net, rep, bounds, months, "no_swarm", "pooled4", edges_days=(30, 90, 180, 365))
+    finally:
+        load.DATA = saved
+    return SimpleNamespace(net=net, rep=rep, ctx=ctx, ages=ages)
+
+
+def test_group_row_hit_mask(real_net):
+    """Hits outside the hit mask leave the numerator and the exposure stays (the check runs of plan 07-10 use this)."""
+    import aging_groups
+    from rq2lib import agefit
+    dated = agefit.dated_mask(real_net.rep)
+    n_hits = len(real_net.ctx["hit_edge"])
+    keep = np.arange(n_hits) % 2 == 0
+    full = aging_groups.group_row(real_net.ctx, real_net.ages, dated, 1, 0)
+    half = aging_groups.group_row(real_net.ctx, real_net.ages, dated, 1, 0, hit_mask=keep)
+    assert 0 < half["rd"]["n_hits_all"] < full["rd"]["n_hits_all"]
+    assert half["hits_bin"].sum() < full["hits_bin"].sum()
+    assert np.array_equal(half["expo_bin"], full["expo_bin"])  # the exposure of the parents stays
+    assert full["rd"]["n_hits_all"] == int(dated[real_net.ctx["hit_parent"]].sum())
+
+
+# ---------------------------------------------------------------- runs and files
+def test_groups_byte_identical(runs):
+    """--max-workers 1 and 2 give identical bytes; a version subset without --provisional exits 2 and writes nothing."""
+    for done in (runs.first, runs.second):
+        assert done.returncode == 0, done.stderr
+    for name in ("aging_groups.csv", "numbers_aging_groups.csv"):
+        assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res2 / "rq2" / name).read_bytes(), name
+    assert runs.refused.returncode == 2, runs.refused.stderr
+    assert "--provisional" in runs.refused.stderr
+    assert written(runs.res3) == []
+    assert runs.after == runs.before
+
+
+def test_groups_stay_out_of_the_parameter_files(runs):
+    """The stage writes no aging_params file, and the table has no claim column: a group is described and not tested."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    assert not [n for n in written(runs.res1) if n.startswith("aging_params")]
+    frame = groups_table(runs)
+    assert not [c for c in frame.columns if "claim" in c.lower()]
+    numbers = pd.read_csv(runs.res1 / "rq2" / "numbers_aging_groups.csv", dtype=str, keep_default_na=False)
+    assert not numbers["name"].str.contains("claim").any()
+    text = STAGE.read_text(encoding="utf-8")
+    assert "write_aging_params" not in text  # the stage cannot write a parameter file
