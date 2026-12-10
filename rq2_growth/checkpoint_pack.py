@@ -146,7 +146,12 @@ PHI_READING = (
     "phi is the overdispersion of the node hit counts beyond the kernel. It is read against the M1 null, the same chain on networks grown "
     "by preferential attachment without fitness. A value above the null is necessary, not sufficient, for fitness: the null has no "
     "uploader clustering, so a value above it is consistent with fitness and is not separable from other node-level heterogeneity. The "
-    "rank p is the share of null seeds at or above the observed value.")
+    "rank p is one plus the number of null seeds at or above the observed value, over one plus the number of null seeds, so it is never "
+    "zero.")
+BETA_FLOOR = -1.0  # kernel.BETA_MIN, the lower bound of the kernel fit; the pack imports no estimator
+BOUND_TEXT = (
+    "The kernel_beta threshold of {versions} is not comparable with that of the other versions: the interval of every M0 calibration seed "
+    "reaches the lower bound of the kernel fit, so that bound is its lower edge. This threshold is read only when fitness is not found.")
 GAIN_READING = (
     "The held-out gain per hit scores eta, fitted before the hold-out cutoff, on the months after it. The shuffle p95 is the p95 of the "
     "same gain over within-cohort shuffles of eta (the number of shuffles is in the last column), the control the rule reads: a gain "
@@ -378,6 +383,13 @@ def interval(value, lo, hi):
 
 
 # ---------------------------------------------------------------- sections
+def bound_lines(rule):
+    """BOUND_TEXT for the versions whose kernel beta threshold rests on the lower bound of the kernel fit, or no lines."""
+    rows = rule[rule["threshold"] == "kernel_beta"]
+    on_bound = [r["version"] for r in rows.to_dict("records") if float(r["lower_edge"]) <= BETA_FLOOR]
+    return [BOUND_TEXT.format(versions=", ".join(on_bound)), ""] if on_bound else []
+
+
 def section_prereg(state, title):
     """The pre-registration paragraph: the rule, its thresholds, the seeds, the checkpoint sentence and both disclosures (D-08, D-18)."""
     lines = [f"## {title}", ""] + provisional_lines(state, "prereg")
@@ -391,7 +403,7 @@ def section_prereg(state, title):
         lines += [pending_line(["fitness_rule.csv"]), ""]
     else:
         check_rule_version(rule, "fitness_rule.csv")
-        lines += ["**Thresholds.** Each threshold comes from calibration seeds only. The edges are the extreme calibration values of the "
+        lines += ["**Thresholds.** Each threshold comes from simulated networks only. The edges are the extreme calibration values of the "
                   "two classes it has to separate, and separated says whether it lies between them. For the phi and gain thresholds the "
                   "rule asks that most, not all, of the fitness seeds lie above the threshold (see the rule text), so an upper edge can lie "
                   "below a lower edge.", ""]
@@ -405,6 +417,7 @@ def section_prereg(state, title):
                 separated = take_cell(state, "fitness_rule.csv", where, "separated", "yesno", 6)
                 lines.append(f"| {threshold} | {value} | {set_by} | {lower} | {upper} | {separated} |")
             lines.append("")
+        lines += bound_lines(rule)
     if recovery is None:
         lines += [pending_line(["numbers_fitness_recovery.csv"]), ""]
     else:

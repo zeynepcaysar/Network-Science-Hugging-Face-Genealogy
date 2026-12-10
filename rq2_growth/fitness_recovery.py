@@ -10,8 +10,8 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        of the committed 20-seed M1 null of plan 06-04 (T_gain and the M1 part of T_phi; it is not rerun). The stage refuses a null file
        that is missing, provisional (in a full run) or short of 20 seeds. No fitness number of the real network is computed here (D-08):
        the real data enter only as the arrival schedule that the simulated nets replay.
-Rule:  fitness-rule-3 (rq2lib.fitness_rule). The rule was amended twice, each time after it failed here and before any real fitness
-       number was computed: fitness-rule-1 became fitness-rule-2 by U-4 (commit ec040d3: 46 of 50 asserted seeds, 8 of 12 separation
+Rule:  fitness-rule-3 (rq2lib.fitness_rule). The rule was amended twice, each time after it failed here and before the first real fitness
+       run: fitness-rule-1 became fitness-rule-2 by U-4 (commit ec040d3: 46 of 50 asserted seeds, 8 of 12 separation
        checks) and fitness-rule-2 became fitness-rule-3 by U-5 (commit 85455d5: 47 of 50, 12 of 12, M2 7 of 10), which says
        "undetermined" when the two fitness signals disagree (06-CONTEXT.md).
 Steps: (1) Calibration, per version, seeds 1..N: M0, M1, fitness-only (lognormal sigma 1), M2 (lognormal sigma 1) and the two weakest
@@ -71,7 +71,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import bootstrap, fitness_rule, fitness_sim, holdout, note, official, params  # noqa: E402
+from rq2lib import bootstrap, fitness_rule, fitness_sim, holdout, kernel, note, official, params  # noqa: E402
 from rq2lib.fitness_sim import PLANTS  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 from rq2lib.stagekit import peak_memory_mb  # noqa: E402
@@ -266,6 +266,17 @@ def number_rows(table, rule_rows, args, rule_written, n_boot):
 
 
 # ---------------------------------------------------------------- the note
+def bound_lines(rule_rows):
+    """A sentence that names the versions whose kernel beta threshold rests on the lower bound of the kernel fit, or no lines."""
+    on_bound = [version for version, rows in rule_rows.items()
+                if any(r["threshold"] == "kernel_beta" and r["lower_edge"] <= kernel.BETA_MIN for r in rows)]
+    if not on_bound:
+        return []
+    return [f"The kernel_beta threshold of {', '.join(on_bound)} is not comparable with that of the other versions: the interval of every M0 "
+            f"calibration seed reaches the lower bound of the kernel fit (beta = {g3(kernel.BETA_MIN)}), so that bound is its lower edge. "
+            "This threshold is read only when fitness is not found.", ""]
+
+
 def g3(value):
     """Three significant digits, or 'n/a' for a missing value."""
     return "n/a" if value is None or not np.isfinite(float(value)) else format(float(value), ".3g")
@@ -274,7 +285,8 @@ def g3(value):
 AMENDMENT = (
     "## Amendments (U-4, U-5): fitness-rule-1 became fitness-rule-2, then fitness-rule-3", "",
     "The rule was amended twice, by the user's decisions U-4 and U-5 (06-CONTEXT.md), each time after it failed on simulated networks "
-    "and before any real fitness number was computed (D-08). The failed runs are commit ec040d3, where fitness-rule-1 labelled 46 of 50 "
+    "and before the first real fitness run (D-08; what the research had already seen of the real data by then is disclosed in "
+    "checkpoint2.md, D-18). The failed runs are commit ec040d3, where fitness-rule-1 labelled 46 of 50 "
     "asserted test seeds as planted (every miss was an M2 seed read as M1) and 8 of 12 separation checks held, and commit 85455d5, "
     "where fitness-rule-2 labelled 47 of 50 as planted, all 12 separation checks held (12 of 12) and M2 stood at 7 of 10 against a mark "
     "of 8. In neither run was a seed falsely given an attachment or a fitness that was not planted.", "",
@@ -349,8 +361,9 @@ def render_note(table, rule_rows, args, rule_written, n_boot):
     lines += ["", "T_phi and T_gain pass when every no-fitness value (M0 calibration seeds, M1 null seeds) is at or below the value and at least "
               "80% of the seeds of each sigma 1 fitness cell are above it (the share column is the smaller of the two cells; for the two "
               "midpoint thresholds it is the share of the upper class above the midpoint). The lower and upper edges are the largest "
-              "no-fitness and the smallest fitness value. A failed check is stored and reported and the threshold is not moved.", "",
-              f"## Asserted matrix ({MATRIX_VERSION}, label counts over {len(args.test_seeds)} test seeds)", "",
+              "no-fitness and the smallest fitness value. A failed check is stored and reported and the threshold is not moved.", ""]
+    lines += bound_lines(rule_rows)
+    lines += [f"## Asserted matrix ({MATRIX_VERSION}, label counts over {len(args.test_seeds)} test seeds)", "",
               "A seed is right when its label is the plant, undetermined when the two fitness signals disagree, and wrong otherwise "
               "(including an undetermined from a signal that is not finite). A cell meets its mark when it has no wrong seed.", "",
               "| cell | planted | " + " | ".join(LABELS) + " | right | undetermined (signals disagree) | wrong | met |",

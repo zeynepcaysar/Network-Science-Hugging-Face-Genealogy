@@ -83,15 +83,15 @@ COLUMNS = (
     "version", "reading", "role", "kernel_group", "a", "beta", "k_trunc", "n_pool", "n_hits", "n_selected", "node_share", "hit_share",
     "sd_log_eta", "phi", "phi_converged", "phi_dedupe", "dedupe_kernel_beta", "n_multi_family", "n_cohorts", "n_merged_cohorts",
     "share_above_ktrunc", "pre_a", "pre_beta", "n_pre_hits", "n_post_hits", "gain", "gain_lo", "gain_hi", "gain_shuffle",
-    "gain_shuffle_p95", "n_shuffles", "gain_dedupe", "n_null_seeds", "phi_null_p97_5", "phi_null_max", "phi_ratio", "phi_rank_p",
-    "phi_null_below", "sd_null_max", "sd_rank_p", "gain_null_max", "gain_rank_p", "kernel_beta", "kernel_beta_lo", "fe_a", "fe_beta",
-    "fe_converged", "label", "pa", "fitness", "rule_cause", "rule_reason", "rule_version", "rule_md5", "params_md5", "groups_md5",
-    "null_md5", "reps", "provisional")
+    "gain_shuffle_p95", "n_shuffles", "gain_dedupe", "n_null_seeds", "phi_null_finite", "phi_null_p97_5", "phi_null_max", "phi_ratio",
+    "phi_rank_p", "phi_null_below", "sd_null_max", "sd_rank_p", "gain_null_finite", "gain_null_max", "gain_rank_p", "kernel_beta",
+    "kernel_beta_lo", "fe_a", "fe_beta", "fe_converged", "label", "pa", "fitness", "rule_cause", "rule_reason", "rule_version",
+    "rule_md5", "params_md5", "groups_md5", "null_md5", "reps", "provisional")
 TEXT = ("version", "reading", "role", "kernel_group", "fe_converged", "label", "pa", "fitness", "rule_cause", "rule_reason", "rule_version",
         "rule_md5", "params_md5", "groups_md5", "null_md5")
 BOOLS = ("phi_converged", "provisional")
 INTS = ("k_trunc", "n_pool", "n_hits", "n_selected", "n_multi_family", "n_cohorts", "n_merged_cohorts", "n_pre_hits", "n_post_hits",
-        "n_shuffles", "n_null_seeds", "phi_null_below", "reps")
+        "n_shuffles", "n_null_seeds", "phi_null_finite", "phi_null_below", "gain_null_finite", "reps")
 NODE_COLUMNS = ("id", "family", "entry_month", "n_hits", "expected", "eta", "eta_shrunk", "share_above_ktrunc")
 NODE_INTS = ("n_hits",)
 COHORT_COLUMNS = ("family", "month_first", "month_last", "n_nodes", "n_with_hit", "hits", "expected", "ratio", "merged")
@@ -173,7 +173,9 @@ def read_null(path, version):
 
 def null_columns(null, reading, observed):
     """The comparison of one reading with the null rows of that reading (D-20): seeds, p97.5, maximum, ratio and rank p of phi; maximum
-    and rank p of sd log eta and gain. Ratios are observed / null maximum (Pitfall 5); NaN when the null has no such row."""
+    and rank p of sd log eta and gain. Ratios are observed / null maximum (Pitfall 5); NaN when the null has no such row. n_null_seeds
+    counts the rows; phi_null_finite and gain_null_finite the seeds with a value, which are the ones a rank p is read against (a family
+    has no value on a simulated network where its kernel cannot be fitted)."""
     part = null[null["reading"] == reading]
     out = {"n_null_seeds": int(len(part))}
     nan = float("nan")
@@ -183,6 +185,8 @@ def null_columns(null, reading, observed):
         top = float(finite.max()) if len(finite) else nan
         out[f"{label}_null_max"] = top
         out[f"{label}_rank_p"] = fitness.rank_p(values, observed[key])
+        if label in ("phi", "gain"):
+            out[f"{label}_null_finite"] = int(len(finite))
         if label == "phi":
             out["phi_null_p97_5"] = fitness.band(values)["p97_5"]
             out["phi_ratio"] = observed[key] / top if np.isfinite(observed[key]) and top > 0 else nan
@@ -424,14 +428,21 @@ def interval_text(row):
 
 
 def rank_text(row, which):
-    """'rank p, above k of n null seeds, x null maximum' of phi or gain against the null rows of the reading."""
+    """'rank p, above k of n usable null seeds, x null maximum' of phi, or 'rank p (n usable null seeds)' of gain.
+
+    n is the null seeds of the reading that have a value, not the null rows.
+    """
     column = "phi" if which == "phi" else "gain"
     if not row["n_null_seeds"]:
         return "no null row"
+    usable = int(row[f"{column}_null_finite"])
+    if not usable:
+        return f"no usable null seed (0 of {int(row['n_null_seeds'])})"
+    seeds = f"usable null seed{'s' if usable != 1 else ''}"
     text = f"rank p {g(row[f'{column}_rank_p'])}"
     if which == "phi" and not pd.isna(row["phi_null_below"]):
-        text += f", above {int(row['phi_null_below'])} of {int(row['n_null_seeds'])} null seeds, {g(row['phi_ratio'])} x the null maximum"
-    return text
+        return text + f", above {int(row['phi_null_below'])} of {usable} {seeds}, {g(row['phi_ratio'])} x the null maximum"
+    return text + f" ({usable} {seeds})"
 
 
 def verdict_text(row):
@@ -461,8 +472,9 @@ def render_note(ctx):
              "`fitness_{version}.csv`.", "",
              "![CCDF of eta against the M1 null](fitness_eta_ccdf.png)", "", "![Held-out gain per hit](fitness_holdout.png)", "",
              "## The rule's reading of the pooled network", "",
-             f"The rule is {stamps['rule_version']}. It was amended twice, each time after it failed on simulated networks and before any real "
-             "fitness number was computed (user decisions U-4 and U-5; the failed runs and the changes are in `fitness_recovery.md`).", "",
+             f"The rule is {stamps['rule_version']}. It was amended twice, each time after it failed on simulated networks and before the "
+             "first real fitness run (user decisions U-4 and U-5; the failed runs and the changes are in `fitness_recovery.md`). What the "
+             "research had already seen of the real data by then is disclosed in `checkpoint2.md` (D-18).", "",
              fitness_rule.RULE_TEXT, ""]
     lines += [verdict_text(row) for row in pooled.to_dict("records")]
     lines += ["", "| version | T_phi | T_gain | T_kernel_beta | T_fe_beta |", "|---|---:|---:|---:|---:|"]
@@ -486,7 +498,9 @@ def render_note(ctx):
               "null rows are secondary (D-20), because a simulated attachment is not restricted to a family and a simulated node gets its "
               "families by ancestry. A value above the null is necessary, not sufficient, for fitness: the null has no uploader clustering "
               "(bulk uploads of one account to one parent), so a value above it is consistent with fitness and is not separable from other "
-              "node-level heterogeneity. The rank p is read with its resolution: with n null seeds the smallest rank p is 1 / (1 + n). "
+              "node-level heterogeneity. The rank p is read with its resolution: with n usable null seeds the smallest rank p "
+              "is 1 / (1 + n). A null seed is usable when the kernel of the reading can be fitted on its simulated network; that fails for "
+              "many seeds of the family rows, so the rank p of a family can be coarse or missing. "
               "The ratio to the null maximum says how far the observed value is from the largest null value (Pitfall 5).", ""]
     for version in versions:
         part = table[table["version"] == version]
@@ -496,6 +510,8 @@ def render_note(ctx):
                   f"{g(r['phi_null_p97_5'])} | {g(r['phi_null_max'])} | {rank_text(r, 'phi')} |" for r in part.to_dict("records")]
         lines.append("")
     lines += ["## Held-out gain (FIT-02; D-05)", "",
+              "The first count of each row is the hits that the pre-cutoff kernel is fitted on, at degrees up to the truncation degree "
+              "only; the second is every hit after the cutoff, so the two do not add up to all hits.", "",
               f"The kernel point and eta are fitted on the months before {fitness_rule.CUTOFF} only, and scored on the months after it: the "
               "gain is the Poisson log-likelihood gain per hit of kernel x eta over the kernel alone, with the month factors refitted on the "
               "held-out months for both models. The interval is the 2.5 and 97.5 percentiles over "
@@ -506,7 +522,7 @@ def render_note(ctx):
               "kernel alone; it is about prediction, not about why models gain children.", ""]
     for version in versions:
         part = table[table["version"] == version]
-        lines += [f"### {version}", "", "| reading | hits before / after the cutoff | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle "
+        lines += [f"### {version}", "", "| reading | hits in the pre-cutoff fit / held-out hits | gain per hit [95% interval] | shuffle p95 (rule) | one shuffle "
                   "(secondary) | against the null |", "|---|---:|---|---:|---:|---|"]
         lines += [f"| {r['reading']} | {n_of(r['n_pre_hits'])} / {n_of(r['n_post_hits'])} | {interval_text(r)} | {g(r['gain_shuffle_p95'])} | "
                   f"{g(r['gain_shuffle'])} | {rank_text(r, 'gain')} |" for r in part.to_dict("records")]

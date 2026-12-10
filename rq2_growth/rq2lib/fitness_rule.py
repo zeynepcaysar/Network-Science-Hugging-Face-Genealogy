@@ -1,10 +1,10 @@
 """The pre-registered fitness decision rule (D-07, D-08, U-4, U-5): thresholds from calibration values, the classifier and the rule table.
 
 The 2x2 recovery matrix (plan 06-07) and the real-data fitness verdict (plans 06-08 and 06-09) read every cell with one rule, which
-is written here, as code, before any real fitness number exists. This is fitness-rule-3. fitness-rule-1 failed its recovery matrix
+is written here, as code, before the first real fitness run. This is fitness-rule-3. fitness-rule-1 failed its recovery matrix
 on simulated networks (commit ec040d3) and became fitness-rule-2 by the user's decision U-4; fitness-rule-2 failed it too (commit
 85455d5) and became fitness-rule-3 by the user's decision U-5 (both in 06-CONTEXT.md). The rule was therefore amended twice, each time
-after it failed on simulated networks and before any real fitness number was computed. The rule asks two questions with two
+after it failed on simulated networks and before the first real fitness run. The rule asks two questions with two
 different signals, and says "undetermined" when the two fitness signals disagree:
 
     phi test        = phi > T_phi
