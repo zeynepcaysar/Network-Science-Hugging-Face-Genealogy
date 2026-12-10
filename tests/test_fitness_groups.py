@@ -126,6 +126,40 @@ def test_nodes_without_exposure_are_skipped():
     assert np.allclose(with_zero, without)
 
 
+def test_reading_mean_is_the_nb2_mean():
+    """reading_mean is the one multiplier that maximises the NB2 likelihood of every node; NaN without a hit or without exposure."""
+    rng = load.rng_for("test_grouppost", "reading_mean")
+    n, mu, _ = planted(rng, [20000], (0.76,), 0.05, mean_mu=3.0)
+    got = grouppost.reading_mean(n, mu, 0.05)
+    assert got == pytest.approx(0.76, abs=0.02)
+    m = got * mu
+    assert np.sum((n - m) / (1 + 0.05 * m)) == pytest.approx(0.0, abs=1e-6)  # the NB2 score at the mean
+    best = grouppost.LOG_MU_GRID[int(np.argmax(grouppost.nb2_loglik_grid(n, mu, 0.05)))]
+    assert abs(np.log(got) - best) <= STEP
+    assert grouppost.reading_mean(np.append(n, 5), np.append(mu, 0.0), 0.05) == pytest.approx(got)  # no exposure, no say
+    assert np.isnan(grouppost.reading_mean(np.zeros(3, dtype=np.int64), np.ones(3), 0.05))
+    assert np.isnan(grouppost.reading_mean(np.array([1, 2]), np.zeros(2), 0.05))
+
+
+def test_classes_are_read_against_the_reading():
+    """Four classes that all sit at 0.76 of the expected hits are average models of their reading: none is below it (D-13, 2026-12-10)."""
+    rng = load.rng_for("test_grouppost", "recentre")
+    n, mu, codes = planted(rng, [8000] * 4, (0.76,) * 4, 0.05, mean_mu=3.0)
+    plain = grouppost.group_logliks(n, mu, codes, 4, 0.05)
+    assert all(grouppost.posterior(row, 0.3)["cri_hi"] < 1.0 for row in plain)  # against 1 every one of them looks unfit
+    own = grouppost.group_logliks(n, grouppost.reading_mean(n, mu, 0.05) * mu, codes, 4, 0.05)
+    tau, _ = grouppost.eb_tau(own)
+    for row in own:
+        post = grouppost.posterior(row, tau)
+        assert post["cri_lo"] <= 1.0 <= post["cri_hi"], post
+    n, mu, codes = planted(rng, [8000] * 2, (0.5, 1.0), 0.05, mean_mu=3.0)
+    own = grouppost.group_logliks(n, grouppost.reading_mean(n, mu, 0.05) * mu, codes, 2, 0.05)
+    tau, _ = grouppost.eb_tau(own)
+    low, high = (grouppost.posterior(row, tau) for row in own)
+    assert low["cri_hi"] < 1.0 < high["cri_lo"]
+    assert high["post_median"] / low["post_median"] == pytest.approx(2.0, rel=0.06)  # the contrast of the classes is kept
+
+
 # ---------------------------------------------------------------- the stage on the fixture
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
@@ -198,6 +232,24 @@ def test_ratio_ones_weights():
     assert weighted[0] == pytest.approx((2 * (1 + 3)) / (2 * 1.0 + 0 * 2.0))  # node 0: wp 2, hits weighted 2 x (1 + 3); exposure 2 x 1
 
 
+def test_ratio_relative_to_the_reading():
+    """relative=True divides each class ratio by the ratio of all nodes of its table under the same weights; a class that is the whole
+    reading is 1 in every replicate."""
+    hit_node, hit_uploader = np.array([0, 0, 1, 3, 3, 3]), np.array([0, 1, 0, 1, 1, 0])
+    mu, codes = np.array([1.0, 2.0, 0.5, 1.5, 1.0]), np.array([0, 0, 1, 1, 1])
+    wp, wu = np.array([2.0, 1.0, 1.0, 3.0, 0.0]), np.array([1.0, 2.0])
+    table = (np.arange(5), codes, mu, 3)
+    plain = grouppost.ratio_from_weights(hit_node, hit_uploader, wp, wu, [table])[0]
+    got = grouppost.ratio_from_weights(hit_node, hit_uploader, wp, wu, [table], relative=True)[0]
+    weight = wp[hit_node] * wu[hit_uploader]
+    whole = weight.sum() / (wp * mu).sum()
+    assert np.allclose(got[:2], plain[:2] / whole) and np.isnan(got[2])
+    one = grouppost.ratio_from_weights(hit_node, hit_uploader, wp, wu, [(np.arange(5), np.zeros(5, np.int64), mu, 2)], relative=True)[0]
+    assert one[0] == pytest.approx(1.0) and np.isnan(one[1])
+    none = grouppost.ratio_from_weights(hit_node, hit_uploader, np.zeros(5), wu, [table], relative=True)[0]
+    assert np.isnan(none).all()  # a replicate without any weighted hit has no average to compare with
+
+
 def test_ratio_replicates_deterministic():
     """The same arrays on a second call and reps rows per table; replicate r does not depend on how many were drawn before."""
     rng = load.rng_for("test_grouppost", "ratio")
@@ -231,6 +283,13 @@ def test_different_needs_both():
     assert grouppost.different(1.2, 1.5, float("nan"), float("nan")) is False
 
 
+def test_different_needs_a_hit():
+    """A class with no hit is never called different: its bootstrap interval is the point 0, which says nothing (2026-12-10)."""
+    assert grouppost.different(0.05, 0.5, 0.0, 0.0, n_hits=0) is False
+    assert grouppost.different(0.05, 0.5, 0.1, 0.6, n_hits=0) is False
+    assert grouppost.different(0.05, 0.5, 0.1, 0.6, n_hits=3) is True
+
+
 # ---------------------------------------------------------------- Task 2: the stage on the fixture
 FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
@@ -245,7 +304,7 @@ VARIABLE_ROLES = {"licence_class": "primary", "uploader_type": "primary", "line"
                   "size_class_active": "sensitivity"}
 OUTPUT_NAMES = ("fitness_groups.csv", "numbers_fitness_groups.csv", "fitness_groups.md", "fitness_groups.png", "fitness_groups_bases.png")
 TABLE_COLUMNS = ["version", "reading", "role", "variable", "variable_role", "class", "n_nodes", "n_hits", "sum_mu", "ratio_raw", "tau",
-                 "phi", "post_mean", "post_median", "cri_lo", "cri_hi", "at_grid_edge", "boot_lo", "boot_hi", "n_boot", "n_boot_nan",
+                 "phi", "reading_mean", "reading_ratio", "post_mean", "post_median", "cri_lo", "cri_hi", "at_grid_edge", "boot_lo", "boot_hi", "n_boot", "n_boot_nan",
                  "different", "groups_md5", "params_md5", "provisional"]
 
 
@@ -288,7 +347,7 @@ def test_groups_table(runs):
     nodes = pd.to_numeric(table["n_nodes"])
     assert (blo[nodes == 0].isna()).all() and (table.loc[nodes == 0, "different"] == "False").all()  # an empty class: prior, no bootstrap
     outside_one = lambda a, b: (a > 1) | (b < 1)  # noqa: E731
-    want = outside_one(lo, hi) & outside_one(blo, bhi) & both
+    want = outside_one(lo, hi) & outside_one(blo, bhi) & both & (pd.to_numeric(table["n_hits"]) > 0)
     assert list(table["different"] == "True") == list(want)
     pooled = table[(table["reading"] == "pooled") & (table["variable"] == "licence_class")]
     assert pooled["n_nodes"].astype(int).sum() == table[(table["reading"] == "pooled") & (table["variable"] == "size_class")]["n_nodes"].astype(int).sum()
@@ -296,6 +355,30 @@ def test_groups_table(runs):
     ratio = floats(table["ratio_raw"])
     ok = ratio.notna()
     assert np.allclose(ratio[ok], floats(table["n_hits"])[ok] / floats(table["sum_mu"])[ok], rtol=1e-6)
+
+
+def test_groups_reading_mean(runs, inproc):
+    """Every class is measured against its own reading: reading_mean is the NB2 mean of the reading's nodes, the base units have their
+    own, and the posterior of a class is the one on the expected hits scaled by it (D-13 as changed on 2026-12-10)."""
+    table = read(runs.res1, "fitness_groups")
+    groups = pd.read_parquet(runs.groups).set_index("id")
+    classes = CLASSES["licence_class"]
+    for reading in READING_LABELS:
+        part = table[table["reading"] == reading]
+        assert part["reading_mean"].nunique() == 1 and part["reading_ratio"].nunique() == 1, reading
+        tag = reading.split(":", 1)[1] if reading.startswith("base:") else None
+        got = inproc.readings[FAMILIES[BASES.index(tag)] if tag else reading]
+        pool = got["estimate"]["in_pool"] & (inproc.masks[tag] if tag else True)
+        n, mu = got["estimate"]["n"][pool], got["estimate"]["mu"][pool]
+        mean = float(part["reading_mean"].iloc[0])
+        assert mean == pytest.approx(grouppost.reading_mean(n, mu, got["phi"]), rel=1e-6), reading
+        assert float(part["reading_ratio"].iloc[0]) == pytest.approx(n.sum() / mu.sum(), rel=1e-6), reading
+        rows = part[part["variable"] == "licence_class"]
+        codes = np.array([classes.index(v) for v in groups.loc[inproc.inp["net"].ids[pool], "licence_class"]])
+        ll = grouppost.group_logliks(n, mean * mu, codes, len(classes), got["phi"])
+        tau = float(rows["tau"].iloc[0])
+        for k, row in enumerate(rows.to_dict("records")):
+            assert float(row["post_median"]) == pytest.approx(grouppost.posterior(ll[k], tau)["post_median"], rel=1e-5), (reading, k)
 
 
 def test_groups_bases_present(runs, inproc):
@@ -353,14 +436,15 @@ def test_groups_note(runs):
     for variable in CLASSES:
         assert variable in text, variable
     for phrase in ("gamma-poisson", "credible interval", "two-way", "both intervals exclude 1", "conditional on", "grid edge", "preliminary",
-                   "consistent with", "sensitivity", "official-blind", "uploader type"):
+                   "consistent with", "sensitivity", "official-blind", "uploader type", "average model of its reading",
+                   "changed after the first results were seen", "e6fc7e8", "no hits is never called different"):
         assert phrase in low, phrase
     for label in BASES:
         assert label in text, label
     numbers = read(runs.res1, "numbers_fitness_groups")
     moe = int(numbers[(numbers["version"] == "no_swarm") & (numbers["name"] == "n_moe_reclassed")]["value"].iloc[0])
     assert f"{moe:,}" in text
-    for word in ("proves", "causes", "ground truth"):
+    for word in ("proves", "causes", "ground truth", "family mean of 1", "which excludes 1 by construction"):
         assert word not in low, word
     assert "fitness_groups.png" in text and "fitness_groups_bases.png" in text
 

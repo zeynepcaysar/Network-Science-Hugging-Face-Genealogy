@@ -128,10 +128,26 @@ def test_groups_intervals():
     assert blo[nodes == 0].isna().all() and (table.loc[nodes == 0, "different"] == "False").all()
     assert (table["n_boot_nan"].astype(int) <= table["n_boot"].astype(int)).all()
     excludes = lambda a, b: (a > 1) | (b < 1)  # noqa: E731
-    want = excludes(lo, hi) & excludes(blo, bhi) & both
+    want = excludes(lo, hi) & excludes(blo, bhi) & both & (table["n_hits"].astype(int) > 0)
     assert list(table["different"] == "True") == list(want)
     edge = table[table["at_grid_edge"] == "True"]
     assert (edge["n_nodes"].astype(int) > 0).all()
+
+
+def test_groups_reading_mean():
+    """Each class is measured against its own reading's NB2 mean: one value per version and reading, and the pooled classes no longer
+    sit below their reference together (D-13 as changed on 2026-12-10)."""
+    table = frame("fitness_groups.csv")
+    for key, part in table.groupby(["version", "reading"]):
+        assert part["reading_mean"].nunique() == 1 and part["reading_ratio"].nunique() == 1, key
+    mean, ratio = floats(table["reading_mean"]), floats(table["reading_ratio"])
+    assert ((mean > 0.2) & (mean < 5)).all() and ((ratio > 0.2) & (ratio < 5)).all()
+    whole = table["role"] != "base"
+    assert np.allclose(ratio[whole], 1.0, atol=0.01)  # the cohort normalisation: hits and expected hits of a whole reading agree
+    for version in VERSIONS:
+        part = table[(table["version"] == version) & (table["reading"] == "pooled") & (table["n_nodes"].astype(int) > 1000)]
+        lo, hi = floats(part["cri_lo"]), floats(part["cri_hi"])
+        assert (lo > 1).any() and (hi < 1).any(), version  # classes lie on both sides of the average model
 
 
 def test_groups_moe_count():
@@ -154,7 +170,8 @@ def test_groups_note():
     for label in BASES:
         assert label in text, label
     for phrase in ("sensitivity", "size_class_active", "both intervals exclude 1", "conditional on", "preliminary", "consistent with",
-                   "gamma-poisson", "grid edge", "official-blind"):
+                   "gamma-poisson", "grid edge", "official-blind", "average model of its reading",
+                   "changed after the first results were seen", "no hits is never called different"):
         assert phrase in low, phrase
     for variable in CLASSES:
         assert variable in text, variable
