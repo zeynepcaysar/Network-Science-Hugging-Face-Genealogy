@@ -298,10 +298,10 @@ def turnover_figure(table, versions):
                 ax.set_title(version)
             if c == 0:
                 ax.set_ylabel(f"overlap with last month\n(ranked by {MODE_TEXT[mode]})")
-            if r == 0 and c == 0:
-                ax.legend(loc="upper right", fontsize=7, frameon=False, ncol=2)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.035))
     fig.text(0.01, 0.005, FIGURE_CAPTION, fontsize=6, ha="left", va="bottom", wrap=True)
-    fig.tight_layout(rect=(0, 0.07, 1, 0.99))
+    fig.tight_layout(rect=(0, 0.1, 1, 0.99))
     return fig
 
 
@@ -398,13 +398,13 @@ def render_note(ctx):
                 cells += [f"rank {note.count(rank)}" if rank != "" else f"no child in {last}", note.count(get(version, group, mode, "months_in_top"))]
             lines.append("| " + " | ".join(str(c) for c in cells) + " |")
         lines.append("")
-    skipped = "; ".join(f"{v}: new {plain(get(v, REAL, 'new', 'n_months_skipped'))}, total {plain(get(v, REAL, 'total', 'n_months_skipped'))}"
+    skipped = "; ".join(f"{v}: {plain(get(v, REAL, 'new', 'n_months_skipped'))} ranked by new children, {plain(get(v, REAL, 'total', 'n_months_skipped'))} by all children so far"
                         for v in versions)
     lines += ["## Held-out data", "", heldout.HELD_OUT_DECLARATION, "", WARNING, "",
               "## Coverage", "",
               f"- Versions: {', '.join(versions)}; the universe is the pooled four-family network of each version.",
               f"- Months: {first} to {last}, {n_months} months, {get('', '', '', 'n_overlaps')} overlaps; a month with fewer than {top} models that have a positive "
-              "count has no list and is skipped. Months without a list on the real network (ranked by new, by total): " + skipped + ".",
+              "count has no list and is skipped. Months without a list on the real network, " + skipped + ".",
               f"- Controls: {n_seeds} seeds of each of the four networks per version, seeds {get('', '', '', 'seed_first')} to {get('', '', '', 'seed_last')}, grown on the version's own "
               "arrival schedule; the sigma = 1 control of D-04 is not part of this stage.",
               f"- {WORDING}", "", "## Run", "", "`python rq2_growth/hubs.py --max-workers 8`", ""]
