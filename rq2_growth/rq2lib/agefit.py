@@ -35,6 +35,8 @@ the point fit.
     boot = agefit.replicates(ctx, rd, ages["n_bins"], point, 200)
     limits = agefit.summarise(point, boot)
 """
+import warnings
+
 import numpy as np
 from scipy import optimize
 
@@ -253,3 +255,60 @@ def fit(p, beta=None, start=None, ref_bin=REF_BIN):
     return {"a": float(np.exp(x[0])), "beta": float(beta) if fixed else float(x[1]), "values": values, "loglik": float(ll),
             "converged": bool(converged), "a_at_bound": bool(np.exp(x[0]) <= kernel.A_MIN * (1 + kernel.BOUND_RTOL)),
             "fit_note": "", "n_hits": scale, "active": active}
+
+
+# ---------------------------------------------------------------- bootstrap
+def replicate_fit(p, rd, wp, wu, point, beta=None, ref_bin=REF_BIN):
+    """The fit of one reweighted table: hits weigh w_parent x w_uploader, exposure w_parent, warm-started at the point fit."""
+    hits = np.bincount(rd["hit_cell"], weights=wp[rd["hit_parent"]] * wu[rd["hit_uploader"]], minlength=len(rd["cells"]))
+    expo = rd["xt"] @ wp
+    kept = rd["kept_idx"]
+    return fit(reweight(p, hits[kept], expo[kept]), beta=beta, start=point, ref_bin=ref_bin)
+
+
+def replicates(ctx, rd, n_bins, point, reps, beta=None, start_rep=0, ref_bin=REF_BIN):
+    """The estimates of replicates start_rep .. start_rep + reps - 1 on the shared weights bootstrap.draw_weights(ctx, r).
+
+    Returns arrays a, beta (reps), values (reps x n_bins) and converged (reps), NaN for a replicate without an estimate. The
+    replicates are numbered, so replicates(.., 3) then (.., 3, start_rep=3) equals (.., 6). A point without a fit gives all NaN.
+    """
+    n_bins = int(n_bins)
+    out = {"a": np.full(reps, np.nan), "beta": np.full(reps, np.nan), "values": np.full((reps, n_bins), np.nan),
+           "converged": np.zeros(reps, bool)}
+    if point["fit_note"] or reps <= 0:
+        return out
+    p = prepare(rd, n_bins)
+    for i in range(reps):
+        wp, wu = bootstrap.draw_weights(ctx, start_rep + i)
+        res = replicate_fit(p, rd, wp, wu, point, beta=beta, ref_bin=ref_bin)
+        if not res["fit_note"]:
+            out["a"][i], out["beta"][i], out["values"][i], out["converged"][i] = res["a"], res["beta"], res["values"], res["converged"]
+    return out
+
+
+def _limits(values, axis=0):
+    """(2.5%, 97.5%) percentiles of the finite values along axis by linear interpolation; NaN where there are none."""
+    values = np.asarray(values, np.float64)
+    finite = np.where(np.isfinite(values), values, np.nan)
+    lo, hi = 100 * (1 - bootstrap.CI_LEVEL) / 2, 100 * (1 + bootstrap.CI_LEVEL) / 2
+    count = np.isfinite(values).sum(axis=axis)
+    with warnings.catch_warnings():  # an all-NaN slice is a bin without any finite replicate: NaN limits, no warning
+        warnings.simplefilter("ignore", RuntimeWarning)
+        out = np.nanpercentile(finite, [lo, hi], axis=axis, method="linear") if values.shape[axis] else np.full((2,) + count.shape, np.nan)
+    out = np.where(count > 0, out, np.nan)
+    return out[0], out[1]
+
+
+def summarise(point, boot):
+    """The interval columns of a fit: percentile limits of a, beta and every bin value over the replicates, and the replicate counts.
+
+    Keys: a_lo, a_hi, beta_lo, beta_hi, values_lo, values_hi (arrays over the bins), n_boot (replicates asked for) and
+    n_boot_failed (replicates without an estimate). The limits are plain percentiles of the replicates (not bias-corrected),
+    conditional on the headline cut-off k_trunc, as in rq2lib.bootstrap; NaN where there is no finite replicate.
+    """
+    a_lo, a_hi = _limits(boot["a"])
+    b_lo, b_hi = _limits(boot["beta"])
+    v_lo, v_hi = _limits(boot["values"], axis=0) if len(boot["a"]) else (np.full(len(point["values"]), np.nan),) * 2
+    return {"a_lo": float(a_lo), "a_hi": float(a_hi), "beta_lo": float(b_lo), "beta_hi": float(b_hi),
+            "values_lo": np.atleast_1d(v_lo), "values_hi": np.atleast_1d(v_hi), "n_boot": int(len(boot["a"])),
+            "n_boot_failed": int((~np.isfinite(np.asarray(boot["a"]))).sum())}

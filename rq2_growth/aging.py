@@ -129,8 +129,6 @@ def main():
         ap.error("--reps must be at least 0")
     if args.max_workers < 1:
         ap.error("--max-workers must be at least 1")
-    if args.reps > 0:
-        ap.error("replicates arrive with the bootstrap commit of plan 07-01")
     partial = set(args.versions) != set(load.VERSIONS) or args.reps < DEFAULT_REPS
     if partial and not args.provisional:
         print(f"error: a subset of versions or fewer than {DEFAULT_REPS} replicates would write final-looking results; "

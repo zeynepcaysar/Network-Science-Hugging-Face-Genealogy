@@ -76,7 +76,7 @@ def bin_labels(edge_lo_days):
 
 # ---------------------------------------------------------------- checks shared by writer and reader
 def _check_frame(frame, version, where):
-    """Refuse a typed frame of another version or with a group or fit outside the vocabulary; ValueError names `where`."""
+    """Refuse a typed frame that breaks the contract (see the module docstring); ValueError names `where`."""
     if set(frame["version"]) != {version}:
         raise ValueError(f"{where} holds version {sorted(set(frame['version']))}, expected {version!r}")
     unknown = sorted(set(frame["group"]) - set(GROUPS))
@@ -85,6 +85,46 @@ def _check_frame(frame, version, where):
     unknown = sorted(set(frame["fit"]) - set(FITS))
     if unknown:
         raise ValueError(f"{where} has fit {unknown} outside FITS {list(FITS)}")
+    for group in sorted(set(frame["group"])):
+        edges_seen = None
+        for fit in FITS:
+            part = frame[(frame["group"] == group) & (frame["fit"] == fit)]
+            if not len(part):
+                raise ValueError(f"{where} has no {fit!r} rows for group {group!r}")
+            bins_found = sorted(part["bin"].astype(int))
+            if len(bins_found) != len(set(bins_found)):
+                raise ValueError(f"{where}: group {group!r} fit {fit!r} has a bin twice")
+            if bins_found != list(range(N_BINS_OF[group])):
+                raise ValueError(f"{where}: group {group!r} fit {fit!r} has bins {bins_found}, expected 0..{N_BINS_OF[group] - 1}")
+            part = part.sort_values("bin")
+            lo = part["edge_lo_days"].to_numpy(float)
+            hi = part["edge_hi_days"].to_numpy(float)
+            if not np.isfinite(lo).all() or lo[0] != 0 or (np.diff(lo) <= 0).any():
+                raise ValueError(f"{where}: the edges of {group!r} {fit!r} must start at 0 and increase strictly")
+            if not (np.array_equal(hi[:-1], lo[1:]) and np.isnan(hi[-1])):
+                raise ValueError(f"{where}: edge_hi_days of {group!r} {fit!r} must be the next lower edge, empty for the last bin")
+            if list(part["age_bin"]) != bin_labels(lo):
+                raise ValueError(f"{where}: age_bin of {group!r} {fit!r} does not follow from the edges")
+            if edges_seen is not None and not np.array_equal(edges_seen, lo):
+                raise ValueError(f"{where}: the two fits of group {group!r} have different edges")
+            edges_seen = lo
+            for column in PER_FIT:
+                if part[column].nunique(dropna=False) != 1:
+                    raise ValueError(f"{where}: column {column!r} changes within group {group!r} fit {fit!r}")
+            first = part.iloc[0]
+            if first["parents"] != PARENTS:
+                raise ValueError(f"{where}: parents must be {PARENTS!r}, not {first['parents']!r}")
+            ref = int(first["ref_bin"])
+            if not 0 <= ref < len(part):
+                raise ValueError(f"{where}: ref_bin {ref} is outside the bins of {group!r} {fit!r}")
+            if float(part["value"].iloc[ref]) != 1.0:
+                raise ValueError(f"{where}: the reference bin {ref} of {group!r} {fit!r} must have value 1, not {part['value'].iloc[ref]}")
+            if (part["value"].dropna() < 0).any():
+                raise ValueError(f"{where}: a value of {group!r} {fit!r} is negative")
+            if bool(first["beta_fixed"]) != (fit == "beta1"):
+                raise ValueError(f"{where}: beta_fixed of {group!r} {fit!r} must be {fit == 'beta1'}")
+            if fit == "beta1" and float(first["beta"]) != 1.0:
+                raise ValueError(f"{where}: the beta1 fit of {group!r} must have beta exactly 1, not {first['beta']}")
 
 
 # ---------------------------------------------------------------- writer
@@ -190,7 +230,24 @@ def aging_spec(rows):
         raise ValueError("aging_spec takes the rows of one (group, fit)")
     rows = rows.sort_values("bin")
     edges = tuple(float(e) for e in rows["edge_lo_days"])
-    values = tuple(float(v) for v in rows["value"])
+    values, last = [], float("nan")
+    for v in rows["value"].astype(float):
+        last = v if np.isfinite(v) else last
+        values.append(last)
     if not np.isfinite(values).all():
-        raise ValueError("a bin has no value, so the rows cannot give an aging spec")
-    return ("piecewise", edges, values)
+        raise ValueError("the first age bin has no value, so the rows cannot give an aging spec")
+    if edges[0] != 0 or any(b <= a for a, b in zip(edges[:-1], edges[1:])):
+        raise ValueError("aging edges must start at 0 and increase strictly")
+    if min(values) < 0 or max(values) <= 0:
+        raise ValueError("aging values must be >= 0 and not all zero")
+    return ("piecewise", edges, tuple(float(v) for v in values))
+
+
+def point_id(rows):
+    """md5 hex of the point of one fit: a, beta and every value written with 8 significant digits (limits and counts do not enter)."""
+    if rows["fit"].nunique() != 1 or rows["group"].nunique() != 1:
+        raise ValueError("point_id takes the rows of one (group, fit)")
+    rows = rows.sort_values("bin")
+    parts = [format(float(rows["a"].iloc[0]), POINT_DIGITS), format(float(rows["beta"].iloc[0]), POINT_DIGITS)]
+    parts += [format(float(v), POINT_DIGITS) for v in rows["value"]]
+    return hashlib.md5("|".join(parts).encode("ascii")).hexdigest()
