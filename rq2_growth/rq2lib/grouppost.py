@@ -18,8 +18,9 @@ normalisation of D-01 fixes sum N / sum mu at 1, and that ratio weighs a node by
 likelihood weighs node i by 1 / (1 + phi m_i) and so sits elsewhere for the same nodes (about 0.76 on no_swarm, pooled): a class
 measured against 1 looked unfit whenever it was average. reading_mean gives the one multiplier m0 of every node of the reading under
 the same NB2 likelihood; the stage passes m0 mu_i as the expected hits, so mu_g = 1 is the average model of the reading on the scale
-of the estimate. The bootstrap ratio is divided by the reading's own ratio under the same weights (relative=True) for the same
-reason. m0 is a point estimate: the credible interval is conditional on it.
+of the estimate. m0 is a point estimate: the credible interval is conditional on it. The bootstrap limits are divided by the reading's
+own sum N / sum mu for the same reason (1 for a pooled or family reading). relative=True is the robustness reading: it divides by
+the reading's ratio under the weights of the same replicate, so the sampling noise of the average enters as well.
 
 Every pool node of the group enters, the zero-hit nodes included. Selecting nodes on N >= 10 (the per-node reporting rule of FIT-04)
 would drop exactly the nodes that pull a group's ratio down and bias mu_g upward. A node with mu_i = 0 has no exposure and is skipped.
@@ -33,8 +34,8 @@ the outer EDGE_POINTS grid points on either side exceeds EDGE_MASS, i.e. the gro
 interval is truncated. A class with no node returns the prior (zero log-likelihood row); its at_grid_edge is a property of the
 prior and is not reported by the stage.
 
-The check. ratio_replicates gives, per class, the ratio sum(w N) / sum(w mu) of weighted hits to weighted expected hits (with
-relative=True: divided by that ratio over every node of the reading) under the two-way weights of replicate r (bootstrap.draw_weights, mode two_way: Poisson(1) per parent node and per uploader; a hit weighs
+The check. ratio_replicates gives, per class, the ratio sum(w N) / sum(w mu) of weighted hits to weighted expected hits under the
+two-way weights of replicate r (bootstrap.draw_weights, mode two_way: Poisson(1) per parent node and per uploader; a hit weighs
 w_parent x w_uploader, the exposure of a parent w_parent). The ratio is conditional on mu_i: mu_i is the point estimate of the
 reading and is not re-estimated inside a replicate, as the kernel row, the month factors and the cohort normalisers are not either.
 A group is called different only when BOTH the credible interval and the percentile bootstrap interval exclude 1 and it has at least
