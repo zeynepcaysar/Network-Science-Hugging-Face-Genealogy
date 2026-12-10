@@ -1,11 +1,14 @@
 """Tests of rq2lib.turnover, the monthly top-20 lists, their month-to-month overlap and the months models spend in them (AGE-02,
-D-07, D-15), plan 07-02.
+D-07, D-15), plan 07-02; and, from plan 07-12, the young share of new links at three age limits, the first movers and the
+trajectories of single models (AGE-02, AGE-03; D-08, D-09).
 
 Every test builds a hand network (tests/sim_helpers.make_net) and compares the numpy functions with an oracle written in this file
 from the plain edge list (a dictionary of counts, python sorting): the two rankings (new children in the month, all children
 before the month), the tie order (node index), the first second of a month (a child in that second belongs to the new month and is
 not yet in the total of the start-of-month list), a month with too few hubs (skipped, no overlap across it, NaN and never 0 when
-no month has a list), and the refusal of a network grown with aging.
+no month has a list), and the refusal of a network grown with aging. The plan 07-12 functions are checked against per-edge python
+oracles on hand networks: a hit at exactly the age limit is not young and one second less is, the three limits nest, the
+children in a model's first 12 months, the cumulative trajectory.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_turnover.py
 """
@@ -16,13 +19,17 @@ from datetime import datetime, timezone
 import numpy as np
 import pytest
 
+import load
 import sim_helpers
+
+from rq2lib import events
 
 
 def sec(year, month, day=1, hour=0, minute=0, second=0):
     return int(datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc).timestamp())
 
 
+END = sec(2025, 1, 1)  # the end of the windows of the plan 07-12 tests
 NODES = ("A", "B", "C", "D", "E")
 # (parent, second of the child): the children are fresh nodes dated at the edge second
 EDGES = (
@@ -49,7 +56,6 @@ def build(aging=None):
 
 
 def months():
-    import load
     return np.asarray(load.month_of(np.array(MONTH_STARTS[:-1], np.int64)), np.int64)
 
 
@@ -212,11 +218,15 @@ def test_refuse_aging():
     """Every public function of turnover.py that takes a network raises ValueError (D-15) on a net grown with aging."""
     from rq2lib import turnover
     net = build(aging=("exp", 30.0))
+    rep = events.replay(net, sec(2023, 1, 1), END)
     calls = {
         "monthly_counts": lambda: turnover.monthly_counts(net, int(months()[0])),
         "monthly_top": lambda: turnover.monthly_top(net, months(), "new", top=2),
         "turnover_of": lambda: turnover.turnover_of(net, "new", months=months(), top=2),
         "rank_of": lambda: turnover.rank_of(net, np.array([0]), int(months()[0]), "new"),
+        "young_share_by_month": lambda: turnover.young_share_by_month(net, rep, months(), 90),
+        "first_movers": lambda: turnover.first_movers(net, rep, END),
+        "trajectories": lambda: turnover.trajectories(net, np.array([0]), months()),
     }
     public = [name for name, fn in inspect.getmembers(turnover, inspect.isfunction)
               if not name.startswith("_") and fn.__module__ == turnover.__name__
@@ -227,3 +237,179 @@ def test_refuse_aging():
             call()
     ok = build(aging=None)  # the same calls on an aging-free network run
     turnover.monthly_top(ok, months(), "new", top=2)
+
+
+# ================================================================ plan 07-12: young share, first movers, trajectories
+DAY = 86400
+
+
+def hit_net(parent_dates, edges):
+    """A net from {parent: second} and [(parent, second of the child)]: one fresh child node per edge, dated at the edge second."""
+    nodes = [(name, second, "Llama", "u", False) for name, second in parent_dates.items()]
+    links = []
+    for i, (parent, second) in enumerate(edges):
+        nodes.append((f"k{i:02d}", second, "Llama", "u", False))
+        links.append((parent, f"k{i:02d}", "finetune"))
+    return sim_helpers.make_net(nodes, links)
+
+
+def replayed(net):
+    return events.replay(net, sec(2022, 1, 1), END)
+
+
+LIMITS = (30, 90, 365)
+
+
+@pytest.mark.parametrize("days", LIMITS)
+@pytest.mark.parametrize("offset, young", ((0, False), (-1, True), (1, False)))
+def test_young_share_boundary(days, offset, young):
+    """A child at exactly `days` days after the parent is not a link to a young model, one second less is (AGE-02 adjacency)."""
+    from rq2lib import turnover
+    born = sec(2024, 1, 5)
+    child = born + days * DAY + offset
+    net = hit_net({"P": born}, [("P", child)])
+    window = turnover.window_months("2024-01", "2024-12")
+    got = turnover.young_share_by_month(net, replayed(net), window, days)
+    month = int(np.flatnonzero(window == int(load.month_of(child)))[0])
+    assert got["share"][month] == (1.0 if young else 0.0), (days, offset)
+    assert got["hits"][month] == 1 and got["young"][month] == int(young)
+    rest = np.delete(np.arange(len(window)), month)
+    assert np.isnan(got["share"][rest]).all() and (got["hits"][rest] == 0).all()  # a month without hits has no share, never 0
+
+
+def test_young_share_limits_nest():
+    """In every month the share at 30 days is at most that at 90 days, which is at most that at 365; all equal the per-edge oracle."""
+    from rq2lib import turnover
+    parents = {"A": sec(2024, 1, 1), "B": sec(2024, 2, 20), "C": sec(2022, 12, 1), "D": sec(2023, 6, 1)}
+    edges = [("B", sec(2024, 3, 11)), ("A", sec(2024, 3, 11)), ("D", sec(2024, 3, 13)), ("C", sec(2024, 3, 12)),
+             ("A", sec(2024, 1, 20)), ("A", sec(2024, 5, 2)), ("D", sec(2024, 5, 3))]
+    net = hit_net(parents, edges)
+    window = turnover.window_months("2024-01", "2024-08")
+    rep = replayed(net)
+    previous = None
+    for days in LIMITS:
+        got = turnover.young_share_by_month(net, rep, window, days)
+        for i, month in enumerate(window):
+            lo = int(load.month_start_sec(int(month)))
+            hi = int(load.month_start_sec(int(month) + 1))
+            ages = [t - parents[p] for p, t in edges if lo <= t < hi and t > parents[p]]
+            want = float(np.mean([a < days * DAY for a in ages])) if ages else float("nan")
+            assert got["hits"][i] == len(ages)
+            np.testing.assert_allclose(got["share"][i], want, equal_nan=True)
+        if previous is not None:
+            both = np.isfinite(previous) & np.isfinite(got["share"])
+            assert (previous[both] <= got["share"][both] + 1e-12).all()
+        previous = got["share"]
+    march = turnover.young_share_by_month(net, rep, window, 30)["share"][2]
+    assert march == pytest.approx(0.25)  # B (20 days) only of four hits
+
+
+def test_young_share_counts_hits_only():
+    """A child dated in the parent's own second is not a hit (the pool rule), so it is not counted as young or old."""
+    from rq2lib import turnover
+    born = sec(2024, 3, 5)
+    net = hit_net({"P": born}, [("P", born), ("P", born + 10)])
+    window = turnover.window_months("2024-03", "2024-03")
+    got = turnover.young_share_by_month(net, replayed(net), window, 30)
+    assert got["hits"][0] == 1 and got["young"][0] == 1
+
+
+def test_young_share_months_must_be_consecutive():
+    from rq2lib import turnover
+    net = hit_net({"P": sec(2024, 1, 5)}, [("P", sec(2024, 2, 5))])
+    with pytest.raises(ValueError, match="consecutive"):
+        turnover.young_share_by_month(net, replayed(net), np.array([648, 650]), 30)
+    with pytest.raises(ValueError, match="days"):
+        turnover.young_share_by_month(net, replayed(net), turnover.window_months("2024-01", "2024-03"), 0)
+
+
+# ---------------------------------------------------------------- first movers
+FM_PARENTS = {"P1": sec(2023, 1, 15, 12), "P2": sec(2024, 6, 10), "P3": sec(2024, 3, 1), "P4": None, "P5": sec(2023, 2, 1),
+              "U": None, "P6": sec(2024, 1, 1)}
+FM_EDGES = [("P1", sec(2023, 6, 1)), ("P1", sec(2024, 1, 15, 11, 59, 59)), ("P1", sec(2024, 1, 15, 12)), ("P1", sec(2024, 9, 1)),
+            ("P1", sec(2025, 2, 1)),
+            ("P2", sec(2024, 7, 1)), ("P2", sec(2024, 8, 1)),
+            ("P3", sec(2024, 2, 1)), ("P3", sec(2024, 4, 1)),  # P3 is dated after its first child: delayed, no upload month
+            ("P4", sec(2024, 5, 1)),  # P4 is undated and has a child: delayed too
+            ("P6", sec(2024, 12, 31, 23, 59, 59)), ("P6", sec(2025, 1, 1))]  # P6 turns 12 months old exactly at the window end
+
+
+def fm_net():
+    nodes = [(name, second, "Llama", "u", False) for name, second in FM_PARENTS.items()]
+    links = []
+    for i, (parent, second) in enumerate(FM_EDGES):
+        nodes.append((f"k{i:02d}", second, "Llama", "u", False))
+        links.append((parent, f"k{i:02d}", "finetune"))
+    return sim_helpers.make_net(nodes, links)
+
+
+def plus_twelve(second):
+    """The same moment one calendar year later (python datetime, written here independently of the library)."""
+    moment = datetime.fromtimestamp(second, timezone.utc)
+    return int(moment.replace(year=moment.year + 1).timestamp())
+
+
+def fm_oracle(net):
+    """{node id: (upload month, final children, first-12-month children or None)} of every node with an upload month."""
+    names = [f"k{i:02d}" for i in range(len(FM_EDGES))]
+    when = {**{n: s for n, s in FM_PARENTS.items()}, **{n: e[1] for n, e in zip(names, FM_EDGES)}}
+    first_child = {}
+    for parent, second in FM_EDGES:
+        first_child[parent] = min(first_child.get(parent, second), second)
+    out = {}
+    for name, second in when.items():
+        if second is None or (name in first_child and second > first_child[name]) or second >= END:
+            continue
+        kids = [t for p, t in FM_EDGES if p == name]
+        last = plus_twelve(second)
+        out[name] = (int(load.month_of(second)), sum(1 for t in kids if t < END),
+                     None if last > END else sum(1 for t in kids if t < last))
+    return out
+
+
+def test_first_twelve_months():
+    """Children in the first 12 months and the final children equal a per-edge oracle; a model younger than 12 months gives NaN; delayed parents are absent and counted."""
+    from rq2lib import turnover
+    net = fm_net()
+    frame = turnover.first_movers(net, replayed(net), END)
+    assert list(frame.columns) == ["node", "upload_month", "final_children", "first_year_children"]
+    want = fm_oracle(net)
+    got = {str(net.ids[n]): (int(m), int(f), None if np.isnan(y) else int(y))
+           for n, m, f, y in zip(frame["node"], frame["upload_month"], frame["final_children"], frame["first_year_children"])}
+    assert got == want
+    assert "P3" not in got and "P4" not in got and "U" not in got  # delayed or undated: no upload month
+    assert got["P1"][1:] == (4, 2)  # the child at 12:00:00 sharp is not in the first 12 months, the one a second earlier is
+    assert got["P2"][1] == 2 and got["P2"][2] is None  # born 2024-06: not yet 12 months old at the end
+    assert got["P6"][1:] == (1, 1)  # exactly 12 months old at the end: old enough; the child at the end second is not counted
+    assert got["P5"][1:] == (0, 0)
+    assert frame.attrs["n_delayed"] == 2 and frame.attrs["n_undated"] == 1
+
+
+def test_first_movers_leap_day_does_not_overflow():
+    """A model uploaded on 29 February has its 12 months end by the last second of the following February, not in March."""
+    from rq2lib import turnover
+    born = sec(2024, 2, 29, 12)
+    net = hit_net({"P": born}, [("P", sec(2025, 2, 28, 23, 59, 59)), ("P", sec(2025, 3, 1))])
+    frame = turnover.first_movers(net, events.replay(net, sec(2022, 1, 1), sec(2026, 1, 1)), sec(2026, 1, 1))
+    row = frame[frame["node"] == int(net.index_of(np.array(["P"], dtype=object))[0])].iloc[0]
+    assert row["final_children"] == 2 and row["first_year_children"] == 1
+
+
+def test_trajectory_is_cumulative():
+    """k_i(t) is non-decreasing, equals the oracle count at every month end, and its last value is the final children."""
+    from rq2lib import turnover
+    net = fm_net()
+    nodes = net.index_of(np.array(["P1", "P2", "P6"], dtype=object))
+    window = turnover.window_months("2023-01", "2024-12")
+    traj = turnover.trajectories(net, nodes, window)
+    assert traj.shape == (3, len(window))
+    assert (np.diff(traj, axis=1) >= 0).all()
+    for row, name in zip(traj, ("P1", "P2", "P6")):
+        for j, month in enumerate(window):
+            stop = int(load.month_start_sec(int(month) + 1))
+            assert row[j] == sum(1 for p, t in FM_EDGES if p == name and t < stop), (name, int(month))
+    frame = turnover.first_movers(net, replayed(net), END)
+    final = dict(zip(frame["node"], frame["final_children"]))
+    assert [int(r[-1]) for r in traj] == [int(final[n]) for n in nodes]
+    with pytest.raises(ValueError, match="distinct"):
+        turnover.trajectories(net, np.array([nodes[0], nodes[0]]), window)
