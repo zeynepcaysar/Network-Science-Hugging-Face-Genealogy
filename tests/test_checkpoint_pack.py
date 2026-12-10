@@ -1006,3 +1006,193 @@ def test_pack_on_stage_outputs(tmp_path_factory):
     pooled = pd.read_csv(folder / "fitness_no_swarm.csv", dtype=str, keep_default_na=False).query("reading == 'pooled'").iloc[0]
     assert f"label `{pooled['label']}`" in version_block(section(text, S_FITNESS), "no_swarm")
     print(f"slow pack test: {time.time() - start:.0f} s")
+
+
+# ================================================================ the rule test on networks that age (plan 07-07, D-06)
+# numbers_aging_rule.csv is an optional Phase 7 input. Without it the pack is what it was before this plan, byte for byte; with it the
+# ageing caveat of the summary, the ageing section after the burst check and the ageing sentence of Question 1 take the new text, and
+# the agreed sentence stands in the pack exactly when the rule read fitness in a network without fitness.
+OLD_PACK_MD5 = {"pack": "6b8bd27a0d853ddca49faf148cc28838", "sources": "50f2adde80508443b79a038c9ccf613e"}  # of the pack on the Phase 5 and 6 fixtures, built before plan 07-07
+AGREED = "popularity, plus fitness or aging that we cannot separate"  # D-06, written here and not imported
+AGING_LABELS = {"pop_aging": "without fitness", "pop_fitness_aging": "with fitness"}  # the plain names of the two kinds of network in the pack
+CODES = re.compile(r"\b(?:D-\d\d|U-\d|FIT-\d\d|OUT-\d\d|\d\d-\d\d)\b")
+
+
+def build_case7(base, name, triggered=False, provisional=False, args=()):
+    """Phase 5, 6 and 7 fixture outputs into base/name/rq2, one run of the pack, and everything a test needs."""
+    folder = Path(base) / name / "rq2"
+    v5 = pack_fixture.write_phase5(folder)
+    v6 = pack_fixture.write_phase6(folder)
+    v7 = pack_fixture.write_phase7(folder, triggered=triggered, provisional=provisional)
+    out = Path(base) / f"{name}.md"
+    done = run_pack(folder, *args, out=out)
+    text = out.read_text(encoding="utf-8") if out.exists() else None
+    src = sources_path(out).read_text(encoding="utf-8") if sources_path(out).exists() else None
+    return {"folder": folder, "v5": v5, "v6": v6, "v7": v7, "out": out, "done": done, "text": text, "sources": src}
+
+
+@pytest.fixture(scope="module")
+def quiet(tmp_path_factory):
+    """The rule read fitness in none of the networks without fitness (three undetermined)."""
+    case = build_case7(tmp_path_factory.mktemp("pack_quiet"), "quiet", triggered=False)
+    assert case["done"].returncode == 0, case["done"].stderr
+    return case
+
+
+@pytest.fixture(scope="module")
+def loud(tmp_path_factory):
+    """The rule read fitness in three networks without fitness (one M2 and two fitness_only)."""
+    case = build_case7(tmp_path_factory.mktemp("pack_loud"), "loud", triggered=True)
+    assert case["done"].returncode == 0, case["done"].stderr
+    return case
+
+
+def test_pack_without_phase7_is_unchanged(tmp_path):
+    """Without numbers_aging_rule.csv the pack and its sources file are the bytes that the code before plan 07-07 wrote on the same fixtures."""
+    case = build_case(tmp_path, "golden")
+    assert case["done"].returncode == 0, case["done"].stderr
+    assert hashlib.md5(case["out"].read_bytes()).hexdigest() == OLD_PACK_MD5["pack"]
+    assert hashlib.md5(sources_path(case["out"]).read_bytes()).hexdigest() == OLD_PACK_MD5["sources"]
+    assert "numbers_aging_rule.csv" not in case["sources"] and "pending: numbers_aging_rule" not in case["text"]
+
+
+def test_agreed_sentence_is_shared(pm):
+    """The pack's sentence is the one of rq2lib.aging_verdict, and the pack reads its input list from PHASE7_INPUTS."""
+    from rq2lib import aging_verdict
+    assert pm.AGREED_SENTENCE == aging_verdict.SENTENCE == AGREED
+    assert pm.PHASE7_INPUTS == {"aging_rule": ("numbers_aging_rule.csv",)}
+
+
+def aging_part(text):
+    """The text of the ageing subsection of the fitness section (its heading starts with 'Ageing')."""
+    return section(text, S_FITNESS).split(AGEING_HEAD, 1)[1].split("\n### ", 1)[0]
+
+
+def question_one_part(text):
+    return section(text, S_QUESTIONS).split("### Question 1")[1].split("### Question 2")[0]
+
+
+def caveat_line(text):
+    """The summary bullet about ageing."""
+    lines = [x for x in section(text, S_SUMMARY).splitlines() if x.startswith("- ") and "ageing" in x.lower()]
+    assert len(lines) == 1, lines
+    return lines[0]
+
+
+def test_pack_with_verdict_not_triggered(quiet, full, pm):
+    """The three texts give the counts and keep the caveat that part of the reading may be ageing; none says ageing is ruled out."""
+    text, totals = quiet["text"], quiet["v7"]["totals"]
+    assert (totals["n_networks"], totals["n_called"], totals["n_undetermined"]) == ("30", "0", "3")
+    assert AGREED not in text and "ruled out" not in text and pm.AGEING_TEXT not in text
+    assert "none of those networks has ageing" not in text  # the sentence that no tested network had ageing is gone
+    caveat = caveat_line(text)
+    assert f"{totals['n_networks']} networks" in caveat and f"fitness in {totals['n_called']} of them" in caveat
+    assert f"{totals['n_undetermined']} were undetermined" in caveat and "may still be ageing" in caveat
+    part = aging_part(text)
+    assert "may still be ageing" in part and "without ageing" in part and "not a rate" in part
+    for version in VERSIONS:  # per version and cell: networks, read as fitness, undetermined
+        for cell, label in AGING_LABELS.items():
+            e = quiet["v7"]["cells"][(cell, version)]
+            assert [version, label, e["n_networks"], e["n_called_fitness"], e["n_undetermined"]] in [cells(x) for x in part.splitlines() if x.startswith("| ")]
+    q1 = question_one_part(text)
+    assert f"{totals['n_networks']} networks" in q1 and f"fitness in {totals['n_called']} of them" in q1
+    assert f"{totals['n_undetermined']} were undetermined" in q1 and "Popularity and fitness can produce the same pattern" in q1
+    assert "the problem we ask about" in q1 and "not an argument for our rule" in q1
+
+
+def test_pack_with_verdict_triggered(loud, pm):
+    """The agreed sentence stands directly under the labels of the summary and in Question 1, the undetermined count is shown, and the caveat stays."""
+    text, totals = loud["text"], loud["v7"]["totals"]
+    assert (totals["n_networks"], totals["n_called"], totals["n_undetermined"]) == ("30", "3", "3")
+    block = section(text, S_SUMMARY).splitlines()
+    last_label = max(i for i, x in enumerate(block) if x.startswith("- ") and "label `" in x)
+    following = [x for x in block[last_label + 1:] if x.strip()]
+    assert AGREED in following[0], following[0]  # the next non-blank line under the label lines
+    assert AGREED in question_one_part(text) and AGREED in aging_part(text)
+    for part in (caveat_line(text), question_one_part(text), aging_part(text)):
+        assert f"fitness in {totals['n_called']} of" in part or f"{totals['n_called']} of the {totals['n_networks']}" in part
+        assert f"{totals['n_undetermined']} " in part and "undetermined" in part
+    assert "may be ageing" in caveat_line(text) and "none of those networks has ageing" not in text and pm.AGEING_TEXT not in text
+    for version in VERSIONS:
+        for cell, label in AGING_LABELS.items():
+            e = loud["v7"]["cells"][(cell, version)]
+            assert [version, label, e["n_networks"], e["n_called_fitness"], e["n_undetermined"]] in [cells(x) for x in aging_part(text).splitlines() if x.startswith("| ")]
+
+
+def test_agreed_sentence_only_when_triggered(quiet, loud, full):
+    """The sentence is in the pack exactly when the verdict is triggered (and in no pack without the Phase 7 file)."""
+    assert AGREED in loud["text"] and AGREED not in quiet["text"] and AGREED not in full["text"]
+
+
+def test_old_numbers_unchanged(full, quiet, loud):
+    """Every ledger entry of the pack without the new file is in the pack with it, and the only old lines that change are the four ageing texts."""
+    def entries(case):
+        return {(e["file"], e["key"], e["column"], e["format"], e["text"]) for e in sources(case["sources"])}
+    before = entries(full)
+    for case in (quiet, loud):
+        assert before <= entries(case)
+        assert len(entries(case) - before) > 0  # the new counts are in the ledger
+        lines = set(case["text"].splitlines())
+        removed = [x for x in full["text"].splitlines() if x not in lines and not x.startswith("Generated by")]  # the header names the sources file after the pack
+        assert len(removed) == 4 and all("age" in x.lower() for x in removed), removed  # caveat bullet, section title and text, Question 1
+
+
+@pytest.mark.parametrize("case_name", ("quiet", "loud"))
+def test_summary_still_one_screen(case_name, request):
+    """The summary keeps its limit of 40 non-blank lines and holds no project code with the new text."""
+    block = section(request.getfixturevalue(case_name)["text"], S_SUMMARY)
+    assert len([x for x in block.splitlines() if x.strip()]) <= 40
+    assert not CODES.search(block), CODES.search(block)
+
+
+@pytest.mark.parametrize("case_name", ("quiet", "loud"))
+def test_ledger_with_aging_resolves(case_name, request, pm):
+    """Every ledger entry of a pack with the Phase 7 file is re-read from its file and shown; the file is listed with its md5."""
+    case = request.getfixturevalue(case_name)
+    entries = sources(case["sources"])
+    assert [int(e["n"]) for e in entries] == list(range(1, len(entries) + 1))
+    assert any(e["file"] == "numbers_aging_rule.csv" for e in entries)
+    for entry in entries:
+        if entry["file"] != pm.QUOTED_FILE:
+            assert resolve(case["folder"], entry) == entry["text"], entry
+        assert entry["text"] in case["text"], entry
+    listed = inputs_table(case["sources"])
+    assert set(listed) == set(pm.PHASE5_INPUTS) | {f for files in pm.PHASE6_INPUTS.values() for f in files} | {"numbers_aging_rule.csv"}
+    for name, md5 in listed.items():
+        assert hashlib.md5((case["folder"] / name).read_bytes()).hexdigest() == md5, name
+    stray = sorted({tok for tok in NUMBER.findall(re.sub(r"!\[[^\]]*\]\([^)]*\)", "", re.sub(r"^\s*[-*]\s", "", case["text"], flags=re.M)))
+                    if tok not in {t for e in entries for t in NUMBER.findall(e["text"])}
+                    | {tok for n in string_constants(ast.parse(PACK.read_text(encoding="utf-8"))) for tok in NUMBER.findall(n.value)}
+                    | {tok for text in (pm.RULE_TEXT, pm.RULE_VERSION, pm.CUTOFF, *pm.params.BASE_LABELS) for tok in NUMBER.findall(text)}})
+    assert stray == []
+
+
+def test_provisional_aging_rule_refused(tmp_path):
+    """A provisional numbers_aging_rule.csv exits 2 and writes nothing; with --allow-provisional the ageing section says 'provisional run' and no verdict is used."""
+    case = build_case7(tmp_path, "prov7", provisional=True)
+    assert case["done"].returncode == 2, case["done"].stdout
+    assert "numbers_aging_rule.csv" in case["done"].stderr and "provisional" in case["done"].stderr and not case["out"].exists()
+    allowed = build_case7(tmp_path, "prov7_ok", provisional=True, args=("--allow-provisional",))
+    assert allowed["done"].returncode == 0, allowed["done"].stderr
+    assert "provisional run" in aging_part(allowed["text"]) and AGREED not in allowed["text"]
+    assert "none of those networks has ageing" in allowed["text"]  # a provisional run decides nothing: the text stays what it was
+
+
+def test_aging_rule_input_is_checked(tmp_path):
+    """A numbers file of another rule version, or a complete one without its verdict rows, exits 1 and names the file; nothing is written."""
+    for name, drop in (("other_rule", None), ("no_verdict", "verdict_triggered")):
+        folder = Path(tmp_path) / name / "rq2"
+        pack_fixture.write_phase5(folder)
+        pack_fixture.write_phase6(folder)
+        pack_fixture.write_phase7(folder, triggered=False)
+        path = folder / "numbers_aging_rule.csv"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        if drop is None:
+            lines = [x.replace("fitness-rule-3", "fitness-rule-9") for x in lines]
+        else:
+            lines = [x for x in lines if f",{drop}," not in x]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        out = Path(tmp_path) / f"{name}.md"
+        done = run_pack(folder, out=out)
+        assert done.returncode == 1, (name, done.stdout)
+        assert "numbers_aging_rule.csv" in done.stderr and not out.exists()

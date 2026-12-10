@@ -7,7 +7,8 @@ pack from the committed input blobs gives the committed bytes, that every number
 committed file, that the md5 of each input is that of its committed blob, that no section is marked provisional, that the D-18 disclosure
 and the four D-16 questions are there with their numbers, that all three versions and the four matched bases are named in every block,
 that the fitness, matrix and OUT-03 sections hold numbers and no "pending", and that the fixed sentences of the summary and of the
-upload-burst check are true of the committed numbers.
+upload-burst check are true of the committed numbers, and that the texts about ageing are those of the committed verdict of the rule test
+on networks with ageing (plan 07-07).
 
 Run from the repo root after activating the venv:
 
@@ -114,7 +115,7 @@ def test_pack_ledger_real(text, src, inputs_folder, pm):
 def test_pack_inputs_md5(text, src, pm):
     """Every file of the Inputs table is committed and its md5 is that of the committed blob; the table holds every file the ledger names."""
     listed = tcp.inputs_table(src)
-    assert len(listed) == 17 and set(pm.PHASE5_INPUTS) <= set(listed)
+    assert len(listed) == 18 and set(pm.PHASE5_INPUTS) <= set(listed) and "numbers_aging_rule.csv" in listed
     for name, md5 in listed.items():
         assert hashlib.md5(committed(name)).hexdigest() == md5, name
     assert {e["file"] for e in tcp.sources(src)} - {pm.QUOTED_FILE} <= set(listed)
@@ -127,6 +128,7 @@ def test_pack_no_provisional(text, pm):
     assert "provisional" not in text.lower() and "provisional" not in committed(SOURCES).decode("utf-8").lower()
     for name, owner in pm.PHASE6_OWNERS.items():
         assert not pm.is_provisional(frame(name)), (name, owner)
+    assert not pm.is_provisional(frame("numbers_aging_rule.csv"))
 
 
 def test_pack_disclosure_and_questions(text, pm):
@@ -217,7 +219,8 @@ def test_pack_claims_real(text, pm):
         assert value(null, version, "", "phi_dedupe_max") > float(pooled["phi_null_max"]), version
         negative = [r for r in pack_fixture.FAMILIES if float(fitness.loc[r, "gain_dedupe"]) < 0]
         assert negative == (["Llama"] if version == "quant_collapsed" else []), version  # the one family reading that the text names
-    assert pm.BURST_TEXT in text and pm.AGEING_TEXT in text
+    assert pm.BURST_TEXT in text
+    assert pm.AGEING_TEXT not in text and "none of those networks has ageing" not in text  # the pack reports the test on networks with ageing
     summary = tcp.section(text, tcp.S_SUMMARY)
     assert "- full, no_swarm, quant_collapsed: label `M2`" in summary
 
@@ -241,3 +244,33 @@ def test_pack_fitness_present_or_pending(text, pm):
     headline = outside[outside["set"] == "headline"]
     assert len(headline) == 5 * len(VERSIONS)
     assert pm.NOT_YET_TEXT not in text
+
+
+def test_pack_aging_verdict_real(text):
+    """The ageing texts of the committed pack are those of the committed verdict: the counts are the committed ones and the agreed sentence is there exactly when it was triggered."""
+    numbers = frame("numbers_aging_rule.csv")
+
+    def stage_wide(name):
+        row = numbers[(numbers["version"] == "") & (numbers["family"] == "") & (numbers["name"] == name)]
+        assert len(row) == 1, name
+        return row["value"].iloc[0]
+
+    assert stage_wide("rule_version") == "fitness-rule-3" and stage_wide("provisional") == "False"
+    triggered = stage_wide("verdict_triggered") == "1"
+    n, called, undetermined = (stage_wide(name) for name in ("n_nofitness_networks", "n_nofitness_called", "n_nofitness_undetermined"))
+    assert (n, triggered) == ("30", int(called) > 0)  # the verdict is recomputed from the counts it rests on
+    assert (tcp.AGREED in text) == triggered
+    summary = tcp.section(text, tcp.S_SUMMARY).splitlines()
+    caveat = [x for x in summary if x.startswith("- ") and "ageing" in x.lower()]
+    assert len(caveat) == 1
+    assert f"{n} networks" in caveat[0] and f"fitness in {called} of" in caveat[0] and f"{undetermined} were undetermined" in caveat[0]
+    if triggered:
+        last = max(i for i, x in enumerate(summary) if x.startswith("- ") and "label `" in x)
+        assert tcp.AGREED in [x for x in summary[last + 1:] if x.strip()][0]  # directly under the labels
+        assert tcp.AGREED in tcp.question_one_part(text) and tcp.AGREED in tcp.aging_part(text)
+    for version in VERSIONS:
+        rows = [tcp.cells(x) for x in tcp.aging_part(text).splitlines() if x.startswith(f"| {version} |")]
+        assert len(rows) == 2, version
+        for (cell, label), row in zip(tcp.AGING_LABELS.items(), rows):
+            counts = numbers[(numbers["version"] == version) & (numbers["family"] == cell)].set_index("name")["value"]
+            assert row[1:] == [label, counts["n_networks"], counts["n_called_fitness"], counts["n_undetermined"]], (version, cell)

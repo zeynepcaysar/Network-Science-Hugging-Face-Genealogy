@@ -11,6 +11,10 @@ numbers_fitness_null.csv, the matched-base rows in fitness_sensitivity.csv and f
 to and the three Phase 6 figures) and returns the values written the same way. labels is {version: (label, rule_cause)} for the pooled reading of fitness_{version}.csv; seeds is
 (n_calib, test seed list) of the recovery numbers (default 3 and 11, 12, 15, a list that is not a range).
 
+write_phase7(results_dir, triggered=False, provisional=False) writes numbers_aging_rule.csv in the layout of rq2_growth/aging_rule.py (plan
+07-07): run-wide settings, per version and cell the label counts, and (a complete run only) the verdict rows. triggered chooses whether
+one network without fitness was called fitness; it returns the values written as text.
+
 The numbers are fixture numbers with many distinct digits, never real results.
 """
 from pathlib import Path
@@ -291,3 +295,49 @@ def write_bases(folder, values, flag="False"):
                     outside.append({"version": version, "base": base, "set": name, "measure": measure, "role": role, **cells, "provisional": flag})
     write_table(folder, "fitness_sensitivity.csv", pd.DataFrame(rows))
     write_table(folder, "fitness_sensitivity_outside.csv", pd.DataFrame(outside))
+
+
+# ---------------------------------------------------------------- Phase 7 (plan 07-07)
+AGING_CELLS = ("pop_aging", "pop_fitness_aging")
+AGING_PLAN = {  # (cell, version) -> label counts of the 10 networks; the no-fitness cell is called fitness only when triggered
+    False: {("pop_aging", "full"): {"M1": 8, "M0": 1, "undetermined": 1}, ("pop_aging", "no_swarm"): {"M1": 7, "M0": 1, "undetermined": 2},
+            ("pop_aging", "quant_collapsed"): {"M1": 10}, ("pop_fitness_aging", "full"): {"M2": 7, "undetermined": 3},
+            ("pop_fitness_aging", "no_swarm"): {"M2": 8, "fitness_only": 1, "undetermined": 1},
+            ("pop_fitness_aging", "quant_collapsed"): {"M2": 6, "M1": 1, "undetermined": 3}},
+    True: {("pop_aging", "full"): {"M1": 9, "undetermined": 1}, ("pop_aging", "no_swarm"): {"M1": 6, "M2": 1, "M0": 1, "undetermined": 2},
+           ("pop_aging", "quant_collapsed"): {"M1": 7, "fitness_only": 2, "M0": 1},
+           ("pop_fitness_aging", "full"): {"M2": 7, "undetermined": 3}, ("pop_fitness_aging", "no_swarm"): {"M2": 8, "undetermined": 2},
+           ("pop_fitness_aging", "quant_collapsed"): {"M2": 6, "M1": 1, "undetermined": 3}}}
+CALLED = ("M2", "fitness_only")
+
+
+def write_phase7(results_dir, triggered=False, provisional=False):
+    """Write numbers_aging_rule.csv into results_dir and return the values written (see the module docstring)."""
+    from rq2lib import fitness_rule
+
+    folder = Path(results_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    flag = text(bool(provisional))
+    values = {"triggered": bool(triggered), "provisional": flag, "cells": {}, "n_seeds": "10"}
+    rows = [("aging_rule", "", "", "", "n_seeds", 10), ("aging_rule", "", "", "", "seed_first", 401), ("aging_rule", "", "", "", "seed_last", 410),
+            ("aging_rule", "", "", "", "n_reps", 200), ("aging_rule", "", "", "", "n_shuffles", 200),
+            ("aging_rule", "", "", "", "provisional", flag), ("aging_rule", "", "", "", "rule_version", fitness_rule.RULE_VERSION)]
+    totals = {"n_networks": 0, "n_called": 0, "n_undetermined": 0}
+    for (cell, version), counts in AGING_PLAN[bool(triggered)].items():
+        entry = {"n_networks": str(sum(counts.values())), "n_undetermined": str(counts.get("undetermined", 0)),
+                 "n_called_fitness": str(sum(n for label, n in counts.items() if label in CALLED)),
+                 **{f"n_label_{label}": str(counts.get(label, 0)) for label in ("M0", "M1", "fitness_only", "M2")}}
+        values["cells"][(cell, version)] = entry
+        rows += [("aging_rule", version, cell, "", name, raw) for name, raw in entry.items()]
+        if cell == "pop_aging":
+            totals["n_networks"] += int(entry["n_networks"])
+            totals["n_called"] += int(entry["n_called_fitness"])
+            totals["n_undetermined"] += int(entry["n_undetermined"])
+    values["totals"] = {k: str(v) for k, v in totals.items()}
+    if not provisional:  # only a complete run decides the sentence
+        rows += [("aging_rule", "", "", "", "verdict_triggered", int(bool(totals["n_called"]))),
+                 ("aging_rule", "", "", "", "n_nofitness_networks", totals["n_networks"]),
+                 ("aging_rule", "", "", "", "n_nofitness_called", totals["n_called"]),
+                 ("aging_rule", "", "", "", "n_nofitness_undetermined", totals["n_undetermined"])]
+    write_numbers(folder, "numbers_aging_rule.csv", rows)
+    return values
