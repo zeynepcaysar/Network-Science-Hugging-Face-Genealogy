@@ -334,7 +334,8 @@ def test_amendment_disclosure_scope(pm, full):
     for phrase in ("amended twice", "before any real fitness number was computed", "loosened the pass mark after a failure",
                    "after seeing the failed seeds", "changes what counts as a pass", "fitness_recovery.md", "not blind",
                    "kernel beta interval", "within-node fixed-effect beta", "already known", "all three versions",
-                   "popularity without fitness, popularity with fitness, or undetermined", "only the fitness half of the verdict is open"):
+                   "could only be popularity without fitness, popularity with fitness, or undetermined",
+                   "only the fitness half of the verdict was open"):
         assert phrase in text, phrase
     assert text in section(full["text"], S_PRE)
 

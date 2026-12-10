@@ -108,8 +108,8 @@ AMENDMENT_DISCLOSURE = (  # U-4, U-5 and the correction of the coordinator: the 
     "pass, which is why it was tested on new seeds. The changes and the failed runs are listed in fitness_recovery.md. The attachment half "
     "of the rule is not blind: both attachment signals of the real network, the kernel beta interval and the within-node fixed-effect "
     "beta, were already known from the committed kernel results when the rule was written, and both lie above their thresholds on all "
-    "three versions, so the real label can only be popularity without fitness, popularity with fitness, or undetermined, and only the "
-    "fitness half of the verdict is open.")
+    "three versions, so the real label could only be popularity without fitness, popularity with fitness, or undetermined, and only the "
+    "fitness half of the verdict was open.")
 CHECKPOINT_TEXT = (  # D-08: only when the real fitness tables exist
     "The rule and its thresholds above were shown to the analysis owner and approved at the 06-09 checkpoint before the first real "
     "fitness run (D-08); the real fitness numbers below were computed afterwards.")
