@@ -156,3 +156,64 @@ def posterior(ll_row, tau, grid=LOG_MU_GRID):
 
     return {"post_mean": float(np.sum(w * np.exp(grid))), "post_median": quantile(0.5), "cri_lo": quantile(lo_p),
             "cri_hi": quantile(hi_p), "at_grid_edge": bool(w[:EDGE_POINTS].sum() > EDGE_MASS or w[-EDGE_POINTS:].sum() > EDGE_MASS)}
+
+
+# ---------------------------------------------------------------- the two-way bootstrap check
+def percentile_limits(values):
+    """(2.5%, 97.5%) percentiles of the finite values by linear interpolation (the limits of bootstrap.summarise); (NaN, NaN) without any."""
+    values = np.asarray(values, np.float64)
+    values = values[np.isfinite(values)]
+    if len(values) == 0:
+        return float("nan"), float("nan")
+    lo, hi = np.percentile(values, [100 * (1 - bootstrap.CI_LEVEL) / 2, 100 * (1 + bootstrap.CI_LEVEL) / 2], method="linear")
+    return float(lo), float(hi)
+
+
+def ratio_from_weights(hit_node, hit_uploader, wp, wu, tables):
+    """One array of per-class ratios sum(w N) / sum(w mu) per table, under the node weights wp and uploader weights wu.
+
+    hit_node and hit_uploader give, per counted hit, the node that was chosen as parent and the uploader of the child; a hit weighs
+    wp[node] x wu[uploader] (the two-way weight of bootstrap._replicate) and the exposure of a node wp[node] mu. A table is
+    (node_idx, codes, mu, n_classes): its nodes, their class code, their expected hits and the class count; a table sees only the
+    hits of its own nodes. A class whose weighted exposure is 0 (no node, or every node weighted 0) is NaN.
+    """
+    hit_node = np.asarray(hit_node, np.int64)
+    weighted = np.bincount(hit_node, weights=wp[hit_node] * wu[np.asarray(hit_uploader, np.int64)], minlength=len(wp))
+    cache, out = {}, []
+    for idx, codes, mu, k in tables:
+        key = (id(idx), id(mu))  # the five variables of a reading share idx and mu: gather them once per replicate
+        if key not in cache:
+            cache[key] = (weighted[idx], wp[idx] * mu)
+        hits, exposure = cache[key]
+        num = np.bincount(codes, weights=hits, minlength=k)
+        den = np.bincount(codes, weights=exposure, minlength=k)
+        out.append(np.divide(num, den, out=np.full(k, np.nan), where=den > 0))
+    return out
+
+
+def ratio_replicates(ctx, hit_keep, tables, reps):
+    """One (reps x n_classes) array per table: the class ratios of replicates 0 .. reps - 1 on the two-way weights of the net context.
+
+    Replicate r draws bootstrap.draw_weights(ctx, r, "two_way") once and applies it to every table, so the tables of one net share
+    their weights (and so their covariance), and replicate r gives the same numbers whatever was drawn before it. hit_keep is a
+    bool per counted hit of ctx, or None for every hit.
+    """
+    hit_node, hit_uploader = np.asarray(ctx["hit_parent"]), np.asarray(ctx["hit_uploader"])
+    if hit_keep is not None:
+        hit_keep = np.asarray(hit_keep, bool)
+        if len(hit_keep) != len(hit_node):
+            raise ValueError(f"hit_keep has {len(hit_keep)} entries for {len(hit_node)} counted hits")
+        hit_node, hit_uploader = hit_node[hit_keep], hit_uploader[hit_keep]
+    out = [np.full((int(reps), k), np.nan) for _, _, _, k in tables]
+    for r in range(int(reps)):
+        wp, wu = bootstrap.draw_weights(ctx, r, "two_way")
+        for slot, ratio in zip(out, ratio_from_weights(hit_node, hit_uploader, wp, wu, tables)):
+            slot[r] = ratio
+    return out
+
+
+def different(cri_lo, cri_hi, boot_lo, boot_hi):
+    """True only when BOTH the credible interval and the bootstrap interval exclude 1 (D-13); a NaN limit gives False."""
+    def excludes(lo, hi):
+        return bool(np.isfinite(lo) and np.isfinite(hi) and (lo > 1.0 or hi < 1.0))
+    return excludes(cri_lo, cri_hi) and excludes(boot_lo, boot_hi)

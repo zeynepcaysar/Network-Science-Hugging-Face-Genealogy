@@ -41,16 +41,18 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import bootstrap, fitness_real, grouppost, groups, groupsfreeze, outside, params  # noqa: E402
-from rq2lib.stagekit import peak_memory_mb  # noqa: E402
+from rq2lib import bootstrap, fitness_real, grouppost, groups, groupsfreeze, note, outside, params  # noqa: E402
+from rq2lib.numbers import numbers_frame  # noqa: E402
+from rq2lib.stagekit import iso, peak_memory_mb  # noqa: E402
 
 STAGE = "fitness_groups"
 RQ = "rq2"
-VARIABLES = (("licence_class", "primary"),)  # (column of the frozen table, role)
+VARIABLES = (("licence_class", "primary"), ("uploader_type", "primary"), ("line", "primary"), ("size_class", "primary"),
+             ("size_class_active", "sensitivity"))  # (column of the frozen table, role); size_class_active is the D-10 MoE sensitivity
 CLASSES = {"licence_class": groupsfreeze.LICENCE_CLASSES, "uploader_type": groupsfreeze.UPLOADER_TYPES,
            "line": groupsfreeze.LINE_CLASSES, "size_class": groupsfreeze.SIZE_CLASSES, "size_class_active": groupsfreeze.SIZE_CLASSES}
-READINGS = tuple(params.FAMILIES)
-OUTPUTS = ("fitness_groups.csv",)
+READINGS = ("pooled",) + tuple(params.FAMILIES) + tuple("base:" + label for label in params.BASE_LABELS)
+OUTPUTS = ("fitness_groups.csv", "numbers_fitness_groups.csv", "fitness_groups.md", "fitness_groups.png", "fitness_groups_bases.png")
 COLUMNS = ("version", "reading", "role", "variable", "variable_role", "class", "n_nodes", "n_hits", "sum_mu", "ratio_raw", "tau", "phi",
            "post_mean", "post_median", "cri_lo", "cri_hi", "at_grid_edge", "boot_lo", "boot_hi", "n_boot", "n_boot_nan", "different",
            "groups_md5", "params_md5", "provisional")
@@ -106,7 +108,7 @@ def run_task(spec):
     if (where < 0).any():
         raise ValueError(f"{int((where < 0).sum()):,} of {net.n_nodes:,} nodes of {version} have no row in the frozen group table")
     codes = {column: class_codes(frame[column].to_numpy(object)[where], CLASSES[column], column) for column, _ in VARIABLES}
-    rows = []
+    rows, tables, slots = [], [], []
     for label, role, pool, est, phi in reading_units(inp, readings, spec["readings"]):
         idx = np.flatnonzero(pool)
         n, mu = est["n"][idx], est["mu"][idx]
@@ -118,6 +120,8 @@ def run_task(spec):
             n_nodes = np.bincount(cls, minlength=k)
             n_hits = np.bincount(cls, weights=n, minlength=k)
             sum_mu = np.bincount(cls, weights=mu, minlength=k)
+            tables.append((idx, cls, mu, k))
+            slots.append(len(rows))
             for c, name in enumerate(CLASSES[column]):
                 post = (grouppost.posterior(ll[c], tau) if np.isfinite(tau) else
                         {"post_mean": NAN, "post_median": NAN, "cri_lo": NAN, "cri_hi": NAN, "at_grid_edge": False})
@@ -126,17 +130,33 @@ def run_task(spec):
                 rows.append({"version": version, "reading": label, "role": role, "variable": column, "variable_role": variable_role,
                              "class": name, "n_nodes": int(n_nodes[c]), "n_hits": int(round(n_hits[c])), "sum_mu": float(sum_mu[c]),
                              "ratio_raw": float(n_hits[c] / sum_mu[c]) if sum_mu[c] > 0 else NAN, "tau": tau, "phi": float(phi), **post,
-                             "boot_lo": NAN, "boot_hi": NAN, "n_boot": 0, "n_boot_nan": 0, "params_md5": inp["params_md5"]})
-    del inp, readings
+                             "boot_lo": NAN, "boot_hi": NAN, "n_boot": int(spec["reps"]), "n_boot_nan": int(spec["reps"]),
+                             "params_md5": inp["params_md5"]})
+    # the check: the unit-weight ratio of every table is the raw ratio, so the hits the bootstrap sees are the hits of the readings
+    ctx = inp["ctx"]
+    ones = grouppost.ratio_from_weights(ctx["hit_parent"], ctx["hit_uploader"], np.ones(net.n_nodes), np.ones(ctx["n_uploaders"]), tables)
+    for slot, (_, _, _, k), ratio in zip(slots, tables, ones):
+        raw = np.array([rows[slot + c]["ratio_raw"] for c in range(k)])
+        if not np.allclose(ratio, raw, rtol=1e-9, atol=0, equal_nan=True):
+            raise ValueError(f"{version}: the hits of the bootstrap tables do not add up to the hits of the readings")
+    boot = grouppost.ratio_replicates(ctx, None, tables, spec["reps"])
+    for slot, (_, _, _, k), draws in zip(slots, tables, boot):
+        for c in range(k):
+            lo, hi = grouppost.percentile_limits(draws[:, c])
+            rows[slot + c].update(boot_lo=lo, boot_hi=hi, n_boot_nan=int((~np.isfinite(draws[:, c])).sum()))
+    pooled = reading_units(inp, readings, ("pooled",))[0][2]
+    n_moe = int((codes["size_class"][pooled] != codes["size_class_active"][pooled]).sum())  # D-10: pool nodes reclassed by params_active
+    n_nodes = int(net.n_nodes)
+    del inp, readings, ctx, tables, boot
     gc.collect()
-    return {"rows": rows, "seconds": time.time() - t0, "peak_mb": peak_memory_mb()}
+    return {"rows": rows, "n_moe_reclassed": n_moe, "n_nodes": n_nodes, "seconds": time.time() - t0, "peak_mb": peak_memory_mb()}
 
 
 # ---------------------------------------------------------------- tables
 def table_frame(rows, versions, provisional, groups_md5):
     """fitness_groups.csv as a typed frame in the order of versions, READINGS, VARIABLES and class order."""
     frame = pd.DataFrame(rows)
-    frame["different"] = False
+    frame["different"] = [grouppost.different(*limits) for limits in zip(frame["cri_lo"], frame["cri_hi"], frame["boot_lo"], frame["boot_hi"])]
     frame["groups_md5"] = groups_md5
     frame["provisional"] = provisional
     frame = frame[list(COLUMNS)].copy()
@@ -155,6 +175,215 @@ def table_frame(rows, versions, provisional, groups_md5):
         else:
             frame[column] = pd.to_numeric(frame[column]).astype(float).map(lambda v: float(format(v, ".8g")))
     return frame
+
+
+# ---------------------------------------------------------------- numbers
+def summary_frame(table):
+    """One row per (version, reading, variable): n_nodes, n_classes_nonempty, n_different, n_edge, tau, phi, in table order."""
+    keys = ["version", "reading", "variable"]
+    rows = []
+    for (version, reading, variable), part in table.groupby(keys, sort=False):
+        rows.append({"version": version, "reading": reading, "variable": variable, "tau": float(part["tau"].iloc[0]),
+                     "phi": float(part["phi"].iloc[0]), "n_nodes": int(part["n_nodes"].sum()),
+                     "n_classes_nonempty": int((part["n_nodes"] > 0).sum()), "n_different": int(part["different"].sum()),
+                     "n_edge": int(part["at_grid_edge"].sum())})
+    return pd.DataFrame(rows)
+
+
+def number_rows(table, summary):
+    """Numbers rows: per (version, reading, variable) tau, class counts and differing classes; per class the posterior and the limits."""
+    out = []
+    for row in summary.to_dict("records"):
+        for name in ("tau", "phi", "n_nodes", "n_classes_nonempty", "n_different", "n_edge"):
+            out.append((row["version"], row["reading"], row["variable"], name, row[name]))
+    for row in table.to_dict("records"):
+        series = f"{row['variable']}:{row['class']}"
+        for name in ("n_nodes", "n_hits", "post_median", "cri_lo", "cri_hi", "boot_lo", "boot_hi"):
+            out.append((row["version"], row["reading"], series, name, row[name]))
+    return out
+
+
+# ---------------------------------------------------------------- the figures
+FIGURE_CAPTION = (
+    "Fitness multiplier mu_g of each class relative to the family mean of 1 (vertical line). Dot: posterior median; thick bar: 95% "
+    "credible interval of the empirical-Bayes gamma-Poisson model; thin bar: 95% parent x uploader two-way bootstrap interval of the "
+    "ratio of weighted hits to weighted expected hits, conditional on the expected hits. A class is called different only when both "
+    "intervals exclude 1. Classes with no node are not drawn. Preliminary; consistent with, not a causal statement.")
+POOLED_COLOR = "#444444"
+PRIMARY = tuple(column for column, role in VARIABLES if role == "primary")
+
+
+def reading_color(reading):
+    if reading == "pooled":
+        return POOLED_COLOR
+    family = reading if reading in params.FAMILIES else params.FAMILIES[params.BASE_LABELS.index(reading.split(":", 1)[1])]
+    return load.FAMILY_COLORS[family]
+
+
+def reading_text(reading):
+    return "pooled" if reading == "pooled" else (reading.split(":", 1)[1] + " (base)" if reading.startswith("base:") else reading)
+
+
+def forest_figure(table, version, readings):
+    """One panel per primary variable: per class and reading the posterior median, the credible interval (thick) and the bootstrap interval."""
+    load.use_style()
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    part = table[table["version"] == version]
+    fig, axes = plt.subplots(2, 2, figsize=(12.5, 11.0), squeeze=False)
+    grid_low, grid_high = float(np.exp(grouppost.LOG_MU_GRID[0])), float(np.exp(grouppost.LOG_MU_GRID[-1]))
+    shown_rows = part[part["variable"].isin(PRIMARY) & part["reading"].isin(readings) & (part["n_nodes"] > 0)]
+    limits = np.concatenate([shown_rows[c].to_numpy(float) for c in ("cri_lo", "cri_hi", "boot_lo", "boot_hi")])
+    limits = limits[np.isfinite(limits)]
+    low = max(grid_low, min(0.8, float(limits.min()) / 1.15)) if len(limits) else grid_low  # the axis follows the data inside the grid
+    high = min(grid_high, max(1.25, float(limits.max()) * 1.15)) if len(limits) else grid_high
+    spread = 0.8 / max(len(readings), 1)
+    for ax, variable in zip(axes.ravel(), PRIMARY):
+        shown = [c for c in CLASSES[variable] if (part[(part["variable"] == variable) & (part["class"] == c) & part["reading"].isin(readings)]["n_nodes"] > 0).any()]
+        for j, cls in enumerate(shown):
+            for r, reading in enumerate(readings):
+                row = part[(part["variable"] == variable) & (part["class"] == cls) & (part["reading"] == reading)]
+                if row.empty or int(row["n_nodes"].iloc[0]) == 0 or not np.isfinite(row["post_median"].iloc[0]):
+                    continue
+                row = row.iloc[0]
+                y = j + (r - (len(readings) - 1) / 2) * spread
+                color = reading_color(reading)
+                if np.isfinite(row["boot_lo"]) and np.isfinite(row["boot_hi"]):
+                    ax.plot([np.clip(row["boot_lo"], low, high), np.clip(row["boot_hi"], low, high)], [y, y], color=color, linewidth=1.0, alpha=0.8)
+                ax.plot([np.clip(row["cri_lo"], low, high), np.clip(row["cri_hi"], low, high)], [y, y], color=color, linewidth=4.0, alpha=0.45,
+                        solid_capstyle="butt")
+                ax.plot([np.clip(row["post_median"], low, high)], [y], marker="D" if bool(row["different"]) else "o", markersize=4.5, color=color)
+        ax.axvline(1.0, color="grey", linestyle=":", linewidth=1.0)
+        ax.set_xscale("log")
+        ax.set_xlim(low, high)
+        ax.set_yticks(np.arange(len(shown)))
+        ax.set_yticklabels(shown, fontsize=8)
+        ax.set_ylim(len(shown) - 0.5, -0.5)
+        ax.set_title(variable)
+        ax.set_xlabel("fitness multiplier relative to the family mean (log scale)", fontsize=8)
+    handles = [Line2D([0], [0], color=reading_color(r), linewidth=4.0, alpha=0.6, label=reading_text(r)) for r in readings]
+    handles.append(Line2D([0], [0], marker="D", color="#222222", linestyle="none", label="called different"))
+    fig.legend(handles=handles, loc="lower center", ncol=min(len(handles), 6), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.045))
+    fig.suptitle(f"Group fitness, {version}", fontsize=11)
+    fig.text(0.01, 0.005, FIGURE_CAPTION, fontsize=6.5, ha="left", va="bottom", wrap=True)
+    fig.tight_layout(rect=(0, 0.09, 1, 0.97))
+    return fig
+
+
+# ---------------------------------------------------------------- the generated note
+def fmt_interval(lo, mid, hi):
+    return "n/a" if not np.isfinite(mid) else f"{note.g3(mid)} [{note.g3(lo)}, {note.g3(hi)}]"
+
+
+def class_phrase(row):
+    """'class (nodes, median [credible], bootstrap [lo, hi])' of one table row."""
+    boot = "no bootstrap" if not np.isfinite(row["boot_lo"]) else f"bootstrap [{note.g3(row['boot_lo'])}, {note.g3(row['boot_hi'])}]"
+    return f"{row['class']} ({note.count(row['n_nodes'])} nodes, {fmt_interval(row['cri_lo'], row['post_median'], row['cri_hi'])}, {boot})"
+
+
+def render_note(ctx):
+    """The note as text (LF line ends, final newline) from ctx: table, summary, moe (per version), versions, reps, provisional and stamps."""
+    table, summary, versions = ctx["table"], ctx["summary"], ctx["versions"]
+    head = "no_swarm" if "no_swarm" in versions else versions[0]
+    provisional = bool(table["provisional"].any())
+    pooled_head = table[(table["version"] == head) & (table["reading"] == "pooled") & (table["variable_role"] == "primary")]
+    called = pooled_head[pooled_head["different"]]
+    lines = ["# Group fitness (FIT-05): licence, uploader type, base/instruct line and size class", "",
+             "Fitness multiplier of groups of models, relative to the family mean, within each family, pooled over the four families and in "
+             "the four matched base models, on every network version. Generated by `rq2_growth/fitness_groups.py` from the frozen v1 data "
+             "and the frozen group table. All fitness numbers are preliminary until the checkpoint-2 pack is final, and every statement here is "
+             "what the data are consistent with, not a causal claim." +
+             (" This run is provisional (a subset of the versions or fewer replicates)." if provisional else ""), "",
+             f"![Group fitness, {head}](fitness_groups.png)", "", "![Group fitness in the four matched base models](fitness_groups_bases.png)", "",
+             "## Headline", "",
+             f"**{head}, pooled four-family reading, primary variables:** {len(called)} of {int((pooled_head['n_nodes'] > 0).sum())} non-empty "
+             "classes are called different from the family mean of 1, which needs both the credible interval and the bootstrap interval to "
+             "exclude 1." + ("" if called.empty else " Called different: " + "; ".join(f"{r['variable']} {class_phrase(r)}" for r in called.to_dict("records")) + "."),
+             "", "Per variable, pooled reading, " + head + " (nodes in the pool, posterior median [95% credible interval], bootstrap interval, different):", ""]
+    for variable in PRIMARY:
+        lines += [f"**{variable}**", "", "| class | nodes | hits | ratio of hits to expected hits | median [credible interval] | bootstrap interval | different |",
+                  "|---|---:|---:|---:|---|---|---|"]
+        for row in pooled_head[pooled_head["variable"] == variable].to_dict("records"):
+            boot = "n/a" if not np.isfinite(row["boot_lo"]) else f"[{note.g3(row['boot_lo'])}, {note.g3(row['boot_hi'])}]"
+            ratio = "n/a" if not np.isfinite(row["ratio_raw"]) else note.g3(row["ratio_raw"])
+            lines.append(f"| {row['class']} | {note.count(row['n_nodes'])} | {note.count(row['n_hits'])} | {ratio} | "
+                         f"{fmt_interval(row['cri_lo'], row['post_median'], row['cri_hi'])} | {boot} | {'yes' if row['different'] else 'no'} |")
+        lines.append("")
+    lines += ["## Method", "",
+              "- mu_g is the fitness multiplier of a group of nodes relative to the family mean of 1 (the normalisation of the node fitness eta of "
+              "D-01): the group's hits divided by the hits the kernel predicts for its nodes, up to the between-node spread described next.",
+              "- Model (D-13): each node's hits N_i follow the gamma-Poisson model with expected hits mu_g x mu_i, where mu_i is the node's "
+              "cohort-normalised expected hits from the kernel row of its reading and the node fitness is gamma distributed around mu_g with "
+              "shape 1 / phi, phi being the reading's overdispersion. In its marginal form this is the negative binomial (NB2) likelihood used "
+              "here, so the spread between nodes widens each group's interval. D-13's shrinkage toward the family mean is a normal prior on "
+              "log mu_g centred at log 1 with standard deviation tau; tau is chosen per reading and variable by empirical Bayes (the value of "
+              f"a grid of {len(grouppost.TAU_GRID)} that maximises the summed log marginal likelihood of the variable's classes). The posterior of "
+              f"mu_g is computed exactly on a fixed grid of {len(grouppost.LOG_MU_GRID)} log-spaced points from 0.05 to 20; the credible interval "
+              "is the 2.5 and 97.5 percent posterior quantiles. A class with no node returns the prior.",
+              "- Every pool node of a class enters, the nodes with no hit included; nodes are not selected on their hit count, because that would "
+              "bias mu_g upward. One grouping variable at a time; there is no joint model.",
+              f"- Check: a parent x uploader two-way cluster bootstrap with {ctx['reps']:,} replicates (Poisson(1) weights per parent node and per "
+              "uploader, as in the kernel stages) of the ratio of weighted hits to weighted expected hits per class. It is conditional on the "
+              "expected hits mu_i: the kernel row, the month factors and the cohort normalisers are not re-estimated inside a replicate. "
+              "The limits are the 2.5 and 97.5 percent percentiles of the replicates.",
+              "- A class is called different only when both intervals exclude 1; a class with no node, or with an interval limit that is not "
+              "finite, is never called different. A class counts as at the grid edge when the posterior holds more than 0.1% of its mass in "
+              "the outer five grid points on either side, so its interval is cut by the grid.",
+              "- Fitness itself stays official-blind (FIT-01). The official uploader enters here only as the uploader-type class `official` "
+              "(FIT-05), after the node fitness exists; the group table was frozen before any fitness number was computed (D-11).", "",
+              "## Classes", "",
+              "- licence_class: permissive, family, non_commercial, none, rest (the literal D-10 lists: cc-by-sa, cc-by-nd, cc0, unlicense and "
+              "openrail are in rest). Compared within family, because the restrictive licences nearly coincide with family.",
+              "- uploader_type: official, quantiser, bulk, regular, single, the type of the node's author as counted on the full network.",
+              "- line: base, instruct, other, mixed, unknown. `other` holds the nodes whose nearest official ancestor is an official guard, "
+              "embedding, reranker, image, speech or similar release, or a Qwen3.x release without a -Base name; `unknown` holds the nodes "
+              "with no official ancestor, which is the largest class and is not a base or instruct reading; `mixed` is a merge of both lines or an "
+              "equally near pair.",
+              "- size_class: <1B, 1-3B, 3-9B, 9-20B, 20-40B, >=40B on total parameters, unknown without a count. Mixture-of-experts models are "
+              "classed by their total parameters.", ""]
+    lines += ["## Mixture-of-experts sensitivity", "",
+              "size_class_active reclasses the mixture-of-experts models that have an active parameter count by that count. It is a "
+              "sensitivity row, labelled so in the table, never the primary reading. Pool nodes reclassed (their size_class_active differs "
+              "from size_class), pooled reading:", ""]
+    for version in versions:
+        part = table[(table["version"] == version) & (table["reading"] == "pooled")]
+        prim = part[part["variable"] == "size_class"].set_index("class")["different"]
+        sens = part[part["variable"] == "size_class_active"].set_index("class")["different"]
+        changed = [c for c in CLASSES["size_class"] if bool(prim[c]) != bool(sens[c])]
+        lines.append(f"- {version}: {note.count(ctx['moe'][version])} nodes reclassed; classes whose call changes between size_class and "
+                     f"size_class_active: {', '.join(changed) if changed else 'none'}.")
+    lines += ["", "## Matched base models", "",
+              "The four matched base models (" + ", ".join(params.BASE_LABELS) + ") are the family reading restricted to the nodes of the unit "
+              "of the base and its paired instruct model, with the family's kernel row and phi. Classes called different per base and version "
+              "are in the sections below; the nodes and hits of each base are in the table `fitness_groups.csv`.", ""]
+    for version in versions:
+        part = table[table["version"] == version]
+        lines += [f"## {version}", "", "| reading | variable | nodes | non-empty classes | different | at grid edge | tau | phi |",
+                  "|---|---|---:|---:|---:|---:|---:|---:|"]
+        for row in summary[summary["version"] == version].to_dict("records"):
+            lines.append(f"| {row['reading']} | {row['variable']} | {note.count(row['n_nodes'])} | {row['n_classes_nonempty']} | "
+                         f"{row['n_different']} | {row['n_edge']} | {note.g3(row['tau']) if np.isfinite(row['tau']) else 'n/a'} | {note.g3(row['phi'])} |")
+        lines.append("")
+        diff = part[part["different"]]
+        lines.append("Classes called different (both intervals exclude 1): " + ("none." if diff.empty else ""))
+        for reading in READINGS:
+            mine = diff[diff["reading"] == reading]
+            if len(mine):
+                lines.append(f"- {reading}: " + "; ".join(f"{r['variable']} {class_phrase(r)}" for r in mine.to_dict("records")) + ".")
+        edge = part[part["at_grid_edge"]]
+        lines += ["", f"Classes at the grid edge: {'none' if edge.empty else str(len(edge))}." +
+                  ("" if edge.empty else " " + "; ".join(f"{r['reading']} {r['variable']}:{r['class']}" for r in edge.head(30).to_dict('records')) +
+                   (f"; and {len(edge) - 30} more" if len(edge) > 30 else "") + "."),
+                  f"Classes with no node (the prior is returned): {int((part['n_nodes'] == 0).sum())} of {len(part)} class rows.", ""]
+    lines += ["## Inputs", "",
+              f"- Pre-registration (D-08): rule table md5 `{ctx['stamps']['rule_md5']}`, null md5 `{ctx['stamps']['null_md5']}`, group table md5 "
+              f"`{ctx['stamps']['groups_md5']}`.",
+              f"- Window: {ctx['stamps']['window_start']} to {ctx['stamps']['window_end']} (UTC); {ctx['reps']:,} bootstrap replicates "
+              f"(streams ('kernel_boot', version, '{fitness_real.NET_KEY}', r)).",
+              f"- Run state: {'provisional' if provisional else 'final (provisional: False)'}.", "", "## Run", "",
+              "`python rq2_growth/fitness_groups.py --max-workers 3` (after the rule table, the null and the group table are committed).", ""]
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- main
@@ -217,9 +446,26 @@ def main():
         return 1
     pool.shutdown(wait=True)
 
-    # (d) the table
+    # (d) the table, the numbers, the figures and the note
     table = table_frame([row for v in versions for row in results[v]["rows"]], versions, bool(args.provisional), groups_md5)
+    summary = summary_frame(table)
+    stamps = {"rule_md5": pre["rule_md5"], "null_md5": pre["null_md5"], "groups_md5": groups_md5, "window_start": iso(start), "window_end": iso(end)}
+    rows = [("", "", "", name, value) for name, value in (
+        ("reps", args.reps), ("provisional", bool(args.provisional)), ("n_grid_points", len(grouppost.LOG_MU_GRID)),
+        ("n_tau_values", len(grouppost.TAU_GRID)), ("window_start", stamps["window_start"]), ("window_end", stamps["window_end"]),
+        ("rule_md5", pre["rule_md5"]), ("null_md5", pre["null_md5"]), ("groups_md5", groups_md5))]
+    for v in versions:
+        rows += [(v, "", "", "n_nodes", results[v]["n_nodes"]), (v, "", "", "n_moe_reclassed", results[v]["n_moe_reclassed"])]
+    rows += number_rows(table, summary)
+    numbers_df = numbers_frame([(STAGE, *row) for row in rows])
+    head = "no_swarm" if "no_swarm" in versions else versions[0]
     print(f"wrote {load.save_table(table, 'fitness_groups', RQ, float_format=params.FLOAT_FORMAT)}")
+    print(f"wrote {load.save_table(numbers_df, 'numbers_fitness_groups', RQ, float_format=params.FLOAT_FORMAT)}")
+    print(f"wrote {load.save_fig(forest_figure(table, head, ('pooled',) + tuple(params.FAMILIES)), 'fitness_groups', RQ)}")
+    print(f"wrote {load.save_fig(forest_figure(table, head, tuple('base:' + b for b in params.BASE_LABELS)), 'fitness_groups_bases', RQ)}")
+    ctx = {"table": table, "summary": summary, "versions": versions, "reps": args.reps, "stamps": stamps,
+           "moe": {v: results[v]["n_moe_reclassed"] for v in versions}}
+    print(f"wrote {note.write_note(render_note(ctx), load.results_dir(RQ) / 'fitness_groups.md')}")
     return 0
 
 
