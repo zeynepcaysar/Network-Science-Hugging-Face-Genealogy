@@ -18,10 +18,10 @@ Steps: per version one worker process; three runs of the D-01 estimator through 
        primary: the whole-life headline run, the same inputs and rows as fitness.py, so its pooled and family rows equal that table.
        span12 (D-02): the pieces and hits in the first 12 months after a node's pool entry only, and the nodes that entered less than 12
        months before the window end are dropped (fitness.estimate_eta span_months=12); checks that the spread of eta is not an artefact
-       of long exposure. all_k (D-04): the same chain at the reading's all_k row (a, beta) of the same params file; checks that the
-       kernel truncation at k_trunc does not drive the result. Per reading and run: the pool, the nodes with at least 10 hits and their
+       of long exposure. all_k (D-04): the same chain at the reading's all_k row (a, beta) of the same params file (fitted on all
+       degrees, not only up to k_trunc); checks that the truncated fit does not drive the result. Per reading and run: the pool, the nodes with at least 10 hits and their
        share of the hits (FIT-04), sd of log eta over those nodes, the NB2 overdispersion phi over the pool, and the share of
-       expected hits above k_trunc (empty where the run's kernel row has no k_trunc). A non-primary run adds the Spearman rank correlation of its eta with the primary eta over
+       expected hits above k_trunc (empty where a row has no k_trunc). A non-primary run adds the Spearman rank correlation of its eta with the primary eta over
        the nodes selected in both runs (rho_selected, the headline of the comparison) and of the gamma-shrunk eta over the nodes in both
        pools (rho_shrunk, secondary), each with its node count.
        Readings: the pooled network, the four families and the four matched bases (D-15, U-3). A matched base reads the family reading
@@ -440,9 +440,9 @@ def render_note(ctx):
              f"- **span12, the D-02 check.** Only the pieces and hits in the first {SPAN} months after a node's pool entry are kept, and the "
              f"nodes that entered less than {SPAN} months before the window end are dropped (young cohorts). It checks that the spread of "
              "eta is not an artefact of exposure that differs between old and young nodes.",
-             "- **all_k, the D-04 check.** The same chain at the reading's all_k row (a, beta) of the same params file, without the k_trunc "
-             "truncation. It checks that the result does not hinge on where the kernel is truncated; the share of expected hits above "
-             "k_trunc is reported for every run that has a k_trunc row.",
+             "- **all_k, the D-04 check.** The same chain at the reading's all_k row (a, beta) of the same params file, which is fitted on all "
+             "degrees instead of the degrees up to k_trunc; in both runs the kernel is extrapolated above k_trunc. It checks that the result "
+             "does not hinge on the truncated fit; the share of expected hits above k_trunc is reported for every run.",
              "- Comparison with the whole-life run: the Spearman rank correlation of the two eta vectors over the nodes selected (at least "
              "10 hits) in both runs is the headline of the comparison; the same correlation of the gamma-shrunk eta over the nodes in both "
              "pools is secondary. A high correlation is consistent with the ordering of nodes not depending on the run; it does not say "

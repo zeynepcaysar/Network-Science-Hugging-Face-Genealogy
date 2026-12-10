@@ -10,7 +10,7 @@ Fitness here is derivability, how readily a model is built upon, estimated given
 
 - **primary, whole life.** The headline kernel row, all pieces and hits of a node: the rows equal the pooled and family rows of `fitness_{version}.csv`, so the two tables never disagree.
 - **span12, the D-02 check.** Only the pieces and hits in the first 12 months after a node's pool entry are kept, and the nodes that entered less than 12 months before the window end are dropped (young cohorts). It checks that the spread of eta is not an artefact of exposure that differs between old and young nodes.
-- **all_k, the D-04 check.** The same chain at the reading's all_k row (a, beta) of the same params file, without the k_trunc truncation. It checks that the result does not hinge on where the kernel is truncated; the share of expected hits above k_trunc is reported for every run that has a k_trunc row.
+- **all_k, the D-04 check.** The same chain at the reading's all_k row (a, beta) of the same params file, which is fitted on all degrees instead of the degrees up to k_trunc; in both runs the kernel is extrapolated above k_trunc. It checks that the result does not hinge on the truncated fit; the share of expected hits above k_trunc is reported for every run.
 - Comparison with the whole-life run: the Spearman rank correlation of the two eta vectors over the nodes selected (at least 10 hits) in both runs is the headline of the comparison; the same correlation of the gamma-shrunk eta over the nodes in both pools is secondary. A high correlation is consistent with the ordering of nodes not depending on the run; it does not say that eta measures fitness.
 
 ## full: coverage, spread and phi per run
