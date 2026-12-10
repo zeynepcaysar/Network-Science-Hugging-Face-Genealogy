@@ -1,0 +1,126 @@
+Of 27 comparisons of a candidate with the real network (version, candidate and measure), 9 hit and 18 miss.
+On full, M3 misses beta with age: the real value is 1.25, the ten simulated values lie from 1.09 to 1.13 (median 1.11), all below it, 0.124 from the nearer end of the range.
+On full, M3 misses beta of the joint fit: the real value is 1.32, the ten simulated values lie from 1.15 to 1.2 (median 1.17), all below it, 0.122 from the nearer end of the range.
+On full, joint misses beta without age: the real value is 1.01, the ten simulated values lie from 0.927 to 0.981 (median 0.943), all below it, 0.0308 from the nearer end of the range.
+On full, joint misses beta with age: the real value is 1.25, the ten simulated values lie from 1.16 to 1.19 (median 1.17), all below it, 0.0599 from the nearer end of the range.
+On full, joint_spread misses beta with age: the real value is 1.25, the ten simulated values lie from 1.28 to 1.35 (median 1.29), all above it, 0.0244 from the nearer end of the range.
+On full, joint_spread misses beta of the joint fit: the real value is 1.32, the ten simulated values lie from 1.43 to 1.5 (median 1.48), all above it, 0.108 from the nearer end of the range.
+On no_swarm, M3 misses beta without age: the real value is 1.01, the ten simulated values lie from 0.894 to 0.959 (median 0.932), all below it, 0.0499 from the nearer end of the range.
+On no_swarm, M3 misses beta with age: the real value is 1.26, the ten simulated values lie from 1.13 to 1.17 (median 1.14), all below it, 0.0921 from the nearer end of the range.
+On no_swarm, M3 misses beta of the joint fit: the real value is 1.31, the ten simulated values lie from 1.16 to 1.19 (median 1.17), all below it, 0.116 from the nearer end of the range.
+On no_swarm, joint misses beta without age: the real value is 1.01, the ten simulated values lie from 0.849 to 0.966 (median 0.92), all below it, 0.0424 from the nearer end of the range.
+On no_swarm, joint_spread misses beta with age: the real value is 1.26, the ten simulated values lie from 1.32 to 1.4 (median 1.37), all above it, 0.06 from the nearer end of the range.
+On no_swarm, joint_spread misses beta of the joint fit: the real value is 1.31, the ten simulated values lie from 1.45 to 1.51 (median 1.48), all above it, 0.138 from the nearer end of the range.
+On quant_collapsed, M3 misses beta with age: the real value is 1.22, the ten simulated values lie from 1.1 to 1.16 (median 1.12), all below it, 0.0603 from the nearer end of the range.
+On quant_collapsed, M3 misses beta of the joint fit: the real value is 1.23, the ten simulated values lie from 1.15 to 1.22 (median 1.17), all below it, 0.0135 from the nearer end of the range.
+On quant_collapsed, joint misses beta without age: the real value is 1, the ten simulated values lie from 0.831 to 0.991 (median 0.882), all below it, 0.0103 from the nearer end of the range.
+On quant_collapsed, joint misses beta with age: the real value is 1.22, the ten simulated values lie from 1.11 to 1.14 (median 1.12), all below it, 0.077 from the nearer end of the range.
+On quant_collapsed, joint_spread misses beta with age: the real value is 1.22, the ten simulated values lie from 1.25 to 1.38 (median 1.3), all above it, 0.0378 from the nearer end of the range.
+On quant_collapsed, joint_spread misses beta of the joint fit: the real value is 1.23, the ten simulated values lie from 1.35 to 1.46 (median 1.4), all above it, 0.125 from the nearer end of the range.
+On full, M3 hits beta without age (the real value 1.01 lies inside the range 0.948 to 1.02 of the ten simulated values, median 0.976).
+On full, joint hits beta of the joint fit (the real value 1.32 lies inside the range 1.32 to 1.33 of the ten simulated values, median 1.32).
+On full, joint_spread hits beta without age (the real value 1.01 lies inside the range 0.976 to 1.14 of the ten simulated values, median 1.02).
+On no_swarm, joint hits beta with age (the real value 1.26 lies inside the range 1.22 to 1.26 of the ten simulated values, median 1.25); beta of the joint fit (the real value 1.31 lies inside the range 1.31 to 1.32 of the ten simulated values, median 1.31).
+On no_swarm, joint_spread hits beta without age (the real value 1.01 lies inside the range 0.909 to 1.08 of the ten simulated values, median 1.02).
+On quant_collapsed, M3 hits beta without age (the real value 1 lies inside the range 0.908 to 1.04 of the ten simulated values, median 0.971).
+On quant_collapsed, joint hits beta of the joint fit (the real value 1.23 lies inside the range 1.22 to 1.24 of the ten simulated values, median 1.23).
+On quant_collapsed, joint_spread hits beta without age (the real value 1 lies inside the range 0.957 to 1.1 of the ten simulated values, median 1.01).
+
+# Do the two Phase 8 candidates give the measured beta back? (D-14)
+
+Each candidate is grown ten times per version on the arrival schedule of the real network and beta is read on every network as on the real one. Generated by `rq2_growth/aging_beta.py` from the frozen v1 data, the aging parameter files and the spread of the second fitness reading. A candidate reproduces beta, or misses it; that is all this check says.
+
+## The rule
+
+A candidate hits a measure when the real value lies inside the range of its simulated values, from the smallest to the largest, and misses it otherwise (miss_low: every simulated value is below the real one; miss_high: every one is above it). This is a range of ten values, not a confidence interval. The rule, the seeds, the candidates and every planted value were fixed in code and committed before the first network of this run was grown. Nothing was changed after a result, and the stage has no argument that could change it (D-14).
+
+## Results
+
+The real values are quoted from the committed files, never refitted: results/rq2/params_{version}.csv (without age), kernel_age_fits_{version}.csv (with age) and aging_params_{version}.csv (the joint fit).
+
+| version | candidate | measure | real [95% limits] | simulated median | simulated range | outcome |
+|---|---|---|---|---:|---|---|
+| full | M3 | beta without age | 1.01 [0.922, 1.09] | 0.976 | 0.948 to 1.02 | hit |
+| full | M3 | beta with age | 1.25 [1.18, 1.34] | 1.11 | 1.09 to 1.13 | miss_low |
+| full | M3 | beta of the joint fit | 1.32 [1.26, 1.39] | 1.17 | 1.15 to 1.2 | miss_low |
+| full | joint | beta without age | 1.01 [0.922, 1.09] | 0.943 | 0.927 to 0.981 | miss_low |
+| full | joint | beta with age | 1.25 [1.18, 1.34] | 1.17 | 1.16 to 1.19 | miss_low |
+| full | joint | beta of the joint fit | 1.32 [1.26, 1.39] | 1.32 | 1.32 to 1.33 | hit |
+| full | joint_spread | beta without age | 1.01 [0.922, 1.09] | 1.02 | 0.976 to 1.14 | hit |
+| full | joint_spread | beta with age | 1.25 [1.18, 1.34] | 1.29 | 1.28 to 1.35 | miss_high |
+| full | joint_spread | beta of the joint fit | 1.32 [1.26, 1.39] | 1.48 | 1.43 to 1.5 | miss_high |
+| no_swarm | M3 | beta without age | 1.01 [0.919, 1.09] | 0.932 | 0.894 to 0.959 | miss_low |
+| no_swarm | M3 | beta with age | 1.26 [1.19, 1.33] | 1.14 | 1.13 to 1.17 | miss_low |
+| no_swarm | M3 | beta of the joint fit | 1.31 [1.25, 1.37] | 1.17 | 1.16 to 1.19 | miss_low |
+| no_swarm | joint | beta without age | 1.01 [0.919, 1.09] | 0.92 | 0.849 to 0.966 | miss_low |
+| no_swarm | joint | beta with age | 1.26 [1.19, 1.33] | 1.25 | 1.22 to 1.26 | hit |
+| no_swarm | joint | beta of the joint fit | 1.31 [1.25, 1.37] | 1.31 | 1.31 to 1.32 | hit |
+| no_swarm | joint_spread | beta without age | 1.01 [0.919, 1.09] | 1.02 | 0.909 to 1.08 | hit |
+| no_swarm | joint_spread | beta with age | 1.26 [1.19, 1.33] | 1.37 | 1.32 to 1.4 | miss_high |
+| no_swarm | joint_spread | beta of the joint fit | 1.31 [1.25, 1.37] | 1.48 | 1.45 to 1.51 | miss_high |
+| quant_collapsed | M3 | beta without age | 1 [0.955, 1.06] | 0.971 | 0.908 to 1.04 | hit |
+| quant_collapsed | M3 | beta with age | 1.22 [1.17, 1.3] | 1.12 | 1.1 to 1.16 | miss_low |
+| quant_collapsed | M3 | beta of the joint fit | 1.23 [1.18, 1.32] | 1.17 | 1.15 to 1.22 | miss_low |
+| quant_collapsed | joint | beta without age | 1 [0.955, 1.06] | 0.882 | 0.831 to 0.991 | miss_low |
+| quant_collapsed | joint | beta with age | 1.22 [1.17, 1.3] | 1.12 | 1.11 to 1.14 | miss_low |
+| quant_collapsed | joint | beta of the joint fit | 1.23 [1.18, 1.32] | 1.23 | 1.22 to 1.24 | hit |
+| quant_collapsed | joint_spread | beta without age | 1 [0.955, 1.06] | 1.01 | 0.957 to 1.1 | hit |
+| quant_collapsed | joint_spread | beta with age | 1.22 [1.17, 1.3] | 1.3 | 1.25 to 1.38 | miss_high |
+| quant_collapsed | joint_spread | beta of the joint fit | 1.23 [1.18, 1.32] | 1.4 | 1.35 to 1.46 | miss_high |
+
+## The candidates
+
+- M3: the beta = 1 row of the aging parameter file (its a, beta exactly 1 and its 12-step curve) with a lognormal fitness whose sigma is the fitness spread of the beta = 1 row of the second reading (results/rq2/aging_fitness.csv, D-05).
+- joint: the joint row of the aging parameter file (its a, its beta and its curve), no fitness.
+- joint_spread (extra): the joint row with the sigma of the joint row of the second reading.
+
+| version | candidate | a | beta | lognormal sigma | sigma source |
+|---|---|---:|---:|---:|---|
+| full | M3 | 0.0187 | 1 | 0.467 | aging_fitness |
+| full | joint | 0.0921 | 1.32 | n/a | none |
+| full | joint_spread | 0.0921 | 1.32 | 0.411 | aging_fitness |
+| no_swarm | M3 | 0.029 | 1 | 0.423 | aging_fitness |
+| no_swarm | joint | 0.117 | 1.31 | n/a | none |
+| no_swarm | joint_spread | 0.117 | 1.31 | 0.395 | aging_fitness |
+| quant_collapsed | M3 | 0.00794 | 1 | 0.494 | aging_fitness |
+| quant_collapsed | joint | 0.0348 | 1.23 | n/a | none |
+| quant_collapsed | joint_spread | 0.0348 | 1.23 | 0.434 | aging_fitness |
+
+## The three measures
+
+- beta without age: the pooled truncated headline fit of Phase 5 (the primary row of params_{version}.csv).
+- beta with age: the kernel after conditioning on age, the five-bin fit of kernel_age.py (one kernel across the strata of calendar month and age bin, bins 0-30, 30-90, 90-180, 180-365 and 365+ days), the row group pooled, series all, window family, fit conditioned of kernel_age_fits_{version}.csv.
+- beta of the joint fit: the kernel and a 12-step aging curve fitted together on the dated parents (rq2lib.agefit, as rq2_growth/aging.py reads the real network).
+
+## What the networks are
+
+Each network is grown by load.simulate on the observed arrival schedule of the version, the attachment weight being (k + a)^beta times the measured aging factor of the age of the parent, a 12-step curve, with a lognormal fitness where the candidate has one. Seeds 601 to 610; the stream of a network is its label, so a rerun gives the same network. Their aging is separable (one curve for every degree). A planted step curve does not come back exactly in the youngest age bins (results/rq2/aging_recovery.md), because the simulator reads the age of a step curve at the first second of a batch, so these networks age slightly differently from the curve at young ages. This changes no outcome above: hit or miss stays as the rule gives it.
+
+## The matched base models
+
+The four matched base models, Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Gemma-2-9B, have real rows only. Their simulated cells read n/a because a simulated network carries no matched-base subtrees, so there is nothing to grow and measure for them. The real betas are quoted from params_{version}.csv (headline fit, base_25m window) and kernel_age_fits_{version}.csv (conditioned fit, base_25m window), each with its 95% limits. A beta at 4 is on the edge of the fitted range (the upper bound of the fit), not an estimate that has settled. The delayed share of hits is the share of the row's hits on parents that enter the pool at their first child (kernel_age_fits delayed_hit_share); the joint fit leaves delayed parents out, and the joint beta of each base is in aging_groups.csv (plan 07-13).
+
+| version | base model | beta without age [95% limits] | beta with age [95% limits] | delayed share of hits | simulated |
+|---|---|---|---|---:|---|
+| full | Llama-3.1-8B | 0.829 [0.383, 1.38] | 1.13 [0.633, 1.7] | 0.0178 | n/a |
+| full | Mistral-7B | 0.981 [0.693, 1.43] | 1.3 [0.862, 1.98] | 0.00078 | n/a |
+| full | Qwen2.5-7B | 0.676 [0.191, 1.2] | 0.984 [0.484, 1.5] | 0.0179 | n/a |
+| full | Gemma-2-9B | 1.15 [0.194, 2.48] | 1.97 [0.204, 3.58] | 0.0111 | n/a |
+| no_swarm | Llama-3.1-8B | 0.829 [0.409, 1.4] | 1.13 [0.642, 1.8] | 0.0178 | n/a |
+| no_swarm | Mistral-7B | 0.981 [0.708, 1.42] | 1.3 [0.91, 1.94] | 0.00078 | n/a |
+| no_swarm | Qwen2.5-7B | 0.676 [0.197, 1.19] | 0.984 [0.504, 1.48] | 0.0179 | n/a |
+| no_swarm | Gemma-2-9B | 1.15 [0.196, 2.46] | 1.97 [0.208, 3.8] | 0.0111 | n/a |
+| quant_collapsed | Llama-3.1-8B | 0.944 [0.664, 1.3] | 1.11 [0.792, 1.52] | 0.00179 | n/a |
+| quant_collapsed | Mistral-7B | 1.2 [0.979, 1.53] | 1.67 [1.29, 2.22] | 0.000479 | n/a |
+| quant_collapsed | Qwen2.5-7B | 0.702 [0.496, 0.936] | 0.971 [0.764, 1.19] | 0.0176 | n/a |
+| quant_collapsed | Gemma-2-9B | 2.8 [1.45, 4] | 4 (edge of the fitted range) [1.51, 4] | 0.0117 | n/a |
+
+## Held out
+
+Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
+
+Only beta is computed on these networks (D-15): no top share, no turnover and no young share.
+
+## Run
+
+`python rq2_growth/aging_beta.py` (after `rq2_growth/aging.py`, `rq2_growth/aging_spread.py`, `rq2_growth/kernel_families.py` and `rq2_growth/kernel_age.py`).
