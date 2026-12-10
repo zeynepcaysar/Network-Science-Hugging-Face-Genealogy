@@ -270,3 +270,28 @@ def test_bootstrap_ones_weight():
     assert lo <= np.median(first) <= hi
     lo_nan, hi_nan = holdout.interval(np.array([np.nan, np.nan]))
     assert np.isnan(lo_nan) and np.isnan(hi_nan)
+
+
+def test_bootstrap_gain_node_weight():
+    """plan 06-12: bootstrap_gain(node_weight=None) is the 06-04 definition (the gain with the parent weights of every replicate); node
+    weights of ones give the same bytes; a 0/1 mask gives, per replicate, the gain with weight = parent weight x mask."""
+    import inspect
+
+    from rq2lib import bootstrap, holdout
+    ctx, _ = sim_ctx()
+    pre, post = holdout.cutoff_masks(ctx, SIM_CUTOFF)
+    kernel = holdout.pre_kernel(ctx, None, pre)
+    eta = holdout.eta_pre(ctx, kernel["a"], kernel["beta"], pre)["eta"]
+    table = holdout.holdout_table(ctx, kernel["a"], kernel["beta"], post)
+    reps = 5
+    assert inspect.signature(holdout.bootstrap_gain).parameters["node_weight"].default is None
+    old = np.array([holdout.gain(table, eta, node_weight=bootstrap.draw_weights(ctx, r, mode="parent")[0]) for r in range(reps)])
+    np.testing.assert_array_equal(holdout.bootstrap_gain(table, eta, ctx, reps), old)  # the default path is the 06-04 one, byte for byte
+    np.testing.assert_array_equal(holdout.bootstrap_gain(table, eta, ctx, reps, node_weight=None), old)
+    np.testing.assert_array_equal(holdout.bootstrap_gain(table, eta, ctx, reps, node_weight=np.ones(ctx["n_nodes"])), old)
+    mask = np.random.default_rng(7).random(ctx["n_nodes"]) < 0.4
+    got = holdout.bootstrap_gain(table, eta, ctx, reps, node_weight=mask.astype(np.float64))
+    want = np.array([holdout.gain(table, eta, node_weight=bootstrap.draw_weights(ctx, r, mode="parent")[0] * mask) for r in range(reps)])
+    np.testing.assert_allclose(got, want, rtol=0, atol=1e-15)
+    assert np.isfinite(got).all() and not np.allclose(got, old)
+    np.testing.assert_array_equal(holdout.bootstrap_gain(table, eta, ctx, 3, start_rep=2, node_weight=mask.astype(np.float64)), got[2:5])
