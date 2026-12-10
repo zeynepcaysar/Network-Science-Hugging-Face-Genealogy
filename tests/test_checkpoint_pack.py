@@ -482,6 +482,7 @@ def test_summary_at_the_top(full, pm):
     assert re.findall(r"^## (.+)$", text, flags=re.M)[0] == S_SUMMARY
     block = section(text, S_SUMMARY)
     assert "preliminary" in block.lower() and len([x for x in block.splitlines() if x]) <= 40
+    assert "consistent with" in block and "not a proof" in block
     assert "preferential attachment" in block and "fitness" in block
     for version in VERSIONS:
         label = full["v6"]["labels"][version][0]

@@ -1,4 +1,4 @@
-"""RQ2 checkpoint-2 pack: results/rq2/checkpoint2.md assembled from committed stage outputs only (DELIV-05; D-14, D-15, D-16, D-18; SC5).
+"""RQ2 checkpoint-2 pack: results/rq2/checkpoint2.md and its sources file, from committed stage outputs only (DELIV-05; D-14 to D-19; SC5).
 
 Run:   python rq2_growth/checkpoint_pack.py [--allow-provisional] [--results DIR] [--out PATH]
        The real pack is built by plan 06-13, after the first real fitness run (plan 06-09). Plan 06-10 only builds this script and tests
@@ -7,14 +7,18 @@ Input: committed files of results/rq2 (--results replaces the folder), read with
        Phase 5 (final): numbers_kernel_families.csv, numbers_kernel_fe.csv, numbers_kernel_official.csv, params_{version}.csv,
        kernel_families_tests.csv, kernel_official_tests.csv and four figures. Phase 6 (preliminary): fitness_rule.csv and
        numbers_fitness_recovery.csv (the pre-registered rule and its 2x2 recovery matrix), fitness_{version}.csv (the real fitness
-       readings), fitness_outside.csv (OUT-03) and three figures. A Phase 6 file that is not committed yet makes its section read
-       "pending" and enters the pending list; a Phase 5 file or key that is missing stops the run.
-Output: results/rq2/checkpoint2.md (--out replaces the path), written once through rq2lib.note.write_note (UTF-8, LF), and nothing else.
-       The text holds no date or time of the run, so two runs on the same inputs give the same bytes.
-Steps: (1) check that every Phase 5 file and figure is there. (2) Render the sections in order: pre-registration (D-08, D-18),
-       kernel (final), fitness (preliminary), 2x2 recovery matrix (preliminary), OUT-03 (preliminary), the four open questions (D-16),
-       the pending list (D-15). (3) Append "Number sources", one row per number shown (file, row key, column, format, text), and
-       "Inputs", the md5 of every file read.
+       readings), numbers_fitness_null.csv (the null of the upload-burst check), fitness_outside.csv (OUT-03), fitness_sensitivity.csv
+       and fitness_sensitivity_outside.csv (the matched-base rows) and three figures. A Phase 6 file that is not committed yet makes its
+       section read "pending" and enters the list of what comes after the pack; a Phase 5 file or key that is missing stops the run.
+       fitness_groups.md and fitness_sensitivity.md are linked when they are there, and not read.
+Output: results/rq2/checkpoint2.md (--out replaces the path) and beside it checkpoint2_sources.md (<name>_sources.md), both written once
+       through rq2lib.note.write_note (UTF-8, LF), and nothing else. The text holds no date or time of the run, so two runs on the same
+       inputs give the same bytes.
+Steps: (1) check that every Phase 5 file and figure is there. (2) Render the sections in order: summary, reading guide,
+       pre-registration (D-08, D-18), kernel (final), fitness with the upload-burst check (D-19) and the ageing caveat (preliminary),
+       2x2 recovery matrix (preliminary), OUT-03 (preliminary), the four open questions (D-16), what comes after the pack (D-15), the
+       full text of the decision rule. (3) Write the sources file: "Number sources", one row per number shown (file, row key, column,
+       format, text), and "Inputs", the md5 of every file read.
        Every number goes through one ledger (take_number, take_cell, take_quoted), so the file and the key behind each number are
        listed; nothing is computed, refitted, classified or bootstrapped here (SC5). The only constants with digits are decision, plan
        and requirement ids, dates, and the labelled QUOTED alpha range of RQ1. In the Number sources table a numbers file is keyed by
@@ -46,6 +50,7 @@ from rq2lib.numbers import as_bool  # noqa: E402
 STAGE = "checkpoint_pack"
 RQ = "rq2"
 OUTPUT = "checkpoint2.md"
+RULE_TITLE = "The full decision rule"
 EXIT_INPUT = 1
 EXIT_PROVISIONAL = 2
 PHASE5_INPUTS = ("numbers_kernel_families.csv", "numbers_kernel_fe.csv", "numbers_kernel_official.csv", "kernel_families_tests.csv",
@@ -53,9 +58,13 @@ PHASE5_INPUTS = ("numbers_kernel_families.csv", "numbers_kernel_fe.csv", "number
 PHASE5_FIGURES = ("kernel_families_pi_k.png", "kernel_families_bases.png", "kernel_fe_beta.png", "kernel_official_pi_k.png")
 PHASE6_INPUTS = {"prereg": ("fitness_rule.csv", "numbers_fitness_recovery.csv"),
                  "fitness": tuple(f"fitness_{version}.csv" for version in load.VERSIONS),
+                 "burst": ("numbers_fitness_null.csv",),
+                 "fitness_bases": ("fitness_sensitivity.csv",),
                  "matrix": ("numbers_fitness_recovery.csv",),
-                 "outside": ("fitness_outside.csv",)}
+                 "outside": ("fitness_outside.csv",),
+                 "outside_bases": ("fitness_sensitivity_outside.csv",)}
 PHASE6_OWNERS = {"fitness_rule.csv": "06-07", "numbers_fitness_recovery.csv": "06-07", "fitness_outside.csv": "06-09",
+                 "numbers_fitness_null.csv": "06-04", "fitness_sensitivity.csv": "06-12", "fitness_sensitivity_outside.csv": "06-12",
                  **{f"fitness_{version}.csv": "06-09" for version in load.VERSIONS}}
 PHASE6_FIGURES = {"fitness": (("fitness_eta_ccdf.png", "CCDF of the fitness eta against the M1 null"),
                               ("fitness_holdout.png", "Held-out gain per hit against its shuffle control")),
@@ -70,10 +79,16 @@ LABEL_COLUMNS = ("M0", "M1", "fitness_only", "M2", "undetermined")
 SPURIOUS_ROWS = (("fitness_only_lognormal", "calibration"), ("fitness_only_lognormal", "asserted"), ("fitness_only_gamma2", "asserted"))
 OUTSIDE_MEASURES = (("downloads_per_day", "downloads per day since creation"), ("downloads_30d", "downloads in the last month"),
                     ("likes", "likes"), ("log_params", "log of the parameter count"), ("official", "official uploader (control)"))
+BASE_MEASURES = (("downloads_per_day", "downloads per day since creation"), ("log_params", "log of the parameter count"))  # the primary ones
 UNDETERMINED = "undetermined"
 NA = "n/a"
 QUOTED_FILE = "quoted constant"
 NUMERIC_FORMATS = ("g3", "count", "percent")  # formats of a number, which render 'n/a' for a value that is not finite
+
+
+def sources_name(name):
+    """The file name of the sources file beside the pack: checkpoint2.md -> checkpoint2_sources.md."""
+    return f"{Path(name).stem}_sources.md"
 
 
 def yes_no(raw):
@@ -97,6 +112,31 @@ FORMATS = {"g3": note.g3, "count": note.count, "percent": note.percent, "text": 
            "seed_list": seed_list}
 
 # ---------------------------------------------------------------- the fixed wording (digits only in ids, dates and QUOTED)
+SUMMARY_QUESTION = (
+    "**Question.** Do models on Hugging Face gain children because they are already popular (preferential attachment), or because of "
+    "something about the model itself (fitness)?")
+SUMMARY_ANSWER = (
+    "**Preliminary answer.** The network is read with a decision rule that was fixed before the first real fitness run (what had been seen "
+    "by then is disclosed under Pre-registration). Its label says what the data are consistent with; it is not a proof:")
+SUMMARY_PENDING = (
+    "**Preliminary answer.** The fitness reading is pending: the fitness of the real network is not committed yet. The kernel numbers are "
+    "final.")
+SUMMARY_VERSIONS = (
+    "The network is read in three versions: all models (full), without the automated adapter swarms (no_swarm, the headline), and with "
+    "quantised copies merged into the model they copy (quant_collapsed).")
+SUMMARY_POPULARITY = (
+    "- **Popularity.** beta says how the chance of a new child grows with the children a model already has. At a beta of one it grows in "
+    "proportion, which is linear preferential attachment; on every version beta is close to one.")
+SUMMARY_FITNESS = (
+    "- **Fitness.** phi says how much more the models differ in their number of new children than popularity explains. The largest null "
+    "value is the most that simulated networks without fitness show. The gain says how much better later children are predicted when each "
+    "model's earlier fitness is known, and it has to beat the shuffle p95, the same gain with the fitness values shuffled between models.")
+SUMMARY_CAVEATS = (
+    "- Popularity and fitness can produce the same pattern, so this reading may not separate them (Question 1).",
+    "- Models may attract fewer children as they age. Ageing is not in the model yet (Phase 7), and part of what is read as fitness may be "
+    "ageing.",
+    "- An upload burst, many models that one account puts on the same parent on one day, does not explain the result: the excess over the "
+    "null stays when each burst is counted once.")
 DISCLOSURE = (  # D-18, verbatim; one sentence, no number
     "While prototyping, the research agent ran the fitness estimator and the hold-out on real no_swarm data with the headline rows and saw "
     "the per-family sd of log eta, the negative-binomial overdispersion phi and the hold-out gains before any decision rule was committed; "
@@ -111,7 +151,7 @@ AMENDMENT_DISCLOSURE = (  # U-4, U-5 and the correction of the coordinator: the 
     "three versions, so the real label could only be popularity without fitness, popularity with fitness, or undetermined, and only the "
     "fitness half of the verdict was open.")
 READING_GUIDE = (  # the terms of the pack, explained once before their first use
-    "**How to read this pack.** Codes such as D-08, U-4, FIT-04 or 06-09 are the ids of the project's decision, requirement and plan "
+    "Codes such as D-08, U-4, FIT-04 or 06-09 are the ids of the project's decision, requirement and plan "
     "records; they give traceability and can be skipped. Phase 5 is the kernel stage and Phase 6 the fitness stage. Under preferential attachment (PA) the chance of a model to gain a child "
     "grows with the children it already has; the attachment kernel Pi(k) describes that growth. A hit is one new child that attaches to "
     "a model. The fitness of a model, written eta, is its hits relative to what the kernel predicts for its degree, within models of the same "
@@ -119,16 +159,27 @@ READING_GUIDE = (  # the terms of the pack, explained once before their first us
     "fitness (M1, the null that the real network is compared with), both (M2) and fitness without attachment (fitness_only). phi is "
     "the NB2 (negative-binomial) overdispersion of the hit counts. A cell that reads n/a means that the committed file has no value for "
     "that cell. Fitness results are preliminary and are worded as what the data are consistent with, not as a proof or a cause.")
+RULE_SHORT = (  # digit-free; the full RULE_TEXT is the last section (user decision on the pack)
+    "Fitness is found when two tests agree: the overdispersion phi exceeds its threshold, and the held-out gain per hit exceeds its "
+    "threshold and beats nearly all shuffles of the fitness values. When only one of the two tests says yes, the label is undetermined. "
+    "Preferential attachment is then read from the within-node beta if fitness is found, and from the lower limit of the kernel beta "
+    "interval if it is not. Every threshold comes from simulated networks.")
 CHECKPOINT_TEXT = (  # D-08: only when the real fitness tables exist
-    "The rule and its thresholds above were shown to the analysis owner and approved at the 06-09 checkpoint before the first real "
+    "The rule and its thresholds were shown to the analysis owner and approved at the 06-09 checkpoint before the first real "
     "fitness run (D-08); the real fitness numbers below were computed afterwards.")
 NOT_YET_TEXT = (  # D-08: the real tables do not exist, so the checkpoint sentence would be false
-    "No fitness number of the real network has been computed yet. The rule above is shown for approval before the first real run "
+    "No fitness number of the real network has been computed yet. The rule is shown for approval before the first real run "
     "(D-08), so the fitness and OUT-03 sections below are pending.")
 PROVISIONAL_TEXT = "This is a provisional run: {files} are marked provisional, so the numbers of this section are not final."
 BASES_PENDING_TEXT = "{base} (matched base): pending by Thu 17 Dec (D-15, plan 06-12)"
 BASES_PENDING_INTRO = ("The four matched base models get their rows after this pack: D-15 schedules them for Thu 17 Dec, and the "
                        "final outputs carry them (user decision U-3).")
+BASES_FITNESS_TEXT = (
+    "The matched-base rows apply the fit of their family to the models of the base's subtree, with phi refitted there "
+    "(fitness_sensitivity.md). The null networks have no matched-base subtrees, so their null cells read n/a.")
+BASES_OUTSIDE_TEXT = (
+    "Within a matched base the correlation controls for the entry month only. The primary measures are shown; the secondary measures and "
+    "the control are in fitness_sensitivity.md.")
 BASES_MATRIX_TEXT = "{base} (matched base): not applicable (the simulated networks carry no matched-base subtrees)"
 BASES_MATRIX_INTRO = "The matched base models do not enter the 2x2 matrix:"
 KERNEL_INTRO = (
@@ -162,6 +213,21 @@ LABEL_READING = (
     "so a family whose gain does not beat its shuffle p95 does not show fitness on its own. The reason line of each version lists the "
     "values that the rule compared with each threshold. The label is a preliminary reading that is consistent with fitness; it is "
     "not a statement about why models gain children.")
+BURST_TITLE = "Upload-burst check (secondary, D-19)"
+BURST_TEXT = (
+    "One account often puts many models on the same parent at once. The null networks do not reproduce this clustering, so it alone could "
+    "raise phi. This check is secondary and not part of the rule: it counts a burst once, by keeping one hit per uploader, parent and day, "
+    "and refits the kernel, phi and the gain. Counting bursts once raises phi in the null networks as well, so each value is compared "
+    "with the null counted the same way. On the pooled reading of every version phi and the gain stay above the largest null value, so "
+    "bursts of one account on one day do not explain the excess, although the ratio to the null is smaller than for all hits. The check "
+    "does not catch bursts over several days or accounts, its gain has no shuffle control, and one family reading, Llama on "
+    "quant_collapsed, has a negative gain (fitness.md).")
+AGEING_TITLE = "Ageing is not in the model yet"
+AGEING_TEXT = (
+    "A model may attract fewer children as it gets older, and ageing is not in the model. Fading that all models of one family and entry "
+    "month share is partly taken out by comparing a model with its cohort. Fading that differs between models is not, and is counted "
+    "here as fitness. Ageing can also pull the within-node beta below the pooled beta. So part of what is read as fitness may be ageing; "
+    "Phase 7 measures it.")
 LABEL_MEANING = {
     "M0": "Neither preferential attachment nor fitness is found.",
     "M1": "Preferential attachment is found without fitness (popularity without fitness).",
@@ -196,10 +262,13 @@ QUOTED = {"alpha_rq1": ("alpha is about 1.87 to 1.92",
                         "RQ1 degree-distribution fit, owned by Person A; quoted in D-16, not an RQ2 output")}
 QUESTIONS = (
     {"title": "Question 1: preferential attachment or gamma fitness?",
-     "text": "A gamma fitness without any attachment is a birth process whose rate looks like linear attachment with hyperbolic ageing (the "
-             "Polya-Lundberg equivalence), so a kernel beta near one does not by itself show attachment. Does this equivalence make our "
-             "combined decision rule an accepted way to separate the two? The within-node beta compares each model with itself and is the "
-             "statistic the rule uses once fitness is found. The numbers behind it:",
+     "text": "Popularity and fitness can produce the same pattern. A model with a fixed gamma-distributed fitness and no attachment gains "
+             "children like a model whose attraction grows linearly with its children and fades with its age (the Polya-Lundberg "
+             "equivalence), so a kernel beta near one does not by itself show attachment. This is the problem we ask about, and not an "
+             "argument for our rule. The rule separates the two on simulated networks, but none of those networks has ageing, so "
+             "attachment with ageing is the case it has not been tested on. Is the rule still an acceptable way to separate popularity "
+             "from fitness, and what further evidence would you ask for? The numbers behind it, where the within-node beta, which compares "
+             "each model with itself, is the statistic the rule uses once fitness is found:",
      "figure": ("kernel_fe_beta.png", "Simulated within-node betas against the real value")},
     {"title": "Question 2: the degree tail against a kernel beta near one",
      "text": "On the degree distribution, {alpha} ({source}); the pooled kernel beta, however, is near one. Linear preferential "
@@ -217,11 +286,12 @@ QUESTIONS = (
              "number of parents the fit needs, so it has no fit (kernel_official.md). Should the base kernels be reported as descriptive "
              "only? The beta interval of each matched base model, per version, and the official nodes that the Qwen base pool holds:",
      "figure": ("kernel_families_bases.png", "Attachment kernel of the four matched base models")})
-PENDING = (  # D-15: scheduled after the pack, (item, decision, plan)
-    ("FIT-05 group shrinkage of fitness", "D-13", "06-11"),
-    ("MoE active-parameter reclass row", "D-10", "06-11"),
-    ("12-month sensitivity and all-k sensitivity of the fitness estimator", "D-02 and D-04", "06-12"),
-    ("matched-base fitness, hold-out and OUT-03 rows", "D-15", "06-12"))
+PENDING = (  # D-15: scheduled after the pack, (item, decision, plan, the note that holds it once it is done)
+    ("FIT-05 fitness of groups of models (licence, uploader type, base or instruct line, size class)", "D-13, D-10", "06-11", "fitness_groups.md"),
+    ("12-month and all-k sensitivities of the fitness estimator", "D-02, D-04", "06-12", "fitness_sensitivity.md"))
+NEXT_PHASES = (  # the work that follows Phase 6
+    "Phase 7, by Thu 17 Dec: ageing, hub turnover, and what quantised copies do to the list of hubs.",
+    "Phase 8, by Sat 19 Dec: a ladder of growth models, each tested against the observed network.")
 
 
 class PackInputError(Exception):
@@ -359,11 +429,12 @@ def pending_line(missing):
     return f"pending: {', '.join(missing)} not committed yet (plan {', '.join(owners)})."
 
 
-def provisional_lines(state, key):
+def provisional_lines(state, *keys):
     """The 'provisional run' sentence of a section when one of its Phase 6 files is provisional, else nothing."""
-    for name in PHASE6_INPUTS[key]:
+    names = [name for key in keys for name in PHASE6_INPUTS[key]]
+    for name in names:
         read_input(state, name, 6)  # a provisional file is only known once it has been read
-    files = [name for name in PHASE6_INPUTS[key] if name in state.provisional]
+    files = [name for name in names if name in state.provisional]
     return [PROVISIONAL_TEXT.format(files=", ".join(files)), ""] if files else []
 
 
@@ -383,6 +454,55 @@ def interval(value, lo, hi):
 
 
 # ---------------------------------------------------------------- sections
+def pooled_label(state, name):
+    """(label, cause, meaning) of the pooled reading of a fitness table; an unknown label or cause raises PackInputError."""
+    where = {"reading": "pooled"}
+    label = take_cell(state, name, where, "label", "text", 6)
+    if label == UNDETERMINED:
+        cause = take_cell(state, name, where, "rule_cause", "text", 6)
+        if cause not in UNDETERMINED_TEXT:
+            raise PackInputError(f"{name}: the pooled label is undetermined with the unknown cause {cause!r}")
+        return label, cause, UNDETERMINED_TEXT[cause]
+    if label not in LABEL_MEANING:
+        raise PackInputError(f"{name}: the pooled label {label!r} is not one of the rule's labels")
+    return label, "", LABEL_MEANING[label]
+
+
+def section_summary(state, title):
+    """The question, the rule's label per version, the pooled evidence, what could change the reading and the questions, on one screen."""
+    lines = [f"## {title}", "", SUMMARY_QUESTION, ""]
+    fitness = all([read_input(state, name, 6) is not None for name in PHASE6_INPUTS["fitness"]])
+    if fitness:
+        readings = {}
+        for version in load.VERSIONS:
+            label, _, meaning = pooled_label(state, f"fitness_{version}.csv")
+            readings.setdefault((label, meaning), []).append(version)
+        lines += [SUMMARY_ANSWER, ""] + [f"- {', '.join(versions)}: label `{label}`. {meaning}" for (label, meaning), versions in readings.items()]
+    else:
+        lines.append(SUMMARY_PENDING)
+    lines += ["", SUMMARY_VERSIONS, "", "**Evidence, all four families pooled:**", "",
+              "| network version | beta [interval] | phi | largest null phi | gain per hit | shuffle p95 |", "|---|---|---:|---:|---:|---:|"]
+    for version in load.VERSIONS:
+        beta, lo, hi = (take_number(state, "numbers_kernel_families.csv", version, "pooled", name, "all", "g3") for name in ("beta", "beta_lo", "beta_hi"))
+        row = [take_cell(state, f"fitness_{version}.csv", {"reading": "pooled"}, column, "g3", 6) if fitness else "pending"
+               for column in ("phi", "phi_null_max", "gain", "gain_shuffle_p95")]
+        lines.append(f"| {version} | {interval(beta, lo, hi)} | {' | '.join(row)} |")
+    lines += ["", SUMMARY_POPULARITY]
+    if fitness:
+        lines += [SUMMARY_FITNESS, "", "**What could change this reading:**", "", *SUMMARY_CAVEATS]
+    return lines + ["", "**What we ask you:**", ""] + [f"- {question['title']}" for question in QUESTIONS] + [""]
+
+
+def section_guide(state, title):
+    """The terms of the pack, before the sections that use them."""
+    return [f"## {title}", "", READING_GUIDE, ""]
+
+
+def section_rule(state, title):
+    """The full text of the decision rule, the last section."""
+    return [f"## {title}", "", f"Rule {RULE_VERSION}, word for word as it is fixed in the code:", "", RULE_TEXT, ""]
+
+
 def bound_lines(rule):
     """BOUND_TEXT for the versions whose kernel beta threshold rests on the lower bound of the kernel fit, or no lines."""
     rows = rule[rule["threshold"] == "kernel_beta"]
@@ -395,7 +515,8 @@ def section_prereg(state, title):
     lines = [f"## {title}", ""] + provisional_lines(state, "prereg")
     lines += ["This section states what was fixed before the first real fitness run (D-08), and what the analysis had seen before that run "
               "(D-18).", "",
-              f"**Rule {RULE_VERSION}.** {RULE_TEXT} The hold-out cutoff is {CUTOFF[:10]} (D-05).", ""]
+              f"**The rule in short ({RULE_VERSION}).** {RULE_SHORT} The hold-out cutoff is {CUTOFF[:10]} (D-05). The full wording is in the "
+              f"last section, {RULE_TITLE}.", ""]
     rule = read_input(state, "fitness_rule.csv", 6)
     recovery = read_input(state, "numbers_fitness_recovery.csv", 6)
     wait_for(state, PHASE6_INPUTS["prereg"], title)
@@ -476,29 +597,53 @@ def bases_lines(intro, template):
     return [intro, ""] + [f"- {template.format(base=base)}" for base in params.BASE_LABELS] + [""]
 
 
-def pooled_reading_lines(state, version, name):
+def pooled_reading_lines(state, name):
     """The rule's label of the pooled reading as the table has it, with its cause, plain meaning and reason."""
-    where = {"reading": "pooled"}
-    label = take_cell(state, name, where, "label", "text", 6)
-    if label == UNDETERMINED:
-        cause = take_cell(state, name, where, "rule_cause", "text", 6)
-        if cause not in UNDETERMINED_TEXT:
-            raise PackInputError(f"{name}: the pooled label is undetermined with the unknown cause {cause!r}")
-        head = f"- Pooled reading: label `{label}`, cause `{cause}`. {UNDETERMINED_TEXT[cause]}"
-    elif label in LABEL_MEANING:
-        head = f"- Pooled reading: label `{label}`. {LABEL_MEANING[label]}"
-    else:
-        raise PackInputError(f"{name}: the pooled label {label!r} is not one of the rule's labels")
-    return [head, f"- Rule reason: {take_cell(state, name, where, 'rule_reason', 'text', 6)}"]
+    label, cause, meaning = pooled_label(state, name)
+    head = f"- Pooled reading: label `{label}`" + (f", cause `{cause}`" if cause else "") + f". {meaning}"
+    return [head, f"- Rule reason: {take_cell(state, name, {'reading': 'pooled'}, 'rule_reason', 'text', 6)}"]
+
+
+def base_fitness_row(state, version, base):
+    """One matched-base row of the fitness table (whole-life run); the null has no matched-base reading, so its three cells are n/a."""
+    file = PHASE6_INPUTS["fitness_bases"][0]
+    where = {"version": version, "reading": f"base:{base}", "run": "primary"}
+    formats = (("n_selected", "count"), ("hit_share", "percent"), ("sd_log_eta", "g3"), ("phi", "g3"), ("gain", "g3"), ("gain_lo", "g3"),
+               ("gain_hi", "g3"), ("gain_shuffle_p95", "g3"), ("n_shuffles", "count"))
+    n, share, sd, phi, gain, lo, hi, shuffle, shuffles = (take_cell(state, file, where, column, fmt, 6) for column, fmt in formats)
+    return f"| {base} (matched base) | {n} | {share} | {sd} | {phi} | {NA} | {NA} | {NA} | {interval(gain, lo, hi)} | {shuffle} | {shuffles} |"
+
+
+def burst_lines(state, title):
+    """The D-19 check: the pooled phi and gain on all hits and on one hit per burst, each beside the largest null value of its kind."""
+    lines = [f"### {BURST_TITLE}", ""]
+    missing = wait_for(state, PHASE6_INPUTS["burst"], title)
+    if missing:
+        return lines + [pending_line(missing), ""]
+    lines += [BURST_TEXT, "",
+              "| network version | statistic | all hits | largest null value | bursts counted once | largest null value, bursts counted once |",
+              "|---|---|---:|---:|---:|---:|"]
+    for version in load.VERSIONS:
+        for statistic, label in (("phi", "phi"), ("gain", "gain per hit")):
+            every, null, once = (take_cell(state, f"fitness_{version}.csv", {"reading": "pooled"}, column, "g3", 6)
+                                 for column in (statistic, f"{statistic}_null_max", f"{statistic}_dedupe"))
+            null_once = take_number(state, PHASE6_INPUTS["burst"][0], version, "pooled", f"{statistic}_dedupe_max", "", "g3", 6)
+            lines.append(f"| {version} | {label} | {every} | {null} | {once} | {null_once} |")
+    return lines + [""]
 
 
 def section_fitness(state, title):
     """The fitness section (preliminary, D-15): per version and reading the coverage, phi against the null and the held-out gain."""
-    lines = [f"## {title}", ""] + provisional_lines(state, "fitness") + [FITNESS_INTRO, "", PHI_READING, "", GAIN_READING, "", LABEL_READING, ""]
+    lines = [f"## {title}", ""] + provisional_lines(state, "fitness", "burst", "fitness_bases")
+    lines += [FITNESS_INTRO, "", PHI_READING, "", GAIN_READING, "", LABEL_READING, ""]
     missing = wait_for(state, PHASE6_INPUTS["fitness"], title)
+    wait_for(state, PHASE6_INPUTS["burst"], title)
+    bases = not wait_for(state, PHASE6_INPUTS["fitness_bases"], title)
     if missing:
         lines += [pending_line(missing), ""]
     else:
+        if bases:
+            lines += [BASES_FITNESS_TEXT, ""]
         for version in load.VERSIONS:
             name = f"fitness_{version}.csv"
             check_rule_version(read_input(state, name, 6), name)
@@ -515,10 +660,12 @@ def section_fitness(state, title):
                 shuffles = take_cell(state, name, where, "n_shuffles", "count", 6)
                 lines.append(f"| {reading} | {n_selected} | {share} | {sd} | {phi} | {p975} | {pmax} | {rank} | "
                              f"{interval(gain, gain_lo, gain_hi)} | {shuffle} | {shuffles} |")
-            lines += [""] + pooled_reading_lines(state, version, name) + [""]
+            if bases:
+                lines += [base_fitness_row(state, version, base) for base in params.BASE_LABELS]
+            lines += [""] + pooled_reading_lines(state, name) + [""]
         lines += [figure_line(state, fname, alt, title) for fname, alt in PHASE6_FIGURES["fitness"]] + [""]
-    lines += bases_lines(BASES_PENDING_INTRO, BASES_PENDING_TEXT)
-    return lines
+        lines += burst_lines(state, title) + [f"### {AGEING_TITLE}", "", AGEING_TEXT, ""]
+    return lines + ([] if bases else bases_lines(BASES_PENDING_INTRO, BASES_PENDING_TEXT))
 
 
 def section_matrix(state, title):
@@ -555,14 +702,28 @@ def section_matrix(state, title):
     return lines
 
 
+def base_outside_row(state, version, base):
+    """One matched-base row of OUT-03: the nodes and the partial rho of each primary measure, headline set."""
+    file = PHASE6_INPUTS["outside_bases"][0]
+    row = [f"{base} (matched base)"]
+    for measure, _ in BASE_MEASURES:
+        where = {"version": version, "base": base, "set": "headline", "measure": measure}
+        n = take_cell(state, file, where, "n", "count", 6)
+        row += [n, interval(*(take_cell(state, file, where, column, "g3", 6) for column in ("rho", "rho_lo", "rho_hi")))]
+    return f"| {' | '.join(row)} |"
+
+
 def section_outside(state, title):
-    """OUT-03 (preliminary): the headline set's partial rho with its interval per version and measure."""
-    lines = [f"## {title}", ""] + provisional_lines(state, "outside") + [OUTSIDE_INTRO, ""]
+    """OUT-03 (preliminary): the headline set's partial rho with its interval per version and measure, then the matched bases."""
+    lines = [f"## {title}", ""] + provisional_lines(state, "outside", "outside_bases") + [OUTSIDE_INTRO, ""]
     missing = wait_for(state, PHASE6_INPUTS["outside"], title)
+    bases = not wait_for(state, PHASE6_INPUTS["outside_bases"], title)
     file = "fitness_outside.csv"
     if missing:
         lines += [pending_line(missing), ""]
     else:
+        if bases:
+            lines += [BASES_OUTSIDE_TEXT, ""]
         for version in load.VERSIONS:
             lines += [f"### {version}", "", "| measure | role | nodes | partial rho [interval] |", "|---|---|---:|---|"]
             for measure, label in OUTSIDE_MEASURES:
@@ -571,10 +732,13 @@ def section_outside(state, title):
                 n = take_cell(state, file, where, "n", "count", 6)
                 rho, lo, hi = (take_cell(state, file, where, column, "g3", 6) for column in ("rho", "rho_lo", "rho_hi"))
                 lines.append(f"| {label} | {role} | {n} | {interval(rho, lo, hi)} |")
+            if bases:
+                heads = " | ".join(f"nodes | {label}: partial rho [interval]" for _, label in BASE_MEASURES)
+                lines += ["", f"| matched base | {heads} |", "|---|" + "---:|---|" * len(BASE_MEASURES)]
+                lines += [base_outside_row(state, version, base) for base in params.BASE_LABELS]
             lines.append("")
         lines += [figure_line(state, fname, alt, title) for fname, alt in PHASE6_FIGURES["outside"]] + [""]
-    lines += bases_lines(BASES_PENDING_INTRO, BASES_PENDING_TEXT)
-    return lines
+    return lines + ([] if bases else bases_lines(BASES_PENDING_INTRO, BASES_PENDING_TEXT))
 
 
 def question_one(state):
@@ -653,9 +817,12 @@ def section_questions(state, title):
 
 
 def section_pending(state, title):
-    """The D-15 list of what comes after this pack, and the Phase 6 outputs that were not committed yet when it was built."""
-    lines = [f"## {title}", "", "These are scheduled after the pack (D-15):", ""]
-    lines += [f"- {item} ({decision}, plan {plan})" for item, decision, plan in PENDING]
+    """The D-15 list of what comes after this pack (done, with its note, or pending), the next phases, and the files not committed yet."""
+    lines = [f"## {title}", "", "Scheduled after this pack (D-15); preliminary where done:", ""]
+    for item, decision, plan, note_file in PENDING:
+        done = (state.results / note_file).is_file()
+        lines.append(f"- {item} ({decision}): " + (f"done, see [{note_file}]({note_file})." if done else f"pending by Thu 17 Dec (plan {plan})."))
+    lines += ["", "Still to come:", ""] + [f"- {line}" for line in NEXT_PHASES]
     if state.pending:
         lines += ["", "Phase 6 outputs that were not committed yet when this pack was built:", ""]
         for name, (owner, titles) in state.pending.items():
@@ -666,8 +833,8 @@ def section_pending(state, title):
 def section_sources(state):
     """The ledger as a table: one row per number shown."""
     lines = ["## Number sources", "",
-             "Every number above is read from one cell of a committed file. File, row key, column and format of each are listed here "
-             "in the order of the text.", "", "| n | file | key | column | format | text |", "|---|---|---|---|---|---|"]
+             "Every number of the pack is read from one cell of a committed file. File, row key, column and format of each are listed "
+             "here in the order of the text.", "", "| n | file | key | column | format | text |", "|---|---|---|---|---|---|"]
     lines += [f"| {e['n']} | `{e['file']}` | `{e['key']}` | `{e['column']}` | {e['format']} | {e['text']} |" for e in state.ledger]
     return lines + [""]
 
@@ -680,22 +847,27 @@ def section_inputs(state):
     return lines + [""]
 
 
-def build(state):
-    """The whole pack as text (LF line ends, final newline)."""
+SECTIONS = ((section_summary, "Summary"), (section_guide, "How to read this pack"), (section_prereg, "Pre-registration"),
+            (section_kernel, "Kernel (final, Phase 5)"), (section_fitness, "Fitness (preliminary)"),
+            (section_matrix, "2x2 recovery matrix (preliminary)"), (section_outside, "Fitness and outside measures, OUT-03 (preliminary)"),
+            (section_questions, "Open questions for the instructor"), (section_pending, "After this pack"), (section_rule, RULE_TITLE))
+
+
+def build(state, name):
+    """(pack, sources): the whole pack and its sources file as text (LF line ends, final newline); name is the file name of the pack."""
     check_phase5(state)
     body = []
-    for render_section, title in ((section_prereg, "Pre-registration"), (section_kernel, "Kernel (final, Phase 5)"),
-                                  (section_fitness, "Fitness (preliminary)"), (section_matrix, "2x2 recovery matrix (preliminary)"),
-                                  (section_outside, "Fitness and outside measures, OUT-03 (preliminary)"),
-                                  (section_questions, "Open questions for the instructor"), (section_pending, "Pending by Thu 17 Dec")):
+    for render_section, title in SECTIONS:
         body += render_section(state, title)
+    sources = sources_name(name)
     head = ["# Checkpoint 2 pack: the attachment kernel and fitness of the Hugging Face genealogy", "",
             "Generated by `rq2_growth/checkpoint_pack.py` from the committed stage outputs in `results/rq2`. It computes nothing: every "
-            "number is read from a file and listed under Number sources. Kernel numbers are final (Phase 5); fitness numbers are "
-            "preliminary (D-15).", "", READING_GUIDE, ""]
+            f"number is read from a file, and [{sources}]({sources}) lists the file and the cell of each. Kernel numbers are final; fitness "
+            "numbers are preliminary.", ""]
     if state.provisional:
         head += [PROVISIONAL_TEXT.format(files=", ".join(sorted(state.provisional))), ""]
-    return "\n".join(head + body + section_sources(state) + section_inputs(state))
+    sources_head = [f"# Sources of {name}", "", f"Generated with [{name}]({name}) by `rq2_growth/checkpoint_pack.py`.", ""]
+    return "\n".join(head + body), "\n".join(sources_head + section_sources(state) + section_inputs(state))
 
 
 def main():
@@ -706,16 +878,18 @@ def main():
     args = ap.parse_args()
     results = args.results if args.results is not None else load.results_dir(RQ)
     state = State(results, args.allow_provisional)
+    out = args.out if args.out is not None else Path(results) / OUTPUT
     try:
-        text = build(state)
+        text, sources = build(state, out.name)
     except PackInputError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_INPUT
     except PackProvisionalError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_PROVISIONAL
-    out = args.out if args.out is not None else Path(results) / OUTPUT
-    print(f"wrote {note.write_note(text, out)} ({len(state.ledger):,} numbers from {sum(f is not None for f in state.frames.values())} files)")
+    note.write_note(text, out)
+    note.write_note(sources, out.with_name(sources_name(out.name)))
+    print(f"wrote {out} and {sources_name(out.name)} ({len(state.ledger):,} numbers from {sum(f is not None for f in state.frames.values())} files)")
     return 0
 
 
