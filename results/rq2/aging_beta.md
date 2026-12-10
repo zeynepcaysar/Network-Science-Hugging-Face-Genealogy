@@ -42,13 +42,13 @@ The real values are quoted from the committed files, never refitted: results/rq2
 |---|---|---|---|---:|---|---|
 | full | M3 | beta without age | 1.01 [0.922, 1.09] | 0.976 | 0.948 to 1.02 | hit |
 | full | M3 | beta with age | 1.25 [1.18, 1.34] | 1.11 | 1.09 to 1.13 | miss_low |
-| full | M3 | beta of the joint fit | 1.32 [1.26, 1.39] | 1.17 | 1.15 to 1.2 | miss_low |
+| full | M3 | beta of the joint fit | 1.32 [1.26, 1.38] | 1.17 | 1.15 to 1.2 | miss_low |
 | full | joint | beta without age | 1.01 [0.922, 1.09] | 0.943 | 0.927 to 0.981 | miss_low |
 | full | joint | beta with age | 1.25 [1.18, 1.34] | 1.17 | 1.16 to 1.19 | miss_low |
-| full | joint | beta of the joint fit | 1.32 [1.26, 1.39] | 1.32 | 1.32 to 1.33 | hit |
+| full | joint | beta of the joint fit | 1.32 [1.26, 1.38] | 1.32 | 1.32 to 1.33 | hit |
 | full | joint_spread | beta without age | 1.01 [0.922, 1.09] | 1.02 | 0.976 to 1.14 | hit |
 | full | joint_spread | beta with age | 1.25 [1.18, 1.34] | 1.29 | 1.28 to 1.35 | miss_high |
-| full | joint_spread | beta of the joint fit | 1.32 [1.26, 1.39] | 1.48 | 1.43 to 1.5 | miss_high |
+| full | joint_spread | beta of the joint fit | 1.32 [1.26, 1.38] | 1.48 | 1.43 to 1.5 | miss_high |
 | no_swarm | M3 | beta without age | 1.01 [0.919, 1.09] | 0.932 | 0.894 to 0.959 | miss_low |
 | no_swarm | M3 | beta with age | 1.26 [1.19, 1.33] | 1.14 | 1.13 to 1.17 | miss_low |
 | no_swarm | M3 | beta of the joint fit | 1.31 [1.25, 1.37] | 1.17 | 1.16 to 1.19 | miss_low |
@@ -60,13 +60,13 @@ The real values are quoted from the committed files, never refitted: results/rq2
 | no_swarm | joint_spread | beta of the joint fit | 1.31 [1.25, 1.37] | 1.48 | 1.45 to 1.51 | miss_high |
 | quant_collapsed | M3 | beta without age | 1 [0.955, 1.06] | 0.971 | 0.908 to 1.04 | hit |
 | quant_collapsed | M3 | beta with age | 1.22 [1.17, 1.3] | 1.12 | 1.1 to 1.16 | miss_low |
-| quant_collapsed | M3 | beta of the joint fit | 1.23 [1.18, 1.32] | 1.17 | 1.15 to 1.22 | miss_low |
+| quant_collapsed | M3 | beta of the joint fit | 1.23 [1.17, 1.32] | 1.17 | 1.15 to 1.22 | miss_low |
 | quant_collapsed | joint | beta without age | 1 [0.955, 1.06] | 0.882 | 0.831 to 0.991 | miss_low |
 | quant_collapsed | joint | beta with age | 1.22 [1.17, 1.3] | 1.12 | 1.11 to 1.14 | miss_low |
-| quant_collapsed | joint | beta of the joint fit | 1.23 [1.18, 1.32] | 1.23 | 1.22 to 1.24 | hit |
+| quant_collapsed | joint | beta of the joint fit | 1.23 [1.17, 1.32] | 1.23 | 1.22 to 1.24 | hit |
 | quant_collapsed | joint_spread | beta without age | 1 [0.955, 1.06] | 1.01 | 0.957 to 1.1 | hit |
 | quant_collapsed | joint_spread | beta with age | 1.22 [1.17, 1.3] | 1.3 | 1.25 to 1.38 | miss_high |
-| quant_collapsed | joint_spread | beta of the joint fit | 1.23 [1.18, 1.32] | 1.4 | 1.35 to 1.46 | miss_high |
+| quant_collapsed | joint_spread | beta of the joint fit | 1.23 [1.17, 1.32] | 1.4 | 1.35 to 1.46 | miss_high |
 
 ## The candidates
 
