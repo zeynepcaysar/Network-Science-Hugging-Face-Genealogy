@@ -254,7 +254,8 @@ def hit_net(parent_dates, edges):
 
 
 def replayed(net):
-    return events.replay(net, sec(2022, 1, 1), END)
+    """The replay of a hand net over 2022 to the end of 2025 (a child outside it is not a hit)."""
+    return events.replay(net, sec(2022, 1, 1), sec(2026, 1, 1))
 
 
 LIMITS = (30, 90, 365)
@@ -268,7 +269,7 @@ def test_young_share_boundary(days, offset, young):
     born = sec(2024, 1, 5)
     child = born + days * DAY + offset
     net = hit_net({"P": born}, [("P", child)])
-    window = turnover.window_months("2024-01", "2024-12")
+    window = turnover.window_months("2024-01", "2025-03")
     got = turnover.young_share_by_month(net, replayed(net), window, days)
     month = int(np.flatnonzero(window == int(load.month_of(child)))[0])
     assert got["share"][month] == (1.0 if young else 0.0), (days, offset)
@@ -386,7 +387,7 @@ def test_first_twelve_months():
 
 
 def test_first_movers_leap_day_does_not_overflow():
-    """A model uploaded on 29 February has its 12 months end by the last second of the following February, not in March."""
+    """A model uploaded on 29 February has its 12 months end with the following February (28 days), not in March."""
     from rq2lib import turnover
     born = sec(2024, 2, 29, 12)
     net = hit_net({"P": born}, [("P", sec(2025, 2, 28, 23, 59, 59)), ("P", sec(2025, 3, 1))])

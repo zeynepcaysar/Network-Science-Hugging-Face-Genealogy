@@ -23,11 +23,24 @@ an overlap that does not exist is NaN, and the median of no overlap is NaN, neve
     nodes, spent = turnover.time_in_top(tops)                   # months each listed node spent in the lists
     summary = turnover.turnover_of(net, "new")                  # all of the above in one dict
 
-D-15: the Phase 8 validation targets include the top-20 overlap, so every function that takes a net starts with
-heldout.refuse_aging(net) and raises ValueError for a network grown with aging. Plan 07-12 adds the young-share and first-mover
-functions to this module; each of them starts with the same call.
+Young share and first movers (plan 07-12; AGE-02, AGE-03; D-08, D-09), on the counted hits of events.replay so that the real and the
+simulated networks are read with the one definition the kernel uses:
+
+    rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))           # a simulated net: replay(sim, start, end)
+    got = turnover.young_share_by_month(net, rep, months, 90)    # dict: share, young, hits per month; NaN share without hits
+    frame = turnover.first_movers(net, rep, end)                 # node, upload_month, final_children, first_year_children
+    k_t = turnover.trajectories(net, nodes, months)              # (nodes, months) cumulative children at each month's end
+
+A link goes to a young model when the parent entered the pool strictly less than `days` days before the child: a child at exactly the
+limit is not young, one second less is (D-08: 90 days is the headline, 30 and 365 days sit beside it). An upload month is the
+month of a model's pool entry (the date supplement is applied by the caller through rep); a delayed parent (undated, or dated after
+its first child) has none and is left out of first_movers and counted in frame.attrs.
+
+D-15: the Phase 8 validation targets include the top-20 overlap and the young share, so every function that takes a net starts with
+heldout.refuse_aging(net) and raises ValueError for a network grown with aging.
 """
 import numpy as np
+import pandas as pd
 
 import load
 from rq2lib import heldout
@@ -36,6 +49,8 @@ TOP = 20                      # D-07: the size of the monthly hub list
 MODES = ("new", "total")      # D-07: the headline ranks by new children in the month, "total" is the ranking by all children so far
 FIRST_MONTH = "2024-01"       # the window of the turnover: the first months of the family window hold too few models for a top 20
 LAST_MONTH = "2026-10"        # the last complete month of the data (events.WINDOW_END is 2026-11-01)
+YOUNG_DAYS = (90, 30, 365)    # D-08: a model is young under 90 days in the headline (first), with 30 and 365 days beside it
+FIRST_YEAR_MONTHS = 12        # D-09: children in each model's first 12 months, for models at least that old at the window end
 
 
 # ---------------------------------------------------------------- months
@@ -150,3 +165,88 @@ def rank_of(net, nodes, month, mode):
     index = np.arange(len(counts))
     rank = np.array([1 + int((counts > c).sum()) + int(((counts == c) & (index < n)).sum()) for c, n in zip(own, nodes)], np.int64)
     return {"count": own, "rank": np.where(own > 0, rank, 0)}
+
+
+# ---------------------------------------------------------------- young share (D-08)
+def young_share_by_month(net, rep, months, days):
+    """Per month of `months` (consecutive month numbers) the share of counted hits whose parent is strictly younger than `days` days.
+
+    rep is events.replay(net, ...); a hit is a dated child inside the window after its parent's pool entry, and the parent's age is
+    the child's second minus the parent's entry second, so a hit at exactly `days` days is not young. Returns a dict of arrays, one
+    entry per month: share (NaN for a month without hits, never 0), young and hits (int64).
+    """
+    heldout.refuse_aging(net)
+    months = np.asarray(months, np.int64)
+    if days <= 0:
+        raise ValueError(f"days must be positive, got {days}")
+    if len(months) > 1 and (np.diff(months) != 1).any():
+        raise ValueError("months must be consecutive month numbers")
+    hit = np.asarray(rep["hit"], bool)
+    if len(hit) != net.n_edges:
+        raise ValueError("rep does not belong to this net (its edge count differs)")
+    slot = net.month[hit].astype(np.int64) - (months[0] if len(months) else 0)
+    age = net.t[hit] - np.asarray(rep["entry_sec"], np.int64)[net.parent[hit]]
+    inside = (slot >= 0) & (slot < len(months))
+    hits = np.bincount(slot[inside], minlength=len(months)).astype(np.int64)
+    young = np.bincount(slot[inside & (age < days * 86400)], minlength=len(months)).astype(np.int64)
+    share = np.where(hits > 0, young / np.maximum(hits, 1), np.nan)
+    return {"share": share, "young": young, "hits": hits}
+
+
+# ---------------------------------------------------------------- first movers (D-09)
+def _plus_months(sec, months):
+    """Epoch seconds of the same moment `months` calendar months later; a day that the target month lacks gives that month's end."""
+    moment = np.asarray(sec, np.int64).astype("datetime64[s]")
+    first = moment.astype("datetime64[M]")
+    offset = moment - first.astype("datetime64[s]")
+    shifted = (first + np.timedelta64(months, "M")).astype("datetime64[s]") + offset
+    limit = (first + np.timedelta64(months + 1, "M")).astype("datetime64[s]")  # the first second after the target month
+    return np.minimum(shifted, limit).astype(np.int64)
+
+
+def first_movers(net, rep, end):
+    """DataFrame with one row per model that has an upload month: node, upload_month, final_children, first_year_children.
+
+    The upload month is the month of the pool entry (rep["entry_sec"]) of a model that is dated, not delayed and entered before `end`.
+    final_children counts the children dated before `end`; first_year_children those dated before the same moment 12 calendar months
+    after the entry, NaN for a model that is not yet 12 months old at `end`. Delayed parents and undated models are left out and
+    counted in frame.attrs["n_delayed"] (parents with a child but no usable date) and frame.attrs["n_undated"] (the other undated models).
+    """
+    heldout.refuse_aging(net)
+    entry = np.asarray(rep["entry_sec"], np.int64)
+    delayed = np.asarray(rep["delayed"], bool)
+    dated = entry != load.NO_TIME
+    keep = dated & ~delayed & (entry < end)
+    nodes = np.flatnonzero(keep)
+    final = np.bincount(net.parent[net.t < end], minlength=net.n_nodes)
+    plus = np.full(net.n_nodes, -1, np.int64)
+    old_enough = np.zeros(net.n_nodes, bool)
+    plus[nodes] = _plus_months(entry[nodes], FIRST_YEAR_MONTHS)
+    old_enough[nodes] = plus[nodes] <= end
+    first_year = np.bincount(net.parent[net.t < plus[net.parent]], minlength=net.n_nodes)
+    frame = pd.DataFrame({"node": nodes.astype(np.int64), "upload_month": load.month_of(entry[nodes]).astype(np.int64),
+                          "final_children": final[nodes].astype(np.int64),
+                          "first_year_children": np.where(old_enough[nodes], first_year[nodes], np.nan)})
+    frame.attrs["n_delayed"] = int(delayed.sum())
+    frame.attrs["n_undated"] = int((~dated & ~delayed).sum())
+    return frame
+
+
+def trajectories(net, nodes, months):
+    """int64 array (nodes x months): the children each node had received by the end of each month, k_i(t), non-decreasing in t.
+
+    A child counts in month m when it is dated before the first second of month m + 1. `nodes` must be distinct node indices.
+    """
+    heldout.refuse_aging(net)
+    nodes = np.asarray(nodes, np.int64)
+    months = np.asarray(months, np.int64)
+    if len(np.unique(nodes)) != len(nodes):
+        raise ValueError("nodes must be distinct")
+    row = np.full(net.n_nodes, -1, np.int64)
+    row[nodes] = np.arange(len(nodes))
+    chosen = row[net.parent] >= 0
+    when, who = net.t[chosen], row[net.parent[chosen]]  # net.t is sorted, so are the chosen seconds
+    out = np.zeros((len(nodes), len(months)), np.int64)
+    for j, stop in enumerate(load.month_start_sec(months + 1)):
+        out[:, j] = np.bincount(who[:np.searchsorted(when, stop, side="left")], minlength=len(nodes))
+    return out
