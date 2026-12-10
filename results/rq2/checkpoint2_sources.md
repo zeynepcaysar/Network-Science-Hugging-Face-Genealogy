@@ -807,79 +807,81 @@ Every number of the pack is read from one cell of a committed file. File, row ke
 | 797 | `numbers_kernel_fe.csv` | `version=quant_collapsed group=M2 series=all name=pooled_beta_mean` | `value` | g3 | 1.34 |
 | 798 | `numbers_kernel_fe.csv` | `version=quant_collapsed group=M2 series=all name=fe_beta_mean` | `value` | g3 | 0.877 |
 | 799 | `numbers_fitness_recovery.csv` | `version=quant_collapsed group=fitness_only_lognormal series=calibration name=kernel_beta_mean` | `value` | g3 | 0.917 |
-| 800 | `quoted constant` | `alpha_rq1` | `text` | text | alpha is about 1.87 to 1.92 |
-| 801 | `numbers_kernel_families.csv` | `version=full group=pooled series=all name=beta` | `value` | g3 | 1.01 |
-| 802 | `numbers_kernel_families.csv` | `version=full group=pooled series=all name=beta_lo` | `value` | g3 | 0.922 |
-| 803 | `numbers_kernel_families.csv` | `version=full group=pooled series=all name=beta_hi` | `value` | g3 | 1.09 |
+| 800 | `numbers_kernel_families.csv` | `version=full group=pooled series=all name=beta` | `value` | g3 | 1.01 |
+| 801 | `numbers_kernel_families.csv` | `version=full group=pooled series=all name=beta_lo` | `value` | g3 | 0.922 |
+| 802 | `numbers_kernel_families.csv` | `version=full group=pooled series=all name=beta_hi` | `value` | g3 | 1.09 |
+| 803 | `quoted constant` | `alpha_full` | `text` | text | alpha 2.04 to 2.11 over all models with children, 1.60 to 1.94 over the hubs |
 | 804 | `numbers_kernel_families.csv` | `version=no_swarm group=pooled series=all name=beta` | `value` | g3 | 1.01 |
 | 805 | `numbers_kernel_families.csv` | `version=no_swarm group=pooled series=all name=beta_lo` | `value` | g3 | 0.919 |
 | 806 | `numbers_kernel_families.csv` | `version=no_swarm group=pooled series=all name=beta_hi` | `value` | g3 | 1.09 |
-| 807 | `numbers_kernel_families.csv` | `version=quant_collapsed group=pooled series=all name=beta` | `value` | g3 | 1 |
-| 808 | `numbers_kernel_families.csv` | `version=quant_collapsed group=pooled series=all name=beta_lo` | `value` | g3 | 0.955 |
-| 809 | `numbers_kernel_families.csv` | `version=quant_collapsed group=pooled series=all name=beta_hi` | `value` | g3 | 1.06 |
-| 810 | `numbers_kernel_official.csv` | `version=full group=pooled series=official name=main_beta` | `value` | g3 | 0.775 |
-| 811 | `numbers_kernel_official.csv` | `version=full group=pooled series=official name=main_beta_lo` | `value` | g3 | 0.7 |
-| 812 | `numbers_kernel_official.csv` | `version=full group=pooled series=official name=main_beta_hi` | `value` | g3 | 0.875 |
-| 813 | `numbers_kernel_official.csv` | `version=full group=pooled series=community name=main_beta` | `value` | g3 | 0.993 |
-| 814 | `numbers_kernel_official.csv` | `version=full group=pooled series=community name=main_beta_lo` | `value` | g3 | 0.812 |
-| 815 | `numbers_kernel_official.csv` | `version=full group=pooled series=community name=main_beta_hi` | `value` | g3 | 1.13 |
-| 816 | `kernel_official_tests.csv` | `version=full test=official_vs_community_beta` | `verdict` | text | differ |
-| 817 | `kernel_official_tests.csv` | `version=full test=official_vs_community_beta` | `p_adj` | g3 | 0.0264 |
-| 818 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=official name=main_beta` | `value` | g3 | 0.754 |
-| 819 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=official name=main_beta_lo` | `value` | g3 | 0.688 |
-| 820 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=official name=main_beta_hi` | `value` | g3 | 0.84 |
-| 821 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=community name=main_beta` | `value` | g3 | 1 |
-| 822 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=community name=main_beta_lo` | `value` | g3 | 0.84 |
-| 823 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=community name=main_beta_hi` | `value` | g3 | 1.14 |
-| 824 | `kernel_official_tests.csv` | `version=no_swarm test=official_vs_community_beta` | `verdict` | text | differ |
-| 825 | `kernel_official_tests.csv` | `version=no_swarm test=official_vs_community_beta` | `p_adj` | g3 | 0.00646 |
-| 826 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=official name=main_beta` | `value` | g3 | 0.752 |
-| 827 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=official name=main_beta_lo` | `value` | g3 | 0.671 |
-| 828 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=official name=main_beta_hi` | `value` | g3 | 0.85 |
-| 829 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=community name=main_beta` | `value` | g3 | 1.01 |
-| 830 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=community name=main_beta_lo` | `value` | g3 | 0.953 |
-| 831 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=community name=main_beta_hi` | `value` | g3 | 1.08 |
-| 832 | `kernel_official_tests.csv` | `version=quant_collapsed test=official_vs_community_beta` | `verdict` | text | differ |
-| 833 | `kernel_official_tests.csv` | `version=quant_collapsed test=official_vs_community_beta` | `p_adj` | g3 | 4.79e-06 |
-| 834 | `params_full.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta` | g3 | 0.829 |
-| 835 | `params_full.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.383 |
-| 836 | `params_full.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.38 |
-| 837 | `params_no_swarm.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta` | g3 | 0.829 |
-| 838 | `params_no_swarm.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.409 |
-| 839 | `params_no_swarm.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.4 |
-| 840 | `params_quant_collapsed.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta` | g3 | 0.944 |
-| 841 | `params_quant_collapsed.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.664 |
-| 842 | `params_quant_collapsed.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.3 |
-| 843 | `params_full.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.981 |
-| 844 | `params_full.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.693 |
-| 845 | `params_full.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.43 |
-| 846 | `params_no_swarm.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.981 |
-| 847 | `params_no_swarm.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.708 |
-| 848 | `params_no_swarm.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.42 |
-| 849 | `params_quant_collapsed.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta` | g3 | 1.2 |
-| 850 | `params_quant_collapsed.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.979 |
-| 851 | `params_quant_collapsed.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.53 |
-| 852 | `params_full.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.676 |
-| 853 | `params_full.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.191 |
-| 854 | `params_full.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.2 |
-| 855 | `params_no_swarm.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.676 |
-| 856 | `params_no_swarm.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.197 |
-| 857 | `params_no_swarm.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.19 |
-| 858 | `params_quant_collapsed.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.702 |
-| 859 | `params_quant_collapsed.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.496 |
-| 860 | `params_quant_collapsed.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 0.936 |
-| 861 | `params_full.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta` | g3 | 1.15 |
-| 862 | `params_full.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.194 |
-| 863 | `params_full.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 2.48 |
-| 864 | `params_no_swarm.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta` | g3 | 1.15 |
-| 865 | `params_no_swarm.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.196 |
-| 866 | `params_no_swarm.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 2.46 |
-| 867 | `params_quant_collapsed.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta` | g3 | 2.8 |
-| 868 | `params_quant_collapsed.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 1.45 |
-| 869 | `params_quant_collapsed.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 4 |
-| 870 | `numbers_kernel_official.csv` | `version=full group=base:Qwen2.5-7B series= name=n_official_nodes` | `value` | count | 17 |
-| 871 | `numbers_kernel_official.csv` | `version=no_swarm group=base:Qwen2.5-7B series= name=n_official_nodes` | `value` | count | 17 |
-| 872 | `numbers_kernel_official.csv` | `version=quant_collapsed group=base:Qwen2.5-7B series= name=n_official_nodes` | `value` | count | 9 |
+| 807 | `quoted constant` | `alpha_no_swarm` | `text` | text | alpha 2.04 to 2.11 over all models with children, 1.66 to 1.94 over the hubs |
+| 808 | `numbers_kernel_families.csv` | `version=quant_collapsed group=pooled series=all name=beta` | `value` | g3 | 1 |
+| 809 | `numbers_kernel_families.csv` | `version=quant_collapsed group=pooled series=all name=beta_lo` | `value` | g3 | 0.955 |
+| 810 | `numbers_kernel_families.csv` | `version=quant_collapsed group=pooled series=all name=beta_hi` | `value` | g3 | 1.06 |
+| 811 | `quoted constant` | `alpha_quant_collapsed` | `text` | text | alpha 1.79 to 1.85 over all models with children, 1.55 to 2.04 over the hubs |
+| 812 | `numbers_kernel_official.csv` | `version=full group=pooled series=official name=main_beta` | `value` | g3 | 0.775 |
+| 813 | `numbers_kernel_official.csv` | `version=full group=pooled series=official name=main_beta_lo` | `value` | g3 | 0.7 |
+| 814 | `numbers_kernel_official.csv` | `version=full group=pooled series=official name=main_beta_hi` | `value` | g3 | 0.875 |
+| 815 | `numbers_kernel_official.csv` | `version=full group=pooled series=community name=main_beta` | `value` | g3 | 0.993 |
+| 816 | `numbers_kernel_official.csv` | `version=full group=pooled series=community name=main_beta_lo` | `value` | g3 | 0.812 |
+| 817 | `numbers_kernel_official.csv` | `version=full group=pooled series=community name=main_beta_hi` | `value` | g3 | 1.13 |
+| 818 | `kernel_official_tests.csv` | `version=full test=official_vs_community_beta` | `verdict` | text | differ |
+| 819 | `kernel_official_tests.csv` | `version=full test=official_vs_community_beta` | `p_adj` | g3 | 0.0264 |
+| 820 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=official name=main_beta` | `value` | g3 | 0.754 |
+| 821 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=official name=main_beta_lo` | `value` | g3 | 0.688 |
+| 822 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=official name=main_beta_hi` | `value` | g3 | 0.84 |
+| 823 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=community name=main_beta` | `value` | g3 | 1 |
+| 824 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=community name=main_beta_lo` | `value` | g3 | 0.84 |
+| 825 | `numbers_kernel_official.csv` | `version=no_swarm group=pooled series=community name=main_beta_hi` | `value` | g3 | 1.14 |
+| 826 | `kernel_official_tests.csv` | `version=no_swarm test=official_vs_community_beta` | `verdict` | text | differ |
+| 827 | `kernel_official_tests.csv` | `version=no_swarm test=official_vs_community_beta` | `p_adj` | g3 | 0.00646 |
+| 828 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=official name=main_beta` | `value` | g3 | 0.752 |
+| 829 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=official name=main_beta_lo` | `value` | g3 | 0.671 |
+| 830 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=official name=main_beta_hi` | `value` | g3 | 0.85 |
+| 831 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=community name=main_beta` | `value` | g3 | 1.01 |
+| 832 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=community name=main_beta_lo` | `value` | g3 | 0.953 |
+| 833 | `numbers_kernel_official.csv` | `version=quant_collapsed group=pooled series=community name=main_beta_hi` | `value` | g3 | 1.08 |
+| 834 | `kernel_official_tests.csv` | `version=quant_collapsed test=official_vs_community_beta` | `verdict` | text | differ |
+| 835 | `kernel_official_tests.csv` | `version=quant_collapsed test=official_vs_community_beta` | `p_adj` | g3 | 4.79e-06 |
+| 836 | `params_full.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta` | g3 | 0.829 |
+| 837 | `params_full.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.383 |
+| 838 | `params_full.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.38 |
+| 839 | `params_no_swarm.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta` | g3 | 0.829 |
+| 840 | `params_no_swarm.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.409 |
+| 841 | `params_no_swarm.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.4 |
+| 842 | `params_quant_collapsed.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta` | g3 | 0.944 |
+| 843 | `params_quant_collapsed.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.664 |
+| 844 | `params_quant_collapsed.csv` | `group=base:Llama-3.1-8B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.3 |
+| 845 | `params_full.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.981 |
+| 846 | `params_full.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.693 |
+| 847 | `params_full.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.43 |
+| 848 | `params_no_swarm.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.981 |
+| 849 | `params_no_swarm.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.708 |
+| 850 | `params_no_swarm.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.42 |
+| 851 | `params_quant_collapsed.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta` | g3 | 1.2 |
+| 852 | `params_quant_collapsed.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.979 |
+| 853 | `params_quant_collapsed.csv` | `group=base:Mistral-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.53 |
+| 854 | `params_full.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.676 |
+| 855 | `params_full.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.191 |
+| 856 | `params_full.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.2 |
+| 857 | `params_no_swarm.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.676 |
+| 858 | `params_no_swarm.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.197 |
+| 859 | `params_no_swarm.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 1.19 |
+| 860 | `params_quant_collapsed.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta` | g3 | 0.702 |
+| 861 | `params_quant_collapsed.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.496 |
+| 862 | `params_quant_collapsed.csv` | `group=base:Qwen2.5-7B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 0.936 |
+| 863 | `params_full.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta` | g3 | 1.15 |
+| 864 | `params_full.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.194 |
+| 865 | `params_full.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 2.48 |
+| 866 | `params_no_swarm.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta` | g3 | 1.15 |
+| 867 | `params_no_swarm.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 0.196 |
+| 868 | `params_no_swarm.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 2.46 |
+| 869 | `params_quant_collapsed.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta` | g3 | 2.8 |
+| 870 | `params_quant_collapsed.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_lo` | g3 | 1.45 |
+| 871 | `params_quant_collapsed.csv` | `group=base:Gemma-2-9B series=all fit=headline window=base_25m` | `beta_hi` | g3 | 4 |
+| 872 | `numbers_kernel_official.csv` | `version=full group=base:Qwen2.5-7B series= name=n_official_nodes` | `value` | count | 17 |
+| 873 | `numbers_kernel_official.csv` | `version=no_swarm group=base:Qwen2.5-7B series= name=n_official_nodes` | `value` | count | 17 |
+| 874 | `numbers_kernel_official.csv` | `version=quant_collapsed group=base:Qwen2.5-7B series= name=n_official_nodes` | `value` | count | 9 |
 
 ## Inputs
 

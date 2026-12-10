@@ -347,11 +347,11 @@ Popularity and fitness can produce the same pattern. A model with a fixed gamma-
 
 ### Question 2: the degree tail against a kernel beta near one
 
-On the degree distribution, alpha is about 1.87 to 1.92 (RQ1 degree-distribution fit, owned by Person A; quoted in D-16, not an RQ2 output); the pooled kernel beta, however, is near one. Linear preferential attachment gives a tail exponent of at least two, so is reading the tail as condensation from fitness and official releases acceptable, and which RQ1 alpha fit should be agreed with Person A? The pooled kernel beta with its interval, per version:
+Linear preferential attachment gives a tail exponent alpha of at least two, and the pooled kernel beta is near one. What alpha says depends on the fit and on the network version (Person A's RQ1 fits, one per family, not an RQ2 output: degree_fits.csv on the rq1-structure branch, commit fbd1f98; the hub fits start at 20 children or more): over all models with children it is above two on full and no_swarm but below two on quant_collapsed, and over the hubs alone it is below two for most families. Is reading the heavy hub tail as condensation from fitness and official releases acceptable, and which alpha fit should the report use? Per version, the pooled kernel beta with its interval and the range of alpha over the four families:
 
-- full: pooled beta 1.01 [0.922, 1.09].
-- no_swarm: pooled beta 1.01 [0.919, 1.09].
-- quant_collapsed: pooled beta 1 [0.955, 1.06].
+- full: pooled beta 1.01 [0.922, 1.09]; alpha 2.04 to 2.11 over all models with children, 1.60 to 1.94 over the hubs.
+- no_swarm: pooled beta 1.01 [0.919, 1.09]; alpha 2.04 to 2.11 over all models with children, 1.66 to 1.94 over the hubs.
+- quant_collapsed: pooled beta 1 [0.955, 1.06]; alpha 1.79 to 1.85 over all models with children, 1.55 to 2.04 over the hubs.
 
 ![Attachment kernel of the four families](kernel_families_pi_k.png)
 

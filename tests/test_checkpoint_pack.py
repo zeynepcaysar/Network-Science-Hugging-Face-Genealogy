@@ -779,14 +779,16 @@ def test_open_questions(full, pm):
         fe, e = v5["fe"][version], v6["matrix"][version][("fitness_only_lognormal", "calibration")]
         for raw in (fe["pooled_beta"], fe["fe_beta"], fe["m2_pooled_beta_mean"], fe["m2_fe_beta_mean"], e["kernel_beta_mean"]):
             assert g3(raw) in line[0], (version, raw)
-    quoted_text, quoted_source = pm.QUOTED["alpha_rq1"]
-    assert quoted_text in parts[1] and quoted_source in parts[1]
-    for version in VERSIONS:  # Q2: pooled beta per version
+    assert set(pm.QUOTED) == {f"alpha_{version}" for version in VERSIONS}
+    for version in VERSIONS:  # Q2: pooled beta and the quoted alpha ranges of RQ1 (with their source) per version
+        quoted_text, quoted_source = pm.QUOTED[f"alpha_{version}"]
+        assert quoted_source in parts[1] and "fbd1f98" in quoted_source
         pooled = v5["kernel_families"][version]
         line = [x for x in parts[1].splitlines() if x.startswith(f"- {version}:")]
         assert len(line) == 1
         for name in ("beta", "beta_lo", "beta_hi"):
             assert g3(pooled[name]) in line[0]
+        assert quoted_text in line[0]
     for version in VERSIONS:  # Q3: official and community main beta, adjusted verdict and p
         line = [x for x in parts[2].splitlines() if x.startswith(f"- {version}:")]
         assert len(line) == 1
@@ -893,7 +895,7 @@ def test_constants_digits(pm):
             rest = re.sub(pattern, " ", rest)
         assert not re.search(r"\d", rest), f"line {node.lineno}: {node.value!r}"
     assert not re.search(r"\d", pm.DISCLOSURE) and not re.search(r"\d", pm.AMENDMENT_DISCLOSURE)
-    assert re.search(r"\d", pm.QUOTED["alpha_rq1"][0])  # the one labelled quoted constant that holds digits
+    assert all(re.search(r"\d", text) for text, _ in pm.QUOTED.values())  # the labelled quoted constants hold digits
 
 
 def test_figures_linked(full, tmp_path):

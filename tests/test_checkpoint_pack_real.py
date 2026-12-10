@@ -173,8 +173,8 @@ def test_pack_disclosure_and_questions(text, pm):
         line = [x for x in parts[3].splitlines() if x.startswith(f"- {version}:")]
         assert len(line) == 1 and line[0].rstrip(".").endswith(f" {row['value'].iloc[0]}")
     assert counts == ["17", "17", "9"]
-    alpha = pm.QUOTED["alpha_rq1"]
-    assert alpha[0] in parts[1] and alpha[1] in parts[1]
+    for alpha in pm.QUOTED.values():
+        assert alpha[0] in parts[1] and alpha[1] in parts[1]
 
 
 def test_pack_versions_and_bases(text):

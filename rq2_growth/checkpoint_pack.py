@@ -21,7 +21,7 @@ Steps: (1) check that every Phase 5 file and figure is there. (2) Render the sec
        format, text), and "Inputs", the md5 of every file read.
        Every number goes through one ledger (take_number, take_cell, take_quoted), so the file and the key behind each number are
        listed; nothing is computed, refitted, classified or bootstrapped here (SC5). The only constants with digits are decision, plan
-       and requirement ids, dates, and the labelled QUOTED alpha range of RQ1. In the Number sources table a numbers file is keyed by
+       and requirement ids, dates, and the labelled QUOTED alpha ranges of RQ1. In the Number sources table a numbers file is keyed by
        version, group (its family column), series and name; a table is keyed by the column values that pick its one row.
        The checkpoint sentence of the pre-registration (the rule was shown to the analysis owner before the first real run) is written
        only when at least one real fitness_{version}.csv exists; without them the pack says that no real fitness number has been
@@ -258,8 +258,12 @@ OUTSIDE_INTRO = (
     "in. Role says how a measure was declared: primary measures were fixed beforehand, secondary measures are shown beside them. The "
     "interval is a percentile interval of a parent bootstrap. The official uploader is the control: fitness is blind to it, so a "
     "positive value in that row is consistent with official releases attracting more children than the kernel predicts for their degree.")
-QUOTED = {"alpha_rq1": ("alpha is about 1.87 to 1.92",
-                        "RQ1 degree-distribution fit, owned by Person A; quoted in D-16, not an RQ2 output")}
+QUOTED = {f"alpha_{version}": (  # the RQ1 file is not on this branch, so its ranges are quoted with the commit they were read from
+    text, "Person A's RQ1 fits, one per family, not an RQ2 output: degree_fits.csv on the rq1-structure branch, commit fbd1f98; the hub "
+          "fits start at 20 children or more")
+    for version, text in (("full", "alpha 2.04 to 2.11 over all models with children, 1.60 to 1.94 over the hubs"),
+                          ("no_swarm", "alpha 2.04 to 2.11 over all models with children, 1.66 to 1.94 over the hubs"),
+                          ("quant_collapsed", "alpha 1.79 to 1.85 over all models with children, 1.55 to 2.04 over the hubs"))}
 QUESTIONS = (
     {"title": "Question 1: preferential attachment or gamma fitness?",
      "text": "Popularity and fitness can produce the same pattern. A model with a fixed gamma-distributed fitness and no attachment gains "
@@ -271,9 +275,11 @@ QUESTIONS = (
              "each model with itself, is the statistic the rule uses once fitness is found:",
      "figure": ("kernel_fe_beta.png", "Simulated within-node betas against the real value")},
     {"title": "Question 2: the degree tail against a kernel beta near one",
-     "text": "On the degree distribution, {alpha} ({source}); the pooled kernel beta, however, is near one. Linear preferential "
-             "attachment gives a tail exponent of at least two, so is reading the tail as condensation from fitness and official releases "
-             "acceptable, and which RQ1 alpha fit should be agreed with Person A? The pooled kernel beta with its interval, per version:",
+     "text": "Linear preferential attachment gives a tail exponent alpha of at least two, and the pooled kernel beta is near one. What "
+             "alpha says depends on the fit and on the network version ({source}): over all models with children it is above two on full "
+             "and no_swarm but below two on quant_collapsed, and over the hubs alone it is below two for most families. Is reading the "
+             "heavy hub tail as condensation from fitness and official releases acceptable, and which alpha fit should the report use? "
+             "Per version, the pooled kernel beta with its interval and the range of alpha over the four families:",
      "figure": ("kernel_families_pi_k.png", "Attachment kernel of the four families")},
     {"title": "Question 3: the official-release effect",
      "text": "Official parents and community parents are compared by an adjusted joint test of their kernel beta, and the official parents "
@@ -762,12 +768,12 @@ def question_one(state):
 
 
 def question_two(state):
-    """Q2: the pooled kernel beta with its interval per version."""
+    """Q2: the pooled kernel beta with its interval and the quoted RQ1 alpha ranges per version."""
     lines = []
     for version in load.VERSIONS:
         beta, lo, hi = (take_number(state, "numbers_kernel_families.csv", version, "pooled", name, "all", "g3")
                         for name in ("beta", "beta_lo", "beta_hi"))
-        lines.append(f"- {version}: pooled beta {beta} [{lo}, {hi}].")
+        lines.append(f"- {version}: pooled beta {beta} [{lo}, {hi}]; {take_quoted(state, f'alpha_{version}')}.")
     return lines
 
 
@@ -809,8 +815,8 @@ def section_questions(state, title):
     builders = (question_one, question_two, question_three, question_four)
     for question, build_lines in zip(QUESTIONS, builders):
         text = question["text"]
-        if "{alpha}" in text:
-            text = text.format(alpha=take_quoted(state, "alpha_rq1"), source=QUOTED["alpha_rq1"][1])
+        if "{source}" in text:
+            text = text.format(source=QUOTED["alpha_full"][1])
         figure, alt = question["figure"]
         lines += [f"### {question['title']}", "", text, ""] + build_lines(state) + ["", f"![{alt}]({figure})", ""]
     return lines
