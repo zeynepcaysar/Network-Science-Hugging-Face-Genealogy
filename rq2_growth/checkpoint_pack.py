@@ -11,6 +11,11 @@ Input: committed files of results/rq2 (--results replaces the folder), read with
        and fitness_sensitivity_outside.csv (the matched-base rows) and three figures. A Phase 6 file that is not committed yet makes its
        section read "pending" and enters the list of what comes after the pack; a Phase 5 file or key that is missing stops the run.
        fitness_groups.md and fitness_sensitivity.md are linked when they are there, and not read.
+       Phase 7 (optional): numbers_aging_rule.csv, the counts of the rule test on simulated networks that age (plan 07-07). Without it the
+       pack is what it was before that plan, byte for byte; with it the ageing caveat of the summary, the ageing section after the
+       upload-burst check and the ageing sentence of Question 1 report the counts, and the agreed sentence of that test stands in the
+       summary and in Question 1 exactly when the rule read fitness in a network without fitness. A file of another rule version, or a
+       complete file without its verdict rows, stops the run; a provisional file is refused like a provisional Phase 6 file.
 Output: results/rq2/checkpoint2.md (--out replaces the path) and beside it checkpoint2_sources.md (<name>_sources.md), both written once
        through rq2lib.note.write_note (UTF-8, LF), and nothing else. The text holds no date or time of the run, so two runs on the same
        inputs give the same bytes.
@@ -27,8 +32,9 @@ Steps: (1) check that every Phase 5 file and figure is there. (2) Render the sec
        only when at least one real fitness_{version}.csv exists; without them the pack says that no real fitness number has been
        computed and that the rule is shown for approval first (D-08).
 Time:  a second or two (a few small CSV files).
-Exit codes: 0 written; 1 a Phase 5 file, key or figure is missing, or an input cannot be read (nothing is written); 2 a Phase 6 input
-       is marked provisional and --allow-provisional is not given (nothing is written; with the flag the sections say "provisional run").
+Exit codes: 0 written; 1 a Phase 5 file, key or figure is missing, or an input cannot be read, or the Phase 7 file is not usable (nothing
+       is written); 2 a Phase 6 or Phase 7 input is marked provisional and --allow-provisional is not given (nothing is written; with the
+       flag the sections say "provisional run").
 """
 import argparse
 import hashlib
@@ -63,6 +69,8 @@ PHASE6_INPUTS = {"prereg": ("fitness_rule.csv", "numbers_fitness_recovery.csv"),
                  "matrix": ("numbers_fitness_recovery.csv",),
                  "outside": ("fitness_outside.csv",),
                  "outside_bases": ("fitness_sensitivity_outside.csv",)}
+PHASE7_INPUTS = {"aging_rule": ("numbers_aging_rule.csv",)}  # optional, plan 07-07: a missing file changes nothing in the pack
+AGING_RULE_FILE = PHASE7_INPUTS["aging_rule"][0]
 PHASE6_OWNERS = {"fitness_rule.csv": "06-07", "numbers_fitness_recovery.csv": "06-07", "fitness_outside.csv": "06-09",
                  "numbers_fitness_null.csv": "06-04", "fitness_sensitivity.csv": "06-12", "fitness_sensitivity_outside.csv": "06-12",
                  **{f"fitness_{version}.csv": "06-09" for version in load.VERSIONS}}
@@ -228,6 +236,42 @@ AGEING_TEXT = (
     "month share is partly taken out by comparing a model with its cohort. Fading that differs between models is not, and is counted "
     "here as fitness. Ageing can also pull the within-node beta below the pooled beta. So part of what is read as fitness may be ageing; "
     "Phase 7 measures it.")
+AGREED_SENTENCE = "popularity, plus fitness or aging that we cannot separate"  # D-06, as rq2lib.aging_verdict.SENTENCE (tested equal); keeps "aging"
+AGING_ROWS = (("pop_aging", "without fitness"), ("pop_fitness_aging", "with fitness"))  # the two kinds of simulated network that age
+SUMMARY_AGEING_QUIET = (  # replaces the ageing caveat of the summary when the rule test is committed and did not read fitness without fitness
+    "- Models may attract fewer children as they age. We grew {n} networks that age but have no fitness and read them with the same rule: "
+    "it read fitness in {called} of them, and {undetermined} were undetermined. Part of what is read as fitness may still be ageing: "
+    "the kernel and fitness numbers here are those without ageing.")
+SUMMARY_AGEING_LOUD = (  # the same when the rule read fitness in a network without fitness
+    "- Models may attract fewer children as they age. We grew {n} networks that age but have no fitness and read them with the same rule: "
+    "it read fitness in {called} of them, and {undetermined} were undetermined. Part of what is read as fitness may be ageing, and this "
+    "rule cannot separate the two: the kernel and fitness numbers here are those without ageing.")
+SUMMARY_AGEING_FINDING = "**With ageing taken into account the finding reads:** {sentence}."  # directly under the labels, when triggered
+AGEING_TESTED_TITLE = "Ageing tested on simulated networks"
+AGEING_TESTED_INTRO = (
+    "A model may attract fewer children as it gets older. To see what that does to our rule, we grew networks on the arrival schedule of "
+    "each version in which the chance of a new child grows with the children a model has and fades with its age as measured on the real "
+    "network, once without fitness and once with fitness, and read them with the rule of this pack, unchanged. Per version, the networks "
+    "grown, the number that the rule read as fitness (the label M2 or fitness_only) and the number that it called undetermined:")
+AGEING_TESTED_QUIET = (
+    "The rule read fitness in {called} of the {n} networks that age and have no fitness, and {undetermined} of them were undetermined. This "
+    "is a count of the networks we grew, not a rate. Part of what is read as fitness may still be ageing: fading that differs between "
+    "models is counted here as fitness.")
+AGEING_TESTED_LOUD = (
+    "The rule read fitness in {called} of the {n} networks that age and have no fitness, and {undetermined} of them were undetermined. With "
+    "this rule we therefore cannot tell fitness from ageing, and the finding reads: {sentence}. Part of what is read as fitness may be "
+    "ageing.")
+AGEING_TESTED_SCOPE = (
+    "The kernel and fitness numbers of this pack are those without ageing: they were not computed again with ageing in the kernel. The "
+    "networks we grew age by one curve for every degree, so they cannot show whether an ageing curve that differs by degree would read as "
+    "fitness.")
+QUESTION_ONE_OLD = "but none of those networks has ageing, so attachment with ageing is the case it has not been tested on."
+QUESTION_ONE_QUIET = (
+    "and we also grew {n} networks that age and have no fitness and read them with the same rule: it read fitness in {called} of them, "
+    "and {undetermined} were undetermined. That is a count and not a rate, and these networks age by one curve for every degree.")
+QUESTION_ONE_LOUD = (
+    "but when we grew {n} networks that age and have no fitness and read them with the same rule, it read fitness in {called} of them "
+    "({undetermined} were undetermined), so with ageing the finding reads: {sentence}.")
 LABEL_MEANING = {
     "M0": "Neither preferential attachment nor fitness is found.",
     "M1": "Preferential attachment is found without fitness (popularity without fitness).",
@@ -319,6 +363,7 @@ class State:
         self.ledger = []
         self.pending = {}  # file -> [owner plan, [titles of the sections that wait for it]]
         self.provisional = set()
+        self.aging = None  # {"triggered": bool} when the rule test on networks that age is committed, complete and of this rule, else None
 
 
 def is_provisional(frame):
@@ -334,7 +379,7 @@ def is_provisional(frame):
 
 def read_input(state, name, phase):
     """The frame of results/<name> (dtype=str, keep_default_na=False). A missing Phase 5 file raises PackInputError; a missing Phase 6
-    file gives None; a provisional Phase 6 file raises PackProvisionalError unless --allow-provisional (then it is remembered)."""
+    or Phase 7 file gives None; a provisional Phase 6 or 7 file raises PackProvisionalError unless --allow-provisional (then it is remembered)."""
     if name in state.frames:
         return state.frames[name]
     path = state.results / name
@@ -345,7 +390,7 @@ def read_input(state, name, phase):
         return None
     try:
         frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
-        provisional = phase == 6 and is_provisional(frame)
+        provisional = phase in (6, 7) and is_provisional(frame)
     except (ValueError, pd.errors.ParserError) as e:
         raise PackInputError(f"{name} cannot be read: {e}") from e
     if provisional:
@@ -437,7 +482,7 @@ def pending_line(missing):
 
 def provisional_lines(state, *keys):
     """The 'provisional run' sentence of a section when one of its Phase 6 files is provisional, else nothing."""
-    names = [name for key in keys for name in PHASE6_INPUTS[key]]
+    names = [name for key in keys for name in {**PHASE6_INPUTS, **PHASE7_INPUTS}[key]]
     for name in names:
         read_input(state, name, 6)  # a provisional file is only known once it has been read
     files = [name for name in names if name in state.provisional]
@@ -457,6 +502,66 @@ def figure_line(state, name, alt, title):
 def interval(value, lo, hi):
     """'value [lo, hi]', or 'n/a' when the value is missing."""
     return NA if value == NA else f"{value} [{lo}, {hi}]"
+
+
+# ---------------------------------------------------------------- the rule test on networks that age (Phase 7, optional)
+def aging_result(state):
+    """{"triggered": bool} from numbers_aging_rule.csv, or None when it is not committed or is a provisional run that was allowed.
+
+    PackInputError when the file is of another rule version or a complete run lacks its verdict row. The verdict is read, never recomputed.
+    """
+    numbers = read_input(state, AGING_RULE_FILE, 7)
+    if numbers is None or AGING_RULE_FILE in state.provisional:
+        return None
+    try:
+        found = stagekit.number_of(numbers, "", "", "rule_version", "")
+        triggered = stagekit.number_of(numbers, "", "", "verdict_triggered", "")
+    except KeyError as e:
+        raise PackInputError(f"{AGING_RULE_FILE}: {e}") from e
+    if found != RULE_VERSION:
+        raise PackInputError(f"{AGING_RULE_FILE}: rule_version is {found!r}, this script is written for {RULE_VERSION}")
+    flag = int(triggered) if triggered.isdigit() else -1
+    if flag not in (0, 1):
+        raise PackInputError(f"{AGING_RULE_FILE}: verdict_triggered is {triggered!r}, expected zero or one")
+    return {"triggered": flag == 1}
+
+
+def aging_fields(state):
+    """The counts of the networks without fitness as texts for the new wording: n, called (read as fitness), undetermined (ledger entries)."""
+    names = (("n", "n_nofitness_networks"), ("called", "n_nofitness_called"), ("undetermined", "n_nofitness_undetermined"))
+    return {key: take_number(state, AGING_RULE_FILE, "", "", name, "", "count", 7) for key, name in names}
+
+
+def summary_caveats(state):
+    """SUMMARY_CAVEATS, with the ageing caveat replaced by the counts of the rule test when it is committed."""
+    if state.aging is None:
+        return SUMMARY_CAVEATS
+    variant = SUMMARY_AGEING_LOUD if state.aging["triggered"] else SUMMARY_AGEING_QUIET
+    return (SUMMARY_CAVEATS[0], variant.format(**aging_fields(state)), SUMMARY_CAVEATS[2])
+
+
+def ageing_lines(state):
+    """The ageing subsection of the fitness section: the old caveat, or (rule test committed) the counts per version and the verdict."""
+    if state.aging is None:
+        return [f"### {AGEING_TITLE}", ""] + provisional_lines(state, "aging_rule") + [AGEING_TEXT, ""]
+    lines = [f"### {AGEING_TESTED_TITLE}", "", AGEING_TESTED_INTRO, "", "| version | kind of network | number | read as fitness | undetermined |",
+             "|---|---|---:|---:|---:|"]
+    for version in load.VERSIONS:
+        for cell, label in AGING_ROWS:
+            counts = [take_number(state, AGING_RULE_FILE, version, cell, name, "", "count", 7)
+                      for name in ("n_networks", "n_called_fitness", "n_undetermined")]
+            lines.append(f"| {version} | {label} | {' | '.join(counts)} |")
+    variant = AGEING_TESTED_LOUD if state.aging["triggered"] else AGEING_TESTED_QUIET
+    return lines + ["", variant.format(sentence=AGREED_SENTENCE, **aging_fields(state)), "", AGEING_TESTED_SCOPE, ""]
+
+
+def question_one_text(state, text):
+    """The text of Question 1, with the sentence that no tested network had ageing replaced by the counts when the rule test is committed."""
+    if state.aging is None:
+        return text
+    assert QUESTION_ONE_OLD in text, "the ageing sentence of Question 1 changed: update QUESTION_ONE_OLD"
+    variant = QUESTION_ONE_LOUD if state.aging["triggered"] else QUESTION_ONE_QUIET
+    return text.replace(QUESTION_ONE_OLD, variant.format(sentence=AGREED_SENTENCE, **aging_fields(state)))
 
 
 # ---------------------------------------------------------------- sections
@@ -484,6 +589,8 @@ def section_summary(state, title):
             label, _, meaning = pooled_label(state, f"fitness_{version}.csv")
             readings.setdefault((label, meaning), []).append(version)
         lines += [SUMMARY_ANSWER, ""] + [f"- {', '.join(versions)}: label `{label}`. {meaning}" for (label, meaning), versions in readings.items()]
+        if state.aging is not None and state.aging["triggered"]:
+            lines += ["", SUMMARY_AGEING_FINDING.format(sentence=AGREED_SENTENCE)]
     else:
         lines.append(SUMMARY_PENDING)
     lines += ["", SUMMARY_VERSIONS, "", "**Evidence, all four families pooled:**", "",
@@ -495,7 +602,7 @@ def section_summary(state, title):
         lines.append(f"| {version} | {interval(beta, lo, hi)} | {' | '.join(row)} |")
     lines += ["", SUMMARY_POPULARITY]
     if fitness:
-        lines += [SUMMARY_FITNESS, "", "**What could change this reading:**", "", *SUMMARY_CAVEATS]
+        lines += [SUMMARY_FITNESS, "", "**What could change this reading:**", "", *summary_caveats(state)]
     return lines + ["", "**What we ask you:**", ""] + [f"- {question['title']}" for question in QUESTIONS] + [""]
 
 
@@ -670,7 +777,7 @@ def section_fitness(state, title):
                 lines += [base_fitness_row(state, version, base) for base in params.BASE_LABELS]
             lines += [""] + pooled_reading_lines(state, name) + [""]
         lines += [figure_line(state, fname, alt, title) for fname, alt in PHASE6_FIGURES["fitness"]] + [""]
-        lines += burst_lines(state, title) + [f"### {AGEING_TITLE}", "", AGEING_TEXT, ""]
+        lines += burst_lines(state, title) + ageing_lines(state)
     return lines + ([] if bases else bases_lines(BASES_PENDING_INTRO, BASES_PENDING_TEXT))
 
 
@@ -817,6 +924,8 @@ def section_questions(state, title):
         text = question["text"]
         if "{source}" in text:
             text = text.format(source=QUOTED["alpha_full"][1])
+        if build_lines is question_one:
+            text = question_one_text(state, text)
         figure, alt = question["figure"]
         lines += [f"### {question['title']}", "", text, ""] + build_lines(state) + ["", f"![{alt}]({figure})", ""]
     return lines
@@ -862,6 +971,7 @@ SECTIONS = ((section_summary, "Summary"), (section_guide, "How to read this pack
 def build(state, name):
     """(pack, sources): the whole pack and its sources file as text (LF line ends, final newline); name is the file name of the pack."""
     check_phase5(state)
+    state.aging = aging_result(state)
     body = []
     for render_section, title in SECTIONS:
         body += render_section(state, title)
