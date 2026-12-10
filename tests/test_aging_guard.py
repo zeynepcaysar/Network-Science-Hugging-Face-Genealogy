@@ -102,6 +102,13 @@ def test_guarded_modules_import_nothing_held_out(name):
     assert not used, f"{matches[0]} imports {sorted(used)}: a module that reads aging networks must not (D-15)"
 
 
+def test_guard_modules_exist():
+    """Every module of heldout.GUARDED exists except aging_checks.py, which is on the cut list (D-13): a missing module is a guard that guards nothing."""
+    from rq2lib import heldout
+    missing = [p for p in heldout.GUARDED if Path(p).name != "aging_checks.py" and not (ROOT / p).is_file()]
+    assert not missing, f"guarded modules that do not exist: {missing}"
+
+
 def test_import_walk_catches_each_form(tmp_path):
     """The walk itself sees every form of import (so the guard cannot pass because it looks in the wrong place)."""
     for i, line in enumerate(("import turnover", "from rq2lib import turnover", "from rq2lib.turnover import ranking",

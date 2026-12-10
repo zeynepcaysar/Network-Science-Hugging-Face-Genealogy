@@ -1,0 +1,275 @@
+"""Tests of the aging note, `aging.py --note` and rq2lib/aging_note.py (AGE-01; plan 07-13, D-04, D-06, D-13, D-15).
+
+The note is rendered from committed tables only. These tests run it on hand-made input files (tests/aging_note_fixture.py: the
+columns the note reads and a few round numbers), so what the note must contain is stated here without the real results. They
+check that note mode computes nothing (a subprocess with no data folder writes aging.md and nothing else, and names the first missing
+or provisional input), the order of the first paragraph, the claim on four and on five controls, the family rows or their absence,
+the cut list, and that every number of the note is one that a quoted file holds.
+
+Run from the repo root after activating the venv:  python -m pytest tests/test_aging_note.py
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+import aging_note_fixture as fx
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGE = ROOT / "rq2_growth" / "aging.py"
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1|M\d)\b")  # names of the project written with digits
+
+
+def render(folder):
+    from rq2lib import aging_note, heldout
+    return aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
+
+
+@pytest.fixture
+def results(tmp_path):
+    return fx.make_results(tmp_path / "rq2")
+
+
+def text_of(folder):
+    text, _ = render(folder)
+    return text
+
+
+def first_paragraph(text):
+    return text.split("## What was found\n\n", 1)[1].split("\n\n", 1)[0]
+
+
+def run_note(results_root, *args, data="no-such-data-folder"):
+    """aging.py --note in a subprocess from a folder that is neither the repo root nor rq2_growth/, with HFG_DATA at a folder that does not exist."""
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    env.update(HFG_DATA=str(Path(results_root) / data), HFG_RESULTS=str(results_root))
+    return subprocess.run([sys.executable, str(STAGE), "--note", *args], capture_output=True, text=True, encoding="utf-8",
+                          cwd=str(results_root), env=env)
+
+
+def listing(folder):
+    return sorted((str(p.relative_to(folder)), p.stat().st_size) for p in Path(folder).rglob("*") if p.is_file())
+
+
+# ---------------------------------------------------------------- note mode
+def test_note_mode_computes_nothing(tmp_path):
+    """--note on hand-made files writes aging.md and nothing else, with no data folder; it exits 1 naming the first missing or provisional input."""
+    root = tmp_path / "root"
+    fx.make_results(root / "rq2")
+    before = listing(root)
+    done = run_note(root)
+    assert done.returncode == 0, done.stderr
+    after = listing(root)
+    assert [name for name, _ in after if name not in dict(before)] == [str(Path("rq2") / "aging.md")]
+    assert [item for item in before if item in after] == before  # no input file was rewritten
+    in_process = text_of(root / "rq2")
+    assert (root / "rq2" / "aging.md").read_bytes() == in_process.encode("utf-8")
+    assert b"\r" not in (root / "rq2" / "aging.md").read_bytes()
+    assert run_note(root, "--reps", "3").returncode == 2  # it takes no other argument
+
+    (root / "rq2" / "aging_rule.csv").unlink()
+    (root / "rq2" / "aging_groups.csv").unlink()
+    missing = run_note(root)
+    assert missing.returncode == 1 and "aging_rule.csv" in missing.stderr and "aging_groups.csv" not in missing.stderr  # the first one only
+
+    provisional = tmp_path / "prov"
+    fx.make_results(provisional / "rq2", provisional_rule=True)
+    stopped = run_note(provisional)
+    assert stopped.returncode == 1 and "numbers_aging_rule.csv" in stopped.stderr and "provisional" in stopped.stderr
+    assert not (provisional / "rq2" / "aging.md").exists()
+
+
+def test_note_is_the_same_bytes_every_time(results):
+    assert text_of(results) == text_of(results)
+
+
+# ---------------------------------------------------------------- the sections
+def test_note_sections(results):
+    """The note holds the held-out declaration word for word, the coverage per version, the D-06 text, the averaging sentence, the claim, tau with its estimator and the bases."""
+    from rq2lib import aging_verdict, heldout
+    text = text_of(results)
+    assert heldout.HELD_OUT_DECLARATION in text
+    assert aging_verdict.SENTENCE in text and "4 of 6 networks" in text and "2 were undetermined" in text
+    for version in fx.VERSIONS:
+        assert f"{version} 95.0% of 123,456 hits" in text
+    assert "average over degrees" in text
+    assert "full from 60 days on" in text and "no_swarm in no age bin" in text
+    assert "ageparam-1" in text and "| full | 250 |" in text
+    for base in fx.BASES:
+        assert base in text
+    for heading in ("What was found", "How it was decided", "What it means for the fitness finding", "Proof on synthetic data",
+                    "Check rows and smooth shapes", "Matched base models", "Families", "Coverage", "Cut list", "Held-out data", "What Phase 8 reads"):
+        assert f"## {heading}\n" in text, heading
+    order = [text.index(f"## {h}\n") for h in ("What was found", "How it was decided", "What it means for the fitness finding", "Proof on synthetic data",
+                                                "Check rows and smooth shapes", "Matched base models", "Families", "Coverage", "Cut list",
+                                                "Held-out data", "What Phase 8 reads")]
+    assert order == sorted(order)
+    assert "because" not in text.lower()  # the note says what the data are consistent with, never why models gain children
+
+
+def test_note_names_both_fitness_readings_and_their_limits(results):
+    """The agreed sentence comes first, then the second reading as a different, unlabelled test, then the limits of both."""
+    text = text_of(results)
+    part = text.split("## What it means for the fitness finding\n", 1)[1].split("\n## ", 1)[0]
+    assert part.index("The finding, agreed") < part.index("A second reading") < part.index("These are two different tests")
+    assert "6 of the 6 rows" in part and "20 networks" in part  # the second reading: every row above all 20 networks without fitness
+    assert "not close to the real network on phi" in part
+    assert "- full: no fitness 0.5, with fitness 0.2, real network 0.04." in part
+    assert "neither test can show whether aging that differs by degree" in part
+    assert "3 of the hits are the joint candidate" in part and "not independent support" in part
+    assert "9 hit and 18 miss" in part
+
+
+def test_note_failures_first(tmp_path):
+    """A failed recovery and a version whose M3 has no fitness to plant are in the first paragraph, and absent when there is none."""
+    import aging_beta
+    bad = fx.make_results(tmp_path / "bad", recovery_failed=True, m3_flagged=("no_swarm",))
+    para = first_paragraph(text_of(bad))
+    assert para.startswith("The test on synthetic data failed: 17 of 36 checks passed.")
+    assert aging_beta.M3_WITHOUT_FITNESS.format(versions="no_swarm") in para
+    assert para.index("failed") < para.index("is popularity with aging") < para.index("Keeping all parents")
+    good = fx.make_results(tmp_path / "good", recovery_failed=False)
+    para = first_paragraph(text_of(good))
+    assert "failed" not in para and "is popularity with aging" not in para
+    assert para.startswith("The test on synthetic data passed: 36 of its checks.")
+
+
+def test_note_first_paragraph(tmp_path):
+    """The population check names the changed bins of a version that has some and says none otherwise; it and FOUR_CONTROLS come before the claimed span."""
+    from rq2lib import aging_note
+    some = fx.make_results(tmp_path / "some", changed={("full", "joint"): [7, 8]})
+    para = first_paragraph(text_of(some))
+    assert "changes the verdict in these age bins: full (joint fit): 90-180d and 180-270d." in para
+    none = fx.make_results(tmp_path / "none")
+    para_none = first_paragraph(text_of(none))
+    assert "changes the verdict in no age bin on any version" in para_none
+    for p in (para, para_none):
+        assert aging_note.FOUR_CONTROLS in p
+        assert p.index("changes the verdict") < p.index(aging_note.FOUR_CONTROLS) < p.index("full from 60 days on")
+
+
+def test_note_claim_by_point_value(tmp_path):
+    """A claimed bin whose upper limit is not below every control is named, with its margin and the recovery error of that bin."""
+    plain = text_of(fx.make_results(tmp_path / "plain"))
+    assert "In every claimed bin the real upper limit is also below every control." in plain
+    gap = text_of(fx.make_results(tmp_path / "gap", interval_gap=True))
+    assert "- quant_collapsed, joint fit, 180-270d: point 0.36, upper limit 0.52, lowest control 2.5 percentile 0.5 (gamma)" in gap
+    assert "which does not remove the margin" in gap
+    assert gap.count("- quant_collapsed, joint fit") == 1  # no other bin is in the list
+
+
+def test_note_how_it_was_decided(results):
+    """The claim rule, the controls and the closest control (gamma, in every claimed bin of the hand data) are in the second section."""
+    text = text_of(results)
+    part = text.split("## How it was decided\n", 1)[1].split("\n## ", 1)[0]
+    assert "below the 2.5 percentile of every control" in part and "20 seeds each" in part
+    assert "gamma (fitness without attachment) in 18" in part and "of 18 claimed bins" in part
+    assert "M2 at the measured strength falls to 0.8 to 1 in the oldest bin" in part
+
+
+def test_note_beta_one_claim_is_smaller(results):
+    """The claim with beta free is stated before the smaller claim with beta fixed at 1, and the closest control of the open bins is named."""
+    text = text_of(results)
+    para = text.split("\n\n")
+    first = next(p for p in para if p.startswith("The claim depends on beta being free."))
+    assert "full from 60 to 90 days; no_swarm in no age bin; quant_collapsed from 60 to 90 days" in first
+    assert "gamma (fitness without attachment)" in first
+    assert text.index("With beta free") < text.index(first)
+
+
+# ---------------------------------------------------------------- five controls
+def test_note_five_controls(tmp_path):
+    """Without aging_checks.csv the note holds FOUR_CONTROLS; with it FIVE_CONTROLS, the span of the five-control claim, each removed bin by name, and no removed bin as a claim."""
+    from rq2lib import aging_note
+    four = fx.make_results(tmp_path / "four", interval_gap=True)
+    text4 = text_of(four)
+    assert aging_note.FOUR_CONTROLS in text4 and aging_note.FIVE_CONTROLS not in text4
+    assert "quant_collapsed from 60 days on" in text4
+    five = fx.make_results(tmp_path / "five", interval_gap=True,
+                           checks={"span": "from 90 days on", "removed": {("quant_collapsed", "joint"): [6, 8]}})
+    text5 = text_of(five)
+    assert aging_note.FIVE_CONTROLS in text5 and aging_note.FOUR_CONTROLS not in text5
+    para = first_paragraph(text5)
+    assert "quant_collapsed (joint fit): 60-90d and 180-270d" in para and "full (joint fit): none" in para
+    assert "full from 90 days on" in para and "from 60 days on" not in para
+    assert "- quant_collapsed, joint fit, 180-270d" not in text5  # the removed bin is nowhere stated as a claim
+    assert text5.index(aging_note.FIVE_CONTROLS) < text5.index("full from 90 days on")
+    none_removed = text_of(fx.make_results(tmp_path / "none", checks={"span": "from 60 days on"}))
+    assert "full (joint fit): none" in none_removed and "quant_collapsed (joint fit): none" in none_removed
+
+
+def test_note_refuses_unusable_checks(tmp_path):
+    """A provisional aging_checks.csv, or one without sigma1 rows, is refused like any other input."""
+    from rq2lib import aging_note
+    provisional = fx.make_results(tmp_path / "prov", checks={"provisional": True})
+    with pytest.raises(aging_note.NoteInputError, match="aging_checks.csv is marked provisional"):
+        aging_note.render(provisional, "x")
+    no_sigma = fx.make_results(tmp_path / "nosigma", checks={"sigma1": False})
+    with pytest.raises(aging_note.NoteInputError, match="no sigma1 rows"):
+        aging_note.render(no_sigma, "x")
+
+
+# ---------------------------------------------------------------- families and bases
+def test_note_families(tmp_path):
+    """With family rows the note prints them with their grid; without, it prints FAMILIES_OPEN; both times it says that no group row carries a claim."""
+    from rq2lib import aging_note
+    with_rows = text_of(fx.make_results(tmp_path / "with"))
+    part = with_rows.split("## Families\n", 1)[1].split("\n## ", 1)[0]
+    assert "| full | Llama | 5 bins | 1.5 [1, 2] | 777 |" in part and "| quant_collapsed | Gemma | 5 bins (wide) |" in part
+    assert aging_note.FAMILIES_OPEN not in with_rows and "at least 100 hits and 30 parents" in part
+    without = text_of(fx.make_results(tmp_path / "without", families=False))
+    part = without.split("## Families\n", 1)[1].split("\n## ", 1)[0]
+    assert aging_note.FAMILIES_OPEN in part and "| Llama |" not in without
+    for text in (with_rows, without):
+        assert aging_note.NO_GROUP_CLAIM in text
+        assert "No group row carries a claim that models age" in text.split("## Families\n", 1)[1]
+
+
+def test_note_bases_and_left_out(results):
+    """The matched bases are in a table, the left-out base model is named and the Gemma row is said to rest on the other model of its pair."""
+    text = text_of(results)
+    part = text.split("## Matched base models\n", 1)[1].split("\n## ", 1)[0]
+    assert "| full | base:Gemma-2-9B | 5 bins (wide) |" in part
+    assert "Base models left out: google/gemma-2-9b (Gemma-2-9B), on full, no_swarm and quant_collapsed." in part
+    assert "rests on the other model of its pair" in part
+
+
+# ---------------------------------------------------------------- the cut list and the numbers
+def test_note_cut_list(tmp_path):
+    """The note names the cut-list items and their files, and is the same bytes whether or not those files exist."""
+    from rq2lib import aging_note
+    results = fx.make_results(tmp_path / "rq2")
+    text = text_of(results)
+    part = text.split("## Cut list\n", 1)[1].split("\n## ", 1)[0]
+    assert aging_note.CUT_LIST in part
+    for name in ("aging_checks.md", "unsloth_mirrors.md", "release_small.md", "hub_families.md", "aging_spread_families.md"):
+        assert name in part, name
+    for name in ("aging_checks.md", "unsloth_mirrors.md", "release_small.md", "hub_families.md", "aging_spread_families.md"):
+        (results / name).write_text("a note of another block\n", encoding="utf-8")
+    assert text_of(results) == text
+
+
+def test_note_numbers_are_sourced(tmp_path):
+    """Every number of the note is one that the ledger took from a quoted file or derived from quoted files (fixed sentences and names excepted)."""
+    from rq2lib import aging_note, heldout
+    for name, kwargs in (("plain", {}), ("gap", {"interval_gap": True, "changed": {("full", "joint"): [7]}}),
+                         ("five", {"checks": {"span": "from 90 days on", "removed": {("full", "joint"): [6]}}})):
+        folder = fx.make_results(tmp_path / name, **kwargs)
+        text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
+        assert ledger and all(len(item) == 3 and item[2] != "" for item in ledger)
+        sourced = set(NUMBER.findall(" ".join(item[2] for item in ledger)))
+        stripped = text
+        for fixed in (heldout.HELD_OUT_DECLARATION, aging_note.FOUR_CONTROLS, aging_note.FIVE_CONTROLS, aging_note.CUT_LIST,
+                      aging_note.FAMILIES_OPEN, aging_note.NO_GROUP_CLAIM, aging_note.FITNESS_TESTS, aging_note.SECOND_LIMIT,
+                      aging_note.HEADLINE_KERNEL, aging_note.NOT_AVERAGED):
+            stripped = stripped.replace(fixed, "")
+        stripped = re.sub(r"[A-Za-z][\w.:/+-]*", " ", stripped)        # names with digits: Llama-3.1-8B, exp_tau120, aging_params_{version}.csv
+        stripped = re.sub(r"\d+(?:-\d+)?d\+?|\d+d\b", " ", stripped)   # age bin labels
+        stripped = ALLOWED.sub(" ", stripped)
+        unsourced = sorted(set(NUMBER.findall(stripped)) - sourced)
+        assert not unsourced, f"{name}: numbers in the note that no quoted file gave: {unsourced}"
