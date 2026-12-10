@@ -1,0 +1,283 @@
+version,setting,quantity,fit,bin,estimator,asserted,reason,n_calib,min_hits,mean_error,se_error,sd_error,tol
+full,exp_tau120,bin,beta1,0,agefit-1,True,,10,720,-0.088648111,0.01322818,0.041831178,0.17
+full,exp_tau120,bin,beta1,1,agefit-1,True,,10,1695,0.043613829,0.0081142168,0.025659407,0.11
+full,exp_tau120,bin,beta1,2,agefit-1,True,,10,3567,0.024848455,0.0081360062,0.025728311,0.11
+full,exp_tau120,bin,beta1,3,agefit-1,True,,10,7247,0.0094626379,0.0042726055,0.013511165,0.055
+full,exp_tau120,bin,beta1,4,agefit-1,True,,10,19946,-0.0079577868,0.0028338454,0.0089614061,0.036
+full,exp_tau120,bin,beta1,6,agefit-1,True,,10,46461,-0.0094917954,0.001302854,0.0041199861,0.017
+full,exp_tau120,bin,beta1,7,agefit-1,True,,10,128723,0.002003774,0.00076220025,0.0024102888,0.0097
+full,exp_tau120,bin,beta1,8,agefit-1,True,,10,84806,0.0038874338,0.00041478516,0.0013116659,0.0053
+full,exp_tau120,bin,beta1,9,agefit-1,True,,10,44323,0.0010077873,0.00020189582,0.00063845065,0.0026
+full,exp_tau120,bin,beta1,10,agefit-1,True,,10,36538,-0.00017800633,4.8589484e-05,0.00015365344,0.00062
+full,exp_tau120,bin,beta1,11,agefit-1,True,,10,1103,0.0001067454,1.5351779e-05,4.8546587e-05,0.0002
+full,exp_tau120,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,425889,-0.028092333,0.00028875312,0.00091311754,
+full,exp_tau120,bin,joint,0,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,720,-0.082765813,0.013250472,0.041901671,
+full,exp_tau120,bin,joint,1,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,1695,0.044946964,0.0080101556,0.025330336,
+full,exp_tau120,bin,joint,2,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,3567,0.018391354,0.008025924,0.0253802,
+full,exp_tau120,bin,joint,3,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,7247,-0.0043935267,0.0042592578,0.013468956,
+full,exp_tau120,bin,joint,4,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,19946,-0.022002477,0.0027750895,0.0087756036,
+full,exp_tau120,bin,joint,6,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,46461,-0.00019430001,0.0013031316,0.004120864,
+full,exp_tau120,bin,joint,7,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,128723,0.014082881,0.00083389647,0.0026370122,
+full,exp_tau120,bin,joint,8,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,84806,0.013179893,0.00046556156,0.0014722349,
+full,exp_tau120,bin,joint,9,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,44323,0.0065070912,0.0002265988,0.00071656833,
+full,exp_tau120,bin,joint,10,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,36538,0.0012842767,5.9119978e-05,0.00018695379,
+full,exp_tau120,bin,joint,11,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,1103,0.00026426206,1.5644985e-05,4.9473786e-05,
+full,exp_tau120,tau,param,,ageparam-1,True,,10,425889,0.62175983,0.14761856,0.46681087,1.9
+full,power_nu1,bin,beta1,0,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,9088,-1.6235042,0.10452686,0.33054294,
+full,power_nu1,bin,beta1,1,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,15638,0.83681056,0.043485619,0.1375136,
+full,power_nu1,bin,beta1,2,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,23660,0.28118299,0.023534794,0.074423553,
+full,power_nu1,bin,beta1,3,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,31087,0.10382726,0.010036675,0.031738753,
+full,power_nu1,bin,beta1,4,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,47863,0.010653061,0.0027993365,0.0088522792,
+full,power_nu1,bin,beta1,6,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,27754,-0.0060709205,0.0015249731,0.0048223883,
+full,power_nu1,bin,beta1,7,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,59828,0.0038775536,0.00075378094,0.0023836646,
+full,power_nu1,bin,beta1,8,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,40223,0.0036453985,0.00045234992,0.001430456,
+full,power_nu1,bin,beta1,9,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,28145,-0.0007612731,0.00027303832,0.00086342298,
+full,power_nu1,bin,beta1,10,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,77302,0.0002879688,0.00013193436,0.00041721307,
+full,power_nu1,bin,beta1,11,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,16702,0.0024577143,0.0001865798,0.00059001712,
+full,power_nu1,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,428100,-0.014083995,0.0004514292,0.0014275445,
+full,power_nu1,bin,joint,0,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,9088,-1.8507049,0.10527466,0.33290769,
+full,power_nu1,bin,joint,1,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,15638,0.64691164,0.041191289,0.13025829,
+full,power_nu1,bin,joint,2,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,23660,0.19122505,0.023393641,0.073977188,
+full,power_nu1,bin,joint,3,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,31087,0.069350773,0.010095406,0.031924476,
+full,power_nu1,bin,joint,4,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,47863,0.002856954,0.0027796331,0.0087899718,
+full,power_nu1,bin,joint,6,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,27754,-0.0050686816,0.0015324682,0.0048460899,
+full,power_nu1,bin,joint,7,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,59828,0.005580863,0.00078724817,0.0024894973,
+full,power_nu1,bin,joint,8,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,40223,0.0057085497,0.0004786121,0.0015135043,
+full,power_nu1,bin,joint,9,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,28145,0.0011654513,0.00028245442,0.00089319929,
+full,power_nu1,bin,joint,10,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,77302,0.0020700795,0.00015564203,0.00049218333,
+full,power_nu1,bin,joint,11,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,16702,0.0041791604,0.00020625105,0.00065222308,
+full,power_nu1,nu,param,,ageparam-1,True,,10,428100,-0.0066468638,0.0018139576,0.0057362375,0.023
+full,step_beta1,bin,beta1,0,agefit-1,True,,10,18437,-5.2990982,0.38397911,1.2142486,4.9
+full,step_beta1,bin,beta1,1,agefit-1,True,,10,19808,3.1768538,0.072281184,0.22857317,0.92
+full,step_beta1,bin,beta1,2,agefit-1,True,,10,19793,0.54899594,0.018325199,0.057949366,0.24
+full,step_beta1,bin,beta1,3,agefit-1,True,,10,21513,0.17804822,0.0076497088,0.024190503,0.097
+full,step_beta1,bin,beta1,4,agefit-1,True,,10,31480,0.051192373,0.0033137765,0.010479081,0.042
+full,step_beta1,bin,beta1,6,agefit-1,True,,10,18241,-0.0014886879,0.00238115,0.0075298574,0.031
+full,step_beta1,bin,beta1,7,agefit-1,True,,10,55322,0.0056327141,0.0011598625,0.0036678073,0.015
+full,step_beta1,bin,beta1,8,agefit-1,True,,10,49101,0.0084093859,0.0013928584,0.004404605,0.018
+full,step_beta1,bin,beta1,9,agefit-1,True,,10,30613,0.0029508755,0.00096464561,0.0030504773,0.013
+full,step_beta1,bin,beta1,10,agefit-1,True,,10,111008,0.0016245663,0.00041262893,0.0013048472,0.0053
+full,step_beta1,bin,beta1,11,agefit-1,True,,10,16484,0.0019045279,0.00016395915,0.00051848436,0.0021
+full,step_beta1,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,423579,-0.00034237388,0.00032608376,0.0010311674,
+full,step_beta1,bin,joint,0,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,18437,-5.3526729,0.41552663,1.3140106,
+full,step_beta1,bin,joint,1,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,19808,3.1673617,0.070595504,0.22324259,
+full,step_beta1,bin,joint,2,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,19793,0.54685406,0.018096336,0.057225638,
+full,step_beta1,bin,joint,3,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,21513,0.17740807,0.0076107771,0.024067391,
+full,step_beta1,bin,joint,4,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,31480,0.051067462,0.0032720519,0.010347136,
+full,step_beta1,bin,joint,6,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,18241,-0.0014661257,0.0023788449,0.0075225682,
+full,step_beta1,bin,joint,7,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,55322,0.0057105985,0.001160517,0.003669877,
+full,step_beta1,bin,joint,8,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,49101,0.0085376372,0.0014606562,0.0046190006,
+full,step_beta1,bin,joint,9,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,30613,0.003058508,0.00096157842,0.0030407779,
+full,step_beta1,bin,joint,10,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,111008,0.0017400421,0.00043322034,0.001369963,
+full,step_beta1,bin,joint,11,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,16484,0.0019569365,0.00018252968,0.00057720953,
+full,step_joint,bin,beta1,0,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,7059,-90.364968,3.9902191,12.618181,
+full,step_joint,bin,beta1,1,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,5023,-10.032065,1.0462339,3.3084821,
+full,step_joint,bin,beta1,2,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,3607,-3.0220217,0.27669424,0.874984,
+full,step_joint,bin,beta1,3,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,3239,-1.0270575,0.073120656,0.23122782,
+full,step_joint,bin,beta1,4,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,4168,-0.31005185,0.039587532,0.12518677,
+full,step_joint,bin,beta1,6,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1381,-0.01850538,0.010545827,0.033348834,
+full,step_joint,bin,beta1,7,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,2407,0.019629889,0.0088046346,0.027842699,
+full,step_joint,bin,beta1,8,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1410,0.038396736,0.0052444404,0.016584377,
+full,step_joint,bin,beta1,9,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,632,0.036742999,0.0044416545,0.014045745,
+full,step_joint,bin,beta1,10,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1212,0.02259503,0.0027468854,0.0086864143,
+full,step_joint,bin,beta1,11,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,204,0.013816484,0.0009964697,0.0031511139,
+full,step_joint,beta,joint,,agefit-1,True,,10,35609,0.0017682833,0.0025744387,0.00814109,0.033
+full,step_joint,bin,joint,0,agefit-1,True,,10,7059,-12.443335,2.8822273,9.1144031,37
+full,step_joint,bin,joint,1,agefit-1,True,,10,5023,5.070449,0.48225153,1.5250132,6.2
+full,step_joint,bin,joint,2,agefit-1,True,,10,3607,0.46075809,0.12964246,0.40996545,1.7
+full,step_joint,bin,joint,3,agefit-1,True,,10,3239,0.011783865,0.036310192,0.11482291,0.46
+full,step_joint,bin,joint,4,agefit-1,True,,10,4168,-0.058622907,0.019873454,0.06284538,0.26
+full,step_joint,bin,joint,6,agefit-1,True,,10,1381,-0.031587883,0.0038869618,0.012291652,0.05
+full,step_joint,bin,joint,7,agefit-1,True,,10,2407,-0.0067325182,0.0029018686,0.0091765143,0.037
+full,step_joint,bin,joint,8,agefit-1,True,,10,1410,-0.0043713423,0.0018959153,0.0059954106,0.024
+full,step_joint,bin,joint,9,agefit-1,True,,10,632,0.00062426823,0.0015622955,0.0049404122,0.02
+full,step_joint,bin,joint,10,agefit-1,True,,10,1212,-0.0011846134,0.00069566096,0.0021998731,0.0088
+full,step_joint,bin,joint,11,agefit-1,True,,10,204,0.00026374971,0.00031353766,0.00099149314,0.004
+no_swarm,exp_tau120,bin,beta1,0,agefit-1,True,,10,701,-0.10764283,0.011977945,0.037877589,0.16
+no_swarm,exp_tau120,bin,beta1,1,agefit-1,True,,10,1534,-0.010397497,0.012773148,0.04039224,0.17
+no_swarm,exp_tau120,bin,beta1,2,agefit-1,True,,10,3216,0.0021238451,0.0079074954,0.025005696,0.11
+no_swarm,exp_tau120,bin,beta1,3,agefit-1,True,,10,6011,-0.015803441,0.004754749,0.015035837,0.061
+no_swarm,exp_tau120,bin,beta1,4,agefit-1,True,,10,15225,-0.0093317982,0.0041811855,0.01322207,0.053
+no_swarm,exp_tau120,bin,beta1,6,agefit-1,True,,10,37633,0.0023424916,0.0017587368,0.0055616141,0.023
+no_swarm,exp_tau120,bin,beta1,7,agefit-1,True,,10,105573,0.004917381,0.00090695304,0.0028680373,0.012
+no_swarm,exp_tau120,bin,beta1,8,agefit-1,True,,10,65420,0.0030186286,0.00058746915,0.0018577406,0.0075
+no_swarm,exp_tau120,bin,beta1,9,agefit-1,True,,10,31009,0.0018795901,0.00039273542,0.0012419384,0.005
+no_swarm,exp_tau120,bin,beta1,10,agefit-1,True,,10,22595,0.0005468735,7.1353732e-05,0.00022564031,0.00091
+no_swarm,exp_tau120,bin,beta1,11,agefit-1,True,,10,328,8.3990994e-05,3.1353541e-05,9.9148601e-05,0.0004
+no_swarm,exp_tau120,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,325691,-0.035358502,0.00036864378,0.001165754,
+no_swarm,exp_tau120,bin,joint,0,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,701,-0.090115615,0.012203656,0.038591348,
+no_swarm,exp_tau120,bin,joint,1,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,1534,0.0056861459,0.012920239,0.040857382,
+no_swarm,exp_tau120,bin,joint,2,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,3216,0.013790863,0.0079135597,0.025024873,
+no_swarm,exp_tau120,bin,joint,3,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,6011,-0.010035297,0.0047652046,0.0150689,
+no_swarm,exp_tau120,bin,joint,4,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,15225,-0.0091667558,0.0041793496,0.013216264,
+no_swarm,exp_tau120,bin,joint,6,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,37633,0.0067550759,0.0017834521,0.0056397708,
+no_swarm,exp_tau120,bin,joint,7,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,105573,0.014469894,0.00093081881,0.0029435075,
+no_swarm,exp_tau120,bin,joint,8,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,65420,0.011062902,0.00064097167,0.0020269304,
+no_swarm,exp_tau120,bin,joint,9,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,31009,0.0063804253,0.00042034544,0.001329249,
+no_swarm,exp_tau120,bin,joint,10,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,22595,0.0018820919,8.1326984e-05,0.00025717851,
+no_swarm,exp_tau120,bin,joint,11,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,328,0.00020197038,3.3759893e-05,0.00010675815,
+no_swarm,exp_tau120,tau,param,,ageparam-1,True,,10,325691,0.87610338,0.31159731,0.98535722,4
+no_swarm,power_nu1,bin,beta1,0,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,9929,-2.1725865,0.097511855,0.30835956,
+no_swarm,power_nu1,bin,beta1,1,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,14686,0.36079752,0.074558408,0.23577439,
+no_swarm,power_nu1,bin,beta1,2,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,19362,0.022520426,0.02559397,0.080935238,
+no_swarm,power_nu1,bin,beta1,3,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,22885,-0.0032986953,0.011164804,0.035306211,
+no_swarm,power_nu1,bin,beta1,4,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,33968,-0.0044745173,0.0046576138,0.014728668,
+no_swarm,power_nu1,bin,beta1,6,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,27845,0.0022788066,0.0018426475,0.0058269629,
+no_swarm,power_nu1,bin,beta1,7,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,53307,0.0013910732,0.00084019603,0.0026569331,
+no_swarm,power_nu1,bin,beta1,8,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,31282,0.0012654062,0.00033763763,0.0010677039,
+no_swarm,power_nu1,bin,beta1,9,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,21244,0.00023372065,0.0003798737,0.0012012661,
+no_swarm,power_nu1,bin,beta1,10,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,44323,0.00076499903,0.00028041692,0.00088675616,
+no_swarm,power_nu1,bin,beta1,11,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,6109,0.0012447539,0.00030167211,0.00095397098,
+no_swarm,power_nu1,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,327287,-0.01524618,0.0006159353,0.0019477584,
+no_swarm,power_nu1,bin,joint,0,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,9929,-2.2270386,0.096513458,0.30520235,
+no_swarm,power_nu1,bin,joint,1,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,14686,0.28563941,0.073353359,0.23196369,
+no_swarm,power_nu1,bin,joint,2,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,19362,-0.018689522,0.025187777,0.079650745,
+no_swarm,power_nu1,bin,joint,3,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,22885,-0.021232625,0.010737209,0.033954036,
+no_swarm,power_nu1,bin,joint,4,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,33968,-0.0096764849,0.0046343399,0.014655069,
+no_swarm,power_nu1,bin,joint,6,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,27845,0.0037622299,0.0018462817,0.0058384553,
+no_swarm,power_nu1,bin,joint,7,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,53307,0.0033697027,0.00088067616,0.0027849425,
+no_swarm,power_nu1,bin,joint,8,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,31282,0.0031070017,0.00034971779,0.0011059047,
+no_swarm,power_nu1,bin,joint,9,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,21244,0.0018168233,0.00038429169,0.001215237,
+no_swarm,power_nu1,bin,joint,10,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,44323,0.0022494915,0.00030142067,0.00095317584,
+no_swarm,power_nu1,bin,joint,11,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,6109,0.0025686904,0.0003151494,0.00099658991,
+no_swarm,power_nu1,nu,param,,ageparam-1,True,,10,327287,-0.0060843203,0.0042741841,0.013516157,0.055
+no_swarm,step_beta1,bin,beta1,0,agefit-1,True,,10,15052,-13.541191,0.18447751,0.5833691,2.4
+no_swarm,step_beta1,bin,beta1,1,agefit-1,True,,10,13664,3.0335807,0.064058687,0.20257135,0.82
+no_swarm,step_beta1,bin,beta1,2,agefit-1,True,,10,11639,0.25405072,0.015236075,0.048180701,0.2
+no_swarm,step_beta1,bin,beta1,3,agefit-1,True,,10,12032,0.026100452,0.01237148,0.039122055,0.16
+no_swarm,step_beta1,bin,beta1,4,agefit-1,True,,10,18689,0.0036800663,0.0032681479,0.010334791,0.042
+no_swarm,step_beta1,bin,beta1,6,agefit-1,True,,10,20426,0.0060654129,0.0025112713,0.0079413372,0.032
+no_swarm,step_beta1,bin,beta1,7,agefit-1,True,,10,52516,0.0003908406,0.0010751406,0.003399893,0.014
+no_swarm,step_beta1,bin,beta1,8,agefit-1,True,,10,41344,0.00061450823,0.00074727012,0.0023630756,0.0095
+no_swarm,step_beta1,bin,beta1,9,agefit-1,True,,10,28616,9.4807321e-05,0.00056119495,0.0017746542,0.0071
+no_swarm,step_beta1,bin,beta1,10,agefit-1,True,,10,76318,-0.00025336304,0.00032717025,0.0010346032,0.0042
+no_swarm,step_beta1,bin,beta1,11,agefit-1,True,,10,7487,0.00013285086,0.00020393702,0.0006449055,0.0026
+no_swarm,step_beta1,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,325320,0.0023658254,0.00044760431,0.0014154491,
+no_swarm,step_beta1,bin,joint,0,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,15052,-13.37149,0.17760831,0.56164678,
+no_swarm,step_beta1,bin,joint,1,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,13664,3.0732819,0.065488859,0.20709396,
+no_swarm,step_beta1,bin,joint,2,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,11639,0.26353548,0.015282337,0.048326994,
+no_swarm,step_beta1,bin,joint,3,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,12032,0.02935616,0.012475115,0.039449778,
+no_swarm,step_beta1,bin,joint,4,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,18689,0.0046891201,0.003381812,0.010694229,
+no_swarm,step_beta1,bin,joint,6,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,20426,0.0056604665,0.0025399524,0.0080320348,
+no_swarm,step_beta1,bin,joint,7,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,52516,-0.00030393521,0.0010537987,0.0033324041,
+no_swarm,step_beta1,bin,joint,8,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,41344,-0.00020487032,0.00073298313,0.0023178962,
+no_swarm,step_beta1,bin,joint,9,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,28616,-0.00059652792,0.00056138914,0.0017752683,
+no_swarm,step_beta1,bin,joint,10,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,76318,-0.00093038591,0.00032616915,0.0010314374,
+no_swarm,step_beta1,bin,joint,11,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,7487,-0.00018670549,0.00019919178,0.00062989972,
+no_swarm,step_joint,bin,beta1,0,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,10627,-64.645829,1.8860961,5.9643595,
+no_swarm,step_joint,bin,beta1,1,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,7692,-4.8186185,0.52296362,1.6537562,
+no_swarm,step_joint,bin,beta1,2,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,5679,-1.9951026,0.1198112,0.37887627,
+no_swarm,step_joint,bin,beta1,3,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,4919,-0.72778175,0.03472498,0.10981003,
+no_swarm,step_joint,bin,beta1,4,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,6079,-0.2221948,0.012208063,0.038605284,
+no_swarm,step_joint,bin,beta1,6,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,4307,0.069462093,0.0082219394,0.026000055,
+no_swarm,step_joint,bin,beta1,7,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,6541,0.083869978,0.01023009,0.032350384,
+no_swarm,step_joint,bin,beta1,8,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,3146,0.074459628,0.008247205,0.026079952,
+no_swarm,step_joint,bin,beta1,9,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1939,0.054925531,0.0051552067,0.016302195,
+no_swarm,step_joint,bin,beta1,10,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,3600,0.046736695,0.004921233,0.015562305,
+no_swarm,step_joint,bin,beta1,11,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,456,0.023359233,0.0019672268,0.0062209172,
+no_swarm,step_joint,beta,joint,,agefit-1,True,,10,62490,0.0010966962,0.00084510645,0.0026724613,0.011
+no_swarm,step_joint,bin,joint,0,agefit-1,True,,10,10627,-22.215803,1.0515882,3.3254139,14
+no_swarm,step_joint,bin,joint,1,agefit-1,True,,10,7692,4.9451658,0.12240132,0.38706695,1.6
+no_swarm,step_joint,bin,joint,2,agefit-1,True,,10,5679,0.33030643,0.048007071,0.15181169,0.61
+no_swarm,step_joint,bin,joint,3,agefit-1,True,,10,4919,0.03462844,0.022707877,0.071808611,0.29
+no_swarm,step_joint,bin,joint,4,agefit-1,True,,10,6079,-0.013902817,0.011548242,0.036518747,0.15
+no_swarm,step_joint,bin,joint,6,agefit-1,True,,10,4307,-0.00019321011,0.0025915536,0.0081952119,0.033
+no_swarm,step_joint,bin,joint,7,agefit-1,True,,10,6541,-0.0017502024,0.0019364286,0.0061235248,0.025
+no_swarm,step_joint,bin,joint,8,agefit-1,True,,10,3146,-0.0014346204,0.0008589933,0.0027163753,0.011
+no_swarm,step_joint,bin,joint,9,agefit-1,True,,10,1939,-0.00065713257,0.0004498043,0.0014224061,0.0057
+no_swarm,step_joint,bin,joint,10,agefit-1,True,,10,3600,-0.00094536418,0.00052575367,0.0016625791,0.0067
+no_swarm,step_joint,bin,joint,11,agefit-1,True,,10,456,7.4729423e-05,0.00016128019,0.00051001274,0.0021
+quant_collapsed,exp_tau120,bin,beta1,0,agefit-1,True,,10,322,-0.066056451,0.018014411,0.056966568,0.23
+quant_collapsed,exp_tau120,bin,beta1,1,agefit-1,True,,10,725,0.02630233,0.020228878,0.063969328,0.26
+quant_collapsed,exp_tau120,bin,beta1,2,agefit-1,True,,10,1735,0.039385559,0.0066246708,0.020949048,0.084
+quant_collapsed,exp_tau120,bin,beta1,3,agefit-1,True,,10,3575,0.018729973,0.008499162,0.02687671,0.11
+quant_collapsed,exp_tau120,bin,beta1,4,agefit-1,True,,10,11861,-0.0084523668,0.0032574888,0.010301084,0.042
+quant_collapsed,exp_tau120,bin,beta1,6,agefit-1,True,,10,34737,-0.025134308,0.0025259492,0.0079877526,0.032
+quant_collapsed,exp_tau120,bin,beta1,7,agefit-1,True,,10,99377,-0.0034499045,0.0014553196,0.0046021246,0.019
+quant_collapsed,exp_tau120,bin,beta1,8,agefit-1,True,,10,69975,0.0026277,0.00058084083,0.00183678,0.0074
+quant_collapsed,exp_tau120,bin,beta1,9,agefit-1,True,,10,38440,-0.0013326019,0.0004278847,0.0013530902,0.0055
+quant_collapsed,exp_tau120,bin,beta1,10,agefit-1,True,,10,34010,-0.0011118442,6.8739284e-05,0.0002173727,0.00087
+quant_collapsed,exp_tau120,bin,beta1,11,agefit-1,True,,10,1116,9.092153e-05,1.3639919e-05,4.3133212e-05,0.00018
+quant_collapsed,exp_tau120,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,333595,-0.026826508,0.00060412632,0.0019104152,
+quant_collapsed,exp_tau120,bin,joint,0,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,322,-0.064662268,0.018023165,0.056994252,
+quant_collapsed,exp_tau120,bin,joint,1,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,725,0.019977463,0.020088696,0.063526033,
+quant_collapsed,exp_tau120,bin,joint,2,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,1735,0.021211019,0.0062927182,0.019899322,
+quant_collapsed,exp_tau120,bin,joint,3,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,3575,-0.0091844766,0.0080947514,0.025597852,
+quant_collapsed,exp_tau120,bin,joint,4,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,11861,-0.033135738,0.0033000239,0.010435592,
+quant_collapsed,exp_tau120,bin,joint,6,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,34737,-0.011891424,0.0024617699,0.0077848,
+quant_collapsed,exp_tau120,bin,joint,7,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,99377,0.011717339,0.0015142622,0.0047885177,
+quant_collapsed,exp_tau120,bin,joint,8,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,69975,0.013973219,0.00070272143,0.0022222003,
+quant_collapsed,exp_tau120,bin,joint,9,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,38440,0.005210313,0.00037682,0.0011916095,
+quant_collapsed,exp_tau120,bin,joint,10,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,34010,0.00063306544,8.1192252e-05,0.00025675245,
+quant_collapsed,exp_tau120,bin,joint,11,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,1116,0.00027040244,1.6446034e-05,5.2006924e-05,
+quant_collapsed,exp_tau120,tau,param,,ageparam-1,True,,10,333595,0.67014315,0.1499437,0.4741636,1.9
+quant_collapsed,power_nu1,bin,beta1,0,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,4141,-0.92311416,0.2598801,0.82181304,
+quant_collapsed,power_nu1,bin,beta1,1,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,8343,1.040382,0.076978039,0.24342593,
+quant_collapsed,power_nu1,bin,beta1,2,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,14816,0.36653994,0.022761713,0.071978857,
+quant_collapsed,power_nu1,bin,beta1,3,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,22259,0.10624499,0.011814777,0.037361604,
+quant_collapsed,power_nu1,bin,beta1,4,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,38759,-0.0026502044,0.0033836065,0.010699903,
+quant_collapsed,power_nu1,bin,beta1,6,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,19965,-0.017524329,0.0016433812,0.0051968277,
+quant_collapsed,power_nu1,bin,beta1,7,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,42982,0.00012699022,0.00089641753,0.0028347211,
+quant_collapsed,power_nu1,bin,beta1,8,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,31617,0.0038458079,0.00036292816,0.0011476796,
+quant_collapsed,power_nu1,bin,beta1,9,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,22970,-0.0040521071,0.00033889616,0.0010716838,
+quant_collapsed,power_nu1,bin,beta1,10,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,70662,-0.0008356075,0.00018208818,0.00057581337,
+quant_collapsed,power_nu1,bin,beta1,11,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,17931,0.0027947131,0.00019720975,0.00062363198,
+quant_collapsed,power_nu1,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,336723,-0.012437197,0.00054412677,0.0017206799,
+quant_collapsed,power_nu1,bin,joint,0,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,4141,-1.3514042,0.25760107,0.8146061,
+quant_collapsed,power_nu1,bin,joint,1,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,8343,0.73146455,0.075145911,0.23763223,
+quant_collapsed,power_nu1,bin,joint,2,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,14816,0.22911274,0.025379558,0.080257208,
+quant_collapsed,power_nu1,bin,joint,3,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,22259,0.055349044,0.01053937,0.033328415,
+quant_collapsed,power_nu1,bin,joint,4,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,38759,-0.014409625,0.0033207486,0.010501129,
+quant_collapsed,power_nu1,bin,joint,6,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,19965,-0.016361464,0.0016317751,0.005160126,
+quant_collapsed,power_nu1,bin,joint,7,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,42982,0.0016320915,0.00089854992,0.0028414643,
+quant_collapsed,power_nu1,bin,joint,8,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,31617,0.0059611208,0.00035473564,0.0011217726,
+quant_collapsed,power_nu1,bin,joint,9,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,22970,-0.0019275233,0.00039148357,0.0012379797,
+quant_collapsed,power_nu1,bin,joint,10,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,70662,0.0011466463,0.00022081867,0.00069828994,
+quant_collapsed,power_nu1,bin,joint,11,agefit-1,False,reported: bins of the planted power law (the simulator reads that age at the start of a batch),10,17931,0.0046886338,0.00024412715,0.00077199785,
+quant_collapsed,power_nu1,nu,param,,ageparam-1,True,,10,336723,-0.0054325637,0.0013441346,0.0042505267,0.018
+quant_collapsed,step_beta1,bin,beta1,0,agefit-1,True,,10,4744,0.30154132,0.29133397,0.92127891,3.7
+quant_collapsed,step_beta1,bin,beta1,1,agefit-1,True,,10,5248,1.6238652,0.049720907,0.15723131,0.63
+quant_collapsed,step_beta1,bin,beta1,2,agefit-1,True,,10,9735,0.48219868,0.025874814,0.081823348,0.33
+quant_collapsed,step_beta1,bin,beta1,3,agefit-1,True,,10,15192,0.10427407,0.0090118027,0.028497822,0.12
+quant_collapsed,step_beta1,bin,beta1,4,agefit-1,True,,10,31108,-0.012612393,0.005508521,0.017419473,0.07
+quant_collapsed,step_beta1,bin,beta1,6,agefit-1,True,,10,14707,-0.033817588,0.0024866671,0.0078635319,0.032
+quant_collapsed,step_beta1,bin,beta1,7,agefit-1,True,,10,37746,-0.014344894,0.0012560315,0.0039719204,0.016
+quant_collapsed,step_beta1,bin,beta1,8,agefit-1,True,,10,39560,-0.0061965738,0.00084622778,0.0026760072,0.011
+quant_collapsed,step_beta1,bin,beta1,9,agefit-1,True,,10,22876,-0.0045829223,0.00079220027,0.0025051572,0.011
+quant_collapsed,step_beta1,bin,beta1,10,agefit-1,True,,10,88678,-0.0031340919,0.00029208016,0.00092363856,0.0037
+quant_collapsed,step_beta1,bin,beta1,11,agefit-1,True,,10,15993,0.00013427501,0.00012822306,0.00040547692,0.0017
+quant_collapsed,step_beta1,beta,joint,,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,320705,0.00015423082,0.00054675965,0.0017290058,
+quant_collapsed,step_beta1,bin,joint,0,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,4744,0.32281873,0.27608079,0.8730441,
+quant_collapsed,step_beta1,bin,joint,1,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,5248,1.6290487,0.052583388,0.16628327,
+quant_collapsed,step_beta1,bin,joint,2,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,9735,0.48444128,0.026919562,0.085127129,
+quant_collapsed,step_beta1,bin,joint,3,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,15192,0.10508317,0.0091469978,0.028925347,
+quant_collapsed,step_beta1,bin,joint,4,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,31108,-0.012397656,0.0053891651,0.017042036,
+quant_collapsed,step_beta1,bin,joint,6,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,14707,-0.033839635,0.0025197985,0.0079683025,
+quant_collapsed,step_beta1,bin,joint,7,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,37746,-0.014365478,0.0012591302,0.0039817192,
+quant_collapsed,step_beta1,bin,joint,8,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,39560,-0.0062542789,0.00090131097,0.0028501956,
+quant_collapsed,step_beta1,bin,joint,9,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,22876,-0.0046218325,0.0008329867,0.0026341352,
+quant_collapsed,step_beta1,bin,joint,10,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,88678,-0.0031783892,0.0004142874,0.0013100918,
+quant_collapsed,step_beta1,bin,joint,11,agefit-1,False,reported: joint fit (beta free) of a network planted with beta 1 (a wide bin shifts a free beta a little),10,15993,0.00011440602,0.00016870723,0.0005334991,
+quant_collapsed,step_joint,bin,beta1,0,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,2455,-36.014261,2.4421451,7.722741,
+quant_collapsed,step_joint,bin,beta1,1,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,2038,-5.1310031,0.72492232,2.2924056,
+quant_collapsed,step_joint,bin,beta1,2,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,2651,-2.9066854,0.2907746,0.91951004,
+quant_collapsed,step_joint,bin,beta1,3,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,2663,-1.0856922,0.086614343,0.2738986,
+quant_collapsed,step_joint,bin,beta1,4,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,3717,-0.4315903,0.025853285,0.081755266,
+quant_collapsed,step_joint,bin,beta1,6,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1596,-0.034518101,0.010991464,0.034758062,
+quant_collapsed,step_joint,bin,beta1,7,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,2696,0.0010994386,0.0071951709,0.022753128,
+quant_collapsed,step_joint,bin,beta1,8,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1970,0.023075606,0.0060823115,0.019233958,
+quant_collapsed,step_joint,bin,beta1,9,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,733,0.019746414,0.0032106285,0.010152899,
+quant_collapsed,step_joint,bin,beta1,10,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,1908,0.020801283,0.0026302472,0.0083175719,
+quant_collapsed,step_joint,bin,beta1,11,agefit-1,False,"reported: the beta = 1 fit of a network planted with the joint beta, not the planted kernel",10,345,0.011938966,0.0014165495,0.0044795228,
+quant_collapsed,step_joint,beta,joint,,agefit-1,True,,10,28074,0.0005574951,0.0014274089,0.0045138633,0.019
+quant_collapsed,step_joint,bin,joint,0,agefit-1,True,,10,2455,-4.2796285,0.73351219,2.3195692,9.3
+quant_collapsed,step_joint,bin,joint,1,agefit-1,True,,10,2038,2.8005649,0.25164358,0.79576688,3.2
+quant_collapsed,step_joint,bin,joint,2,agefit-1,True,,10,2651,0.32592368,0.097895291,0.30957209,1.3
+quant_collapsed,step_joint,bin,joint,3,agefit-1,True,,10,2663,0.00017381925,0.03695735,0.1168694,0.47
+quant_collapsed,step_joint,bin,joint,4,agefit-1,True,,10,3717,-0.17564479,0.022080565,0.069824877,0.28
+quant_collapsed,step_joint,bin,joint,6,agefit-1,True,,10,1596,-0.047419624,0.0072891358,0.023050271,0.093
+quant_collapsed,step_joint,bin,joint,7,agefit-1,True,,10,2696,-0.016179495,0.0034575833,0.010933838,0.044
+quant_collapsed,step_joint,bin,joint,8,agefit-1,True,,10,1970,-0.0090650402,0.0025820329,0.0081651049,0.033
+quant_collapsed,step_joint,bin,joint,9,agefit-1,True,,10,733,-0.0053623617,0.00098880889,0.0031268882,0.013
+quant_collapsed,step_joint,bin,joint,10,agefit-1,True,,10,1908,-0.002533412,0.00077112074,0.0024384979,0.0098
+quant_collapsed,step_joint,bin,joint,11,agefit-1,True,,10,345,-0.00057298724,0.00032567495,0.0010298746,0.0042
