@@ -62,7 +62,7 @@ def base_rows(groups):
 
 
 def test_bases_complete(groups):
-    """Four bases on three versions, two fits and five bins each; a fit without values states why; the reference bin is 1."""
+    """Four bases on three versions, two fits and five bins each; a fit without values states why; no claim column and no group row in a parameter file."""
     rows = base_rows(groups)
     assert set(rows["version"]) == set(load.VERSIONS) and set(rows["group"]) == set(BASES)
     assert set(rows["grid"]) == {"5 bins"} and set(rows["ref_bin"]) == {"1"} and set(rows["window"]) == {"base_25m"}
@@ -81,12 +81,8 @@ def test_bases_complete(groups):
                     assert (part["value"].astype(float) <= part["hi"].astype(float) + 1e-9).all()
             beta1 = rows[(rows["version"] == version) & (rows["group"] == group) & (rows["fit"] == "beta1")]
             assert set(beta1["beta"]) == {"1"}, (version, group)  # the beta = 1 row is never n/a on these data
-
-
-def test_no_claim_and_no_parameter_file_row(groups):
-    """The table has no claim column, and no aging parameter file holds a group row (a group is described and not tested)."""
-    assert not [c for c in groups.columns if "claim" in c.lower()]
-    for version in load.VERSIONS:
+    assert not [c for c in groups.columns if "claim" in c.lower()]  # a group is described and not tested
+    for version in load.VERSIONS:  # and no aging parameter file holds a group row
         frame = pd.read_csv(io.BytesIO(blob(f"results/rq2/aging_params_{version}.csv")), dtype=str, keep_default_na=False)
         assert set(frame["group"]) == {"pooled"}, version
 
@@ -126,3 +122,47 @@ def test_groups_not_provisional(groups):
     numbers = committed_table("numbers_aging_groups.csv")
     run = numbers[numbers["version"] == ""].set_index("name")["value"]
     assert run["n_reps"] == str(REPS) and run["provisional"] == "False"
+
+
+# ================================================================ the four families (plan 07-13, Task 2)
+FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
+FINE_BINS = 12
+
+
+def test_families_complete(groups):
+    """Four families on three versions, each with a grid, two fits and the bins of that grid; the fine-bin minima are there; no claim column."""
+    rows = groups[groups["group"].isin(FAMILIES)]
+    assert set(rows["group"]) == set(FAMILIES) and set(rows["version"]) == set(load.VERSIONS) and set(rows["window"]) == {"family"}
+    for version in load.VERSIONS:
+        for family in FAMILIES:
+            part = rows[(rows["version"] == version) & (rows["group"] == family)]
+            grid = part["grid"].iloc[0]
+            assert grid in ("12 bins", "5 bins", "none") and set(part["grid"]) == {grid}, (version, family)
+            n_bins = {"12 bins": FINE_BINS, "5 bins": 5, "none": 1}[grid]
+            for fit in FITS:
+                assert len(part[part["fit"] == fit]) == n_bins, (version, family, fit)
+            assert part["min_hits_fine"].ne("").all() and part["min_parents_fine"].ne("").all(), (version, family)
+            assert set(part["ref_bin"]) == {{"12 bins": "5", "5 bins": "1", "none": ""}[grid]}
+            assert set(part["wide"]) == {str(grid != "12 bins")}
+            if grid == "none":
+                assert part["fit_note"].ne("").all()
+    assert not [c for c in groups.columns if "claim" in c.lower()]
+    assert (groups[groups["group"].isin(BASES)]["min_hits_fine"] == "").all()  # a base never chooses a grid
+    for version in load.VERSIONS:  # the stage's order: the families first, then the bases
+        assert list(dict.fromkeys(groups[groups["version"] == version]["group"])) == list(FAMILIES) + list(BASES), version
+
+
+def test_family_grid_recomputed(groups):
+    """grid_for on the committed fine-bin minima gives the committed grid (the rule was fixed in code before any family row existed)."""
+    import aging_groups
+    assert (aging_groups.GRID_MIN_HITS, aging_groups.GRID_MIN_PARENTS) == (100, 30)
+    rows = groups[groups["group"].isin(FAMILIES) & (groups["fit"] == "beta1")]
+    for version in load.VERSIONS:
+        for family in FAMILIES:
+            part = rows[(rows["version"] == version) & (rows["group"] == family)]
+            grid = part["grid"].iloc[0]
+            hits = np.full(FINE_BINS, int(part["min_hits_fine"].iloc[0]))
+            parents = np.full(FINE_BINS, int(part["min_parents_fine"].iloc[0]))
+            if grid == "5 bins":  # the coarse reference bin (30-90 days) is bin 1 of the committed five bins; it holds the fine bins 5 and 6
+                hits[5], hits[6] = int(part[part["bin"] == "1"]["hits"].iloc[0]), 0
+            assert aging_groups.grid_for(hits, parents) == (None if grid == "none" else grid), (version, family)
