@@ -128,3 +128,18 @@ def test_unknown_control_is_refused(env):
         control_nets.simulate_control(schedule, "M3", "no_swarm", 701)
     with pytest.raises(ValueError, match="control"):
         control_nets.simulate_control(schedule, "M2_sigma1", "no_swarm", 701)
+
+
+def test_gamma_draws_that_underflow_are_floored(env, monkeypatch):
+    """With a tiny shape (quant_collapsed has a = 0.023) a gamma draw can underflow to exactly 0; the control floors it at the
+    smallest positive float instead of failing, because a weight of 2e-308 and a weight of 0 give the same draws."""
+    from rq2lib import control_nets, fitness_sim
+    schedule = schedule_of("no_swarm")
+    n = schedule.n_nodes
+    planted = np.ones(n)
+    planted[[3, 11]] = 0.0  # what a shape of 0.023 gives for about 4 in 100 million draws
+    monkeypatch.setattr(fitness_sim, "gamma_eta", lambda sched, shape, labels: planted.copy())
+    net = control_nets.simulate_control(schedule, "gamma", "no_swarm", 701)
+    eta = net.nodes["eta"].to_numpy(float)
+    assert eta.min() > 0 and (eta[planted == 1.0] == 1.0).all()
+    assert net.meta["aging"] is None
