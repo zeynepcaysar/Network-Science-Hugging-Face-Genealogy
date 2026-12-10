@@ -9,7 +9,9 @@ Four controls, 20 seeds each (CONTROL_SEEDS 701 to 720), each with its own strea
                  popularity-only reference of D-09 (POPULARITY_ONLY)
     M2_measured  popularity plus fitness: weight eta (k + a), eta lognormal with the sigma of the pooled row of fitness_params
     gamma        gamma fitness without attachment (beta = 0), shape = the same a, scale 1 / a (mean 1): the Polya-Lundberg process,
-                 which can look like attachment with decay (rq2lib.fitness_sim.gamma_eta)
+                 which can look like attachment with decay (rq2lib.fitness_sim.gamma_eta). A draw that underflows to 0 (about one in
+                 25 million at the quant_collapsed shape 0.023) is raised to SMALLEST_ETA: a weight of 2e-308 and a weight of 0
+                 give the same draws, and load.simulate refuses an eta of 0.
 
 The fifth control of D-04, M2 at sigma = 1, is on the cut list (D-13) and is added by plan 07-10, not here. None of the controls
 carries aging (meta["aging"] is None), so rq2lib.turnover reads them; fitness_sim.CELL_SPECS is not touched (it orders the
@@ -29,6 +31,7 @@ POPULARITY_ONLY = "M1"                     # D-09: the reference of the first-mo
 N_SEEDS = 20                               # seeds of every control (D-04)
 CONTROL_SEEDS = tuple(range(701, 721))     # disjoint from the seeds of every other stage (1-20, 101-110, 201-210, 301-310, 401-410)
 STREAM = "aging_control"                   # first label of every control stream; no other stage uses it
+SMALLEST_ETA = float(np.finfo(np.float64).tiny)  # floor of a gamma fitness draw: with shape 0.023 about 4 in 100 million draws underflow to 0, which load.simulate refuses
 
 
 def control_settings(version):
@@ -62,4 +65,5 @@ def simulate_control(schedule, name, version, seed, settings=None):
         return load.simulate(schedule, "M1", a=a, seed=labels)
     if name == "M2_measured":
         return load.simulate(schedule, "M2", a=a, eta=("lognormal", settings["sigma"]), seed=labels)
-    return load.simulate(schedule, None, a=a, beta=0.0, eta=fitness_sim.gamma_eta(schedule, settings["shape"], labels), seed=labels)
+    eta = np.maximum(fitness_sim.gamma_eta(schedule, settings["shape"], labels), SMALLEST_ETA)
+    return load.simulate(schedule, None, a=a, beta=0.0, eta=eta, seed=labels)
