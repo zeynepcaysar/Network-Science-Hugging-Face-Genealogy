@@ -38,7 +38,9 @@ REPS = 5
 SEEDS = 2
 CONTROLS = ("M0", "M1", "M2_measured", "gamma")
 INPUTS = tuple(f"{kind}_{v}.csv" for kind in ("params", "fitness_params") for v in VERSIONS)  # the files the fixture's results folder starts with
-STAGE_TABLES = ("aging_curve.csv", "aging_controls.csv")
+STAGE_TABLES = ("aging_curve.csv", "aging_controls.csv", "aging_parametric.csv", "numbers_aging.csv", "aging_curve.png")
+CHECK_ROWS = ("all_parents", "k_ge_1", "first_bin_reference")
+KINDS = ("exp", "power", "lognormal")
 
 
 # ---------------------------------------------------------------- helpers
@@ -256,3 +258,137 @@ def test_controls_have_no_aging():
     net.meta["aging"] = ("exp", 30.0)
     with pytest.raises(ValueError, match="M1"):
         aging.require_aging_free(net, "M1")
+
+
+# ================================================================ check rows, smooth shapes, numbers and figure (plan 07-09, Task 2)
+def number(folder, version, family, series, name):
+    """The one value (text) of numbers_aging.csv; fails when the row is missing or not unique."""
+    frame = table(folder, "numbers_aging.csv")
+    rows = frame[(frame["version"] == version) & (frame["family"] == family) & (frame["series"] == series) & (frame["name"] == name)]
+    assert len(rows) == 1, (version, family, series, name, len(rows))
+    return rows["value"].iloc[0]
+
+
+def curve_rows(folder, version, row, fit):
+    """The 12 rows of aging_curve.csv of one (version, row, fit) in bin order, floats as float."""
+    frame = table(folder, "aging_curve.csv")
+    part = frame[(frame["version"] == version) & (frame["row"] == row) & (frame["fit"] == fit)].copy()
+    part["bin"] = part["bin"].astype(int)
+    part = part.sort_values("bin").reset_index(drop=True)
+    assert list(part["bin"]) == list(range(N_BINS)), (version, row, fit)
+    return part
+
+
+def as_float(column):
+    return column.replace("", np.nan).astype(float).to_numpy()
+
+
+def test_full_outputs_on_fixture(runs):
+    """A run writes the parameter files, all tables and the figure and no note; --max-workers 1 and 2 give identical bytes."""
+    for done in (runs.boot1, runs.boot2):
+        assert done.returncode == 0, done.stderr
+    names = sorted([f"aging_params_{v}.csv" for v in VERSIONS] + list(STAGE_TABLES))
+    assert written(runs.res3) == names and written(runs.res4) == names
+    assert not (runs.res3 / "rq2" / "aging.md").exists()  # the note is plan 07-13's mode that reads committed tables only
+    for name in names:
+        assert (runs.res3 / "rq2" / name).read_bytes() == (runs.res4 / "rq2" / name).read_bytes(), name
+    png = (runs.res3 / "rq2" / "aging_curve.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 5000
+    assert runs.after == runs.before
+
+
+def test_check_rows(runs):
+    """all_parents has at least the hits of the headline, k_ge_1 fewer; first_bin_reference is the headline curve divided by its first value."""
+    assert runs.boot1.returncode == 0, runs.boot1.stderr
+    for version in VERSIONS:
+        for fit in FITS:
+            hits = {row: int(number(runs.res3, version, fit, row, "n_hits")) for row in ("headline",) + CHECK_ROWS}
+            assert hits["all_parents"] >= hits["headline"], (version, fit, hits)
+            assert hits["k_ge_1"] < hits["headline"], (version, fit, hits)
+            head = as_float(curve_rows(runs.res3, version, "headline", fit)["value"])
+            first = as_float(curve_rows(runs.res3, version, "first_bin_reference", fit)["value"])
+            assert first[0] == 1.0
+            np.testing.assert_allclose(first, head / head[0], rtol=1e-3, err_msg=f"{version} {fit}")
+            for row in CHECK_ROWS:
+                assert len(curve_rows(runs.res3, version, row, fit)) == N_BINS
+
+
+def test_claim_on_both_populations(runs):
+    """The headline and the all_parents row carry the claim of below_all on their own values; the other check rows an empty one; claim_changed_bins is changed_bins of the two."""
+    assert runs.boot1.returncode == 0, runs.boot1.stderr
+    from rq2lib import age_claim
+    controls = table(runs.res3, "aging_controls.csv")
+    controls["value"] = controls["value"].replace("", np.nan).astype(float)
+    for version in VERSIONS:
+        for fit in FITS:
+            matrices = {}
+            for control in CONTROLS:
+                part = controls[(controls["version"] == version) & (controls["fit"] == fit) & (controls["control"] == control)]
+                matrices[control] = np.vstack([g.sort_values("bin", key=lambda c: c.astype(int))["value"].to_numpy(float)
+                                               for _, g in part.groupby("seed")])
+            verdicts = {}
+            for row in ("headline", "all_parents"):
+                part = curve_rows(runs.res3, version, row, fit)
+                expected = age_claim.below_all(as_float(part["value"]), matrices, 5)
+                assert list(part["claim"]) == ["" if f is None else str(f) for f in expected], (version, fit, row)
+                verdicts[row] = expected
+            for row in ("k_ge_1", "first_bin_reference"):
+                assert (curve_rows(runs.res3, version, row, fit)["claim"] == "").all(), (version, fit, row)
+            changed = age_claim.changed_bins(verdicts["headline"], verdicts["all_parents"])
+            assert number(runs.res3, version, fit, "headline", "claim_changed_bins") == ";".join(str(b) for b in changed)
+            assert number(runs.res3, version, fit, "headline", "claimed_span") == age_claim.claimed_span(verdicts["headline"], [0, 1, 3, 7, 14, 30, 60, 90, 180, 270, 365, 730])
+            assert number(runs.res3, version, fit, "all_parents", "claimed_bins") == age_claim.claimed_bins(verdicts["all_parents"])
+
+
+def test_parametric_rows(runs):
+    """The three kinds run on every version, their estimator column is ageparam.ESTIMATOR, and the exp row equals ageparam.profile with the dated-parent mask and the headline's truncation."""
+    assert runs.boot1.returncode == 0, runs.boot1.stderr
+    import load
+    from rq2lib import agefit, ageparam, aging_params, events, exposure, params, stagekit
+    frame = table(runs.res3, "aging_parametric.csv")
+    assert {"version", "kind", "estimator", "parameters", "a", "beta", "loglik", "deviance_vs_step"} <= set(frame.columns)
+    for version in VERSIONS:
+        part = frame[frame["version"] == version]
+        assert sorted(part["kind"]) == sorted(KINDS), version
+        assert (part["estimator"] == ageparam.ESTIMATOR).all()
+    file = aging_params.read_aging_params("no_swarm", path=runs.res3 / "rq2" / "aging_params_no_swarm.csv")
+    k_trunc = int(file["k_trunc"].iloc[0])
+    saved = load.DATA
+    load.DATA = Path(runs.data)
+    try:
+        start, end = events.family_window(load.load_net("full", families=params.FAMILIES))
+        net = load.load_net("no_swarm", families=params.FAMILIES)
+        months, bounds = exposure.month_bounds(start, end)
+        rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
+        ctx, ages = agefit.age_context(net, rep, bounds, months, "no_swarm", "pooled4")
+        want = ageparam.profile(ctx, ages, "exp", node_mask=stagekit.all_true_to_none(agefit.dated_mask(rep)), k_max=k_trunc, with_deviance=True)
+    finally:
+        load.DATA = saved
+    row = frame[(frame["version"] == "no_swarm") & (frame["kind"] == "exp")].iloc[0]
+    assert float(row["param_1"]) == pytest.approx(want["params"][0], rel=1e-6)
+    assert float(row["a"]) == pytest.approx(want["a"], rel=1e-6) and float(row["beta"]) == pytest.approx(want["beta"], rel=1e-6)
+    assert float(row["loglik"]) == pytest.approx(want["loglik"], rel=1e-6)
+    assert float(row["deviance_vs_step"]) == pytest.approx(want["deviance_step"], rel=1e-5, abs=1e-6)
+
+
+def test_numbers_names(runs):
+    """numbers_aging.csv has per version the dated-parent hit share, the separability share, the claimed span and both betas; no held-out name."""
+    assert runs.boot1.returncode == 0, runs.boot1.stderr
+    from rq2lib import heldout
+    frame = table(runs.res3, "numbers_aging.csv")
+    assert list(frame.columns) == ["stage", "version", "family", "series", "name", "value"]
+    assert set(frame["stage"]) == {"aging"}
+    for name in frame["name"]:
+        assert not any(part in name.lower() for part in heldout.FORBIDDEN_NAMES), name
+    for version in VERSIONS:
+        share = float(number(runs.res3, version, "pooled", "", "dated_hit_share"))
+        assert 0 < share <= 1
+        assert 0 < float(number(runs.res3, version, "pooled", "", "separability_share")) <= 1.5
+        assert number(runs.res3, version, "joint", "headline", "claimed_span") != ""
+        assert float(number(runs.res3, version, "joint", "headline", "beta")) > 0
+        assert float(number(runs.res3, version, "beta1", "headline", "beta")) == 1.0
+        assert float(number(runs.res3, version, "joint", "headline", "beta_lo")) <= float(number(runs.res3, version, "joint", "headline", "beta_hi"))
+        for kind in KINDS:
+            assert number(runs.res3, version, kind, "", "estimator") == "ageparam-1"
+    assert number(runs.res3, "", "", "", "provisional") == "True"
+    assert number(runs.res3, "", "", "", "claim_low_percentile") == "2.5"
