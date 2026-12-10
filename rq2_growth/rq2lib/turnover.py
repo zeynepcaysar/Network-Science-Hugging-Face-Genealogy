@@ -1,0 +1,152 @@
+"""Hub turnover: the monthly top-20 lists of a network, their month-to-month overlap and the months models spend in them (AGE-02;
+D-07, D-15).
+
+Integer arrays only (no networkx). The universe is whatever Net is given; the stages pass the pooled four-family net of a version
+(or a simulated net grown on its arrival schedule). A month is a calendar month (months since 1970-01, load.month_of); it starts
+at its first UTC second, and a child dated in that second belongs to the new month.
+
+Two rankings of the same month (D-07, MODES):
+
+    new     children received IN the month; the headline, who is winning now
+    total   children received BEFORE the month's first second (all children so far, the start-of-month degree of
+            load.outdeg_before, as sim_stats.top_overlap ranks it); sits beside the headline
+
+Both rank the nodes with a positive count, largest first, ties by node index (the rule of sim_stats.top_overlap). A month with
+fewer than `top` positive nodes has no list (None): it is skipped and counted, never padded with zero counts. The overlap of
+month m is |list(m - 1) & list(m)| / top and exists only when both months are consecutive calendar months and both have a list;
+an overlap that does not exist is NaN, and the median of no overlap is NaN, never 0.
+
+    from rq2lib import turnover
+    months = turnover.window_months()                           # 2024-01 to 2026-10, 34 consecutive months
+    tops = turnover.monthly_top(net, months, "new")             # list of index arrays, None where a month has no list
+    overlaps = turnover.overlap_series(tops, months)            # NaN at the first month and wherever a list is missing
+    nodes, spent = turnover.time_in_top(tops)                   # months each listed node spent in the lists
+    summary = turnover.turnover_of(net, "new")                  # all of the above in one dict
+
+D-15: the Phase 8 validation targets include the top-20 overlap, so every function that takes a net starts with
+heldout.refuse_aging(net) and raises ValueError for a network grown with aging. Plan 07-12 adds the young-share and first-mover
+functions to this module; each of them starts with the same call.
+"""
+import numpy as np
+
+import load
+from rq2lib import heldout
+
+TOP = 20                      # D-07: the size of the monthly hub list
+MODES = ("new", "total")      # D-07: the headline ranks by new children in the month, "total" is the ranking by all children so far
+FIRST_MONTH = "2024-01"       # the window of the turnover: the first months of the family window hold too few models for a top 20
+LAST_MONTH = "2026-10"        # the last complete month of the data (events.WINDOW_END is 2026-11-01)
+
+
+# ---------------------------------------------------------------- months
+def month_index(text):
+    """Months since 1970-01 of a 'YYYY-MM' text, as an int."""
+    return int(np.datetime64(text, "M").astype(np.int64))
+
+
+def month_label(month):
+    """'YYYY-MM' of a month number (months since 1970-01)."""
+    return str(np.datetime64(int(month), "M"))
+
+
+def window_months(first=FIRST_MONTH, last=LAST_MONTH):
+    """The consecutive month numbers from `first` to `last` (both 'YYYY-MM', both included) as an int64 array."""
+    return np.arange(month_index(first), month_index(last) + 1, dtype=np.int64)
+
+
+# ---------------------------------------------------------------- counts and lists
+def monthly_counts(net, month):
+    """(new, total): int64 arrays with one entry per node, the children received in the month and those received before it.
+
+    A child counts in `total` when it is dated strictly before the month's first second, and in `new` when it is dated from that
+    second up to, not including, the first second of the next month.
+    """
+    heldout.refuse_aging(net)
+    start = load.outdeg_before(net, load.month_start_sec(month))
+    end = load.outdeg_before(net, load.month_start_sec(month + 1))
+    return (end - start).astype(np.int64), start.astype(np.int64)
+
+
+def ranking(counts, top=TOP):
+    """Index array of the `top` nodes with the largest positive count (ties by node index), or None with fewer than `top` positive."""
+    counts = np.asarray(counts)
+    if int((counts > 0).sum()) < top:
+        return None
+    return np.lexsort((np.arange(len(counts)), -counts))[:top]
+
+
+def monthly_top(net, months, mode, top=TOP):
+    """One entry per month of `months`: the index array of its top list in `mode`, or None when the month has no list."""
+    heldout.refuse_aging(net)
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
+    tops = []
+    for month in months:
+        new, total = monthly_counts(net, int(month))
+        tops.append(ranking(new if mode == "new" else total, top))
+    return tops
+
+
+# ---------------------------------------------------------------- overlap and time in the top
+def overlap_series(tops, months=None, top=TOP):
+    """Float array with one overlap per month: |list(m - 1) & list(m)| / top, NaN where it does not exist.
+
+    The first month has none. With `months` (the month numbers of the lists), an overlap exists only when the previous entry is the
+    previous calendar month; without it the lists are taken to be consecutive months.
+    """
+    out = np.full(len(tops), np.nan)
+    for i in range(1, len(tops)):
+        if tops[i] is None or tops[i - 1] is None:
+            continue
+        if months is not None and int(months[i]) - int(months[i - 1]) != 1:
+            continue
+        out[i] = len(np.intersect1d(tops[i], tops[i - 1])) / top
+    return out
+
+
+def median_overlap(overlaps):
+    """Median of the overlaps that exist; NaN (not 0) when none exists."""
+    finite = np.asarray(overlaps, float)
+    finite = finite[np.isfinite(finite)]
+    return float(np.median(finite)) if len(finite) else float("nan")
+
+
+def time_in_top(tops):
+    """(nodes, months): the nodes that were in at least one list, sorted by index, and the number of lists each was in."""
+    listed = [np.asarray(t) for t in tops if t is not None]
+    if not listed:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    nodes, spent = np.unique(np.concatenate(listed), return_counts=True)
+    return nodes.astype(np.int64), spent.astype(np.int64)
+
+
+# ---------------------------------------------------------------- one ranking of one net
+def turnover_of(net, mode, months=None, top=TOP):
+    """Dict of one ranking of one net over a window: months, tops, overlaps, n_months, n_skipped, in_top, median_overlap.
+
+    months defaults to window_months(). n_skipped counts the months without a list; in_top is time_in_top(tops).
+    """
+    heldout.refuse_aging(net)
+    months = window_months() if months is None else np.asarray(months, np.int64)
+    tops = monthly_top(net, months, mode, top)
+    overlaps = overlap_series(tops, months, top)
+    return {"months": months, "tops": tops, "overlaps": overlaps, "n_months": len(months),
+            "n_skipped": sum(t is None for t in tops), "in_top": time_in_top(tops), "median_overlap": median_overlap(overlaps)}
+
+
+def rank_of(net, nodes, month, mode):
+    """{count, rank} of the given nodes in one month and mode: their count and their rank among all nodes (ties by index).
+
+    rank is 1 for the first and 0 for a node without a child in the ranking's count, which has no rank worth stating. Unlike a
+    list, it exists for every node and every month, so a model outside the top list still has its position.
+    """
+    heldout.refuse_aging(net)
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
+    new, total = monthly_counts(net, int(month))
+    counts = new if mode == "new" else total
+    nodes = np.asarray(nodes, np.int64)
+    own = counts[nodes]
+    index = np.arange(len(counts))
+    rank = np.array([1 + int((counts > c).sum()) + int(((counts == c) & (index < n)).sum()) for c, n in zip(own, nodes)], np.int64)
+    return {"count": own, "rank": np.where(own > 0, rank, 0)}
