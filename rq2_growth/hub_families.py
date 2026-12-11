@@ -18,7 +18,7 @@ Steps: per version and family (a model of two families counts in both, as in Pha
        family's counted hits whose parent entered the pool strictly less than 90 (headline), 30 and 365 days before the child.
        (3) First movers (D-09): per upload month the mean final children and the mean children in the first 12 months, and the
        Spearman correlation of upload month with both, among the family's models with an upload month. A delayed parent (undated, or
-       dated after its first child) has none and is left out of this block only; the largest are named in the note.
+       dated after its first child) has none and is left out of this block only; those with at least NAME_MIN_CHILDREN children are named in the note.
 Cut-offs: MIN_OVERLAPS, MIN_MONTH_HITS and MIN_MODELS, set and tested (tests/test_hub_families.py) before any family row was computed;
        they do not change after a family row has been seen. A cell whose count is below its cut-off has no value, keeps its count and
        is marked too_thin; the note prints it as n/a with the count.
@@ -57,8 +57,7 @@ RQ = "rq2"
 MIN_OVERLAPS = 12      # pairs of consecutive months that both have a list, for a median overlap
 MIN_MONTH_HITS = 100   # counted hits of the family, for a young share (a month, or the last 12 months pooled)
 MIN_MODELS = 30        # models, for the mean of an upload month and for a correlation
-N_NAMED = 5            # the models left out that the note names for each family (the ones with most children)
-N_NAMED_WORD = "five"
+NAME_MIN_CHILDREN = 100  # the models left out that the note names: those with at least this many children (a display rule, no value depends on it)
 RECENT_MONTHS = 12     # the young share of the last 12 months of the window is one number per family
 BLOCKS = ("turnover", "young", "first_movers")
 COLUMNS = ("version", "family", "block", "measure", "month", "value", "n", "too_thin")
@@ -187,11 +186,12 @@ def mover_rows(net, rep, end, version, family, mask):
     return mover_summary_rows(turnover.first_movers(net, rep, end), mask, version, family)
 
 
-def left_out(net, rep, end, mask):
+def left_out(net, rep, end, mask, named_min=NAME_MIN_CHILDREN):
     """{n, children, named} of the family's models that the first-mover block leaves out: delayed parents (dated after their first child) and undated models.
 
-    children is the number of children dated before `end` of those models; named is a list of (id, children) of the N_NAMED with most
-    children (ties by node index). The turnover and young-share rows count every child, so these models are left out of the first-mover block only.
+    children is the number of children dated before `end` of those models; named is a list of (id, children) of those with at least
+    `named_min` children, most children first (ties by node index). The turnover and young-share rows count every child, so these
+    models are left out of the first-mover block only.
     """
     heldout.refuse_aging(net)
     entry = np.asarray(rep["entry_sec"], np.int64)
@@ -199,8 +199,8 @@ def left_out(net, rep, end, mask):
     children = np.bincount(net.parent[net.t < end], minlength=net.n_nodes)
     nodes = np.flatnonzero(out)
     order = np.lexsort((nodes, -children[nodes]))
-    return {"n": int(len(nodes)), "children": int(children[nodes].sum()),
-            "named": [(str(net.ids[n]), int(children[n])) for n in nodes[order][:N_NAMED]]}
+    big = [n for n in nodes[order] if children[n] >= named_min]
+    return {"n": int(len(nodes)), "children": int(children[nodes].sum()), "named": [(str(net.ids[n]), int(children[n])) for n in big]}
 
 
 # ---------------------------------------------------------------- the table and the numbers
@@ -291,7 +291,7 @@ def render_note(ctx):
         text = quoted_value(frame, version, series, name)
         return "n/a" if text == "" else note.g3(text)
 
-    top, recent, n_named = get("", "", "", "top"), get("", "", "", "recent_months"), N_NAMED_WORD
+    top, recent, name_min = get("", "", "", "top"), get("", "", "", "recent_months"), plain(get("", "", "", "name_min_children"))
     head, short, long_ = (get("", "", "", n) for n in ("young_days_headline", "young_days_short", "young_days_long"))
     first, last = get("", "", "", "first_month"), get("", "", "", "last_month")
     min_overlaps, min_hits, min_models = (get("", "", "", n) for n in ("min_overlaps", "min_month_hits", "min_models"))
@@ -360,12 +360,13 @@ def render_note(ctx):
         lines.append("")
     lines += ["## Models left out", "",
               "The first-mover rows need an upload month, so a model dated after its first child (a delayed parent) or without a date is left "
-              f"out of them; the turnover and young-share rows count every child. The {n_named} with most children are named for each family, "
-              "with their children.", ""]
+              f"out of them; the turnover and young-share rows count every child. For each family the models with at least {name_min} children "
+              "are named, with their children; the others are in the count.", ""]
     for version in versions:
         for family in params.FAMILIES:
             n = int(get(version, family, "", "n_left_out"))
-            named = [(get(version, family, str(r), "left_out_id"), get(version, family, str(r), "left_out_children")) for r in range(1, min(n, N_NAMED) + 1)]
+            named = [(get(version, family, str(r), "left_out_id"), get(version, family, str(r), "left_out_children"))
+                     for r in range(1, int(get(version, family, "", "n_left_out_named")) + 1)]
             detail = ": " + ", ".join(f"`{i.replace('|', chr(92) + '|').replace('`', chr(39))}` ({plain(c)})" for i, c in named) if named else ""
             lines.append(f"- {version}, {family}: " + (f"{plain(n)} model{'s' if n != 1 else ''} with {plain(get(version, family, '', 'children_left_out'))} "
                                                        f"children{detail}." if n else "none."))
@@ -428,6 +429,7 @@ def main():
             numbers += summary_numbers(made)
             out = left_out(net, rep, end, mask)
             numbers += [(version, family, "", "n_left_out", out["n"]), (version, family, "", "children_left_out", out["children"]),
+                        (version, family, "", "n_left_out_named", len(out["named"])),
                         (version, family, "", "n_models_first_movers", int(mask[frame["node"].to_numpy(np.int64)].sum()))]
             for rank, (model, children) in enumerate(out["named"], start=1):
                 numbers += [(version, family, str(rank), "left_out_id", model), (version, family, str(rank), "left_out_children", children)]
@@ -437,7 +439,7 @@ def main():
     months = turnover.window_months()
     quoted_prov = any(quoted_provisional(q) for q in quoted.values())
     numbers += [("", "", "", name, value) for name, value in (
-        ("min_overlaps", MIN_OVERLAPS), ("min_month_hits", MIN_MONTH_HITS), ("min_models", MIN_MODELS), ("n_named", N_NAMED),
+        ("min_overlaps", MIN_OVERLAPS), ("min_month_hits", MIN_MONTH_HITS), ("min_models", MIN_MODELS), ("name_min_children", NAME_MIN_CHILDREN),
         ("top", turnover.TOP), ("first_month", turnover.FIRST_MONTH), ("last_month", turnover.LAST_MONTH), ("n_months", len(months)),
         ("recent_months", RECENT_MONTHS), ("young_days_headline", turnover.YOUNG_DAYS[0]), ("young_days_short", turnover.YOUNG_DAYS[1]),
         ("young_days_long", turnover.YOUNG_DAYS[2]), ("first_year_months", turnover.FIRST_YEAR_MONTHS),

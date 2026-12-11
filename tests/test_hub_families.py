@@ -209,7 +209,7 @@ def test_model_of_two_families_counts_in_both():
 
 # ---------------------------------------------------------------- the models left out
 def test_left_out_names_delayed_parents_by_children():
-    """The delayed parents of a family (dated after their first child, or undated) are counted, their children summed and the largest named."""
+    """The delayed parents of a family (dated after their first child, or undated) are counted, their children summed, those with enough children named."""
     import hub_families
     from rq2lib import events
     parents = {"A": sec(2024, 1, 5), "D1": sec(2024, 6, 1), "D2": None, "D3": sec(2024, 8, 1), "OK": sec(2024, 2, 1)}
@@ -218,12 +218,14 @@ def test_left_out_names_delayed_parents_by_children():
     net = family_net(parents, edges)
     rep = events.replay(net, sec(2022, 1), sec(2027, 1))
     mask = np.ones(net.n_nodes, bool)
-    got = hub_families.left_out(net, rep, sec(2027, 1), mask)
+    got = hub_families.left_out(net, rep, sec(2027, 1), mask, named_min=1)
     assert got["n"] == 3 and got["children"] == 6
     assert [(i, c) for i, c in got["named"]] == [("D1", 3), ("D3", 2), ("D2", 1)]
+    assert hub_families.left_out(net, rep, sec(2027, 1), mask, named_min=3)["named"] == [("D1", 3)]  # named: at least this many children
+    assert hub_families.left_out(net, rep, sec(2027, 1), mask)["named"] == [] and hub_families.NAME_MIN_CHILDREN == 100
     only = np.zeros(net.n_nodes, bool)
     only[net.index_of(np.array(["D3", "OK"], dtype=object))] = True
-    got = hub_families.left_out(net, rep, sec(2027, 1), only)
+    got = hub_families.left_out(net, rep, sec(2027, 1), only, named_min=1)
     assert got["n"] == 1 and got["named"] == [("D3", 2)]
 
 
