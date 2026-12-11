@@ -2,8 +2,10 @@
 source model, full against quant_collapsed, with the no_swarm list beside them (CASE-01; D-12).
 
 Run:   python rq2_growth/unsloth.py
-       (needs results/rq2/params_{full,no_swarm,quant_collapsed}.csv, written by python rq2_growth/kernel_families.py; the stage has no
-       partial mode and no options)
+       (needs results/rq2/params_{full,no_swarm,quant_collapsed}.csv, written by python rq2_growth/kernel_families.py; the plain run
+       has no partial mode)
+       python rq2_growth/unsloth.py --mirrors   (the third count, below; does not need the params files; --official PATH names another
+       frozen official list, for tests)
 Input: the frozen network through load.py (HFG_DATA replaces data/): per version the pooled four-family network (the universe of the
        Phase 5 kernel that is quoted beside it, and of every Phase 5 to 7 stage). The primary row of results/rq2/params_{version}.csv
        (pooled, all parents, headline fit, family window) through rq2lib.params.primary_row: a, beta and their 95% intervals are quoted
@@ -17,13 +19,22 @@ Steps: per version the children of every model are counted from the edges (np.bi
        that network, as a quantised copy is not in quant_collapsed). rank_change is the rank in full minus the rank in the version of
        the list for a no_swarm or quant_collapsed row, and the rank in full minus the rank in quant_collapsed for a full row: positive
        means the model stands higher in the second network. Also per version the nodes, the edges, the models of the unsloth account,
-       their children and the share of all edges that those children are, and the quoted kernel. A third count that also adds mirrors to
-       their original (D-12) is a possible extra of plan 07-11 and is not built here.
+       their children and the share of all edges that those children are, and the quoted kernel. The third count that also adds mirrors to
+       their original (D-12) is the extra `--mirrors` (below); the plain run does not build it.
 Output (results/rq2/, HFG_RESULTS replaces results/): unsloth_top20.csv (COLUMNS), numbers_unsloth.csv, unsloth_top20.png (a slope chart
        of the rank in full against the rank in quant_collapsed with the moved models labelled) and unsloth.md. Written only through
        load.save_table, load.save_fig and note.write_note, after all three networks and the three parameter rows have been read, with
        8 significant digits and no date or time of the run, so a rerun gives the same bytes. The stage never calls os.chdir.
 Coverage: three versions; the four matched base models in every version (also outside the top 20).
+Mirrors (--mirrors, plan 07-11, D-12 cut list): a labelled third hub count, "third count, mirrors added to their original". Input: the
+       same three pooled four-family networks and the mirror_of column of the frozen official list (rq2lib.official.read_official,
+       md5-checked, and check_inputs against the data in use). Steps: per version every model with a mirror_of that is in the network
+       hands its children to the end of its mirror chain (an original that is itself a mirror is followed to its end; an original that is
+       not in the network leaves the mirror as it is); the mirror leaves the list, the sum of children does not change, and the models
+       are ranked again by the new count (ties by node index). Rows: the top 20 of every version and each matched base model outside
+       it, with the children with and without mirrors, the mirrors added, the rank in the plain count and the change of rank. It is a hub
+       table only: no kernel is fitted on a network with mirrors added. Output (results/rq2/): unsloth_mirrors.csv (MIRROR_COLUMNS) and
+       unsloth_mirrors.md; the four files of the plain run are not read or written.
 Exit codes: 0 done; 1 an input is missing or invalid (nothing is written).
 """
 import argparse
@@ -40,7 +51,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import groups, note, params  # noqa: E402
+from rq2lib import groups, note, official, params, turnover  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 from rq2lib.stagekit import number_of  # noqa: E402
 
@@ -58,6 +69,13 @@ BOOL_COLUMNS = ("in_top20", "is_unsloth")
 INT_COLUMNS = tuple(c for c in COLUMNS if c not in TEXT_COLUMNS + BOOL_COLUMNS)
 OUTPUTS = ("unsloth_top20.csv", "numbers_unsloth.csv", "unsloth_top20.png", "unsloth.md")
 KERNEL_COLUMNS = ("a", "a_lo", "a_hi", "beta", "beta_lo", "beta_hi")
+MIRROR_LABEL = "third count, mirrors added to their original"
+MIRROR_COLUMNS = ("version", "rank", "id", "author", "children_with_mirrors", "children_own", "mirror_children", "n_mirrors",
+                  "children_after_window", "in_top20", "rank_plain", "rank_change", "base")
+MIRROR_TEXT_COLUMNS = ("version", "id", "author", "base")
+MIRROR_INT_COLUMNS = tuple(c for c in MIRROR_COLUMNS if c not in MIRROR_TEXT_COLUMNS + ("in_top20",))
+MIRROR_OUTPUTS = ("unsloth_mirrors.csv", "unsloth_mirrors.md")
+MAX_CHAIN = 100  # a mirror chain longer than this is read as a cycle
 
 
 # ---------------------------------------------------------------- ranking
@@ -144,6 +162,123 @@ def typed_rows(rows):
     for column in INT_COLUMNS:
         frame[column] = pd.array([None if v is None or pd.isna(v) else int(v) for v in frame[column]], dtype="Int64")
     return frame
+
+
+# ---------------------------------------------------------------- the third count: mirrors added to their original (--mirrors)
+def mirror_targets(net, mirror_of):
+    """int64 array, one entry per node: the node whose count the children of this node join (itself when it is not a mirror).
+
+    mirror_of is an object array aligned to net.ids that holds the id of the original of a mirror and '' otherwise. A mirror whose
+    original is not in the network stays its own target; a chain (an original that is itself a mirror) is followed to its end. A cycle
+    (or a chain longer than MAX_CHAIN) is a ValueError.
+    """
+    mirror_of = np.asarray(mirror_of, dtype=object)
+    if len(mirror_of) != net.n_nodes:
+        raise ValueError(f"mirror_of has {len(mirror_of)} entries for {net.n_nodes} nodes")
+    step = np.arange(net.n_nodes, dtype=np.int64)
+    named = np.flatnonzero(mirror_of != "")
+    if len(named):
+        at = net.index_of(mirror_of[named])
+        step[named[at >= 0]] = at[at >= 0]
+    end = step
+    for _ in range(MAX_CHAIN):
+        if (step[end] == end).all():
+            return end
+        end = step[end]
+    cycle = np.flatnonzero(step[end] != end)[:3]
+    raise ValueError(f"mirror_of has a cycle or a chain longer than {MAX_CHAIN}, for example at {[str(net.ids[i]) for i in cycle]}")
+
+
+def mirror_children(net, mirror_of):
+    """The children of every node when the children of its mirrors are added: an int array; a mirror holds none, the sum is unchanged."""
+    return np.bincount(mirror_targets(net, mirror_of)[net.parent], minlength=net.n_nodes)
+
+
+def mirror_view(net, mirror_of):
+    """The third count of a network: target, kept (not a mirror), own, merged, n_mirrors, rank_plain, rank (0 for a mirror), order, late
+    (own children dated after the window of the hub stage) and named (models that the list names as a mirror)."""
+    target = mirror_targets(net, mirror_of)
+    kept = target == np.arange(net.n_nodes)
+    order_plain, own = hub_order(net)
+    rank_plain = np.empty(net.n_nodes, np.int64)
+    rank_plain[order_plain] = np.arange(1, net.n_nodes + 1)
+    merged = np.bincount(target[net.parent], minlength=net.n_nodes)
+    order = np.lexsort((np.arange(net.n_nodes), -merged))
+    order = order[kept[order]]
+    rank = np.zeros(net.n_nodes, np.int64)
+    rank[order] = np.arange(1, len(order) + 1)
+    late = own - load.outdeg_before(net, window_end_sec())  # own children dated after the window of the hub stage
+    return {"net": net, "target": target, "kept": kept, "own": own, "merged": merged, "n_mirrors": np.bincount(target[~kept], minlength=net.n_nodes),
+            "rank_plain": rank_plain, "rank": rank, "order": order, "plain_order": order_plain, "late": late,
+            "named": int((np.asarray(mirror_of, dtype=object) != "").sum())}
+
+
+def window_end_sec():
+    """The first second after the window of the hub stage (the end of its last month): the children dated from then on are not in hubs.md."""
+    return int(load.month_start_sec(int(turnover.window_months()[-1]) + 1))
+
+
+def mirror_row(version, view, node, top, base):
+    """One row of unsloth_mirrors.csv (a dict in MIRROR_COLUMNS) for a node that is not a mirror."""
+    net = view["net"]
+    own = int(view["own"][node])
+    after = int(view["late"][node])
+    rank = int(view["rank"][node])
+    return {"version": version, "rank": rank, "id": str(net.ids[node]), "author": author_of(net, node), "children_with_mirrors": int(view["merged"][node]),
+            "children_own": own, "mirror_children": int(view["merged"][node]) - own, "n_mirrors": int(view["n_mirrors"][node]),
+            "children_after_window": after, "in_top20": rank <= top, "rank_plain": int(view["rank_plain"][node]),
+            "rank_change": int(view["rank_plain"][node]) - rank, "base": base}
+
+
+def mirror_frame(rows):
+    """A frame in MIRROR_COLUMNS order from row dicts: text, bool and Int64 columns."""
+    frame = pd.DataFrame(rows, columns=list(MIRROR_COLUMNS))
+    for column in MIRROR_TEXT_COLUMNS:
+        frame[column] = frame[column].astype(str)
+    frame["in_top20"] = frame["in_top20"].astype(bool)
+    for column in MIRROR_INT_COLUMNS:
+        frame[column] = pd.array([int(v) for v in frame[column]], dtype="Int64")
+    return frame
+
+
+def mirror_rows(nets, mirror_of, top=TOP, bases=None):
+    """The rows of unsloth_mirrors.csv as a typed frame in MIRROR_COLUMNS order, versions in load.VERSIONS order.
+
+    nets maps a version to its Net and mirror_of a version to its object array (see mirror_targets). Per version: the `top` models
+    with the most children under the third count (mirrors left out of the list), then each model of `bases` (pairs (label, id);
+    default the four matched base models) that is outside the top, with its rank among the models that are not mirrors. A base model
+    that is not in a network, or that is itself a mirror there, raises ValueError naming it.
+    """
+    bases = tuple((p[0], p[1]) for p in groups.BASE_PAIRS) if bases is None else tuple(bases)
+    rows = []
+    for version in load.VERSIONS:
+        if version not in nets:
+            continue
+        view = mirror_view(nets[version], mirror_of[version])
+        labels = {}
+        for label, ident in bases:
+            at = int(view["net"].index_of(np.array([ident], dtype=object))[0])
+            if at < 0:
+                raise ValueError(f"matched base model {ident!r} is not in the {version} network")
+            if not view["kept"][at]:
+                raise ValueError(f"matched base model {ident!r} is a mirror in the {version} network and would leave the list")
+            labels[at] = label
+        nodes = [int(i) for i in view["order"][:top]]
+        nodes += [at for at in labels if at not in set(nodes)]
+        rows += [mirror_row(version, view, at, top, labels.get(at, "")) for at in nodes]
+    return mirror_frame(rows)
+
+
+def mirror_summary(view, top=TOP):
+    """Counts of one version for the note: models that name an original, folded mirrors, the children they hand over, the unsloth
+    share of both, the models of the plain top list that leave it and the models that enter the top list."""
+    net, kept = view["net"], view["kept"]
+    moved = ~kept
+    mine = np.zeros(net.n_nodes, bool) if net.nodes is None else (net.nodes["author"].to_numpy(object) == UNSLOTH_AUTHOR)
+    leaving = [int(i) for i in view["plain_order"][:top] if moved[i]]
+    entering = [int(i) for i in view["order"][:top] if view["rank_plain"][i] > top]
+    return {"folded": int(moved.sum()), "children_moved": int(view["own"][moved].sum()), "unsloth_folded": int((moved & mine).sum()),
+            "unsloth_children_moved": int(view["own"][moved & mine].sum()), "leaving": leaving, "entering": entering}
 
 
 # ---------------------------------------------------------------- numbers
@@ -417,9 +552,156 @@ def render_note(ctx):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- the note of the third count
+MIRROR_WORDING = ("Wording: the note counts the children that the frozen data hold and how the list changes when mirrors are added to their "
+                  "original; it does not say why a model has the children it has.")
+WINDOW_TEXT = "October 2026"  # the last month of the window of the hub stage (turnover.LAST_MONTH)
+
+
+def mirror_details(view, top=TOP):
+    """What the note needs of one version beyond the csv: the summary counts and the plain top-list models that leave as mirrors."""
+    net = view["net"]
+    out = mirror_summary(view, top)
+    out["leaving_rows"] = [{"id": str(net.ids[i]), "rank_plain": int(view["rank_plain"][i]), "children": int(view["own"][i]),
+                            "original": str(net.ids[view["target"][i]]), "original_rank": int(view["rank"][view["target"][i]]),
+                            "original_children": int(view["merged"][view["target"][i]])} for i in out["leaving"]]
+    out["n_named"] = view["named"]  # the folded mirrors and those whose original is not in the network
+    return out
+
+
+def mirror_table(frame, version, top):
+    """The top list of one version under the third count as Markdown lines."""
+    lines = [f"| rank | model | children, {MIRROR_LABEL} | children of its own | mirrors (number) | children of the mirrors | rank in the plain count | change of rank |",
+             "|---:|---|---:|---:|---:|---:|---:|---:|"]
+    for r in frame[(frame["version"] == version) & frame["in_top20"]].sort_values("rank").to_dict("records"):
+        change = int(r["rank_change"])
+        lines.append(f"| {r['rank']} | {escape_id(r['id'])}{' (unsloth)' if r['author'] == UNSLOTH_AUTHOR else ''} | {note.count(r['children_with_mirrors'])} | "
+                     f"{note.count(r['children_own'])} | {note.count(r['n_mirrors'])} | {note.count(r['mirror_children'])} | "
+                     f"{note.count(r['rank_plain'])} | {change:+d} |")
+    return lines
+
+
+def leaving_table(rows):
+    """The models of the plain top list that are mirrors, with the original that takes their children."""
+    lines = ["| mirror | rank in the plain count | its children | original | rank of the original | children of the original |",
+             "|---|---:|---:|---|---:|---:|"]
+    for r in sorted(rows, key=lambda r: r["rank_plain"]):
+        lines.append(f"| {escape_id(r['id'])} | {note.count(r['rank_plain'])} | {note.count(r['children'])} | {escape_id(r['original'])} | "
+                     f"{note.count(r['original_rank'])} | {note.count(r['original_children'])} |")
+    return lines
+
+
+def mirror_base_table(frame, versions):
+    """The four matched base models: rank (plain rank), children without and with mirrors and the mirrors added, per version."""
+    head = ["base model"] + [f"{v}: rank (plain rank) | children of its own | children with mirrors | mirrors (number)" for v in versions]
+    lines = ["| " + " | ".join(head) + " |", "|---|" + "---|---:|---:|---:|" * len(versions)]
+    for label in params.BASE_LABELS:
+        cells = [label]
+        for v in versions:
+            r = frame[(frame["version"] == v) & (frame["base"] == label)].iloc[0]
+            cells += [f"{note.count(r['rank'])} ({note.count(r['rank_plain'])})", note.count(r["children_own"]), note.count(r["children_with_mirrors"]),
+                      note.count(r["n_mirrors"])]
+        lines.append("| " + " | ".join(cells) + " |")
+    return lines
+
+
+def render_mirror_note(ctx):
+    """The note of the third count as text (LF line ends, final newline) from ctx: frame (the rows of unsloth_mirrors.csv), details
+    (version -> mirror_details), versions, top_n and md5 (of the frozen official list)."""
+    frame, details, versions, top = ctx["frame"], ctx["details"], ctx["versions"], ctx["top_n"]
+    full_bases = frame[(frame["version"] == "full") & (frame["base"] != "")].set_index("base")
+    example = full_bases.loc["Llama-3.1-8B"]
+    lines = ["# Unsloth case study: the hub list with mirrors counted for their original (CASE-01, D-12, cut list)", "",
+             f"The {top} models with the most children when the children of every mirror are added to the model it mirrors, on the three "
+             f"versions: the **{MIRROR_LABEL}**. It is generated by `rq2_growth/unsloth.py --mirrors` from the frozen v1 data and the frozen "
+             f"official list `rq2_growth/external/official_list.csv` (md5 {ctx['md5']}), and it stands beside `unsloth.md`, whose plain count "
+             f"and merged quantised copies it does not change.", "",
+             "## What is counted", "",
+             f"- {MIRROR_LABEL}: a model that the official list names as a mirror of another model (the mirror_of column) hands its children to "
+             "that original, a chain of mirrors ends at its last original, and the mirror leaves the list. A mirror whose original is not in "
+             "the network of the version stays where it is. The sum of children over all models is the same as in the plain count, and every "
+             "model is ranked again by the new count (ties by node index).",
+             "- It is a hub table only: no kernel is fitted on a network with mirrors added (deferred), and no row of the Phase 5 kernel changes.",
+             "- A mirror is a re-upload that the frozen official list knows (same repo name under another account); re-uploads that the list "
+             "does not know stay separate models.",
+             f"- Children are counted from the edges of the version, as in `unsloth.md`, so every edge counts; `hubs.md` counts the children "
+             f"dated before the end of {WINDOW_TEXT}, the end of its window. For the four matched base models the difference between the two "
+             f"counts is the children dated after {WINDOW_TEXT}: Llama-3.1-8B has {note.count(example['children_own'])} children in the network, "
+             f"{note.count(example['children_after_window'])} of them dated after {WINDOW_TEXT}, and {note.count(example['children_own'] - example['children_after_window'])} "
+             "in `hubs.md`. This note uses the count of `unsloth.md`.", "",
+             "## Mirrors in the three versions", "",
+             "| version | models that the list names as mirrors | folded into their original | original not in the network | children handed over | "
+             "unsloth models folded | their children | models of the plain top list that leave | models that enter the top list |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for v in versions:
+        d = details[v]
+        lines.append(f"| {v} | {note.count(d['n_named'])} | {note.count(d['folded'])} | {note.count(d['n_named'] - d['folded'])} | "
+                     f"{note.count(d['children_moved'])} | {note.count(d['unsloth_folded'])} | {note.count(d['unsloth_children_moved'])} | "
+                     f"{note.count(len(d['leaving']))} | {note.count(len(d['entering']))} |")
+    lines += ["", f"## The top {top} with mirrors added", "",
+              f"Per version the {top} models with the most children under the {MIRROR_LABEL}. The change of rank is the rank in the plain count "
+              "minus the rank here: positive means the model stands higher once the mirrors are added.", ""]
+    for v in versions:
+        listed = frame[(frame["version"] == v) & frame["in_top20"]]
+        moved = int((listed["rank_change"].astype(int) != 0).sum())
+        lines += [f"### {v}", "",
+                  f"Models whose rank differs from the plain count: {note.count(moved)} of {top}. Models that were outside the plain top {top}: "
+                  f"{note.count(len(details[v]['entering']))}. Models of the plain top {top} that are mirrors and leave the list: "
+                  f"{note.count(len(details[v]['leaving']))}.", ""]
+        lines += mirror_table(frame, v, top)
+        if details[v]["leaving_rows"]:
+            lines += ["", f"Models of the plain top {top} of `{v}` that leave the list as mirrors:", ""] + leaving_table(details[v]["leaving_rows"])
+        lines.append("")
+    lines += ["## The four matched base models", "",
+              "Rank among the models that are not mirrors (rank in the plain count in brackets), children of the model itself, children with "
+              f"its mirrors added and the number of mirrors, also where a model is outside the top {top}.", ""]
+    lines += mirror_base_table(frame, versions)
+    lines += ["", "## Coverage", "",
+              f"- Versions: {', '.join(versions)}; the universe of each is its pooled four-family network ({', '.join(params.FAMILIES)}).",
+              f"- Lists: the top {top} of every version, and the four matched base models in every version whether or not they are in it.",
+              f"- {MIRROR_WORDING}", "", "## Run", "", "`python rq2_growth/unsloth.py --mirrors`", ""]
+    return "\n".join(lines)
+
+
+def main_mirrors(args):
+    """The extra run: read the frozen list and the three networks, then write unsloth_mirrors.csv and unsloth_mirrors.md only."""
+    try:
+        official_df, md5 = official.read_official(args.official)
+        failed = [text for ok, text in official.check_inputs(args.official) if not ok]
+        if failed:
+            raise ValueError("; ".join(failed))
+        nets, flags = {}, {}
+        for version in load.VERSIONS:
+            nets[version] = load.load_net(version, families=params.FAMILIES)
+            flags[version] = groups.official_flags(nets[version], official_df)["mirror_of"]
+            print(f"note: {version}: {nets[version].n_nodes:,} nodes, {nets[version].n_edges:,} edges", flush=True)
+        frame = mirror_rows(nets, flags, TOP)
+        details = {}
+        for version in load.VERSIONS:
+            view = mirror_view(nets[version], flags[version])
+            details[version] = mirror_details(view, TOP)
+    except (FileNotFoundError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    del nets
+    gc.collect()
+    print(f"wrote {load.save_table(frame, 'unsloth_mirrors', RQ, float_format=params.FLOAT_FORMAT)}")
+    text = render_mirror_note({"frame": frame, "details": details, "versions": list(load.VERSIONS), "top_n": TOP, "md5": md5})
+    print(f"wrote {note.write_note(text, load.results_dir(RQ) / 'unsloth_mirrors.md')}")
+    return 0
+
+
 # ---------------------------------------------------------------- main
 def main():
-    argparse.ArgumentParser(description=__doc__.split("\n")[0]).parse_args()
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--mirrors", action="store_true", help="write the third count (mirrors added to their original) to unsloth_mirrors.csv "
+                    "and unsloth_mirrors.md instead of the plain case study; the four files of the plain run are left alone")
+    ap.add_argument("--official", default=str(official.OFFICIAL_CSV), help="frozen official list for --mirrors (default: the one of the project)")
+    args = ap.parse_args()
+    if args.official != str(official.OFFICIAL_CSV) and not args.mirrors:
+        ap.error("--official is only read with --mirrors")
+    if args.mirrors:
+        return main_mirrors(args)
 
     # (a) the quoted kernel first: a missing or damaged parameter file stops the run before anything is loaded or written
     try:
