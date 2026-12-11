@@ -97,6 +97,30 @@ def judged(rows):
     return mod.judge(rows, tolerances), tolerances
 
 
+def expected_exit(results):
+    """The exit code the written rows call for: 3 when a setting check on an asserted seed failed, else 0.
+
+    The verdict of every (version, setting, seed) is re-derived here from the estimate, planted value, interval and tol of its asserted
+    rows (the rule of the module docstring, not the stage's setting_passes), and has to agree with the setting_passed column and with
+    n_checks and n_checks_passed of numbers_aging_recovery.csv. So a stage that fails (or passes) every setting regardless of its rows
+    breaks the agreement.
+    """
+    table = read(results, "aging_recovery.csv")
+    asserted = table[table["role"] == "asserted"]
+    verdicts = {}
+    for key, rows in asserted.groupby(["version", "setting", "seed"]):
+        within = (rows["estimate"].astype(float) - rows["planted"].astype(float)).abs() <= rows["tol"].astype(float)
+        covered = (rows["lo"].astype(float) <= rows["planted"].astype(float)) & (rows["planted"].astype(float) <= rows["hi"].astype(float))
+        is_bin = rows["quantity"] == "bin"
+        verdicts[key] = bool(within.all() and covered[~is_bin].all() and (~covered[is_bin]).sum() <= 1)
+        assert set(rows["setting_passed"]) == {str(verdicts[key])}, (key, set(rows["setting_passed"]), verdicts[key])
+    numbers = read(results, "numbers_aging_recovery.csv")
+    value = lambda name: int(float(numbers.loc[numbers["name"] == name, "value"].iloc[0]))
+    n_passed = sum(verdicts.values())
+    assert value("n_checks") == len(verdicts) > 0 and value("n_checks_passed") == n_passed, (value("n_checks"), value("n_checks_passed"), verdicts)
+    return 3 if n_passed < len(verdicts) else 0
+
+
 def test_step_rule_constant():
     """A setting passes with one asserted bin outside its interval, fails with two, fails with one tolerance miss."""
     mod = stage_module()
@@ -219,11 +243,13 @@ def runs(tmp_path_factory):
 
 
 def test_recovery_fixture_run(runs):
-    """The provisional subset run exits 0 or 3 (the fixture is small) and writes the four files with calibration and asserted rows.
+    """The provisional subset run writes the four files with calibration and asserted rows; its exit code is the one its numbers call for.
 
-    Each quantity names its estimator and the step plants carry the point id of the parameter rows they planted.
+    The fixture is small, so the run may pass or fail; the exit code must be 0 exactly when every setting check passed in the numbers it
+    wrote (3 otherwise). Each quantity names its estimator and the step plants carry the point id of the parameter rows they planted.
     """
     assert runs.first.returncode in (0, 3), runs.first.stderr
+    assert runs.first.returncode == expected_exit(runs.res1), (runs.first.stdout, runs.first.stderr)
     for name in OUTPUTS:
         assert (runs.res1 / "rq2" / name).is_file(), name
     table = read(runs.res1, "aging_recovery.csv")
@@ -247,7 +273,7 @@ def test_recovery_fixture_run(runs):
 
 def test_tolerance_and_numbers_files(runs):
     """The tolerance table has its columns and one row per checked quantity; the numbers file is clean of the held-out names."""
-    assert runs.first.returncode in (0, 3), runs.first.stderr
+    assert runs.first.returncode == expected_exit(runs.res1), runs.first.stderr
     tolerances = read(runs.res1, "aging_recovery_tolerances.csv")
     assert list(tolerances.columns) == TOLERANCE_COLUMNS and len(tolerances) > 0
     assert set(tolerances["asserted"]) <= {"True", "False"}
@@ -261,7 +287,8 @@ def test_tolerance_and_numbers_files(runs):
 
 def test_byte_identical(runs):
     """--max-workers 1 and 2 give the same bytes in every output."""
-    assert runs.first.returncode in (0, 3) and runs.second.returncode == runs.first.returncode, runs.second.stderr
+    assert runs.first.returncode == expected_exit(runs.res1), runs.first.stderr
+    assert runs.second.returncode == runs.first.returncode == expected_exit(runs.res2), runs.second.stderr
     for name in OUTPUTS:
         assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res2 / "rq2" / name).read_bytes(), name
 
