@@ -478,6 +478,25 @@ def fitness_section(inputs):
     return out
 
 
+def recovery_sentence(rec):
+    """What came back on the planted curves, from the counts of recovery_facts: the shape parameters, then the bins of the step curve."""
+    if not rec["n_shape"]:
+        shapes = "No planted shape parameter was checked"
+    elif rec["n_shape_ok"] == rec["n_shape"]:
+        shapes = "The decay time, the power and the joint beta each came back on every check"
+    else:
+        shapes = "Not every shape parameter came back"
+    if not rec["n_bins"]:
+        step = "no bin of the step curve was checked"
+    elif not rec["n_bins_failed"]:
+        step = "the step curve came back in every bin"
+    elif rec["n_young_failed"] * 2 > rec["n_bins_failed"]:
+        step = "the step curve did not, mostly in the youngest bins"
+    else:
+        step = "the step curve did not, and not mostly in the youngest bins"
+    return f"{shapes}; {step}. The details are in aging_recovery.md."
+
+
 def recovery_section(inputs, rec):
     n = inputs.frames["numbers_aging_recovery.csv"]
     out = ["## Proof on synthetic data", "",
@@ -494,10 +513,7 @@ def recovery_section(inputs, rec):
             cells.append(f"{passed} of {seeds}")
         out.append(f"| {setting} | " + " | ".join(cells) + " |")
     out += ["", f"In all, {inputs.figure('numbers_aging_recovery.csv', 'n_checks_passed', fmt=count)} of "
-                f"{inputs.figure('numbers_aging_recovery.csv', 'n_checks', fmt=count)} checks passed. "
-                + ("The decay time, the power and the joint beta each came back on every check; the step curve did not, mostly in the "
-                   "youngest bins. The details are in aging_recovery.md." if rec["n_shape_ok"] == rec["n_shape"] else
-                   "Not every shape parameter came back; the details are in aging_recovery.md."), ""]
+                f"{inputs.figure('numbers_aging_recovery.csv', 'n_checks', fmt=count)} checks passed. " + recovery_sentence(rec), ""]
     return out
 
 
