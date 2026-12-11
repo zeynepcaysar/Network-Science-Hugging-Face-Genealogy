@@ -307,3 +307,183 @@ def test_missing_params_exits_1(staged):
     done = fitness_fixture.run(STAGE, data=staged.data, results=res, cwd=staged.elsewhere)
     assert done.returncode == 1 and "params_quant_collapsed" in done.stderr, done.stderr
     assert sorted(rq2_files(res)) == sorted(n for n in INPUTS if n != "params_quant_collapsed.csv")
+
+
+# ---------------------------------------------------------------- plan 07-11: the third count, mirrors added to their original (D-12)
+MIRROR_COLUMNS = ["version", "rank", "id", "author", "children_with_mirrors", "children_own", "mirror_children", "n_mirrors",
+                  "children_after_window", "in_top20", "rank_plain", "rank_change", "base"]
+MIRROR_OUTPUTS = ("unsloth_mirrors.csv", "unsloth_mirrors.md")
+MIRROR_LABEL = "third count, mirrors added to their original"
+
+
+def mirror_net():
+    """(net, mirror_of): O has 2 children, its mirror M1 has 3 and M1's own mirror M2 has 1 (a chain ending at O); P has 2 children and
+    a mirror_of that is not in the network; R has 4 and no mirror.
+
+    Plain ranks: R 1 (4), M1 2 (3), O 3 and P 4 (2 each, O is earlier in the node order), M2 5 (1). With the mirrors added to their original
+    O has 2 + 3 + 1 = 6 children, M1 and M2 leave the list, and the ranks are O 1, R 2, P 3.
+    """
+    people = (("O", "org"), ("M1", "unsloth"), ("M2", "unsloth"), ("P", "org"), ("R", "org"))
+    leaves = ["o1", "o2", "m1a", "m1b", "m1c", "m2a", "p1", "p2", "r1", "r2", "r3", "r4"]
+    nodes = [(name, 1000 + i, "Llama", author, False) for i, (name, author) in enumerate(people)]
+    nodes += [(name, 2000 + i, "Llama", "x", False) for i, name in enumerate(leaves)]
+    edges = [("O", "o1", "finetune"), ("O", "o2", "finetune"), ("M1", "m1a", "finetune"), ("M1", "m1b", "adapter"), ("M1", "m1c", "adapter"),
+             ("M2", "m2a", "finetune"), ("P", "p1", "finetune"), ("P", "p2", "finetune")] + [("R", f"r{i}", "finetune") for i in (1, 2, 3, 4)]
+    net = sim_helpers.make_net(nodes, edges)
+    original = {"M1": "O", "M2": "M1", "P": "ghost/none"}
+    mirror_of = np.array([original.get(str(i), "") for i in net.ids], dtype=object)
+    return net, mirror_of
+
+
+def test_mirror_count_hand_net():
+    """A mirror's children are added to its original and the mirror leaves the list; a chain of two mirrors ends at the last original;
+    an original that is not in the network keeps the mirror as it is."""
+    import unsloth
+    net, mirror_of = mirror_net()
+    target = unsloth.mirror_targets(net, mirror_of)
+    assert [str(net.ids[t]) for t in target[:5]] == ["O", "O", "O", "P", "R"]
+    frame = unsloth.mirror_rows({"full": net}, {"full": mirror_of}, top=3, bases=())
+    assert list(frame.columns) == MIRROR_COLUMNS
+    rows = rows_of(frame, "full")
+    assert [r["id"] for r in rows] == ["O", "R", "P"]   # M1 and M2 left the list
+    want = [("O", 1, 6, 2, 4, 2, 3, 2, "org"), ("R", 2, 4, 4, 0, 0, 1, -1, "org"), ("P", 3, 2, 2, 0, 0, 4, 1, "org")]
+    for row, (ident, rank, with_mirrors, own, added, n_mirrors, rank_plain, change, author) in zip(rows, want):
+        assert (row["rank"], row["children_with_mirrors"], row["children_own"], row["mirror_children"], row["n_mirrors"]) == (
+            rank, with_mirrors, own, added, n_mirrors), ident
+        assert (row["rank_plain"], row["rank_change"], row["author"], row["in_top20"], row["base"]) == (rank_plain, change, author, True, ""), ident
+        assert row["children_after_window"] == 0, ident   # the hand net is dated in 1970: no child falls after the hub window
+
+
+def test_mirror_cycle_stops():
+    """Two models that name each other as their original are an error, not an endless loop."""
+    import unsloth
+    net, _ = mirror_net()
+    loop = np.array([""] * net.n_nodes, dtype=object)
+    loop[0], loop[3] = "P", "O"
+    with pytest.raises(ValueError, match="cycle"):
+        unsloth.mirror_targets(net, loop)
+
+
+def test_total_is_unchanged():
+    """The sum of children over all models is the same with and without the merge; a mirror holds none, and without any mirror the
+    counts are the plain ones."""
+    import unsloth
+    net, mirror_of = mirror_net()
+    plain = np.bincount(net.parent, minlength=net.n_nodes)
+    merged = unsloth.mirror_children(net, mirror_of)
+    assert int(merged.sum()) == int(plain.sum()) == net.n_edges == 12
+    assert [int(merged[i]) for i in (1, 2)] == [0, 0]
+    assert int(merged[0]) == 6
+    none = np.full(net.n_nodes, "", dtype=object)
+    assert (unsloth.mirror_children(net, none) == plain).all()
+
+
+def test_base_rows_kept():
+    """The matched bases are in the mirror table on every version with children with and without mirrors and their rank, also outside
+    the top list; a base that is itself a mirror stops the run."""
+    import unsloth
+    net, mirror_of = mirror_net()
+    nets, mirrors = {"full": net, "no_swarm": net}, {"full": mirror_of, "no_swarm": mirror_of}
+    frame = unsloth.mirror_rows(nets, mirrors, top=1, bases=(("base-P", "P"), ("base-O", "O")))
+    for version in ("full", "no_swarm"):
+        part = rows_of(frame, version)
+        assert [r["id"] for r in part] == ["O", "P"]
+        listed, outside = part
+        assert listed["base"] == "base-O" and listed["in_top20"] is True and listed["rank"] == 1   # a base inside the top list keeps one row
+        assert outside["base"] == "base-P" and outside["in_top20"] is False
+        assert (outside["rank"], outside["children_with_mirrors"], outside["children_own"], outside["rank_plain"]) == (3, 2, 2, 4)
+    with pytest.raises(ValueError, match="M1"):
+        unsloth.mirror_rows(nets, mirrors, top=1, bases=(("base-M", "M1"),))
+
+
+# ---------------------------------------------------------------- the stage with --mirrors on the fixture
+@pytest.fixture(scope="module")
+def mirrored(staged):
+    """An official list of the fixture with a mirror of the Qwen2.5-7B base and one mirror whose original is not in the network, and two
+    runs of `--mirrors` into copies of the folder of the plain run."""
+    import pandas as pd
+    from rq2lib import official
+    one, done = staged.runs["one"]
+    assert done.returncode == 0, done.stderr
+    plain = read(one, "unsloth_top20.csv")
+    listed = plain[(plain["version"] == "full") & (plain["in_top20"] == "True")]
+    candidates = [i for i in listed["id"] if not i.startswith("Qwen/") and i not in hubs_fixture.BASE_IDS.values()]
+    assert len(candidates) >= 2
+    mirror, lonely = candidates[:2]
+    external = staged.base / "mirror_external"
+    frozen = fitness_fixture.run(fitness_fixture.FREEZE, "--out", external / "frozen", data=staged.data, results=staged.base / "res_freeze",
+                                 cwd=staged.elsewhere)
+    assert frozen.returncode == 0, frozen.stderr
+    frame, _ = official.read_official(external / "frozen" / "official_list.csv")
+    extra = pd.DataFrame([{"id": mirror, "family": "Qwen", "org": "Qwen", "official": False, "is_root": False,
+                           "mirror_of": hubs_fixture.BASE_IDS["Qwen2.5-7B"]},
+                          {"id": lonely, "family": "Qwen", "org": "Qwen", "official": False, "is_root": False, "mirror_of": "ghost/none"}])
+    both = pd.concat([frame, extra], ignore_index=True)
+    path = external / "official_list.csv"
+    official.write_official(both, official.provenance(both, staged.data, "2026-12-01"), path)
+    runs = {}
+    for name in ("one", "two"):
+        res = staged.base / f"res_mirrors_{name}"
+        shutil.copytree(one, res)
+        runs[name] = (res, fitness_fixture.run(STAGE, "--mirrors", "--official", path, data=staged.data, results=res, cwd=staged.elsewhere))
+    return SimpleNamespace(plain=plain, mirror=mirror, lonely=lonely, runs=runs, one=one)
+
+
+def test_mirrors_flag_writes_own_files(staged, mirrored):
+    """`--mirrors` adds unsloth_mirrors.csv and unsloth_mirrors.md and leaves the four files of the plain run byte-identical; two runs
+    give identical bytes; the repo's results are untouched."""
+    (res, done), (res_two, done_two) = mirrored.runs["one"], mirrored.runs["two"]
+    assert done.returncode == 0, done.stderr
+    assert done_two.returncode == 0, done_two.stderr
+    assert sorted(set(rq2_files(res)) - set(INPUTS)) == sorted(OUTPUTS + MIRROR_OUTPUTS)
+    for name in OUTPUTS:
+        assert (res / "rq2" / name).read_bytes() == (mirrored.one / "rq2" / name).read_bytes(), name
+    for name in MIRROR_OUTPUTS:
+        assert (res / "rq2" / name).read_bytes() == (res_two / "rq2" / name).read_bytes(), name
+    assert list(read(res, "unsloth_mirrors.csv").columns) == MIRROR_COLUMNS
+    assert listing(REPO_RESULTS) == staged.before
+
+
+def test_mirror_rows_of_the_fixture(mirrored):
+    """The mirror leaves the full list and its children join the Qwen2.5-7B base row; the model whose original is not in the network
+    stays with its own children; the four bases are on every version."""
+    res, done = mirrored.runs["one"]
+    assert done.returncode == 0, done.stderr
+    table = read(res, "unsloth_mirrors.csv")
+    plain = mirrored.plain.set_index(["version", "id"])
+    full = table[table["version"] == "full"].set_index("id")
+    assert mirrored.mirror not in full.index
+    base = hubs_fixture.BASE_IDS["Qwen2.5-7B"]
+    assert int(full.loc[base, "children_own"]) == int(plain.loc[("full", base), "children"])
+    assert int(full.loc[base, "mirror_children"]) == int(plain.loc[("full", mirrored.mirror), "children"]) > 0
+    assert int(full.loc[base, "children_with_mirrors"]) == int(full.loc[base, "children_own"]) + int(full.loc[base, "mirror_children"])
+    assert int(full.loc[base, "n_mirrors"]) == 1
+    assert mirrored.lonely in full.index
+    assert int(full.loc[mirrored.lonely, "children_with_mirrors"]) == int(full.loc[mirrored.lonely, "children_own"]) and int(
+        full.loc[mirrored.lonely, "n_mirrors"]) == 0
+    assert (table["children_with_mirrors"].astype(int) >= table["children_own"].astype(int)).all()
+    for version in VERSIONS:
+        part = table[(table["version"] == version) & (table["base"] != "")]
+        assert sorted(part["base"]) == sorted(BASE_LABELS), version
+        assert (part["rank"] != "").all() and (part["rank_plain"] != "").all()
+        assert dict(zip(part["base"], part["id"])) == hubs_fixture.BASE_IDS
+        listed = table[(table["version"] == version) & (table["in_top20"] == "True")]
+        assert list(listed["rank"].astype(int)) == list(range(1, 21)), version
+        assert (listed["children_with_mirrors"].astype(int).diff().dropna() <= 0).all(), version
+
+
+def test_mirror_note(mirrored):
+    """The note carries the label of the third count, says that no kernel is fitted on it and why the two child counts of the case
+    study and the hub stage differ, names the three versions and the four bases, and uses no causal wording."""
+    res, done = mirrored.runs["one"]
+    assert done.returncode == 0, done.stderr
+    text = (res / "rq2" / "unsloth_mirrors.md").read_text(encoding="utf-8")
+    assert MIRROR_LABEL in text
+    for phrase in ("hub table only", "no kernel is fitted", "dated after October 2026", "hubs.md", "unsloth.md", "## The four matched base models"):
+        assert phrase in text, phrase
+    for version in VERSIONS:
+        assert version in text
+    for label in BASE_LABELS:
+        assert label in text, label
+    assert not FORBIDDEN.search(text), FORBIDDEN.search(text)
+    assert "\r" not in text and text.endswith("\n")
