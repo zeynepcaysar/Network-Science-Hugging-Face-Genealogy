@@ -23,6 +23,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_c
 import ast
 import hashlib
 import importlib.util
+import io
 import os
 import re
 import shutil
@@ -39,7 +40,6 @@ import pack_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "rq2_growth" / "checkpoint_pack.py"
-REPO_RESULTS = ROOT / "results" / "rq2"
 VERSIONS = pack_fixture.VERSIONS
 
 ALLOWED_TOP = set(sys.stdlib_module_names) | {"pandas", "load"}
@@ -50,6 +50,53 @@ FORBIDDEN_CALLS = {"classify", "build_thresholds", "run"}
 
 def g3(raw):
     return format(float(raw), ".3g")
+
+
+def committed_bytes(name, root=ROOT):
+    """The bytes of results/rq2/<name> as committed at HEAD (git show, list-form arguments), not whatever is on disk.
+
+    A skip only where there is nothing to check: the folder is not a git checkout (a source archive) or git does not track the file at all.
+    A file that git tracks but HEAD does not hold (staged and never committed) is a failure, and so is a file that is tracked and
+    committed but missing from the working tree: HEAD still holds it, so it is read.
+    """
+    rel = f"results/rq2/{name}"
+
+    def git(*args):
+        return subprocess.run(["git", *args], capture_output=True, cwd=root)
+
+    if git("rev-parse", "--is-inside-work-tree").returncode != 0:
+        pytest.skip("not a git checkout: the committed files cannot be read")
+    shown = git("show", f"HEAD:{rel}")
+    if shown.returncode == 0:
+        return shown.stdout
+    if git("ls-files", "--error-unmatch", rel).returncode != 0:
+        pytest.skip(f"{rel} is not tracked by git")
+    raise AssertionError(f"{rel} is tracked but not committed at HEAD: {shown.stderr.decode('utf-8', 'replace')}")
+
+
+def committed_frame(name):
+    """A committed csv as text cells (dtype=str, keep_default_na=False)."""
+    return pd.read_csv(io.BytesIO(committed_bytes(name)), dtype=str, keep_default_na=False)
+
+
+def test_committed_bytes_reads_head_and_skips_only_untracked_files(tmp_path):
+    """HEAD is read even when the working copy is gone; a staged file HEAD lacks fails; only a file git does not track is skipped."""
+    def git(*args):
+        done = subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.org", *args], capture_output=True, cwd=tmp_path)
+        assert done.returncode == 0, done.stderr
+    git("init", "-q")
+    (tmp_path / "results" / "rq2").mkdir(parents=True)
+    (tmp_path / "results" / "rq2" / "kept.csv").write_bytes(b"a,b\n1,2\n")
+    git("add", "results/rq2/kept.csv")
+    git("commit", "-q", "-m", "one")
+    (tmp_path / "results" / "rq2" / "kept.csv").unlink()  # missing from the working tree, committed at HEAD: read, not skipped
+    assert committed_bytes("kept.csv", tmp_path) == b"a,b\n1,2\n"
+    (tmp_path / "results" / "rq2" / "staged.csv").write_bytes(b"x\n")
+    git("add", "results/rq2/staged.csv")
+    with pytest.raises(AssertionError, match="tracked but not committed"):
+        committed_bytes("staged.csv", tmp_path)
+    with pytest.raises(pytest.skip.Exception, match="not tracked"):
+        committed_bytes("never_added.csv", tmp_path)
 
 
 def run_pack(folder, *args, out=None):
@@ -412,12 +459,9 @@ def test_wording_for_the_instructor(full, pm):
 
 def test_attachment_claim_matches_committed_files():
     """The 'attachment half is not blind' claim holds on the committed files: kernel beta lower limit and FE beta lie above their thresholds."""
-    needed = ("fitness_rule.csv", "numbers_kernel_families.csv", "numbers_kernel_fe.csv")
-    if not all((REPO_RESULTS / name).is_file() for name in needed):
-        pytest.skip("committed Phase 5 or rule files missing")
-    rule = pd.read_csv(REPO_RESULTS / "fitness_rule.csv", dtype=str, keep_default_na=False)
-    families = pd.read_csv(REPO_RESULTS / "numbers_kernel_families.csv", dtype=str, keep_default_na=False)
-    fe = pd.read_csv(REPO_RESULTS / "numbers_kernel_fe.csv", dtype=str, keep_default_na=False)
+    rule = committed_frame("fitness_rule.csv")  # read at HEAD: a missing or renamed committed file fails, it is not skipped
+    families = committed_frame("numbers_kernel_families.csv")
+    fe = committed_frame("numbers_kernel_fe.csv")
 
     def threshold(version, name):
         return float(rule[(rule["version"] == version) & (rule["threshold"] == name)]["value"].iloc[0])
@@ -935,26 +979,24 @@ COMMITTED = ("numbers_kernel_families.csv", "numbers_kernel_fe.csv", "numbers_ke
 
 def test_pack_on_committed_inputs(tmp_path, pm):
     """The pack builds from the committed Phase 5 files, the rule table and the recovery numbers (simulated numbers only): their layouts match the code."""
-    if not all((REPO_RESULTS / name).is_file() for name in COMMITTED):
-        pytest.skip("committed Phase 5 or rule files missing")
     folder = tmp_path / "rq2"
     folder.mkdir()
-    for name in COMMITTED:  # no real fitness table, no OUT-03: only what is committed before the first real run
-        shutil.copy2(REPO_RESULTS / name, folder / name)
+    for name in COMMITTED:  # no real fitness table, no OUT-03: only what is committed before the first real run, read at HEAD
+        (folder / name).write_bytes(committed_bytes(name))
     out = tmp_path / "pack.md"
     done = run_pack(folder, out=out)
     assert done.returncode == 0, done.stderr
     text = out.read_text(encoding="utf-8")
     block = section(text, S_PRE)
     assert "1 to 10" in block and "301 to 310" in block and pm.RULE_VERSION in block
-    rule = pd.read_csv(REPO_RESULTS / "fitness_rule.csv", dtype=str, keep_default_na=False)
+    rule = committed_frame("fitness_rule.csv")
     for row in rule.itertuples():
         assert g3(row.value) in table_row(version_block(block, row.version), row.threshold)
-    numbers = pd.read_csv(REPO_RESULTS / "numbers_fitness_recovery.csv", dtype=str, keep_default_na=False)
+    numbers = committed_frame("numbers_fitness_recovery.csv")
     m2 = numbers[(numbers["version"] == "no_swarm") & (numbers["family"] == "M2") & (numbers["series"] == "asserted")].set_index("name")["value"]
     row = table_row(version_block(section(text, S_MATRIX), "no_swarm"), "M2")
     assert row[7] == count_text(m2["n_passed"]) and row[9] == count_text(m2["n_wrong"])
-    families = pd.read_csv(REPO_RESULTS / "numbers_kernel_families.csv", dtype=str, keep_default_na=False)
+    families = committed_frame("numbers_kernel_families.csv")
     beta = families[(families["version"] == "no_swarm") & (families["family"] == "pooled") & (families["series"] == "all") & (families["name"] == "beta")]
     assert g3(beta["value"].iloc[0]) in version_block(section(text, S_KERNEL), "no_swarm")
     assert pm.NOT_YET_TEXT in block and "pending" in section(text, S_FITNESS)
