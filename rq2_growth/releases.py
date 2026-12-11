@@ -1,11 +1,13 @@
 """RQ2 release-pulse event study: what the attachments of the family around a new generation look like next to what popularity and the
 measured aging curve predict (AGE-04; D-10, D-11). Descriptive: it has no rule, no threshold and no label.
 
-Run:   python rq2_growth/releases.py [--set detail] [--versions full no_swarm quant_collapsed] [--reps 1000] [--max-workers 3]
+Run:   python rq2_growth/releases.py [--set detail|small] [--versions full no_swarm quant_collapsed] [--reps 1000] [--max-workers 3]
                                       [--official CSV] [--provisional]
        A --versions subset or fewer than 1,000 replicates need --provisional: the run then says so in its numbers and note and exits 2
        without it, writing nothing. --set detail is the two pairs of the figure (Llama 3 to 3.1, Qwen 2 to 2.5) plus the four matched
-       bases; the other nine pairs of the rule are plan 07-11's.
+       bases; --set small (plan 07-11, D-10 cut list) is the nine other pairs of the rule, read by the same code, rule, windows and
+       prediction, with a base row in every pair whose older or newer generation holds a matched base model (rq2lib.release.generation_of
+       on the ids of rq2lib.groups.BASE_PAIRS): Gemma 1 to 2 and 2 to 3, Mistral 7B v0.1 to v0.2 and v0.2 to v0.3, Qwen 2.5 to 3.
 Input: the frozen network through load.py (HFG_DATA replaces data/) and the date supplement (load.supplement_sec); the frozen official
        list rq2_growth/external/official_list.csv (md5-checked by rq2lib.official, and against the data's own md5 and official counts);
        results/rq2/aging_params_{version}.csv of plan 07-01 (the joint row: kernel point and 12-step curve, read through
@@ -21,7 +23,10 @@ Output (results/rq2/, HFG_RESULTS replaces results/): release_generations.csv (o
        (one row per version, pair, side and month), numbers_releases.csv, releases.png and releases.md (the generated note). Written only
        through load.save_table, load.save_fig and note.write_note with 8 significant digits; no file holds a date or time of the run and
        results are collected by key, so a rerun gives the same bytes whatever --max-workers is. Nothing is written until every task is done.
-Coverage: three versions x two pairs x (old, new) plus four matched bases, months -6 to +6 around the event of the newer generation.
+       --set small writes release_small_shares.csv, numbers_release_small.csv, release_small.png and release_small.md instead (in the
+       numbers file also n_models_weighted per side and the cut of the aging curve) and none of the five files above.
+Coverage: three versions x two pairs x (old, new) plus four matched bases, months -6 to +6 around the event of the newer generation;
+       --set small: three versions x nine pairs x (old, new) plus the base rows of the five pairs that hold a matched base model.
 Runtime and memory: one task per version in its own process (max_tasks_per_child=1), about 1.5 GB each; a replicate costs a few tenths
        of a second per family.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional or a bad argument.
@@ -51,8 +56,12 @@ STAGE = "releases"
 RQ = "rq2"
 NET_KEY = "pooled4"  # the stream label of the pooled four-family net: the replicate weights are those of the aging stage
 KERNEL_FIT = "joint"
-SETS = {"detail": release.DETAIL_PAIRS}
+SMALL_PAIRS = tuple(pair for pair in release.RELEASE_PAIRS if pair not in release.DETAIL_PAIRS)   # the nine pairs of plan 07-11 (D-13 cut list)
+SETS = {"detail": release.DETAIL_PAIRS, "small": SMALL_PAIRS}
 OUTPUTS = ("release_generations.csv", "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")
+SMALL_OUTPUTS = ("release_small_shares.csv", "numbers_release_small.csv", "release_small.png", "release_small.md")
+SMALL_STAT_NAMES = ("n_models_weighted",)  # also written for --set small: the models of a side that carry a parent weight (not left out)
+ZERO_SHARE = 0.025   # a limit cuts off this share of the draws on each side; a point mass of at least this size at 0 puts 0 inside the limits
 SHARE_COLUMNS = ("version", "pair", "side", "month", "rel_month", "observed", "predicted", "gap", "effect", "lo", "hi", "n_hits",
                  "n_hits_family", "coverage", "aging_point_id")
 SHARE_FLOATS = ("observed", "predicted", "gap", "effect", "lo", "hi", "n_hits", "n_hits_family", "coverage")
@@ -72,6 +81,19 @@ def finite_mean(values):
     return float(values.mean()) if len(values) else NAN
 
 
+def base_release_of(pairs):
+    """((label, pair), ...) of the matched bases that a set of pairs holds: a base model is in a pair when the generation of its id or of
+    its paired instruct model (release.generation_of on the repo name) is the older or the newer generation of the pair, in pair order."""
+    held = {label: {release.generation_of(i.split("/", 1)[-1]) for i in (base, instruct)} for label, base, instruct in groups.BASE_PAIRS}
+    return tuple((label, pair) for pair in pairs for label in held if held[label] & {pair[1], pair[2]})
+
+
+def zero_by_construction(n_models):
+    """True when a side of n_models weighted models has every weight 0 in at least ZERO_SHARE of the Poisson(1) draws (exp(-n) >= 2.5 percent):
+    0 is then inside its replicate limits whatever the data show."""
+    return bool(math.exp(-int(n_models)) >= ZERO_SHARE)
+
+
 def left_out(net, delayed, mask):
     """[(id, children)] of the models in mask that are delayed parents, most children first (ties by id); they are in no share."""
     degree = np.bincount(net.parent, minlength=net.n_nodes)
@@ -79,7 +101,7 @@ def left_out(net, delayed, mask):
     return sorted(((str(net.ids[n]), int(degree[n])) for n in nodes), key=lambda row: (-row[1], row[0]))
 
 
-def side_stats(version, side, result, event_month, point_id):
+def side_stats(version, side, result, event_month, point_id, n_weighted=0):
     """The numbers of one side: dict of STAT_NAMES plus version, family, pair (text), side and left_out."""
     rel = result["rel_month"]
     before, after = rel < 0, rel >= 0
@@ -92,7 +114,7 @@ def side_stats(version, side, result, event_month, point_id):
             "n_months_before": int(np.isfinite(result["gap"][before]).sum()), "n_months_after": int(np.isfinite(result["gap"][after]).sum()),
             "n_hits_after": float(np.nansum(result["n_hits"][after])), "coverage_mean": finite_mean(result["coverage"]),
             "n_models_left_out": len(side["left_out"]), "children_left_out": sum(c for _, c in side["left_out"]),
-            "left_out": side["left_out"], "aging_point_id": point_id}
+            "left_out": side["left_out"], "aging_point_id": point_id, "n_models_weighted": int(n_weighted)}
 
 
 def version_task(spec):
@@ -113,7 +135,7 @@ def version_task(spec):
     rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
     ctx, ages = agefit.age_context(net, rep, bounds, months, version, NET_KEY)
     first = int(ages["calendar_months"][0])
-    sides = release.sides_for(net, ids, event_of, spec["pairs"], base_release=release.BASE_RELEASE)
+    sides = release.sides_for(net, ids, event_of, spec["pairs"], base_release=spec["base_release"])
     share_rows, stats = [], []
     for family in params.FAMILIES:
         mine = [s for s in sides if s["pair"][0] == family]
@@ -128,6 +150,7 @@ def version_task(spec):
         study = release.study_data(ages, ctx, rep, point, groups.family_mask(net, family))
         draws = (bootstrap.draw_weights(ctx, r) for r in range(reps))
         results = release.run_sides(study, run, draws)
+        weighted = np.unique(study["node"])   # the models of the family that carry a parent weight (dated, with exposure)
         for side, result in zip(run, results):
             pair = release.pair_name(side["pair"])
             for i in range(release.N_REL):
@@ -136,12 +159,15 @@ def version_task(spec):
                                    "gap": result["gap"][i], "effect": result["effect"][i], "lo": result["lo"][i], "hi": result["hi"][i],
                                    "n_hits": result["n_hits"][i], "n_hits_family": result["n_hits_family"][i],
                                    "coverage": result["coverage"][i], "aging_point_id": point_id})
-            stats.append(side_stats(version, side, result, release.month_text(side["event"]), point_id))
+            stats.append(side_stats(version, side, result, release.month_text(side["event"]), point_id,
+                                    int(np.isin(np.flatnonzero(side["mask"]), weighted).sum())))
             print(f"note: {version} {pair} {side['side']}: mean effect months 0 to 6 = {result['after_mean']:.4g} "
                   f"[{result['after_lo']:.4g}, {result['after_hi']:.4g}]", flush=True)
         del study
         gc.collect()
     aging = {"aging_point_id": point_id, "aging_provisional": bool(fit["provisional"].iloc[0]), "aging_n_boot": int(fit["n_boot"].iloc[0])}
+    if spec["small"]:   # the cut of the curve: it is fitted only on parent-moments with at most k_trunc children
+        aging.update({"aging_k_trunc": int(fit["k_trunc"].iloc[0]), "aging_hit_share": float(fit["hit_share"].iloc[0])})
     return {"gen_rows": gen_rows, "share_rows": share_rows, "stats": stats, "aging": aging}
 
 
@@ -171,14 +197,14 @@ def generations_frame(rows):
     return frame
 
 
-def number_rows(stats, auxiliary, stamps):
-    """The numbers-file rows (version, family, series, name, value): the statistics of every side and the run stamps."""
+def number_rows(stats, auxiliary, stamps, names=STAT_NAMES):
+    """The numbers-file rows (version, family, series, name, value): the statistics of every side (names) and the run stamps."""
     out = [("", "", "", name, value) for name, value in stamps.items()]
     for version, aging in auxiliary.items():
         out += [(version, "", "", name, value) for name, value in aging.items()]
     for row in stats:
         series = f"{row['pair']} {row['side']}"
-        out += [(row["version"], row["family"], series, name, row[name]) for name in STAT_NAMES]
+        out += [(row["version"], row["family"], series, name, row[name]) for name in names]
         out.append((row["version"], row["family"], series, "aging_point_id", row["aging_point_id"]))
     return out
 
@@ -390,6 +416,247 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- the smaller pairs (--set small, plan 07-11)
+def side_label(pair, side):
+    """The name of a side of a pair: the older or newer generation label, or 'Qwen2.5-7B (matched base)'."""
+    if side in ("old", "new"):
+        return pair[1] if side == "old" else pair[2]
+    return f"{side.split(':', 1)[1]} (matched base)"
+
+
+def small_figure(shares, pairs, versions):
+    """One small panel per pair (three columns): the effect (gap minus its mean of the six months before) of the older and the newer
+    generation on every version, the replicate limits of the shown version as a band, and the matched base of the pair, if it holds
+    one, as a black line of the shown version."""
+    load.use_style()
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    shown = "no_swarm" if "no_swarm" in versions else versions[0]
+    columns = 3
+    rows = max(1, math.ceil(len(pairs) / columns))
+    fig, axes = plt.subplots(rows, columns, figsize=(13.0, 3.3 * rows + 0.9), squeeze=False, sharex=True)
+    for i, pair in enumerate(pairs):
+        ax = axes[i // columns][i % columns]
+        text = release.pair_name(pair)
+        drawn = False
+        for side in ("old", "new"):
+            for version in versions:
+                part = shares[(shares["version"] == version) & (shares["pair"] == text) & (shares["side"] == side)].sort_values("rel_month")
+                if not len(part):
+                    continue
+                drawn = True
+                ax.plot(part["rel_month"], part["effect"], color=SIDE_COLORS[side], linestyle=load.VERSION_STYLES[version], linewidth=1.2)
+                if version == shown:
+                    ax.fill_between(part["rel_month"], part["lo"], part["hi"], color=SIDE_COLORS[side], alpha=0.15, linewidth=0)
+        base = shares[(shares["version"] == shown) & (shares["pair"] == text) & shares["side"].str.startswith("base:")].sort_values("rel_month")
+        for _, part in base.groupby("side"):
+            ax.plot(part["rel_month"], part["effect"], color="black", linestyle="-", linewidth=1.0)
+        ax.axhline(0, color="black", linewidth=0.7)
+        ax.axvline(0, color="black", linewidth=1.0)
+        ax.set_title(text + (" (with a matched base)" if len(base) else ""), fontsize=8.5)
+        ax.set_xticks(range(-release.WINDOW_MONTHS, release.WINDOW_MONTHS + 1, 2))
+        ax.tick_params(labelsize=7)
+        if not drawn:
+            ax.text(0.5, 0.5, "no rows (no event of the newer generation)", transform=ax.transAxes, ha="center", va="center", fontsize=7)
+        if i % columns == 0:
+            ax.set_ylabel("effect (share points)", fontsize=7.5)
+        if i // columns == rows - 1:
+            ax.set_xlabel("months from the first outside child of the newer generation", fontsize=7.5)
+    for j in range(len(pairs), rows * columns):
+        axes[j // columns][j % columns].axis("off")
+    handles = [Line2D([0], [0], color=SIDE_COLORS["old"], label="older generation"), Line2D([0], [0], color=SIDE_COLORS["new"], label="newer generation"),
+               Line2D([0], [0], color="black", label=f"matched base ({shown})")]
+    handles += [Line2D([0], [0], color="grey", linestyle=load.VERSION_STYLES[v], label=v) for v in versions]
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=7.5, frameon=False, bbox_to_anchor=(0.5, 0.025))
+    fig.text(0.01, 0.005, f"Band: replicate limits of the {shown} effect with the aging curve held fixed; a side of at most three models has limits that contain 0 "
+             "by construction. The gap describes the months; it does not explain them.", fontsize=6.5, ha="left", va="bottom")
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    return fig
+
+
+def flagged(row):
+    """True when the replicate limits of a side contain 0 by construction: it has an effect and at most three models that carry a weight."""
+    return bool(np.isfinite(row["effect_mean_after"]) and zero_by_construction(row["n_models_weighted"]))
+
+
+def small_limits(row):
+    """limits_text of a side, with '(0 by construction)' where flagged."""
+    return limits_text(row) + (" (0 by construction)" if flagged(row) else "")
+
+
+def cut_sentence(aging, versions):
+    """One sentence on the degree cut of the aging curve: it is fitted below the cut and applied above it."""
+    parts = [f"{aging[v]['aging_k_trunc']:,} children on `{v}`, holding {note.percent(aging[v]['aging_hit_share'])} of the edges of the dated parents"
+             for v in versions]
+    return ("The aging curve behind the predicted shares is fitted only on parent-moments with at most k_trunc children (the cut of its fit: "
+            + "; ".join(parts) + "), so the prediction applies the curve above the cut, where it was not fitted; this is stated here and changes no "
+            "value of this note.")
+
+
+def left_out_by_label(stats, version):
+    """{side label: {"pairs": [pair names], "rows": [(id, children)]}} of one version: a generation that is in two pairs appears once."""
+    out = {}
+    for _, r in stats[stats["version"] == version].iterrows():
+        pair = next(p for p in SMALL_PAIRS if release.pair_name(p) == r["pair"])
+        entry = out.setdefault(side_label(pair, r["side"]), {"pairs": [], "rows": r["left_out"], "side": r["side"]})
+        entry["pairs"].append(r["pair"])
+    return out
+
+
+def small_left_out_lines(stats, versions, shown):
+    """The section "Models left out" of the smaller pairs: per generation or matched base of the shown version the delayed parents that no share
+    contains, with their children (the five largest by name), and the sides on the other versions whose models left out differ."""
+    lines = ["## Models left out", "", "A model dated after its first child (a delayed parent) has no known age, so the aging curve cannot predict its "
+             "share and it is in neither the observed nor the predicted one. Left out on "
+             f"`{shown}`, with their children (a generation that is in two pairs is named once):", ""]
+    base_ids = {label: (b, i) for label, b, i in groups.BASE_PAIRS}
+    got = False
+    for label, entry in left_out_by_label(stats, shown).items():
+        rows = entry["rows"]
+        if not rows:
+            continue
+        got = True
+        text = ", ".join(f"`{name}` ({children:,})" for name, children in rows[:5]) + (f" and {len(rows) - 5} more" if len(rows) > 5 else "")
+        alone = ""
+        if entry["side"].startswith("base:"):
+            base, instruct = base_ids[entry["side"].split(":", 1)[1]]
+            gone = {name for name, _ in rows}
+            alone = (" So this matched base is read from its instruct model alone." if base in gone and instruct not in gone else
+                     " So this matched base is read from its base model alone." if instruct in gone and base not in gone else
+                     " So no model is left to read this matched base from." if base in gone and instruct in gone else "")
+        lines.append(f"- {label} (in {', '.join(entry['pairs'])}): {len(rows)} model{'s' if len(rows) > 1 else ''} with "
+                     f"{sum(c for _, c in rows):,} child{'' if sum(c for _, c in rows) == 1 else 'ren'}: {text}.{alone}")
+    if not got:
+        lines.append("- none on this data.")
+    base = {k: tuple(sorted(n for n, _ in e["rows"])) for k, e in left_out_by_label(stats, shown).items()}
+    differ = []
+    for v in versions:
+        if v == shown:
+            continue
+        for label, entry in left_out_by_label(stats, v).items():
+            if tuple(sorted(n for n, _ in entry["rows"])) != base.get(label, ()):
+                text = ", ".join(f"`{n}` ({c:,})" for n, c in entry["rows"][:5]) if entry["rows"] else "no model left out"
+                differ.append(f"- {v}, {label}: {text}.")
+    lines += [""] + ([f"On the other versions the models left out differ from those on `{shown}` in these generations:"] + differ if differ else
+                     [f"On the other versions the models left out are the same as on `{shown}`."])
+    lines += ["", "The counts for every side and version are in `numbers_release_small.csv` (`n_models_left_out`, `children_left_out`), so the columns "
+              "of the version table do not always compare the same set of models.", ""]
+    return lines
+
+
+def render_small_note(stats, generations, pairs, versions, reps, provisional, aging, base_release):
+    """The note of --set small as text (LF line ends, final newline) from the statistics and the generation table."""
+    shown = "no_swarm" if "no_swarm" in versions else versions[0]
+    with_base = {pair: label for label, pair in base_release}
+    detail_names = " and ".join(release.pair_name(p) for p in release.DETAIL_PAIRS)
+    aging_provisional = any(a["aging_provisional"] for a in aging.values())
+    lines = ["# Release pulses of the nine smaller pairs: attachments around a new generation against what popularity and aging predict", "",
+             "The same study as `releases.md`, with the same rule, windows, event, kernel, aging curve and replicate draws, for the nine other "
+             f"pairs of the release rule (`rq2lib.release.RELEASE_PAIRS` without the two detailed pairs, {detail_names}, which are in "
+             "`releases.md`). Generated by `rq2_growth/releases.py --set small` from the frozen v1 data, the frozen official list and the aging "
+             "parameter file." + (" This run is provisional." if provisional else ""), "",
+             "![Effect of the release month for the nine smaller pairs](release_small.png)", "",
+             "## Limits of this reading", ""]
+    flag_rows = [(v, r) for v in versions for _, r in stats[stats["version"] == v].iterrows() if flagged(r)]
+    lines += ["- Limits that contain 0 by construction. Every weight draw gives each model a Poisson(1) weight, so a side of n models that carry a "
+              f"weight has every weight 0 in exp(-n) of the draws ({100 * math.exp(-1):.1f} percent for one model, {100 * math.exp(-2):.1f} for two, "
+              f"{100 * math.exp(-3):.1f} for three, {100 * math.exp(-4):.1f} for four), and the effect of such a draw is exactly 0. A side of at most "
+              "three models therefore has limits that contain 0 whatever the data show, which is not evidence that nothing happened; the tables mark "
+              "such a side with (0 by construction), and read the observed next to the predicted share."]
+    for v in versions:
+        rows = [f"{r['pair']} / {side_label(next(p for p in SMALL_PAIRS if release.pair_name(p) == r['pair']), r['side'])} "
+                f"({int(r['n_models_weighted'])})" for w, r in flag_rows if w == v]
+        lines += [f"- On `{v}`, the limits of these sides contain 0 by construction (models with a weight in brackets): {'; '.join(rows)}." if rows
+                  else f"- On `{v}`, no side has at most three models with a weight."]
+    lines += ["- Degree cut. " + cut_sentence(aging, versions), "",
+              "## The nine pairs", "",
+              f"The pairs hold a matched base model when the older or the newer generation contains the base or the paired instruct model of one of "
+              f"the four matched base models. {len(with_base)} pairs hold a matched base model and {len(pairs) - len(with_base)} hold none; no other of these "
+              "pairs holds one. Two of the base rows (Gemma 2 to 3 and Mistral 7B v0.1 to v0.2) repeat the rows of the same name in `releases.md`.", ""]
+    rows = []
+    gen = generations[generations["version"] == shown].set_index("generation")
+    for pair in pairs:
+        new = gen.loc[pair[2]] if pair[2] in gen.index else None
+        weighted = []
+        for side in ("old", "new"):
+            hit = stats[(stats["version"] == shown) & (stats["pair"] == release.pair_name(pair)) & (stats["side"] == side)]
+            weighted.append(str(int(hit.iloc[0]["n_models_weighted"])) if len(hit) else "n/a")
+        rows.append([release.pair_name(pair), f"{with_base[pair]}" if pair in with_base else "none",
+                     (new["event_month"] if new is not None and new["event_month"] else "n/a"),
+                     f"{int(gen.loc[pair[1]]['n_models']) if pair[1] in gen.index else 0} / {int(new['n_models']) if new is not None else 0}",
+                     " / ".join(weighted)])
+    lines += table(["pair", "matched base model in it", "event month of the newer generation", f"models in the list, old / new ({shown})",
+                    f"models with a weight, old / new ({shown})"], rows)
+    lines += ["", f"## Headline ({shown})", "",
+              "Mean effect over the months 0 to +6 after the event, with the replicate limits, in share points of the family's hits.", ""]
+    rows = []
+    for pair in pairs:
+        for side in ("old", "new") + (("base:" + with_base[pair],) if pair in with_base else ()):
+            hit = stats[(stats["version"] == shown) & (stats["pair"] == release.pair_name(pair)) & (stats["side"] == side)]
+            if not len(hit):
+                rows.append([release.pair_name(pair), side_label(pair, side), "n/a", "n/a", "n/a", "n/a", "n/a"])
+                continue
+            r = hit.iloc[0]
+            rows.append([release.pair_name(pair), side_label(pair, side), r["event_month"], note.g3(r["gap_mean_before"]), note.g3(r["gap_mean_after"]),
+                         small_limits(r), f"{int(r['n_months_before'])} / {int(r['n_months_after'])}"])
+    lines += table(["pair", "side", "event month", "mean gap before", "mean gap after", "mean effect after [limits]",
+                    "months with a gap (before / after)"], rows)
+    lines += ["", "## The three network versions", ""]
+    rows = []
+    for pair in pairs:
+        for side in ("old", "new") + (("base:" + with_base[pair],) if pair in with_base else ()):
+            cells = []
+            for version in versions:
+                hit = stats[(stats["version"] == version) & (stats["pair"] == release.pair_name(pair)) & (stats["side"] == side)]
+                cells.append(small_limits(hit.iloc[0]) if len(hit) else "n/a")
+            rows.append([release.pair_name(pair), side_label(pair, side), *cells])
+    lines += table(["pair", "side", *versions], rows)
+    lines += ["", f"## The matched bases in these pairs ({shown})", "",
+              "A matched base model is the base and its paired instruct model together, read around the event of the newer generation of the pair.", ""]
+    rows = []
+    for pair in pairs:
+        if pair not in with_base:
+            continue
+        hit = stats[(stats["version"] == shown) & (stats["pair"] == release.pair_name(pair)) & (stats["side"] == "base:" + with_base[pair])]
+        if not len(hit):
+            rows.append([release.pair_name(pair), with_base[pair], "n/a", "n/a", "n/a", "n/a"])
+            continue
+        r = hit.iloc[0]
+        rows.append([release.pair_name(pair), with_base[pair], r["event_month"], note.g3(r["observed_mean_after"]), note.g3(r["predicted_mean_after"]),
+                     small_limits(r)])
+    lines += table(["pair", "matched base", "event month", "mean observed share after", "mean predicted share after", "mean effect after [limits]"], rows)
+    lines += [""]
+    lines += small_left_out_lines(stats, versions, shown)
+    lines += ["## Other releases inside the windows", ""]
+    got = False
+    part = generations[generations["version"] == shown]
+    for pair in pairs:
+        new = part[part["generation"] == pair[2]]
+        if not len(new) or not new["event_month"].iloc[0]:
+            continue
+        event = release.month_index(new["event_month"].iloc[0])
+        near = [(label, rel) for label, rel in other_releases(part, pair[0], event) if rel != 0]
+        children = {row["generation"]: int(row["children"]) for _, row in part.iterrows()}
+        text = ", ".join(f"{label} ({'+' if rel > 0 else ''}{rel} months, {children[label]:,} children)" for label, rel in near)
+        lines += [f"- {release.pair_name(pair)}: {text if text else 'no other release of the family has its event inside the window'}."]
+        got = True
+    if not got:
+        lines += ["- no pair has an event on this data."]
+    lines += ["", "These other releases share the family's hits in the same months, so a gap in a window can come from them as well as from the pair.", "",
+              "## What this is and is not", "",
+              "The gap describes what happened in a month next to what popularity and age predict; it describes what happened and does not explain it. "
+              "The prediction conditions on the models' realised child counts and ages, so it is not a forecast made before the release. These pairs are "
+              "the cut-list half of D-10 (D-13): nothing else in the phase depends on them.", "",
+              "## Inputs and status", "",
+              f"The aging parameter file is {'provisional (' + str(min(a['aging_n_boot'] for a in aging.values())) + ' bootstrap replicates): its point values are final and its intervals are not' if aging_provisional else 'final'}. "
+              "`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest age bins, so a "
+              f"gap in the launch month of a generation rests on the part of the curve that is least well recovered. The replicate limits use {reps:,} weight "
+              "draws of parents and uploaders and are conditional on the curve held fixed.", "",
+              "## Run", "", "`python rq2_growth/releases.py --set small --max-workers 3`", ""]
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -410,7 +677,9 @@ def main():
               file=sys.stderr)
         return 2
     versions = [v for v in load.VERSIONS if v in args.versions]
+    small = args.pair_set == "small"
     pairs = SETS[args.pair_set]
+    base_release = base_release_of(pairs) if small else release.BASE_RELEASE
 
     # (a) the frozen inputs, checked before anything is computed
     try:
@@ -440,7 +709,8 @@ def main():
     results, key = {}, versions[0]
     pool = ProcessPoolExecutor(max_workers=args.max_workers, max_tasks_per_child=1)
     try:
-        futures = {v: pool.submit(run_task, {"version": v, "start": start, "end": end, "reps": args.reps, "official": official_df, "pairs": pairs})
+        futures = {v: pool.submit(run_task, {"version": v, "start": start, "end": end, "reps": args.reps, "official": official_df, "pairs": pairs,
+                                              "base_release": base_release, "small": small})
                    for v in versions}
         for key in versions:
             results[key] = futures[key].result()
@@ -456,18 +726,32 @@ def main():
     try:
         generations = generations_frame([row for v in versions for row in results[v]["gen_rows"]])
         shares = shares_frame([row for v in versions for row in results[v]["share_rows"]])
-        stats = pd.DataFrame([row for v in versions for row in results[v]["stats"]])
+        stats = pd.DataFrame([row for v in versions for row in results[v]["stats"]], columns=None if any(results[v]["stats"] for v in versions) else
+                             ["version", "family", "pair", "side", *STAT_NAMES, "left_out", "aging_point_id", "n_models_weighted"])
         aging = {v: results[v]["aging"] for v in versions}
         stamps = {"n_reps": args.reps, "provisional": bool(args.provisional), "window_start": stagekit.iso(start), "window_end": stagekit.iso(end),
                   "official_md5": official_md5, "supplement_md5": supplement, "min_children": release.MIN_CHILDREN,
                   "min_months_apart": release.MIN_MONTHS_APART, "window_months": release.WINDOW_MONTHS, "last_month": release.LAST_MONTH,
                   "kernel_fit": KERNEL_FIT}
-        numbers = numbers_frame([(STAGE, *row) for row in number_rows(results_stats(results, versions), aging, stamps)])
-        text = render_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging)
-        fig = figure(shares, generations, pairs, versions)
+        if small:
+            stamps["pair_set"] = "small"
+            numbers = numbers_frame([("release_small", *row) for row in number_rows(results_stats(results, versions), aging, stamps,
+                                                                                   STAT_NAMES + SMALL_STAT_NAMES)])
+            text = render_small_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging, base_release)
+            fig = small_figure(shares, pairs, versions)
+        else:
+            numbers = numbers_frame([(STAGE, *row) for row in number_rows(results_stats(results, versions), aging, stamps)])
+            text = render_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging)
+            fig = figure(shares, generations, pairs, versions)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    if small:   # the nine smaller pairs go to their own four files; the five files of --set detail are not touched
+        print(f"wrote {load.save_table(shares, 'release_small_shares', RQ, float_format=params.FLOAT_FORMAT)}")
+        print(f"wrote {load.save_table(numbers, 'numbers_release_small', RQ, float_format=params.FLOAT_FORMAT)}")
+        print(f"wrote {load.save_fig(fig, 'release_small', RQ)}")
+        print(f"wrote {note.write_note(text, load.results_dir(RQ) / 'release_small.md')}")
+        return 0
     print(f"wrote {load.save_table(generations, 'release_generations', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(shares, 'release_shares', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(numbers, 'numbers_releases', RQ, float_format=params.FLOAT_FORMAT)}")
