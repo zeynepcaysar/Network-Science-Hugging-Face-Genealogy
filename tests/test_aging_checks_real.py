@@ -14,6 +14,7 @@ Run from the repo root after activating the venv and copying the data (see data/
 """
 import functools
 import io
+import re
 import subprocess
 from pathlib import Path
 
@@ -147,6 +148,35 @@ def test_claim_recomputed():
             lowest = np.vstack([m.min(axis=0) for m in mats.values()] + [floats(rows["seed_min"])]).min(axis=0)
             not_every = [b for b in range(N_BINS) if five[b] is True and not real[b] < lowest[b]]
             assert number(version, fit, "headline", "bins_not_below_every_seed") == ";".join(str(b) for b in not_every)
+
+
+def test_three_checks():
+    """Both launch checks have 12 rows on every version and fit beside the headline, with no claim; no_first_week has no value in bins 0 to 2; the own-uploader check
+    also has five-bin rows of the four matched bases, flagged wide, and no other check has a base row; the note names the left-out model."""
+    curve, frame, _ = committed_inputs()
+    assert set(frame["provisional"]) == {"False"} and set(frame["check"]) == {"sigma1", "no_own_uploader", "no_first_week"}
+    assert set(frame.loc[frame["check"] != "sigma1", "claim_four"]) == {""} and set(frame.loc[frame["check"] != "sigma1", "claim_five"]) == {""}
+    for version in VERSIONS:
+        for fit in FITS:
+            head = floats(rows_of(curve, version=version, row="headline", fit=fit)["value"])
+            for check in ("no_own_uploader", "no_first_week"):
+                rows = rows_of(frame, version=version, fit=fit, check=check, group="pooled")
+                assert list(rows["bin"]) == list(range(N_BINS)), (version, fit, check)
+                np.testing.assert_array_equal(floats(rows["headline_value"]), head)
+                value = floats(rows["value"])
+                assert np.isfinite(value[3:]).all() and set(rows["wide"]) == {"False"}
+                assert np.isfinite(value[:3]).all() == (check == "no_own_uploader"), (version, fit, check)
+                assert np.isfinite(floats(rows["k_trunc"])).all() and np.isfinite(floats(rows["headline_k_trunc"])).all()
+                assert 0.0 < floats(rows["n_hits"])[0]
+            own = rows_of(frame, version=version, fit=fit, check="no_own_uploader", group="pooled")
+            first = rows_of(frame, version=version, fit=fit, check="no_first_week", group="pooled")
+            assert floats(own["n_hits"])[0] > floats(first["n_hits"])[0] > 0  # the first week holds more hits than the own uploads
+    bases = frame[frame["group"].str.startswith("base:")]
+    assert set(bases["check"]) == {"no_own_uploader"} and set(bases["wide"]) == {"True"}
+    assert len(bases) == 3 * 4 * 2 * 5 and set(bases["bin"]) == {"0", "1", "2", "3", "4"}
+    assert set(bases["group"]) == {"base:Llama-3.1-8B", "base:Mistral-7B", "base:Qwen2.5-7B", "base:Gemma-2-9B"}
+    text = blob("results/rq2/aging_checks.md").decode("utf-8")
+    assert "google/gemma-2-9b" in text and re.search(r"\bnan\b", text) is None
 
 
 def test_aging_note_states_the_claim():
