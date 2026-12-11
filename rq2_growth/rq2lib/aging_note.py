@@ -16,6 +16,7 @@ series = headline) and the names claimed_span, claim_changed_bins and bins_remov
 
     text, ledger = aging_note.render(results_dir, declaration)    # NoteInputError names the first missing or provisional input
 """
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -32,6 +33,7 @@ SETTING_OF = {"joint": "step_joint", "beta1": "step_beta1"}  # the recovery sett
 CHECK_ROWS = ("headline", "all_parents", "k_ge_1", "first_bin_reference")
 SHOWN_BINS = (0, 4, 6, 8, 11)  # the bins of the short curve per version
 YOUNG_BINS = 3  # the bins younger than 7 days, where the recovery of the step curve failed
+NEAR_ONE = (0.8, 1.25)  # the range in which the seeds of M0 and M1 "stay near one"
 NOT_CLOSE_RATIO = 2  # "not close on phi": the phi of the real network is below half of both simulated means, on every version
 INPUTS = ("numbers_aging.csv", "aging_curve.csv", "aging_parametric.csv", "numbers_aging_recovery.csv", "aging_recovery.csv",
           "numbers_aging_rule.csv", "aging_rule.csv", "aging_fitness.csv", "numbers_aging_spread.csv", "numbers_aging_beta.csv",
@@ -150,6 +152,12 @@ def join(items):
     if len(items) <= 1:
         return "".join(items)
     return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def finite_range(values):
+    """(lowest, highest, number of values that are not finite) of a list of numbers; None for both ends when no value is finite."""
+    finite = [v for v in values if math.isfinite(v)]
+    return (min(finite) if finite else None, max(finite) if finite else None, len(values) - len(finite))
 
 
 def number_text(n):
@@ -410,12 +418,20 @@ def decided_section(inputs, state, ref):
         old = head[head["bin"].astype(int) > ref]
         near += [float(x) for c in ("M0", "M1") for col in (f"{c}_lo", f"{c}_hi") for x in old[col]]
         m2 += [float(x) for col in ("M2_measured_lo", "M2_measured_hi") for x in head[head["bin"].astype(int) == head["bin"].astype(int).max()][col]]
-    out += ["", f"M0 and M1 stay near one in every bin older than the reference: their seeds range from "
-                f"{inputs.derived('aging_curve.csv', 'near-one low', min(near))} to {inputs.derived('aging_curve.csv', 'near-one high', max(near))} "
-                "in all these bins on all versions. "
-                f"M2 at the measured strength falls to {inputs.derived('aging_curve.csv', 'M2 oldest low', min(m2))} to "
-                f"{inputs.derived('aging_curve.csv', 'M2 oldest high', max(m2))} in the oldest bin. The closest control is the one the "
-                "real curve has to lie below.", ""]
+    near_lo, near_hi, near_missing = finite_range(near)
+    m2_lo, m2_hi, m2_missing = finite_range(m2)
+    shown = lambda what, value: inputs.derived("aging_curve.csv", what, value) if value is not None else "n/a"
+    lost = lambda n: inputs.derived("aging_curve.csv", "missing seed values", n, count) + (" of the values is" if n == 1 else " of the values are") + " missing"
+    if not near_missing and near_lo is not None and NEAR_ONE[0] <= near_lo and near_hi <= NEAR_ONE[1]:
+        first = (f"M0 and M1 stay near one in every bin older than the reference: their seeds range from {shown('near-one low', near_lo)} "
+                 f"to {shown('near-one high', near_hi)} in all these bins on all versions. ")
+    else:
+        first = (f"M0 and M1 are not shown to stay near one in every bin older than the reference: their seeds range from "
+                 f"{shown('near-one low', near_lo)} to {shown('near-one high', near_hi)} in these bins on all versions"
+                 + (f"; {lost(near_missing)}" if near_missing else "") + ". ")
+    out += ["", first + f"M2 at the measured strength falls to {shown('M2 oldest low', m2_lo)} to {shown('M2 oldest high', m2_hi)} in the "
+                "oldest bin" + (f" ({lost(m2_missing)})" if m2_missing else "") + ". The closest control is the one the real curve has "
+                "to lie below.", ""]
     out += point_paragraphs(inputs, point_not_interval(inputs, state))
     return out
 
