@@ -12,6 +12,7 @@ Run from the repo root after activating the venv and copying the data (see data/
     python -m pytest tests/test_unsloth_real.py -m data -q -rs
 """
 import functools
+import re
 import subprocess
 from io import StringIO
 from pathlib import Path
@@ -167,3 +168,94 @@ def test_versions_and_bases(nets):
         assert float(value(numbers, version, "", "", "unsloth_share")) == pytest.approx(held / net.n_edges, rel=1e-7)
         assert sorted(table[(table["version"] == version) & (table["base"] != "")]["base"]) == sorted(BASE_LABELS)
     assert "provisional" not in committed("unsloth.md").decode("utf-8").lower()
+
+
+# ---------------------------------------------------------------- plan 07-11: the third count, mirrors added to their original
+MIRROR_COLUMNS = ["version", "rank", "id", "author", "children_with_mirrors", "children_own", "mirror_children", "n_mirrors",
+                  "children_after_window", "in_top20", "rank_plain", "rank_change", "base"]
+MIRROR_LABEL = "third count, mirrors added to their original"
+
+
+def mirror_of_frozen():
+    """{mirror id: original id} of the frozen official list, read with pandas here and not through the stage's reader."""
+    table = pd.read_csv(ROOT / "rq2_growth" / "external" / "official_list.csv", dtype=str, keep_default_na=False)
+    return dict(zip(table.loc[table["mirror_of"] != "", "id"], table.loc[table["mirror_of"] != "", "mirror_of"]))
+
+
+def third_count(net, mirror_of):
+    """(merged children, rank among the models that are not mirrors, own children, plain rank): recomputed with plain Python dicts for
+    the chains and numpy for the counts; ties by node index."""
+    index = {str(i): k for k, i in enumerate(net.ids)}
+    target = np.arange(net.n_nodes)
+    for mirror, original in mirror_of.items():
+        if mirror in index and original in index:
+            target[index[mirror]] = index[original]
+    for _ in range(50):  # follow a chain to its end
+        nxt = target[target]
+        if (nxt == target).all():
+            break
+        target = nxt
+    own = np.bincount(net.parent, minlength=net.n_nodes)
+    merged = np.bincount(target[net.parent], minlength=net.n_nodes)
+    kept = target == np.arange(net.n_nodes)
+    order = np.lexsort((np.arange(net.n_nodes), -merged))
+    order = order[kept[order]]
+    rank = np.zeros(net.n_nodes, np.int64)
+    rank[order] = np.arange(1, len(order) + 1)
+    plain = np.empty(net.n_nodes, np.int64)
+    plain[np.lexsort((np.arange(net.n_nodes), -own))] = np.arange(1, net.n_nodes + 1)
+    return merged, rank, own, plain, target, kept
+
+
+def test_mirror_table_recomputed(nets):
+    """The committed third count equals a recomputation from the frozen data and the frozen official list: the top 20 and the four bases
+    of every version with children with and without mirrors, rank, plain rank and the children dated after October 2026; the sum of
+    children is unchanged, no mirror is listed, the bases are not mirrors, and the difference to hubs.md is the late children."""
+    table = frame("unsloth_mirrors.csv")
+    assert list(table.columns) == MIRROR_COLUMNS
+    assert set(table["version"]) == set(VERSIONS)
+    mirror_of = mirror_of_frozen()
+    hubs = frame("numbers_hubs.csv")
+    end = int(load.month_start_sec(np.int64(np.datetime64("2026-11", "M").astype(int))))  # 00:00 UTC on 1 November 2026
+    for version, net in nets.items():
+        merged, rank, own, plain, target, kept = third_count(net, mirror_of)
+        assert int(merged.sum()) == int(own.sum()) == net.n_edges, version   # the merge moves children and loses none
+        assert not kept.all() and int(merged[~kept].sum()) == 0, version      # the mirrors hold nothing
+        rows = table[table["version"] == version]
+        listed = rows[rows["in_top20"] == "True"].sort_values("rank", key=lambda s: s.astype(int))
+        order = np.lexsort((np.arange(net.n_nodes), -merged))
+        order = order[kept[order]][:20]
+        assert list(listed["id"]) == [str(net.ids[i]) for i in order], version
+        assert list(listed["rank"].astype(int)) == list(range(1, 21)), version
+        late = own - np.bincount(net.parent[: np.searchsorted(net.t, end, side="left")], minlength=net.n_nodes)
+        for row in rows.to_dict("records"):
+            node = int(net.index_of(np.array([row["id"]], dtype=object))[0])
+            assert node >= 0 and kept[node], (version, row["id"])   # a listed model is a model and not a mirror
+            assert int(row["rank"]) == int(rank[node]) and int(row["children_with_mirrors"]) == int(merged[node]), (version, row["id"])
+            assert int(row["children_own"]) == int(own[node]) and int(row["mirror_children"]) == int(merged[node] - own[node]), (version, row["id"])
+            assert int(row["n_mirrors"]) == int((target == node).sum()) - 1, (version, row["id"])
+            assert int(row["rank_plain"]) == int(plain[node]) and int(row["rank_change"]) == int(plain[node]) - int(rank[node]), (version, row["id"])
+            assert int(row["children_after_window"]) == int(late[node]), (version, row["id"])
+            assert str(row["author"]) == str(net.nodes["author"].iloc[node]), (version, row["id"])
+        for label, ident in BASE_IDS.items():   # the four matched bases: one row each, also outside the top 20
+            row = rows[rows["base"] == label]
+            assert len(row) == 1 and row["id"].iloc[0] == ident, (version, label)
+            node = int(net.index_of(np.array([ident], dtype=object))[0])
+            ended = hubs[(hubs["version"] == version) & (hubs["family"] == f"base:{label}") & (hubs["name"] == "children_end")]
+            assert len(ended) == 1
+            # the count of unsloth.md minus the children dated after October 2026 is the count of hubs.md
+            assert int(row["children_own"].iloc[0]) - int(row["children_after_window"].iloc[0]) == int(ended["value"].iloc[0]), (version, label)
+    plain_table = frame("unsloth_top20.csv")
+    for row in plain_table.to_dict("records"):   # the own count of a listed model is the plain count of unsloth_top20.csv
+        mine = table[(table["version"] == row["version"]) & (table["id"] == row["id"])]
+        if len(mine):
+            assert mine["children_own"].iloc[0] == row["children"] and mine["rank_plain"].iloc[0] == row["rank"], (row["version"], row["id"])
+
+
+def test_mirror_note_committed():
+    """The committed note names the label, says that no kernel is fitted on the third count and carries no causal wording."""
+    text = committed("unsloth_mirrors.md").decode("utf-8")
+    for phrase in (MIRROR_LABEL, "hub table only", "no kernel is fitted", "dated after October 2026", "3,278", "3,275"):
+        assert phrase in text, phrase
+    assert "\r" not in text and text.endswith("\n")
+    assert not re.search(r"\b(because|caused by|confirm|confirms|proves?|proven)\b", text, re.IGNORECASE)
