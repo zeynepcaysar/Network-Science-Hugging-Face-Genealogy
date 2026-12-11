@@ -227,16 +227,40 @@ def test_refuse_aging():
         "young_share_by_month": lambda: turnover.young_share_by_month(net, rep, months(), 90),
         "first_movers": lambda: turnover.first_movers(net, rep, END),
         "trajectories": lambda: turnover.trajectories(net, np.array([0]), months()),
+        # plan 07-14: the same two functions with a node mask (the family rows) refuse as well
+        "monthly_top[node_mask]": lambda: turnover.monthly_top(net, months(), "new", top=2, node_mask=np.ones(net.n_nodes, bool)),
+        "young_share_by_month[node_mask]": lambda: turnover.young_share_by_month(net, rep, months(), 90, node_mask=np.ones(net.n_nodes, bool)),
     }
     public = [name for name, fn in inspect.getmembers(turnover, inspect.isfunction)
               if not name.startswith("_") and fn.__module__ == turnover.__name__
               and list(inspect.signature(fn).parameters)[:1] == ["net"]]
-    assert sorted(public) == sorted(calls), "add a refusal call here for every function of turnover.py that takes a net"
+    assert sorted(public) == sorted({name.split("[")[0] for name in calls}), \
+        "add a refusal call here for every function of turnover.py that takes a net"
     for name, call in calls.items():
         with pytest.raises(ValueError, match="D-15"):
             call()
     ok = build(aging=None)  # the same calls on an aging-free network run
     turnover.monthly_top(ok, months(), "new", top=2)
+
+
+def test_refuse_aging_family_stage():
+    """The family functions of rq2_growth/hub_families.py (plan 07-14) refuse a net grown with aging too, whatever they are given."""
+    import hub_families
+    net = build(aging=("exp", 30.0))
+    rep = events.replay(net, sec(2023, 1, 1), END)
+    mask = np.ones(net.n_nodes, bool)
+    calls = {
+        "turnover_rows": lambda: hub_families.turnover_rows(net, "v", "Llama", mask),
+        "young_rows": lambda: hub_families.young_rows(net, rep, "v", "Llama", mask),
+        "mover_rows": lambda: hub_families.mover_rows(net, rep, END, "v", "Llama", mask),
+    }
+    public = [name for name, fn in inspect.getmembers(hub_families, inspect.isfunction)
+              if not name.startswith("_") and fn.__module__ == hub_families.__name__
+              and list(inspect.signature(fn).parameters)[:1] == ["net"]]
+    assert sorted(public) == sorted(calls), "add a refusal call here for every function of hub_families.py that takes a net"
+    for name, call in calls.items():
+        with pytest.raises(ValueError, match="D-15"):
+            call()
 
 
 # ================================================================ plan 07-12: young share, first movers, trajectories
@@ -418,3 +442,80 @@ def test_trajectory_is_cumulative():
     assert [int(r[-1]) for r in traj] == [int(final[n]) for n in nodes]
     with pytest.raises(ValueError, match="distinct"):
         turnover.trajectories(net, np.array([nodes[0], nodes[0]]), window)
+
+
+# ================================================================ plan 07-14: a node mask for the family rows
+def mask_of(net, names):
+    """Bool per node of the net: True for the nodes whose id is in names."""
+    return np.array([str(i) in names for i in net.ids], bool)
+
+
+def test_node_mask_default_and_full_mask_change_nothing():
+    """Without a mask, and with a mask of every node, monthly_top and young_share_by_month return what the pooled call returns."""
+    from rq2lib import turnover
+    net = build()
+    full = np.ones(net.n_nodes, bool)
+    for mode in turnover.MODES:
+        want = lists_of(turnover.monthly_top(net, months(), mode, top=2))
+        assert lists_of(turnover.monthly_top(net, months(), mode, top=2, node_mask=None)) == want
+        assert lists_of(turnover.monthly_top(net, months(), mode, top=2, node_mask=full)) == want
+    hits = hit_net({"P": sec(2024, 1, 5), "Q": sec(2023, 6, 1)}, [("P", sec(2024, 2, 5)), ("Q", sec(2024, 2, 6)), ("P", sec(2024, 3, 9))])
+    rep = replayed(hits)
+    window = turnover.window_months("2024-01", "2024-06")
+    for days in LIMITS:
+        base = turnover.young_share_by_month(hits, rep, window, days)
+        for mask in (None, np.ones(hits.n_nodes, bool)):
+            got = turnover.young_share_by_month(hits, rep, window, days, node_mask=mask)
+            for key in base:
+                np.testing.assert_array_equal(got[key], base[key])
+
+
+@pytest.mark.parametrize("top", (1, 2))
+def test_node_mask_top_equals_a_per_edge_oracle(top):
+    """With a mask the list is the top among the masked nodes only: counts of the other nodes are not ranked, a month with fewer
+    positive masked nodes than the list size has no list, and ties still go to the lower node index."""
+    from rq2lib import turnover
+    net = build()
+    names = ("A", "C", "D", "E")
+    mask = mask_of(net, names)
+    for mode, which in (("new", 0), ("total", 1)):
+        got = lists_of(turnover.monthly_top(net, months(), mode, top=top, node_mask=mask))
+        want = []
+        for i in range(5):
+            counts = {n: c for n, c in oracle_counts(i)[which].items() if n in names}
+            want.append(oracle_top(counts, top))
+        assert got == want, (mode, top)
+    # B is never listed under the mask, although it has the most children in several months
+    assert all(1 not in (t or []) for t in turnover.monthly_top(net, months(), "new", top=2, node_mask=mask))
+
+
+def test_node_mask_young_share_equals_a_per_edge_oracle():
+    """The young share of a masked set of parents equals the per-edge python count over those parents' edges."""
+    from rq2lib import turnover
+    parents = {"A": sec(2024, 1, 1), "B": sec(2024, 2, 20), "C": sec(2022, 12, 1), "D": sec(2023, 6, 1)}
+    edges = [("B", sec(2024, 3, 11)), ("A", sec(2024, 3, 11)), ("D", sec(2024, 3, 13)), ("C", sec(2024, 3, 12)),
+             ("A", sec(2024, 1, 20)), ("A", sec(2024, 5, 2)), ("D", sec(2024, 5, 3)), ("B", sec(2024, 5, 4))]
+    net = hit_net(parents, edges)
+    rep = replayed(net)
+    window = turnover.window_months("2024-01", "2024-08")
+    chosen = ("B", "C", "D")
+    mask = mask_of(net, chosen)
+    for days in LIMITS:
+        got = turnover.young_share_by_month(net, rep, window, days, node_mask=mask)
+        for i, month in enumerate(window):
+            lo, hi = int(load.month_start_sec(int(month))), int(load.month_start_sec(int(month) + 1))
+            ages = [t - parents[p] for p, t in edges if p in chosen and lo <= t < hi and t > parents[p]]
+            assert got["hits"][i] == len(ages)
+            assert got["young"][i] == sum(1 for a in ages if a < days * DAY)
+            np.testing.assert_allclose(got["share"][i], float(np.mean([a < days * DAY for a in ages])) if ages else float("nan"), equal_nan=True)
+
+
+def test_node_mask_must_have_one_entry_per_node():
+    """A mask of the wrong length is refused by both functions."""
+    from rq2lib import turnover
+    net = build()
+    with pytest.raises(ValueError, match="node_mask"):
+        turnover.monthly_top(net, months(), "new", top=2, node_mask=np.ones(net.n_nodes - 1, bool))
+    hits = hit_net({"P": sec(2024, 1, 5)}, [("P", sec(2024, 2, 5))])
+    with pytest.raises(ValueError, match="node_mask"):
+        turnover.young_share_by_month(hits, replayed(hits), turnover.window_months("2024-01", "2024-03"), 30, node_mask=np.ones(5, bool))
