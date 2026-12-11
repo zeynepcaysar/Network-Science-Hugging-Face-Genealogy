@@ -9,6 +9,13 @@ runs after aging.py in subprocesses from a folder that is neither the repo root 
 (list-form arguments, no PYTHONPATH): it writes the three files and leaves every file of plan 07-09 byte for byte as it was, one and
 two workers give identical bytes, and a partial run without --provisional exits 2 and writes nothing. Nothing is written to the repo.
 
+Task 2, the two launch check runs: on a hand network exactly the hits whose child has the parent's author leave the numerator (the
+exposure and the degrees stay) and the removed share is the one counted by hand; without the first week the age bins 0 to 2 have no
+value and the other bins keep the hits of the headline; every row of the table names its check, and the note calls the runs check
+runs beside the headline; the matched bases have rows for the own-uploader check only, on the five-bin grid and flagged wide, and the
+note says why the other two checks have none. A stage run of all three checks writes the same bytes with one and two workers, and a
+run without sigma1 and without --provisional exits 2 and writes nothing.
+
 Run from the repo root after activating the venv:  python -m pytest tests/test_aging_checks.py
 """
 import os
@@ -23,9 +30,12 @@ import pandas as pd
 import pytest
 
 import hubs_fixture
+import kernel_fixture
+import sim_helpers
 
 ROOT = Path(__file__).resolve().parents[1]
 AGING = ROOT / "rq2_growth" / "aging.py"
+GROUPS = ROOT / "rq2_growth" / "aging_groups.py"
 CHECKS = ROOT / "rq2_growth" / "aging_checks.py"
 REPO_RESULTS = ROOT / "results" / "rq2"
 
@@ -37,6 +47,9 @@ REF_BIN = 5
 LABELS = ("0-1d", "1-3d", "3-7d", "7-14d", "14-30d", "30-60d", "60-90d", "90-180d", "180-270d", "270-365d", "365-730d", "730d+")
 EDGES_LO = [0, 1, 3, 7, 14, 30, 60, 90, 180, 270, 365, 730]
 CONTROLS = ("M0", "M1", "M2_measured", "gamma")
+ALL_CHECKS = ("sigma1", "no_own_uploader", "no_first_week")
+BASES = tuple("base:" + label for label, _, _ in kernel_fixture.SEEDS)
+COARSE_LABELS = ("0-30d", "30-90d", "90-180d", "180-365d", "365d+")
 OUTPUTS = ("aging_checks.csv", "numbers_aging_checks.csv", "aging_checks.md")
 CHECK_COLUMNS = ("version", "group", "check", "fit", "bin", "age_bin", "value", "lo", "hi", "headline_value", "claim_four", "claim_five",
                  "n_hits", "k_trunc", "hit_share", "seed_min", "headline_k_trunc", "headline_hit_share", "n_boot", "n_boot_failed",
@@ -191,7 +204,8 @@ def table(folder, name):
 
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
-    """The dataset, aging.py (5 replicates, 2 seeds), then aging_checks.py --checks sigma1 with one and two workers and a refused partial run."""
+    """The dataset, aging.py (5 replicates, 2 seeds) and aging_groups.py --groups bases; then aging_checks.py --checks sigma1 with one and two
+    workers and a refused partial run, all three checks with one and two workers, and a refused run without sigma1."""
     base = tmp_path_factory.mktemp("aging_checks_stage")
     before = listing(REPO_RESULTS)
     data, results, expected = hubs_fixture.build(base)
@@ -200,15 +214,21 @@ def runs(tmp_path_factory):
     seed = base / "seed"
     shutil.copytree(results, seed)
     aging = run(AGING, "--reps", 5, "--seeds", 2, "--provisional", "--max-workers", 2, data=data, results=seed, cwd=elsewhere)
-    res1, res2, res3 = (base / f"res{i}" for i in (1, 2, 3))
-    for res in (res1, res2, res3):
+    groups = run(GROUPS, "--groups", "bases", "--reps", 5, "--provisional", "--max-workers", 2, data=data, results=seed, cwd=elsewhere)
+    res1, res2, res3, res4, res5, res6 = (base / f"res{i}" for i in (1, 2, 3, 4, 5, 6))
+    for res in (res1, res2, res3, res4, res5, res6):
         shutil.copytree(seed, res)
     args = ("--checks", "sigma1", "--seeds", 2, "--reps", 5, "--provisional")
     one = run(CHECKS, *args, "--max-workers", 1, data=data, results=res1, cwd=elsewhere)
     two = run(CHECKS, *args, "--max-workers", 2, data=data, results=res2, cwd=elsewhere)
     refused = run(CHECKS, "--checks", "sigma1", "--seeds", 2, "--max-workers", 1, data=data, results=res3, cwd=elsewhere)
-    return SimpleNamespace(base=base, data=data, expected=expected, aging=aging, seed=seed, res1=res1, res2=res2, res3=res3, one=one, two=two,
-                           refused=refused, elsewhere=elsewhere, before=before, after=listing(REPO_RESULTS))
+    full_args = ("--seeds", 2, "--reps", 5, "--provisional")
+    full1 = run(CHECKS, *full_args, "--max-workers", 1, data=data, results=res4, cwd=elsewhere)
+    full2 = run(CHECKS, *full_args, "--max-workers", 2, data=data, results=res5, cwd=elsewhere)
+    no_sigma1 = run(CHECKS, "--checks", "no_own_uploader", "no_first_week", "--max-workers", 1, data=data, results=res6, cwd=elsewhere)
+    return SimpleNamespace(base=base, data=data, expected=expected, aging=aging, groups=groups, seed=seed, res1=res1, res2=res2, res3=res3,
+                           res4=res4, res5=res5, res6=res6, one=one, two=two, refused=refused, full1=full1, full2=full2, no_sigma1=no_sigma1,
+                           elsewhere=elsewhere, before=before, after=listing(REPO_RESULTS))
 
 
 def test_checks_stage_fixture(runs):
@@ -294,3 +314,191 @@ def test_note_is_written_and_labelled(runs):
     assert text.startswith("# ") and "sigma" in text
     assert "no_own_uploader" in text and "no_first_week" in text  # not run in this fixture run: named
     assert "\r" not in text
+
+
+# ================================================================ the two launch check runs (Task 2)
+@pytest.fixture(scope="module")
+def own_net():
+    """A hand network: parent P of account A with children c1 (A), c2 (B), c3 (A), c4 (B), and c2 has a child g1 of account B."""
+    import load
+    from datetime import datetime, timezone
+    from rq2lib import agefit, events, exposure
+
+    def t(y, m, d):
+        return int(datetime(y, m, d, tzinfo=timezone.utc).timestamp())
+
+    nodes = [("A/p", t(2024, 6, 1), "Llama", "A", False), ("A/c1", t(2024, 6, 2), "Llama", "A", False),
+             ("B/c2", t(2024, 6, 3), "Llama", "B", False), ("A/c3", t(2024, 7, 15), "Llama", "A", False),
+             ("B/c4", t(2024, 8, 10), "Llama", "B", False), ("B/g1", t(2024, 9, 1), "Llama", "B", False)]
+    edges = [("A/p", "A/c1", "finetune"), ("A/p", "B/c2", "finetune"), ("A/p", "A/c3", "finetune"), ("A/p", "B/c4", "finetune"),
+             ("B/c2", "B/g1", "finetune")]
+    net = sim_helpers.make_net(nodes, edges)
+    start, end = events.family_window(net)
+    months, bounds = exposure.month_bounds(start, end)
+    rep = events.replay(net, start, end)
+    ctx, ages = agefit.age_context(net, rep, bounds, months, "hand", "pooled4")
+    return SimpleNamespace(net=net, rep=rep, ctx=ctx, ages=ages)
+
+
+def test_own_uploader_mask(own_net):
+    """Exactly the hits whose child has the parent's author are dropped: 3 of 5 (c1, c3, g1); exposure and degrees stay; the share removed is 3/5."""
+    import aging_checks
+    from rq2lib import agefit
+    net, ctx = own_net.net, own_net.ctx
+    own = aging_checks.own_uploader_hits(net, ctx)
+    assert len(own) == len(ctx["hit_edge"]) == 5
+    child_ids = [net.ids[net.child[e]] for e in ctx["hit_edge"]]
+    assert sorted(i for i, flag in zip(child_ids, own) if flag) == ["A/c1", "A/c3", "B/g1"]
+    head = agefit.age_row(ctx, own_net.ages)
+    cut = aging_checks.launch_row("no_own_uploader", net, own_net.rep, ctx, own_net.ages)
+    assert head["n_hits_all"] == 5 and cut["n_hits_all"] == 2
+    assert aging_checks.removed_share(head, cut) == pytest.approx(3 / 5)
+    assert cut["cells"]["exposure_s"].sum() == head["cells"]["exposure_s"].sum()  # the exposure stays
+    by_k = lambda rd: rd["cells"].groupby("k")["exposure_s"].sum().to_dict()
+    assert by_k(cut) == by_k(head)  # so do the degrees
+    np.testing.assert_array_equal(ctx["edges_per_node"], np.bincount(net.parent, minlength=net.n_nodes))
+
+
+def test_own_uploader_needs_a_named_account():
+    """A child without an author is nobody's own child: an empty or missing author never equals the parent's."""
+    import aging_checks
+    from datetime import datetime, timezone
+    from rq2lib import agefit, events, exposure
+    t = lambda m, d: int(datetime(2024, m, d, tzinfo=timezone.utc).timestamp())
+    net = sim_helpers.make_net([("x/p", t(6, 1), "Llama", "", False), ("x/c", t(6, 2), "Llama", "", False), ("y/d", t(6, 3), "Llama", "y", False)],
+                               [("x/p", "x/c", "finetune"), ("x/p", "y/d", "finetune")])
+    start, end = events.family_window(net)
+    months, bounds = exposure.month_bounds(start, end)
+    ctx, _ = agefit.age_context(net, events.replay(net, start, end), bounds, months, "hand", "pooled4")
+    assert not aging_checks.own_uploader_hits(net, ctx).any()
+
+
+@pytest.fixture(scope="module")
+def fixture_net(tmp_path_factory):
+    """The context of the no_swarm pooled net of the generated dataset, as the stage builds it."""
+    import load
+    from rq2lib import agefit, events, exposure, params
+    base = tmp_path_factory.mktemp("aging_checks_net")
+    data, _ = kernel_fixture.build(base)
+    saved = load.DATA
+    load.DATA = Path(data)
+    try:
+        start, end = events.family_window(load.load_net("full", families=params.FAMILIES))
+        net = load.load_net("no_swarm", families=params.FAMILIES)
+        months, bounds = exposure.month_bounds(start, end)
+        rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
+    finally:
+        load.DATA = saved
+    ctx, ages = agefit.age_context(net, rep, bounds, months, "no_swarm", "pooled4")
+    return SimpleNamespace(net=net, rep=rep, ctx=ctx, ages=ages)
+
+
+def test_first_week_bins(fixture_net):
+    """Bins 0 to 2 (younger than 7 days) have no value and no hit; the other bins are refitted on the same hits as the headline."""
+    import aging_checks
+    from rq2lib import agefit
+    assert aging_checks.FIRST_WEEK_BINS == (0, 1, 2)
+    net, rep, ctx, ages = fixture_net.net, fixture_net.rep, fixture_net.ctx, fixture_net.ages
+    head = agefit.age_row(ctx, ages, node_mask=agefit.dated_mask(rep))
+    cut = aging_checks.launch_row("no_first_week", net, rep, ctx, ages)
+    per_bin = lambda rd: np.bincount(rd["cells"]["month"].to_numpy(np.int64) % ages["n_bins"], weights=rd["cells"]["hits"].to_numpy(float),
+                                     minlength=ages["n_bins"])
+    h, c = per_bin(head), per_bin(cut)
+    assert h[:3].sum() > 0 and c[:3].sum() == 0
+    np.testing.assert_array_equal(h[3:], c[3:])
+    assert cut["n_hits_all"] == head["n_hits_all"] - int(h[:3].sum())
+    point = agefit.fit(agefit.prepare(cut, ages["n_bins"]))
+    assert point["fit_note"] == "" and np.isnan(point["values"][:3]).all() and np.isfinite(point["values"][3:]).all()
+    assert point["values"][agefit.REF_BIN] == 1.0
+
+
+def test_own_uploader_row_on_the_fixture(fixture_net):
+    """On the generated dataset the own-uploader row has fewer hits than the headline and the same exposure."""
+    import aging_checks
+    from rq2lib import agefit
+    net, rep, ctx, ages = fixture_net.net, fixture_net.rep, fixture_net.ctx, fixture_net.ages
+    head = agefit.age_row(ctx, ages, node_mask=agefit.dated_mask(rep))
+    cut = aging_checks.launch_row("no_own_uploader", net, rep, ctx, ages)
+    assert 0 < cut["n_hits_all"] < head["n_hits_all"]
+    assert cut["cells"]["exposure_s"].sum() == head["cells"]["exposure_s"].sum()
+    assert 0 < aging_checks.removed_share(head, cut) < 1
+
+
+def check_frame(runs, res):
+    assert runs.aging.returncode == 0, runs.aging.stderr
+    assert runs.groups.returncode == 0, runs.groups.stderr
+    return table(res, "aging_checks.csv")
+
+
+def test_full_stage_bytes(runs):
+    """All three checks: one and two workers give identical bytes, the files of plan 07-09 and 07-13 are untouched, and nothing goes to the repo."""
+    for done in (runs.full1, runs.full2):
+        assert done.returncode == 0, done.stderr
+    for name in OUTPUTS:
+        assert (runs.res4 / "rq2" / name).read_bytes() == (runs.res5 / "rq2" / name).read_bytes(), name
+    for path in sorted((runs.seed / "rq2").iterdir()):
+        assert (runs.res4 / "rq2" / path.name).read_bytes() == path.read_bytes(), path.name
+    assert runs.after == runs.before
+
+
+def test_run_without_sigma1_is_refused(runs):
+    """--checks without sigma1 and without --provisional exits 2 naming sigma1 and writes nothing."""
+    assert runs.no_sigma1.returncode == 2, runs.no_sigma1.stderr
+    assert "sigma1" in runs.no_sigma1.stderr and "--provisional" in runs.no_sigma1.stderr
+    assert set(names_in(runs.res6)) == set(names_in(runs.seed))
+
+
+def test_check_rows_are_labelled(runs):
+    """Every row names its check; only the sigma1 rows carry a claim; a launch row has the headline value of the curve file; the note calls them check runs."""
+    frame = check_frame(runs, runs.res4)
+    assert set(frame["check"]) == set(ALL_CHECKS)
+    assert set(frame["group"]) == {"pooled", *BASES}
+    for check in ("no_own_uploader", "no_first_week"):
+        part = frame[frame["check"] == check]
+        assert (part["claim_four"] == "").all() and (part["claim_five"] == "").all(), check
+    assert (frame[frame["check"] == "sigma1"]["claim_four"] != "").any()
+    curve = table(runs.res4, "aging_curve.csv")
+    head = curve[curve["row"] == "headline"]
+    pooled = frame[(frame["group"] == "pooled") & (frame["check"] != "sigma1")]
+    assert len(pooled) == 2 * len(VERSIONS) * len(FITS) * N_BINS
+    for (version, fit), rows in pooled.groupby(["version", "fit"]):
+        want = head[(head["version"] == version) & (head["fit"] == fit)].sort_values("bin", key=lambda c: c.astype(int))["value"].tolist()
+        for check, part in rows.groupby("check"):
+            got = part.sort_values("bin", key=lambda c: c.astype(int))
+            assert got["headline_value"].tolist() == want, (version, fit, check)
+            assert (got["headline_k_trunc"] != "").all() and (got["k_trunc"] != "").all()
+    text = (runs.res4 / "rq2" / "aging_checks.md").read_text(encoding="utf-8")
+    assert "check run" in text and "beside the headline" in text
+    assert "without children from the parent's own uploader" in text and "without the parent's first 7 days" in text
+    assert "removed" in text and "k_trunc" in text
+
+
+def test_first_week_rows(runs):
+    """In the stage output the no_first_week rows have no value in bins 0 to 2 and a value in the others; no_own_uploader has all twelve."""
+    frame = check_frame(runs, runs.res4)
+    weekless = frame[frame["check"] == "no_first_week"]
+    own = frame[(frame["check"] == "no_own_uploader") & (frame["group"] == "pooled")]
+    for _, r in weekless.iterrows():
+        assert (r["value"] == "") == (int(r["bin"]) <= 2), (r["version"], r["fit"], r["bin"])
+    assert (own["value"] != "").all()
+    ref = own[own["bin"] == str(REF_BIN)]
+    assert (ref["value"].astype(float) == 1.0).all()
+
+
+def test_base_rows(runs):
+    """no_own_uploader has a row for each of the four bases on every version and both fits on the five-bin grid, flagged wide; sigma1 and no_first_week have none, and the note says why."""
+    frame = check_frame(runs, runs.res4)
+    bases = frame[frame["group"].str.startswith("base:")]
+    assert set(bases["check"]) == {"no_own_uploader"}
+    assert len(bases) == len(VERSIONS) * len(BASES) * len(FITS) * len(COARSE_LABELS)
+    assert set(bases["group"]) == set(BASES) and set(bases["wide"]) == {"True"}
+    for (_, _, _), rows in bases.groupby(["version", "group", "fit"]):
+        assert list(rows.sort_values("bin", key=lambda c: c.astype(int))["age_bin"]) == list(COARSE_LABELS)
+    groups = table(runs.res4, "aging_groups.csv")
+    for _, r in bases.iterrows():
+        want = groups[(groups["version"] == r["version"]) & (groups["group"] == r["group"]) & (groups["fit"] == r["fit"]) & (groups["bin"] == r["bin"])]
+        assert len(want) == 1 and r["headline_value"] == want["value"].iloc[0]
+    assert not set(frame[frame["check"] != "no_own_uploader"]["group"]) & set(BASES)
+    text = (runs.res4 / "rq2" / "aging_checks.md").read_text(encoding="utf-8")
+    assert "matched-base" in text and "30 days" in text  # the reason for sigma1 and for no_first_week
+    assert "five-bin" in text and "wide" in text
