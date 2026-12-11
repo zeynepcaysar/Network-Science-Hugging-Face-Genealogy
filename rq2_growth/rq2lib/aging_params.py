@@ -28,6 +28,7 @@ group or fit, a (group, fit) with a duplicate or missing bin, edges that do not 
 upper edge that does not follow from the edges, a reference value other than 1, a per-fit column that changes within a fit, a
 beta1 row whose beta is not 1 or whose beta_fixed is not True, and a joint row with beta_fixed True. aging_spec raises
 ValueError for a fit that cannot give a spec.
+check_aging_params_frame(frame, version) is the check of write_aging_params without the write, so a stage can refuse a frame before its first write.
 """
 import hashlib
 from pathlib import Path
@@ -161,13 +162,18 @@ def aging_params_frame(rows):
     return frame.iloc[order].reset_index(drop=True)
 
 
-def write_aging_params(frame, version):
-    """Write aging_params_{version}.csv to results/rq2 through load.save_table; the frame must come from aging_params_frame and pass the reader's checks."""
+def check_aging_params_frame(frame, version):
+    """Raise ValueError unless write_aging_params would accept the frame for the version; writes nothing (a stage calls it before its first write)."""
     if list(frame.columns) != list(AGING_PARAM_COLUMNS):
         raise ValueError("the frame must come from aging_params_frame (AGING_PARAM_COLUMNS in order)")
     if version not in load.VERSIONS:
         raise ValueError(f"version must be one of {load.VERSIONS}, not {version!r}")
     _check_frame(frame, version, f"aging_params_{version}")
+
+
+def write_aging_params(frame, version):
+    """Write aging_params_{version}.csv to results/rq2 through load.save_table; the frame must come from aging_params_frame and pass the reader's checks."""
+    check_aging_params_frame(frame, version)
     return load.save_table(frame, f"aging_params_{version}", RQ, float_format=params.FLOAT_FORMAT)
 
 

@@ -677,18 +677,24 @@ def main():
                 parametric.append(row)
                 numbers += parametric_numbers(version, kind, row)
             parameter_frames[version] = aging_params.aging_params_frame(rows)
+        # every check, every frame and the figure are built before the first write, so a failure here leaves results/rq2 as it was
         curve_frame = typed_curve(curve)
-        for version in versions:
-            print(f"wrote {aging_params.write_aging_params(parameter_frames[version], version)}")
-        print(f"wrote {load.save_table(curve_frame, 'aging_curve', RQ, float_format=params.FLOAT_FORMAT)}")
-        print(f"wrote {load.save_table(typed_controls(controls_out), 'aging_controls', RQ, float_format=params.FLOAT_FORMAT)}")
-        print(f"wrote {load.save_table(param_frame(parametric), 'aging_parametric', RQ, float_format=params.FLOAT_FORMAT)}")
+        controls_frame = typed_controls(controls_out)
+        parametric_frame = param_frame(parametric)
         numbers_df = numbers_frame([(STAGE, *row) for row in numbers])
         bad = [n for n in numbers_df["name"].unique() if any(part in n.lower() for part in heldout.FORBIDDEN_NAMES)]
         if bad:
             raise ValueError(f"numbers named {bad} would be held-out statistics (D-15)")
+        for version in versions:
+            aging_params.check_aging_params_frame(parameter_frames[version], version)
+        figure = curve_figure(curve_frame, versions, args.seeds)
+        for version in versions:
+            print(f"wrote {aging_params.write_aging_params(parameter_frames[version], version)}")
+        print(f"wrote {load.save_table(curve_frame, 'aging_curve', RQ, float_format=params.FLOAT_FORMAT)}")
+        print(f"wrote {load.save_table(controls_frame, 'aging_controls', RQ, float_format=params.FLOAT_FORMAT)}")
+        print(f"wrote {load.save_table(parametric_frame, 'aging_parametric', RQ, float_format=params.FLOAT_FORMAT)}")
         print(f"wrote {load.save_table(numbers_df, 'numbers_aging', RQ, float_format=params.FLOAT_FORMAT)}")
-        print(f"wrote {load.save_fig(curve_figure(curve_frame, versions, args.seeds), 'aging_curve', RQ)}")
+        print(f"wrote {load.save_fig(figure, 'aging_curve', RQ)}")
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
