@@ -212,11 +212,18 @@ def recovery_facts(inputs):
     rec = inputs.frames["aging_recovery.csv"]
     asserted = rec[rec["role"] == "asserted"]
     shape = asserted[asserted["quantity"].isin(("tau", "nu", "beta"))]
+    n_bins, n_failed, n_young = step_failures(rec)
+    return {"n_checks": n_checks, "n_passed": n_passed, "n_shape": len(shape), "n_shape_ok": int((shape["passed"] == "True").sum()),
+            "n_bins": n_bins, "n_bins_failed": n_failed, "n_young_failed": n_young}
+
+
+def step_failures(rec):
+    """(bins checked, bins failed, young bins failed) of the asserted step-curve bins of an aging_recovery.csv frame read as text."""
+    asserted = rec[rec["role"] == "asserted"]
     steps = asserted[asserted["quantity"] == "bin"]
     failed = steps[steps["passed"] != "True"]
     young = failed[failed["bin"].astype(float) < YOUNG_BINS]
-    return {"n_checks": n_checks, "n_passed": n_passed, "n_shape": len(shape), "n_shape_ok": int((shape["passed"] == "True").sum()),
-            "n_bins": len(steps), "n_bins_failed": len(failed), "n_young_failed": len(young)}
+    return len(steps), len(failed), len(young)
 
 
 def recovery_error(inputs, version, fit, bin_number):

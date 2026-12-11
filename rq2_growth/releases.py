@@ -11,7 +11,9 @@ Run:   python rq2_growth/releases.py [--set detail|small] [--versions full no_sw
 Input: the frozen network through load.py (HFG_DATA replaces data/) and the date supplement (load.supplement_sec); the frozen official
        list rq2_growth/external/official_list.csv (md5-checked by rq2lib.official, and against the data's own md5 and official counts);
        results/rq2/aging_params_{version}.csv of plan 07-01 (the joint row: kernel point and 12-step curve, read through
-       rq2lib.aging_params). The release rule and the eleven pairs are fixed in rq2lib.release before any share is computed.
+       rq2lib.aging_params); results/rq2/aging_recovery.csv when it exists, for the one sentence of the note on how well the step curve
+       was recovered (without it the note says it did not read the table). The release rule and the eleven pairs are fixed in
+       rq2lib.release before any share is computed.
 Steps: per version the pooled four-family net with the window of the headline stage, the age pieces at the 11 edges of the aging file
        and the counted hits; for every generation of the rule its models, children and event month (first dated child from another
        account than the publisher's); for each pair of --set the observed share of the family's hits on the older and on the newer
@@ -48,7 +50,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import (agefit, aging_params, bootstrap, events, exposure, groups, note, official, params, release,  # noqa: E402
+from rq2lib import (agefit, aging_note, aging_params, bootstrap, events, exposure, groups, note, official, params, release,  # noqa: E402
                     stagekit)
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
@@ -321,12 +323,75 @@ def left_out_section(stats, pairs):
     return lines + [""]
 
 
-def render_note(stats, generations, pairs, versions, reps, provisional, aging):
-    """The note as text (LF line ends, final newline) from the statistics and the generation table."""
+NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+
+def number_word(n):
+    """The word of a count up to ten, the digits above it."""
+    return NUMBER_WORDS[n] if 0 <= n < len(NUMBER_WORDS) else f"{n:,}"
+
+
+def pairs_text(pairs):
+    """'Llama 3 to 3.1 and Qwen 2 to 2.5': the names of the pairs, the last one after 'and'."""
+    names = [release.pair_name(pair) for pair in pairs]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def pairs_count(n):
+    return f"{number_word(n)} pair{'' if n == 1 else 's'}"
+
+
+def fewest_models_text(generations, pairs, shown):
+    """' (Llama 3 has five official models in the list)': the generation of the pairs with the fewest official models on the shown version
+    (the first one in pair order on a tie); empty when the table holds none of them."""
+    counts = {row["generation"]: int(row["n_models"]) for _, row in generations[generations["version"] == shown].iterrows()}
+    labels = [label for pair in pairs for label in (pair[1], pair[2]) if label in counts]
+    if not labels:
+        return ""
+    label = min(labels, key=counts.get)
+    return f" ({label} has {number_word(counts[label])} official model{'' if counts[label] == 1 else 's'} in the list)"
+
+
+def recovery_of(frame):
+    """{'n_bins', 'n_failed', 'n_young'}: the asserted step-curve bins of an aging_recovery.csv frame read as text, those that failed and
+    those of them in the youngest bins (rq2lib.aging_note.step_failures, the count the aging note uses)."""
+    missing = [c for c in ("role", "quantity", "passed", "bin") if c not in frame.columns]
+    if missing:
+        raise ValueError(f"aging_recovery.csv has no column {missing}")
+    n_bins, n_failed, n_young = aging_note.step_failures(frame)
+    return {"n_bins": n_bins, "n_failed": n_failed, "n_young": n_young}
+
+
+def read_recovery():
+    """recovery_of the committed results/rq2/aging_recovery.csv (HFG_RESULTS applies), or None when the file is not there."""
+    path = load.results_dir(RQ) / "aging_recovery.csv"
+    if not path.is_file():
+        return None
+    return recovery_of(pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8"))
+
+
+def recovery_sentence(recovery):
+    """The sentence of the status paragraph on the recovery check of the aging curve, from recovery_of (None: the table was not read)."""
+    if recovery is None:
+        return ("The recovery check of the curve (`results/rq2/aging_recovery.csv`) was not read for this note, so the note does not say "
+                "how well the curve was recovered.")
+    if not recovery["n_bins"]:
+        return "`results/rq2/aging_recovery.md` records no bin of the step curve, so the note does not say how well the curve was recovered."
+    if not recovery["n_failed"]:
+        return "`results/rq2/aging_recovery.md` records that the step curve of the recovery check came back in every age bin."
+    if recovery["n_young"] * 2 > recovery["n_failed"]:
+        return ("`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest "
+                "age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.")
+    return ("`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, not mostly on the youngest age "
+            "bins, so a gap in a month of the window rests on a curve that is not fully recovered.")
+
+
+def render_note(stats, generations, pairs, versions, reps, provisional, aging, recovery=None):
+    """The note as text (LF line ends, final newline) from the statistics, the generation table and recovery_of (None: not read)."""
     shown = "no_swarm" if "no_swarm" in versions else versions[0]
     aging_provisional = any(a["aging_provisional"] for a in aging.values())
     lines = ["# Release pulses: attachments around a new generation against what popularity and aging predict", "",
-             "For the Llama 3 to 3.1 and Qwen 2 to 2.5 releases, and for the four matched base models, the share of the family's new "
+             f"For the {pairs_text(pairs)} releases, and for the four matched base models, the share of the family's new "
              "children that go to the older generation, to the newer one or to a base model is set against the share that the attachment "
              "kernel and the measured aging curve predict from the models' own ages and child counts. Generated by "
              "`rq2_growth/releases.py` from the frozen v1 data, the frozen official list and the aging parameter file."
@@ -384,8 +449,8 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging):
     lines += ["", f"The limits of a matched base contain 0 whatever the data show. Every draw gives each model a Poisson(1) weight, and a base "
               f"is two models (or one, see the models left out): in about {100 * math.exp(-2):.1f} percent of the draws both weigh 0 and the effect of that draw is exactly 0, "
               f"more than the 2.5 percent on each side that the limits cut off. So a base whose limits contain 0 is not evidence that nothing "
-              f"happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree "
-              f"(Llama 3 has five official models in the list).", ""]
+              f"happened; read the observed next to the predicted share. A generation of few models feels the same pull to a smaller degree"
+              f"{fewest_models_text(generations, pairs, shown)}.", ""]
     lines += left_out_section(stats[stats["version"] == shown], pairs)
     lines += ["## Other releases inside the windows", ""]
     got = False
@@ -406,12 +471,12 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging):
               "pair; they are drawn in the left panels as dotted lines.", "",
               "## What this is and is not", "",
               "The gap describes what happened in a month next to what popularity and age predict; it does not explain it. The prediction "
-              "conditions on the models' realised child counts and ages, so it is not a forecast made before the release. The other nine "
-              "pairs of the rule are in plan 07-11's cut list (D-13); only the two pairs above and the four matched bases are read here.", "",
+              "conditions on the models' realised child counts and ages, so it is not a forecast made before the release. The other "
+              f"{pairs_count(len(release.RELEASE_PAIRS) - len(pairs))} of the rule are in plan 07-11's cut list (D-13); only the "
+              f"{pairs_count(len(pairs))} above and the four matched bases are read here.", "",
               "## Inputs and status", "",
               f"The aging parameter file is {'provisional (' + str(min(a['aging_n_boot'] for a in aging.values())) + ' bootstrap replicates): its point values are final and its intervals are not' if aging_provisional else 'final'}. "
-              "`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest "
-              "age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.", ""]
+              + recovery_sentence(recovery), ""]
     lines += ["## Run", "", "`python rq2_growth/releases.py` (after plan 07-01's `rq2_growth/aging.py` has written `results/rq2/aging_params_{version}.csv`).", ""]
     return "\n".join(lines)
 
@@ -545,7 +610,7 @@ def small_left_out_lines(stats, versions, shown):
     return lines
 
 
-def render_small_note(stats, generations, pairs, versions, reps, provisional, aging, base_release):
+def render_small_note(stats, generations, pairs, versions, reps, provisional, aging, base_release, recovery=None):
     """The note of --set small as text (LF line ends, final newline) from the statistics and the generation table."""
     shown = "no_swarm" if "no_swarm" in versions else versions[0]
     with_base = {pair: label for label, pair in base_release}
@@ -650,9 +715,8 @@ def render_small_note(stats, generations, pairs, versions, reps, provisional, ag
               "the cut-list half of D-10 (D-13): nothing else in the phase depends on them.", "",
               "## Inputs and status", "",
               f"The aging parameter file is {'provisional (' + str(min(a['aging_n_boot'] for a in aging.values())) + ' bootstrap replicates): its point values are final and its intervals are not' if aging_provisional else 'final'}. "
-              "`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest age bins, so a "
-              f"gap in the launch month of a generation rests on the part of the curve that is least well recovered. The replicate limits use {reps:,} weight "
-              "draws of parents and uploaders and are conditional on the curve held fixed.", "",
+              + recovery_sentence(recovery) + f" The replicate limits use {reps:,} weight draws of parents and uploaders and are conditional on "
+              "the curve held fixed.", "",
               "## Run", "", "`python rq2_growth/releases.py --set small --max-workers 3`", ""]
     return "\n".join(lines)
 
@@ -691,12 +755,15 @@ def main():
         net_full = load.load_net("full", families=params.FAMILIES)
         failed += [text for ok, text in official.check_counts(net_full, official_df, args.official) if not ok]
         start, end = events.family_window(net_full)
+        recovery = read_recovery()
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    if recovery is None:
+        print("note: results/rq2/aging_recovery.csv not found - the note will not say how well the aging curve was recovered", flush=True)
     if failed:
         for text in failed:
             print(f"error: {text}", file=sys.stderr)
@@ -737,11 +804,11 @@ def main():
             stamps["pair_set"] = "small"
             numbers = numbers_frame([("release_small", *row) for row in number_rows(results_stats(results, versions), aging, stamps,
                                                                                    STAT_NAMES + SMALL_STAT_NAMES)])
-            text = render_small_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging, base_release)
+            text = render_small_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging, base_release, recovery)
             fig = small_figure(shares, pairs, versions)
         else:
             numbers = numbers_frame([(STAGE, *row) for row in number_rows(results_stats(results, versions), aging, stamps)])
-            text = render_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging)
+            text = render_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging, recovery)
             fig = figure(shares, generations, pairs, versions)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
