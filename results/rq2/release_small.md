@@ -14,7 +14,7 @@ The same study as `releases.md`, with the same rule, windows, event, kernel, agi
 
 ## The nine pairs
 
-The pairs hold a matched base model when the older or the newer generation contains the base or the paired instruct model of one of the four matched base models. 5 pairs hold a matched base model and 4 hold none; no other of these pairs holds one. Two of the base rows (Gemma 2 to 3 and Mistral 7B v0.1 to v0.2) repeat the rows of the same name in `releases.md`.
+The pairs hold a matched base model when the older or the newer generation contains the base or the paired instruct model of one of the four matched base models. 5 pairs hold a matched base model and 4 hold none; no other of these pairs holds one. Two of the base rows (Gemma 1 to 2 and Mistral 7B v0.1 to 7B v0.2) repeat the rows of the same name in `releases.md`.
 
 | pair | matched base model in it | event month of the newer generation | models in the list, old / new (no_swarm) | models with a weight, old / new (no_swarm) |
 |---|---|---|---|---|
@@ -126,7 +126,7 @@ The counts for every side and version are in `numbers_release_small.csv` (`n_mod
 - Gemma 1 to 2: Gemma 1 (-4 months, 1,496 children).
 - Gemma 2 to 3: no other release of the family has its event inside the window.
 - Gemma 3 to 4: no other release of the family has its event inside the window.
-- Mistral 7B v0.1 to 7B v0.2: Mistral 7B v0.1 (-3 months, 4,902 children), Mistral 7B v0.3 (+5 months, 2,721 children).
+- Mistral 7B v0.1 to 7B v0.2: Mistral 7B v0.1 (-3 months, 4,902 children), Mistral 7B v0.3 (+5 months, 2,721 children), Mistral Mixtral (+0 months, 608 children).
 - Mistral 7B v0.2 to 7B v0.3: Mistral 7B v0.2 (-5 months, 2,841 children), Mistral Mixtral (-5 months, 608 children), Mistral Nemo (+2 months, 844 children).
 
 These other releases share the family's hits in the same months, so a gap in a window can come from them as well as from the pair.
