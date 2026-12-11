@@ -127,3 +127,64 @@ def test_no_label_and_no_provisional(committed):
     assert not [n for n in names if "label" in n.lower()]
     text = blob("results/rq2/aging_spread.md").decode("utf-8")
     assert "carries no label" in text and "This run is provisional" not in text
+
+
+# ================================================================ plan 07-14: the second reading per family
+FAMILIES = tuple(params.FAMILIES)
+FAMILY_MIN_SELECTED, FAMILY_MIN_POST_HITS = 100, 1000  # written independently of the stage
+GRID_NAMES = ("12 bins", "5 bins", "none")
+
+
+@pytest.fixture(scope="module")
+def family(committed):
+    """The committed family file, the committed aging_groups.csv family rows and the family rows of fitness_{version}.csv, all as text at HEAD."""
+    import io
+    table = pd.read_csv(io.BytesIO(blob("results/rq2/aging_spread_families.csv")), dtype=str, keep_default_na=False)
+    groups = pd.read_csv(io.BytesIO(blob("results/rq2/aging_groups.csv")), dtype=str, keep_default_na=False)
+    plain = {}
+    for version in load.VERSIONS:
+        path = committed["base"] / f"fitness_{version}.csv"
+        path.write_bytes(blob(f"results/rq2/fitness_{version}.csv"))
+        plain[version] = {f: aging_fitness.plain_values(version, path=path, reading=f) for f in FAMILIES}
+    return {"table": table, "groups": groups, "plain": plain}
+
+
+def test_family_spread_complete(family):
+    """3 versions x 4 families x 2 kernel rows, secondary, no null, no provisional row; the grid is that of aging_groups.csv; the plain values are
+    those of the family's Phase 6 row; a value is empty exactly where its count is below the cut-off, and the fit of a row is that of aging_groups.csv."""
+    table, groups = family["table"], family["groups"]
+    assert len(table) == len(load.VERSIONS) * len(FITS) * len(FAMILIES)
+    assert not [c for c in table.columns if "label" in c.lower()]
+    assert set(table["reading"]) == {"secondary"} and set(table["provisional"]) == {"False"}
+    for column in ("phi_null_p97_5", "phi_null_max", "gain_null_max", "phi_rank_p", "aging_point_id"):
+        assert set(table[column]) == {""}, column
+    for version in load.VERSIONS:
+        for fit in FITS:
+            part = table[(table["version"] == version) & (table["kernel_fit"] == fit)]
+            assert list(part["group"]) == list(FAMILIES), (version, fit)
+        for name in FAMILIES:
+            rows = table[(table["version"] == version) & (table["group"] == name)]
+            ref = groups[(groups["version"] == version) & (groups["group"] == name)]
+            assert set(rows["grid"]) == set(ref["grid"]) and set(rows["grid"]) <= set(GRID_NAMES), (version, name)
+            np.testing.assert_allclose(rows["phi_plain"].astype(float), family["plain"][version][name]["phi"], rtol=1e-6)
+            np.testing.assert_allclose(rows["gain_plain"].astype(float), family["plain"][version][name]["gain"], rtol=1e-6)
+            for _, row in rows.iterrows():
+                if row["a"] == "":
+                    assert row["phi"] == "" and row["gain"] == "" and row["fit_note"] != "", (version, name, row["kernel_fit"])
+                    continue
+                joint = ref[ref["fit"] == row["kernel_fit"]].iloc[0]  # the aging rows of the families fitted the same parents on the same grid
+                np.testing.assert_allclose([float(row["a"]), float(row["beta"])], [float(joint["a"]), float(joint["beta"])], rtol=1e-5)
+    thin_phi = table["n_selected"].astype(int) < FAMILY_MIN_SELECTED
+    thin_gain = table["n_post_hits"].astype(int) < FAMILY_MIN_POST_HITS
+    has_fit = table["a"] != ""
+    assert ((table["phi"] == "") == (thin_phi | ~has_fit)).all() and ((table["gain"] == "") == (thin_gain | ~has_fit | table["fit_note"].str.startswith("pre-cutoff: "))).all()
+    assert (table["n_pool"].astype(int) > 0).all() and (table["n_hits"].astype(int) > 0).all()
+
+
+def test_families_stay_out_of_the_m3_file(committed, family):
+    """The family rows are in their own file: the pooled spread file the M3 reader takes still has exactly pooled and the four bases."""
+    spread = committed["spread"]
+    assert set(spread["group"]) == set(aging_fitness.GROUPS) and not (set(spread["group"]) & set(FAMILIES))
+    assert not (set(family["table"]["group"]) & set(aging_fitness.GROUPS))
+    text = blob("results/rq2/aging_spread_families.md").decode("utf-8")
+    assert "described and not tested" in text and "not part of the decision rule" in text
