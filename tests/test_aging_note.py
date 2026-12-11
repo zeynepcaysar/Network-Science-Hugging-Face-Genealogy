@@ -276,6 +276,40 @@ def test_note_how_it_was_decided(results):
     assert "M2 at the measured strength falls to 0.8 to 1 in the oldest bin" in part
 
 
+def edit_curve(folder, version, row, fit, bin_number, column, value):
+    """Set one cell of aging_curve.csv (text, '' for a missing number)."""
+    path = Path(folder) / "aging_curve.csv"
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    pick = (frame["version"] == version) & (frame["row"] == row) & (frame["fit"] == fit) & (frame["bin"] == str(bin_number))
+    assert pick.sum() == 1
+    frame.loc[pick, column] = value
+    frame.to_csv(path, index=False, lineterminator="\n")
+
+
+def test_note_near_one_sentence_is_checked_against_the_range(tmp_path):
+    """The committed facts (M0 and M1 seeds between 0.92 and 1.05) keep the sentence that says they stay near one; a missing value or a
+    seed far from one is stated as such, and the range is taken over the finite values whatever their order."""
+    sentence = ("M0 and M1 stay near one in every bin older than the reference: their seeds range from 0.92 to 1.05 in all these bins on all "
+                "versions. M2 at the measured strength falls to 0.8 to 1 in the oldest bin. The closest control is the one the real curve has "
+                "to lie below.")
+    assert sentence in section(text_of(fx.make_results(tmp_path / "plain")), "How it was decided")
+
+    missing = fx.make_results(tmp_path / "missing")
+    edit_curve(missing, "full", "headline", "joint", 6, "M0_lo", "")        # the first value read: a plain min() would give nan
+    edit_curve(missing, "full", "headline", "joint", 11, "M2_measured_lo", "")
+    part = section(text_of(missing), "How it was decided")
+    assert ("M0 and M1 are not shown to stay near one in every bin older than the reference: their seeds range from 0.92 to 1.05 in these "
+            "bins on all versions; 1 of the values is missing.") in part
+    assert "M2 at the measured strength falls to 0.8 to 1 in the oldest bin (1 of the values is missing)." in part
+    assert not re.search(r"\bnan\b", part.lower()) and "M0 and M1 stay near one" not in part
+
+    far = fx.make_results(tmp_path / "far")
+    edit_curve(far, "no_swarm", "headline", "joint", 7, "M1_hi", "1.6")
+    part = section(text_of(far), "How it was decided")
+    assert "not shown to stay near one in every bin older than the reference: their seeds range from 0.92 to 1.6 in these bins" in part
+    assert "is missing" not in part and "are missing" not in part
+
+
 def test_note_beta_one_claim_is_smaller(results):
     """The claim with beta free is stated before the smaller claim with beta fixed at 1, and the closest control of the open bins is named."""
     text = text_of(results)
