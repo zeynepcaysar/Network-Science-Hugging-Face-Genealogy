@@ -112,6 +112,20 @@ def test_note_sections(results):
     assert "because" not in text.lower()  # the note says what the data are consistent with, never why models gain children
 
 
+def test_note_coverage_names_the_degree_cut(results):
+    """Dated parents first, then the degree cut with the share of edges the curve is fitted on, and what the curve cannot say about the largest hubs."""
+    text = text_of(results)
+    part = section(text, "Coverage")
+    assert "the part the headline curve is fitted on" not in text  # the dated parents' hits are not what the curve is fitted on
+    for version in fx.VERSIONS:
+        assert f"{version} 95.0% of 123,456 hits" in part  # step one: the dated parents
+        cut = "3,000" if version == "quant_collapsed" else "2,000"
+        assert f"{version} 86,420 hits, 70.0% of the edges of the dated parents, cut at {cut} children" in part  # step two: the degree cut
+    assert part.index("dated parents") < part.index("86,420 hits")
+    assert "more children than the cut" in part and "largest hubs" in part
+    assert "launch activity" in part and "average over degrees" in part
+
+
 def test_note_names_both_fitness_readings_and_their_limits(results):
     """The agreed sentence comes first, then the second reading as a different, unlabelled test, then the limits of both."""
     text = text_of(results)
@@ -153,14 +167,27 @@ def test_note_first_paragraph(tmp_path):
         assert p.index("changes the verdict") < p.index(aging_note.FOUR_CONTROLS) < p.index("full from 60 days on")
 
 
+def section(text, heading):
+    return text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
 def test_note_claim_by_point_value(tmp_path):
-    """A claimed bin whose upper limit is not below every control is named, with its margin and the recovery error of that bin."""
+    """A claimed bin whose upper limit is not below every control is named, with its margin and the recovery error of that bin, in How it was decided; the first section keeps one sentence."""
     plain = text_of(fx.make_results(tmp_path / "plain"))
-    assert "In every claimed bin the real upper limit is also below every control." in plain
+    assert "In every claimed bin the real upper limit is also below every control." in section(plain, "How it was decided")
+    assert "In every claimed bin the real upper limit is also below every control" in section(plain, "What was found")
     gap = text_of(fx.make_results(tmp_path / "gap", interval_gap=True))
-    assert "- quant_collapsed, joint fit, 180-270d: point 0.36, upper limit 0.52, lowest control 2.5 percentile 0.5 (gamma)" in gap
-    assert "which does not remove the margin" in gap
+    found, decided = section(gap, "What was found"), section(gap, "How it was decided")
+    assert "- quant_collapsed, joint fit, 180-270d: point 0.36, upper limit 0.52, lowest control 2.5 percentile 0.5 (gamma)" in decided
+    assert "which does not remove the margin" in decided
+    assert "These bins are claimed by the rule as it stands; the rule was not changed after seeing them." in decided
+    assert "The rule compares the real point value with the controls, not its interval." in decided
     assert gap.count("- quant_collapsed, joint fit") == 1  # no other bin is in the list
+    for moved in ("The rule compares the real point value", "These bins are claimed by the rule as it stands", "- quant_collapsed, joint fit"):
+        assert moved not in found, moved
+    sentence = next(p for p in found.split("\n\n") if p.startswith("In 1 claimed bin"))
+    assert "quant_collapsed (joint fit): 180-270d" in sentence and "How it was decided" in sentence
+    assert sentence.count(". ") == 0 and sentence.endswith(".")  # one sentence
 
 
 def test_note_how_it_was_decided(results):

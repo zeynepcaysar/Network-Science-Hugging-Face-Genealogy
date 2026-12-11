@@ -62,6 +62,8 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
             rows += [(v, fit, "headline", "claimed_span", span),
                      (v, fit, "headline", "claim_changed_bins", ";".join(str(b) for b in changed.get((v, fit), [])))]
         rows += [(v, "joint", "headline", "beta", 1.3), (v, "joint", "headline", "beta_lo", 1.2), (v, "joint", "headline", "beta_hi", 1.4),
+                 (v, "joint", "headline", "n_hits", 86420), (v, "joint", "headline", "hit_share", 0.7),
+                 (v, "joint", "headline", "k_trunc", 3000 if v == "quant_collapsed" else 2000),
                  (v, "pooled", "", "dated_hit_share", 0.95), (v, "pooled", "", "n_hits_all", 123456),
                  (v, "pooled", "", "separability_share", 0.97)]
     numbers(folder, "numbers_aging.csv", rows, "aging")
