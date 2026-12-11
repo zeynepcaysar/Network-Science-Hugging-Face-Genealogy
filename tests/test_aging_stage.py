@@ -142,6 +142,49 @@ def test_aging_needs_provisional(runs):
     assert written(runs.res2) == []  # only the fixture's own input files are there
 
 
+# ---------------------------------------------------------------- nothing is written before every step has succeeded (review WR-05)
+LATE_FAILURES = {
+    "held_out_name": "from rq2lib import heldout\nheldout.FORBIDDEN_NAMES = ('n_reps',)\n",  # the numbers file of the stage holds n_reps
+    "figure": "import aging\ndef boom(*a, **k):\n    raise ValueError('the figure cannot be drawn')\naging.curve_figure = boom\n",
+}
+
+
+def run_with_failure(patch, *args, data, results, cwd):
+    """aging.main() in a subprocess (HFG_DATA and HFG_RESULTS set, no PYTHONPATH) after `patch` made one late step fail."""
+    code = (f"import sys\nsys.path[:0] = [{str(ROOT)!r}, {str(STAGE.parent)!r}]\n{patch}import aging\nsys.argv = ['aging.py'] + {[str(a) for a in args]!r}\n"
+            "if __name__ == '__main__':\n    sys.exit(aging.main())\n")
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    env.update(HFG_DATA=str(data), HFG_RESULTS=str(results))
+    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", cwd=cwd, env=env)
+
+
+@pytest.fixture(scope="module")
+def late(tmp_path_factory):
+    """The dataset and one copy of the fixture's input files per late failure; the stage is run on each with the failure injected."""
+    base = tmp_path_factory.mktemp("aging_late")
+    data, results, _ = hubs_fixture.build(base)
+    elsewhere = base / "elsewhere"
+    elsewhere.mkdir()
+    out = {}
+    for name, patch in LATE_FAILURES.items():
+        res = base / f"res_{name}"
+        shutil.copytree(results, res)
+        done = run_with_failure(patch, "--versions", "no_swarm", "--reps", 0, "--seeds", 0, "--provisional", "--max-workers", 1,
+                                data=data, results=res, cwd=elsewhere)
+        out[name] = (res, done)
+    return out
+
+
+@pytest.mark.parametrize("name,message", [("held_out_name", "held-out"), ("figure", "the figure cannot be drawn")])
+def test_a_late_failure_leaves_no_new_file(late, name, message):
+    """A failure after the fits (a held-out name in the numbers, a figure that cannot be drawn) exits 1 with the error and writes none of
+    the parameter files or tables: the stage builds every frame and the figure before its first write."""
+    res, done = late[name]
+    assert done.returncode == 1, done.stderr
+    assert message in done.stderr
+    assert written(res) == []  # only the fixture's own input files are there
+
+
 # ---------------------------------------------------------------- the full estimator
 def test_stage_byte_identical(runs):
     """--max-workers 1 and 2 write identical bytes for all three versions with 5 provisional replicates; the repo's results are untouched."""
