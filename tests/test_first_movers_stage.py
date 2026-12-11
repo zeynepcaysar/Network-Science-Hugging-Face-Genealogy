@@ -255,6 +255,32 @@ def test_base_rows(full):
         assert int(row["children"]) == len(dated), label
 
 
+def children_at_the_end(data, version, end="2026-11-01"):
+    """{id: children dated before `end`} of the pooled four-family network of one version, from the fixture csv files alone.
+
+    Written independently of load.py: the nodes of the version (no swarm nodes for no_swarm, no quantised copies for quant_collapsed)
+    in one of the four families, the edges of the version's file between two such nodes, a child counted when its created_at is dated
+    before `end` (ISO text compares in time order).
+    """
+    import csv
+    families = {"Llama", "Mistral", "Qwen", "Gemma"}
+    created = {}
+    with open(data / "nodes.csv", newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            if version == "no_swarm" and row["is_swarm"] == "True":
+                continue
+            if version == "quant_collapsed" and row["is_quant_copy"] == "True":
+                continue
+            if families & set(row["families"].split(";")):
+                created[row["id"]] = row["created_at"]
+    count = dict.fromkeys(created, 0)
+    with open(data / ("edges_quant_collapsed.csv" if version == "quant_collapsed" else "edges.csv"), newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            if row["parent"] in created and row["child"] in created and created[row["child"]] and created[row["child"]] < end:
+                count[row["parent"]] += 1
+    return count
+
+
 def test_trajectories_end_at_the_final_children(full):
     """hub_trajectories.csv holds 20 models per version with k_i(t) non-decreasing; the last value is the model's final children."""
     res, done = full.runs["one"]
@@ -269,6 +295,15 @@ def test_trajectories_end_at_the_final_children(full):
             assert one["month"].max() == "2026-10"
     top = table[(table["version"] == "full") & (table["month"] == "2026-10")]
     assert (top["children"].astype(int) > 0).all()
+    # the last value of every model's trajectory is its children dated before 2026-11-01, counted from the fixture files
+    for version in VERSIONS:
+        count = children_at_the_end(full.data, version)
+        part = table[table["version"] == version]
+        last = part[part["month"] == "2026-10"].set_index("id")["children"].astype(int)
+        assert len(last) == 20 and set(last.index) <= set(count), version
+        assert {i: int(c) for i, c in last.items()} == {i: count[i] for i in last.index}, version
+        top20 = sorted(count.values(), reverse=True)[:20]
+        assert sorted(last, reverse=True) == top20, version  # the 20 models are the 20 with the most children
 
 
 def test_first_movers_byte_identical(full):
