@@ -90,15 +90,31 @@ def ranking(counts, top=TOP):
     return np.lexsort((np.arange(len(counts)), -counts))[:top]
 
 
-def monthly_top(net, months, mode, top=TOP):
-    """One entry per month of `months`: the index array of its top list in `mode`, or None when the month has no list."""
+def _check_node_mask(net, node_mask):
+    """The mask as a bool array, or None; ValueError unless it has one entry per node of the net."""
+    if node_mask is None:
+        return None
+    node_mask = np.asarray(node_mask, bool)
+    if node_mask.shape != (net.n_nodes,):
+        raise ValueError(f"node_mask has shape {node_mask.shape} for {net.n_nodes} nodes")
+    return node_mask
+
+
+def monthly_top(net, months, mode, top=TOP, node_mask=None):
+    """One entry per month of `months`: the index array of its top list in `mode`, or None when the month has no list.
+
+    node_mask (bool per node, default every node) ranks the masked nodes only, as in a family's own top list: the count of a node
+    outside the mask is 0, so a month with fewer than `top` positive masked nodes has no list.
+    """
     heldout.refuse_aging(net)
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
+    node_mask = _check_node_mask(net, node_mask)
     tops = []
     for month in months:
         new, total = monthly_counts(net, int(month))
-        tops.append(ranking(new if mode == "new" else total, top))
+        counts = new if mode == "new" else total
+        tops.append(ranking(counts if node_mask is None else np.where(node_mask, counts, 0), top))
     return tops
 
 
@@ -168,14 +184,16 @@ def rank_of(net, nodes, month, mode):
 
 
 # ---------------------------------------------------------------- young share (D-08)
-def young_share_by_month(net, rep, months, days):
+def young_share_by_month(net, rep, months, days, node_mask=None):
     """Per month of `months` (consecutive month numbers) the share of counted hits whose parent is strictly younger than `days` days.
 
     rep is events.replay(net, ...); a hit is a dated child inside the window after its parent's pool entry, and the parent's age is
-    the child's second minus the parent's entry second, so a hit at exactly `days` days is not young. Returns a dict of arrays, one
-    entry per month: share (NaN for a month without hits, never 0), young and hits (int64).
+    the child's second minus the parent's entry second, so a hit at exactly `days` days is not young. node_mask (bool per node,
+    default every node) keeps the hits whose parent is in it (the hits of one family). Returns a dict of arrays, one entry per
+    month: share (NaN for a month without hits, never 0), young and hits (int64).
     """
     heldout.refuse_aging(net)
+    node_mask = _check_node_mask(net, node_mask)
     months = np.asarray(months, np.int64)
     if days <= 0:
         raise ValueError(f"days must be positive, got {days}")
@@ -184,6 +202,8 @@ def young_share_by_month(net, rep, months, days):
     hit = np.asarray(rep["hit"], bool)
     if len(hit) != net.n_edges:
         raise ValueError("rep does not belong to this net (its edge count differs)")
+    if node_mask is not None:
+        hit = hit & node_mask[net.parent]
     slot = net.month[hit].astype(np.int64) - (months[0] if len(months) else 0)
     age = net.t[hit] - np.asarray(rep["entry_sec"], np.int64)[net.parent[hit]]
     inside = (slot >= 0) & (slot < len(months))

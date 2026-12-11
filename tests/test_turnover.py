@@ -253,6 +253,8 @@ def test_refuse_aging_family_stage():
         "turnover_rows": lambda: hub_families.turnover_rows(net, "v", "Llama", mask),
         "young_rows": lambda: hub_families.young_rows(net, rep, "v", "Llama", mask),
         "mover_rows": lambda: hub_families.mover_rows(net, rep, END, "v", "Llama", mask),
+        "left_out": lambda: hub_families.left_out(net, rep, END, mask),
+        "family_masks": lambda: hub_families.family_masks(net),
     }
     public = [name for name, fn in inspect.getmembers(hub_families, inspect.isfunction)
               if not name.startswith("_") and fn.__module__ == hub_families.__name__
@@ -486,7 +488,7 @@ def test_node_mask_top_equals_a_per_edge_oracle(top):
             want.append(oracle_top(counts, top))
         assert got == want, (mode, top)
     # B is never listed under the mask, although it has the most children in several months
-    assert all(1 not in (t or []) for t in turnover.monthly_top(net, months(), "new", top=2, node_mask=mask))
+    assert all(t is None or 1 not in list(t) for t in turnover.monthly_top(net, months(), "new", top=2, node_mask=mask))
 
 
 def test_node_mask_young_share_equals_a_per_edge_oracle():

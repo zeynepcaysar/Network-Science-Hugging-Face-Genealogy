@@ -204,7 +204,7 @@ def test_model_of_two_families_counts_in_both():
     counts = {f: rows_of(hub_families.young_rows(net, rep, "v", f, masks[f]), measure="young_share_90d", month="2024-03")[0]["n"]
               for f in ("Llama", "Qwen", "Mistral")}
     assert counts == {"Llama": 50, "Qwen": 40, "Mistral": 0}
-    assert hub_families.n_in_two_families(masks) == 1
+    assert hub_families.n_in_two_families(masks) == 31  # X and its 30 children (the helper gives a child its parent's families)
 
 
 # ---------------------------------------------------------------- the models left out
