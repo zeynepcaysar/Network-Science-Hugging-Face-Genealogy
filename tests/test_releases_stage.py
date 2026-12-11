@@ -479,6 +479,25 @@ def test_main_stops_before_writing_when_rows_are_missing(monkeypatch, tmp_path, 
     assert "missing" in exits and "--provisional" in exits
 
 
+def test_other_release_lists_and_base_sentence_are_the_committed_text():
+    """On the committed generation table the sentence on the repeated base rows and the lists of other releases of both notes are the committed
+    text, line for line (these sections read no statistics)."""
+    import releases
+    from rq2lib import release
+    generations = committed_generations()
+
+    def section(text):
+        return [l for l in text.split("## Other releases inside the windows\n", 1)[1].split("\n\n")[0].splitlines() if l]
+
+    small = committed_bytes("release_small.md").decode("utf-8")
+    mine = small_text(generations, releases.SMALL_PAIRS)
+    assert section(mine) == section(small) and len(section(mine)) == 9
+    starts = ("The pairs hold a matched base model",)
+    assert note_paragraphs(mine, *starts) == note_paragraphs(small, *starts) and len(note_paragraphs(small, *starts)) == 1
+    detail = releases.render_note(empty_stats(), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS)
+    assert section(detail) == section(committed_bytes("releases.md").decode("utf-8")) and len(section(detail)) == 2
+
+
 def test_figure_is_a_png(runs):
     """The figure is written through load.save_fig: a PNG file of some size."""
     data = (runs.res1 / "rq2" / "releases.png").read_bytes()
