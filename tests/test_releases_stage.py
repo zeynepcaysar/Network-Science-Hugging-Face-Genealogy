@@ -333,6 +333,48 @@ def test_small_note_names_the_base_rows_that_releases_md_repeats():
     assert nine.splitlines()[0].startswith("# Release pulses of the nine smaller pairs:") and "\n## The nine pairs\n" in nine
 
 
+# ---------------------------------------------------------------- review RWR-02: a release in the month of the event is another release
+def test_other_releases_keep_a_generation_released_in_the_month_of_the_event():
+    """The list of other releases inside a window leaves out the newer generation of the pair by its label, not every generation at offset 0:
+    on the committed data Mistral Mixtral has the event month of Mistral 7B v0.2 and is in the list of Mistral 7B v0.1 to 7B v0.2 at +0 months;
+    the same holds in the detailed note and in the dotted lines of the figure."""
+    import releases
+    from rq2lib import release
+    generations = committed_generations()
+    small = small_text(generations, releases.SMALL_PAIRS)
+    line = next(l for l in small.splitlines() if l.startswith("- Mistral 7B v0.1 to 7B v0.2:"))
+    assert "Mistral Mixtral (+0 months, 608 children)" in line
+    assert "Mistral 7B v0.2 (" not in line and "Mistral 7B v0.1 (-3 months, 4,902 children)" in line and "Mistral 7B v0.3 (+5 months, 2,721 children)" in line
+    other = next(l for l in small.splitlines() if l.startswith("- Mistral 7B v0.2 to 7B v0.3:"))
+    assert "Mistral Mixtral (-5 months, 608 children)" in other and "Mistral 7B v0.3 (" not in other
+
+    llama = with_event(generations, "Llama 3.2", "2024-07")   # the month of Llama 3.1, the newer generation of Llama 3 to 3.1
+    detail = releases.render_note(empty_stats(), llama, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS)
+    line = next(l for l in detail.splitlines() if l.startswith("- Llama 3 to 3.1:"))
+    assert "Llama 3.2 (+0 months, 9,610 children)" in line and "Llama 3.1 (" not in line and "Llama 3 (-3 months, 5,115 children)" in line
+    alone = with_event(with_event(llama, "Llama 3.3", ""), "Llama 3", "")
+    line = next(l for l in releases.render_note(empty_stats(), alone, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS).splitlines()
+                if l.startswith("- Llama 3 to 3.1:"))
+    assert "Llama 3.2 (+0 months" in line and "no other release" not in line
+
+    event = release.month_index("2024-07")
+    shares = pd.DataFrame([{"version": "no_swarm", "pair": "Llama 3 to 3.1", "side": side, "rel_month": rel, "month": release.month_text(event + rel),
+                            "observed": 0.1, "predicted": 0.1, "effect": 0.0, "lo": -0.1, "hi": 0.1}
+                           for side in ("old", "new") for rel in range(-6, 7)])
+    fig = releases.figure(shares, llama, release.DETAIL_PAIRS[:1], ["no_swarm"])
+    try:
+        left = fig.axes[0]
+        dotted = sorted(float(line.get_xdata()[0]) for line in left.lines if line.get_linestyle() == ":")
+        names = [t.get_text().strip() for t in left.texts]
+    finally:
+        import matplotlib.pyplot as plt
+        plt.close(fig)
+    part = llama[(llama["version"] == "no_swarm") & (llama["family"] == "Llama") & (llama["event_month"] != "") & (llama["generation"] != "Llama 3.1")]
+    want = sorted(float(release.month_index(m) - event) for m in part["event_month"] if abs(release.month_index(m) - event) <= 6)
+    assert 0.0 in want and dotted == want
+    assert "Llama 3.2" in names and "Llama 3.1" not in names
+
+
 def test_figure_is_a_png(runs):
     """The figure is written through load.save_fig: a PNG file of some size."""
     data = (runs.res1 / "rq2" / "releases.png").read_bytes()
