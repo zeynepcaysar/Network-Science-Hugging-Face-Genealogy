@@ -31,7 +31,9 @@ Coverage: three versions x two pairs x (old, new) plus four matched bases, month
        --set small: three versions x nine pairs x (old, new) plus the base rows of the five pairs that hold a matched base model.
 Runtime and memory: one task per version in its own process (max_tasks_per_child=1), about 1.5 GB each; a replicate costs a few tenths
        of a second per family.
-Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional or a bad argument.
+Exit codes: 0 done; 1 an input or a task failed, or the rows are incomplete (nothing is written): a pair side or matched base missing on a
+       version, a side without its 13 months, or the release rule on the no_swarm generation table not giving rq2lib.release.RELEASE_PAIRS
+       (--provisional turns these findings into warnings and the run goes on); 2 a partial run without --provisional or a bad argument.
 """
 import argparse
 import gc
@@ -730,6 +732,35 @@ def render_small_note(stats, generations, pairs, versions, reps, provisional, ag
 
 
 # ---------------------------------------------------------------- main
+def completeness_problems(results, versions, pairs, base_release):
+    """[text] of what a run lacks, before anything is written: per version the sides of the pairs (old, new) and of the matched bases that have
+    no statistics or share rows (the newer generation has no event), those without all 13 months, and, when no_swarm is run, a generation table
+    whose release rule (release.release_pairs) does not give release.RELEASE_PAIRS (release.py: the study stops and reports both)."""
+    sides = [(release.pair_name(p), s) for p in pairs for s in ("old", "new")] + [(release.pair_name(p), f"base:{label}") for label, p in base_release]
+    months = set(int(m) for m in release.REL_MONTHS)
+    problems = []
+    for version in versions:
+        found = {}
+        for row in results[version]["share_rows"]:
+            found.setdefault((row["pair"], row["side"]), set()).add(int(row["rel_month"]))
+        stated = {(row["pair"], row["side"]) for row in results[version]["stats"]}
+        missing = [f"{pair} {side}" for pair, side in sides if (pair, side) not in stated or (pair, side) not in found]
+        if missing:
+            problems.append(f"{version}: no rows for {', '.join(missing)}")
+        short = [f"{pair} {side} ({len(found[(pair, side)])} of {release.N_REL} months)" for pair, side in sides
+                 if (pair, side) in found and found[(pair, side)] != months]
+        if short:
+            problems.append(f"{version}: not all {release.N_REL} months for {', '.join(short)}")
+    if "no_swarm" in versions:
+        table = pd.DataFrame(results["no_swarm"]["gen_rows"], columns=list(release.TABLE_COLUMNS))
+        table["children"] = table["children"].astype(int)
+        got, want = release.release_pairs(table), list(release.RELEASE_PAIRS)
+        if got != want:
+            problems.append(f"the release rule on the no_swarm generation table gives {pairs_text(got) if got else 'no pair'}, but "
+                            f"rq2lib.release.RELEASE_PAIRS holds {pairs_text(want)}; neither is edited to match")
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--set", dest="pair_set", choices=sorted(SETS), default="detail", help="which pairs to read (default detail)")
@@ -796,6 +827,13 @@ def main():
         print(f"error: task {key} failed: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     pool.shutdown(wait=True)
+
+    # (b2) every side the run promised is there, with its 13 months, and the rule still gives the frozen pairs: else nothing is written
+    problems = completeness_problems(results, versions, pairs, base_release)
+    for text in problems:
+        print(f"{'warning' if args.provisional else 'error'}: {text}", file=sys.stderr)
+    if problems and not args.provisional:
+        return 1
 
     # (c) the tables, the figure and the note
     try:
