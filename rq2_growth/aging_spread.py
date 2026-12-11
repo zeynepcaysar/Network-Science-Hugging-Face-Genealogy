@@ -610,8 +610,8 @@ def render_family_note(frame, numbers, pooled, versions, provisional):
     lines += ["", "## Cut-offs and grids", "",
               f"A family's phi needs {whole('family_min_selected')} parents with at least {whole('min_hits_selected')} hits, and its gain needs "
               f"{whole('family_min_post_hits')} hits after the cutoff; both were set before any family reading was computed. The grid of a family is read "
-              f"from aging_groups.csv and not chosen again: {whole('n_bins_fine')} bins (12 bins), {whole('n_bins_coarse')} bins (5 bins, wide) or none "
-              "(no fit, only the counts).", "",
+              f"from aging_groups.csv and not chosen again: {whole('n_bins_fine')} age bins (the grid 12 bins), {whole('n_bins_coarse')} age bins (the grid "
+              "5 bins, wide) or none (no fit, only the counts).", "",
               "| family | " + " | ".join(versions) + " |", "|---|" + "---|" * len(versions)]
     for family in params.FAMILIES:
         lines.append(f"| {family} | " + " | ".join(str(frame[(frame["version"] == v) & (frame["group"] == family)]["grid"].iloc[0]) for v in versions) + " |")
