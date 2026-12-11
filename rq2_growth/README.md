@@ -39,8 +39,8 @@ Save outputs to `results/rq2/`.
 | `hubs.py` | Hub turnover (AGE-02, D-07): who the hubs are each month and how fast the top-20 list changes, next to networks grown without aging. Flags: `--versions`, `--seeds` (20), `--max-workers`, `--provisional`. About 3 min at `--max-workers 8` (170 s) | `hub_turnover.csv`, `hub_top20.csv`, `numbers_hubs.csv`, `hub_turnover.png`, `hubs.md` |
 | `first_movers.py` | Young share of new links and first movers (AGE-02, AGE-03; D-08, D-09): how much attention goes to recently uploaded models, and whether being early goes with being big, next to networks grown without aging. Flags: `--versions`, `--seeds` (20), `--max-workers`, `--provisional`. About 2 min at `--max-workers 8` (118 s) | `hub_young.csv`, `hub_first_movers.csv`, `hub_trajectories.csv`, `hub_bases.csv`, `numbers_first_movers.csv`, `hub_young.png`, `hub_first_movers.png`, `hub_trajectories.png`, `first_movers.md` |
 | `hub_families.py` | Hub rows per model family (AGE-02, AGE-03; D-15), may be dropped without changing a required result: the family's monthly top-20 turnover, young share of new links and first movers, on the three versions, described and never tested. Reads the committed `numbers_hubs.csv` and `numbers_first_movers.csv`. Flags: `--versions`, `--provisional`. A few minutes, one process | `hub_families.csv`, `numbers_hub_families.csv`, `hub_families.md` |
-| `releases.py` | Release-pulse event study (AGE-04; D-10, D-11): the attachments of a family around a new generation, against what popularity and the measured age curve predict. Descriptive: no rule, no label. Reads the final `aging_params_{version}.csv`. Flags: `--set detail`, `--versions`, `--reps` (1,000), `--max-workers`, `--official`, `--provisional`. About 1 min at `--max-workers 3` (60 s) | `release_generations.csv`, `release_shares.csv`, `numbers_releases.csv`, `releases.png`, `releases.md` |
-| `unsloth.py` | Unsloth case study (CASE-01, D-12): the 20 models with the most children, full against `quant_collapsed`, with `no_swarm` beside them. No options. About 15 s (14 s) | `unsloth_top20.csv`, `numbers_unsloth.csv`, `unsloth_top20.png`, `unsloth.md` |
+| `releases.py` | Release-pulse event study (AGE-04; D-10, D-11): the attachments of a family around a new generation, against what popularity and the measured age curve predict. Descriptive: no rule, no label. Reads the final `aging_params_{version}.csv`. Flags: `--set detail|small` (`small` is the nine other pairs of the rule, plan 07-11, with a base row in the five that hold a matched base model; own files, `detail` stays as it is), `--versions`, `--reps` (1,000), `--max-workers`, `--official`, `--provisional`. About 1 min at `--max-workers 3` (60 s; also for `--set small`) | `release_generations.csv`, `release_shares.csv`, `numbers_releases.csv`, `releases.png`, `releases.md`; `--set small`: `release_small_shares.csv`, `numbers_release_small.csv`, `release_small.png`, `release_small.md` |
+| `unsloth.py` | Unsloth case study (CASE-01, D-12): the 20 models with the most children, full against `quant_collapsed`, with `no_swarm` beside them. Flag `--mirrors` (plan 07-11, D-12 cut list): the labelled third count with mirrors added to their original, a hub table only, in its own files; the plain run has no options. About 15 s (14 s; `--mirrors` 9 s) | `unsloth_top20.csv`, `numbers_unsloth.csv`, `unsloth_top20.png`, `unsloth.md`; `--mirrors`: `unsloth_mirrors.csv`, `unsloth_mirrors.md` |
 
 The pilot is the exception to the "all three versions" sentence above: it covers Qwen on `full` and `no_swarm` only. `quant_collapsed` and the four matched base models came in Phase 5 (the stages below).
 
@@ -72,7 +72,9 @@ python rq2_growth/hubs.py --max-workers 8
 python rq2_growth/first_movers.py --max-workers 8
 python rq2_growth/hub_families.py
 python rq2_growth/releases.py --max-workers 3
+python rq2_growth/releases.py --set small --max-workers 3
 python rq2_growth/unsloth.py
+python rq2_growth/unsloth.py --mirrors
 python rq2_growth/aging.py --note
 ```
 
