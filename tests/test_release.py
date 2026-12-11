@@ -344,31 +344,78 @@ def chain(net, start, end, edges_days, point, family=None):
     return release.study_data(ages, ctx, rep, point, in_family), months, rep, ages, ctx
 
 
-def test_no_effect_gives_no_gap():
-    """On a network grown from the very (a, beta, aging) the prediction uses, the mean gap of each generation after the event is within
-    3 standard errors of zero. The generations are chosen without looking at the attachments: the old one is every node that entered
-    before the event month, the new one every node that entered from it on, and a third of all nodes is a control."""
+NULL_EDGES, NULL_VALUES = (0.0, 7.0, 30.0, 90.0), (1.0, 0.6, 0.3, 0.1)  # the aging the prediction assumes
+CALIBRATION_SEEDS = tuple(range(11, 21))  # ten networks grown from the prediction's own rule, none of them the seed that is tested
+
+
+def grown_post_gaps(truth_values, seed):
+    """{generation: mean gap over the post-event months} of a network grown with aging `truth_values` and predicted with NULL_VALUES.
+
+    The generations are chosen without looking at the attachments: the old one is every node that entered before the event month, the new
+    one every node that entered from it on, and a third of all nodes is a control. truth_values == NULL_VALUES grows the network from the
+    very (a, beta, aging) the prediction uses, so there is no effect; another aging plants one.
+    """
     import load
     from rq2lib import aging_sim, release
-    edges, values = (0.0, 7.0, 30.0, 90.0), (1.0, 0.6, 0.3, 0.1)
-    point = {"a": 0.5, "beta": 1.0, "spec": ("piecewise", edges, values)}
+    point = {"a": 0.5, "beta": 1.0, "spec": ("piecewise", NULL_EDGES, NULL_VALUES)}
+    truth = dict(point, spec=("piecewise", NULL_EDGES, truth_values))
     n_roots, n_slots, span = 5, 24000, 20 * 30 * 86400
     sec = 1 + (np.arange(n_slots, dtype=np.int64) * span) // n_slots
     schedule = load.Schedule(np.zeros(n_roots, np.int64), sec, meta={"source": "test"})
-    net = aging_sim.simulate_aged(schedule, point, None, ("release_no_effect", 1))
+    net = aging_sim.simulate_aged(schedule, truth, None, ("release_no_effect", seed))
     start = int(load.month_start_sec(int(load.month_of(1))))
     end = int(load.month_start_sec(int(load.month_of(span)) + 1))
-    study, months, rep, ages, ctx = chain(net, start, end, edges[1:], point)
+    study, months, rep, ages, ctx = chain(net, start, end, NULL_EDGES[1:], point)
     event = 9                                    # calendar index of the event month (the tenth month of the window)
     cut = int(ages["calendar_months"][event])
     old = np.asarray(rep["entry_sec"], np.int64) < int(load.month_start_sec(cut))
+    out = {}
     for name, mask in (("old", old), ("new", ~old), ("third", (np.arange(net.n_nodes) % 3) == 0)):
         series = release.point_series(study, mask)
         post = release.rel_slice(series["gap"], event)[release.WINDOW_MONTHS:]
         post = post[np.isfinite(post)]
         assert len(post) >= 6, name
-        se = post.std(ddof=1) / np.sqrt(len(post))
-        assert abs(post.mean()) <= 3 * se, (name, post.mean(), se, post)
+        out[name] = float(post.mean())
+    return out
+
+
+@pytest.fixture(scope="module")
+def no_effect_band():
+    """3 x the standard deviation of the mean gap over ten networks grown with no effect, per generation.
+
+    The mean is not taken to be 0, so a bias of the estimator (the same in every network) is not absorbed into the band: it moves the
+    mean of the tested network away from 0 and out of the band. The monthly gaps of one network are not independent (they share one
+    history), so the standard error of one network's own months understates the spread of its mean; the spread over independent
+    networks does not.
+    """
+    means = [grown_post_gaps(NULL_VALUES, seed) for seed in CALIBRATION_SEEDS]
+    return {name: 3 * float(np.std([m[name] for m in means], ddof=1)) for name in ("old", "new", "third")}
+
+
+def test_no_effect_gives_no_gap(no_effect_band):
+    """On a network grown from the very (a, beta, aging) the prediction uses, the mean gap of each generation after the event is inside the
+    band that ten other such networks give (3 x the standard deviation of their mean gaps, about 0.02 in share)."""
+    got = grown_post_gaps(NULL_VALUES, 1)
+    for name, mean in got.items():
+        assert 0 < no_effect_band[name] and abs(mean) <= no_effect_band[name], (name, mean, no_effect_band[name])
+
+
+MIN_PLANTED_GAP = 0.1  # the planted agings below give gaps of about 0.17 to 0.18 in share; a gap under 0.1 would be a missed effect
+
+
+@pytest.mark.parametrize("truth, sign", [((1.0, 0.3, 0.1, 0.02), 1), ((1.0, 0.6, 0.3, 0.5), -1)], ids=["steeper_aging", "flatter_oldest_bin"])
+def test_a_planted_effect_gives_a_gap(no_effect_band, truth, sign):
+    """Positive control: a network grown with another aging than the prediction assumes has a gap of the right sign, far outside the band.
+
+    sign is the sign of the gap of the new generation: steeper aging gives it more of the attachments than predicted (and the old one
+    fewer); an oldest bin that does not fall gives the old generation more. The gap has to be outside the no-effect band (three times
+    it) and at least MIN_PLANTED_GAP, so an estimator that returns 0 whatever the data are cannot pass with a band of 0 either.
+    """
+    got = grown_post_gaps(truth, 1)
+    least = {name: max(3 * no_effect_band[name], MIN_PLANTED_GAP) for name in ("old", "new")}
+    assert sign * got["new"] >= least["new"], (got, no_effect_band)
+    assert -sign * got["old"] >= least["old"], (got, no_effect_band)
+    assert abs(got["third"]) <= no_effect_band["third"], got  # a third of all nodes is not a generation: its gap stays small
 
 
 # ---------------------------------------------------------------- the sides of a study, on a hand network
