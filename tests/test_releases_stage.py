@@ -279,6 +279,60 @@ def test_small_release_note_recovery_paragraph_keeps_the_committed_text():
     assert "failed in part" not in unread and "was not read" in unread and unread.endswith("conditional on the curve held fixed.")
 
 
+def small_text(generations, pairs):
+    """The note of --set small for these pairs on empty statistics (the sentences that do not read the statistics)."""
+    import releases
+    return releases.render_small_note(empty_stats(), generations, pairs, list(VERSIONS), 1000, False, AGING_FACTS,
+                                      releases.base_release_of(pairs), recovery=None)
+
+
+def with_event(generations, label, month):
+    """A copy of the generation table in which the generation has this event month on every version."""
+    out = generations.copy()
+    out.loc[out["generation"] == label, "event_month"] = month
+    return out
+
+
+# ---------------------------------------------------------------- review RWR-01: the base rows that releases.md repeats
+def test_small_note_names_the_base_rows_that_releases_md_repeats():
+    """The sentence on the base rows that repeat rows of releases.md is built from the base rows of the two runs, not typed: on the committed
+    facts it names Gemma 1 to 2 and Mistral 7B v0.1 to 7B v0.2 (Gemma-2-9B and Mistral-7B are read around the same release in both runs, the
+    pair Gemma 2 to 3 is read around another), for fewer pairs it names fewer, and the count word, title, alt text and heading follow len(pairs)."""
+    import releases
+    from rq2lib import release
+    generations = committed_generations()
+
+    def sentence(pairs):
+        found = note_paragraphs(small_text(generations, pairs), "The pairs hold a matched base model")
+        assert len(found) == 1
+        return found[0]
+
+    both = sentence(releases.SMALL_PAIRS)
+    assert ("Two of the base rows (Gemma 1 to 2 and Mistral 7B v0.1 to 7B v0.2) repeat the rows of the same name in `releases.md`." in both)
+    assert "Gemma 2 to 3" not in both and "Mistral 7B v0.1 to v0.2" not in both
+
+    # independent of the stage: the base rows of the small run whose base and event month are also in the default run's base rows
+    month = {r["generation"]: r["event_month"] for _, r in generations[generations["version"] == "no_swarm"].iterrows()}
+    default = {(label, month[pair[2]]) for label, pair in release.BASE_RELEASE}
+    repeated = [release.pair_name(pair) for label, pair in releases.base_release_of(releases.SMALL_PAIRS) if (label, month[pair[2]]) in default]
+    assert repeated == ["Gemma 1 to 2", "Mistral 7B v0.1 to 7B v0.2"]
+
+    gemma = releases.SMALL_PAIRS[4:5]
+    assert gemma == (("Gemma", "Gemma 1", "Gemma 2"),)
+    one = sentence(gemma)
+    assert "One of the base rows (Gemma 1 to 2) repeats the row of the same name in `releases.md`." in one and "Mistral" not in one
+    none = sentence(releases.SMALL_PAIRS[:4])   # Qwen 2.5 to 3 holds a base, but it is read around the release of Qwen 3, not Qwen 2.5
+    assert "repeat" not in none and "releases.md" not in none and none.rstrip().endswith("no other of these pairs holds one.")
+
+    four = small_text(generations, releases.SMALL_PAIRS[:4])
+    assert four.splitlines()[0].startswith("# Release pulses of the four smaller pairs:")
+    assert "![Effect of the release month for the four smaller pairs](release_small.png)" in four
+    assert "\n## The four pairs\n" in four and "for the four other pairs of the release rule" in four
+    assert "nine" not in four and "Nine" not in four
+    nine = small_text(generations, releases.SMALL_PAIRS)
+    assert nine.splitlines()[0].startswith("# Release pulses of the nine smaller pairs:") and "\n## The nine pairs\n" in nine
+
+
 def test_figure_is_a_png(runs):
     """The figure is written through load.save_fig: a PNG file of some size."""
     data = (runs.res1 / "rq2" / "releases.png").read_bytes()
