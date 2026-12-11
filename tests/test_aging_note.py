@@ -392,22 +392,166 @@ def test_note_cut_list(tmp_path):
     assert text_of(results) == text
 
 
+def read_table(folder, name):
+    return pd.read_csv(Path(folder) / name, dtype=str, keep_default_na=False)
+
+
+def named_number(folder, file, **where):
+    """The one value (text) of a numbers file row, read with pandas: where = version, family, series, name."""
+    frame = read_table(folder, file)
+    for column, value in where.items():
+        frame = frame[frame[column] == value]
+    assert len(frame) == 1, (file, where, len(frame))
+    return frame["value"].iloc[0]
+
+
+def percent(share):
+    return f"{100 * float(share):.1f}"
+
+
+def table_numbers(folder):
+    """Every number of a table of the folder as the note may print it, read with pandas and not taken from the renderer's ledger.
+
+    A number cell gives its text, 'g' format with 2 and 3 significant digits, one decimal, thousands separators and the percentage of a
+    share. A bare whole number below 100 in a table (a count, a bin index) is left out here: it matches by accident, so each one the note
+    prints has to be named in `derived_counts` instead. (A decimal cell such as 1.0 still gives 1: the note rounds the control limits.)
+    """
+    found = set()
+    for path in sorted(Path(folder).glob("*.csv")):
+        frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+        for column in frame.columns:
+            for cell in frame[column].unique():
+                try:
+                    x = float(cell)
+                except ValueError:
+                    if column in ("value", "grid"):  # a text cell of a numbers file or a grid ('from 60 to 90 days', '5 bins') quotes its numbers
+                        found |= set(NUMBER.findall(cell))
+                    continue
+                if cell in ("True", "False") or x != x:
+                    continue
+                forms = {cell, format(x, "g"), format(x, ".2g"), format(x, ".3g"), format(x, ".1f"), f"{x:,.0f}", f"{100 * x:.1f}", f"{100 * x:.0f}"}
+                found |= {f for f in forms if "." in cell or not re.fullmatch(r"\d{1,2}", f)}
+    return found
+
+
+def derived_counts(folder):
+    """{what: count} the note prints as whole numbers below 100, each worked out here from the tables (pandas) by the rule of its sentence."""
+    rec = read_table(folder, "aging_recovery.csv")
+    asserted = rec[rec["role"] == "asserted"]
+    bins_ = asserted[asserted["quantity"] == "bin"]
+    shape = asserted[asserted["quantity"] != "bin"]
+    failed = bins_[bins_["passed"] == "False"]
+    curve = read_table(folder, "aging_curve.csv")
+    head = curve[(curve["row"] == "headline") & (curve["claim"] == "True")]
+    if (Path(folder) / "numbers_aging_checks.csv").is_file():  # a bin the fifth control removes is no longer claimed
+        checks = read_table(folder, "numbers_aging_checks.csv")
+        checks = checks[checks["name"] == "bins_removed"]
+        removed = {(r["version"], r["family"], int(b)) for _, r in checks.iterrows() for b in r["value"].split(";") if b}
+        head = head[[(r["version"], r["fit"], int(r["bin"])) not in removed for _, r in head.iterrows()]]
+    beta = read_table(folder, "numbers_aging_beta.csv")
+    out = {
+        "checks passed": named_number(folder, "numbers_aging_recovery.csv", name="n_checks_passed"),
+        "checks": named_number(folder, "numbers_aging_recovery.csv", name="n_checks"),
+        "shape checks passed": str((shape["passed"] == "True").sum()), "shape checks": str(len(shape)),
+        "failed bins": str(len(failed)), "bins": str(len(bins_)), "failed young bins": str((failed["bin"].astype(int) < 3).sum()),
+        "claimed bins, joint fit": str((head["fit"] == "joint").sum()), "claimed bins, beta = 1 fit": str((head["fit"] == "beta1").sum()),
+        "comparisons": named_number(folder, "numbers_aging_beta.csv", name="n_comparisons"),
+        "hits": named_number(folder, "numbers_aging_beta.csv", name="n_hit"), "misses": named_number(folder, "numbers_aging_beta.csv", name="n_miss"),
+        "own-input hits": str(((beta["family"] == "joint") & (beta["series"] == "beta_joint") & (beta["name"] == "outcome") & (beta["value"] == "0")).sum()),
+        "no-fitness networks called fitness": named_number(folder, "numbers_aging_rule.csv", name="n_nofitness_called"),
+        "no-fitness networks": named_number(folder, "numbers_aging_rule.csv", name="n_nofitness_networks"),
+        "undetermined": named_number(folder, "numbers_aging_rule.csv", name="n_nofitness_undetermined"),
+        "rows of the second reading": str(len(read_table(folder, "aging_fitness.csv"))),
+        "seeds": named_number(folder, "numbers_aging.csv", name="n_seeds"),
+        "grid minimum parents": named_number(folder, "numbers_aging_groups.csv", name="grid_min_parents"),
+        "setting checks passed": named_number(folder, "numbers_aging_recovery.csv", version="full", series="exp_tau120", name="n_passed"),
+        "setting checks": named_number(folder, "numbers_aging_recovery.csv", version="full", series="exp_tau120", name="n_assert_seeds"),
+    }
+    return out
+
+
+def claimed_bins_close_to_a_control(folder, fit):
+    """Claimed bins of the headline row whose upper limit is not below the lowest control limit, counted from aging_curve.csv."""
+    curve = read_table(folder, "aging_curve.csv")
+    head = curve[(curve["row"] == "headline") & (curve["claim"] == "True") & (curve["fit"] == fit)]
+    lows = head[[f"{c}_lo" for c in fx.CONTROLS]].astype(float).min(axis=1)
+    return int((head["hi"].astype(float) >= lows).sum())
+
+
+def margins_and_errors(folder):
+    """[(version, fit, label, margin, error)] of the claimed bins whose upper limit is not below the lowest control, from the tables.
+
+    margin = lowest control 2.5 percentile - real value; error = mean (estimate - planted) of the asserted rows of that bin in the step
+    recovery setting of the fit (None when there is none).
+    """
+    curve = read_table(folder, "aging_curve.csv")
+    rec = read_table(folder, "aging_recovery.csv")
+    head = curve[(curve["row"] == "headline") & (curve["claim"] == "True")]
+    found = []
+    for _, r in head.iterrows():
+        lowest = min(float(r[f"{c}_lo"]) for c in fx.CONTROLS)
+        if float(r["hi"]) < lowest:
+            continue
+        rows = rec[(rec["role"] == "asserted") & (rec["quantity"] == "bin") & (rec["version"] == r["version"]) & (rec["bin"] == r["bin"])
+                   & (rec["setting"] == ("step_joint" if r["fit"] == "joint" else "step_beta1"))]
+        error = (rows["estimate"].astype(float) - rows["planted"].astype(float)).mean() if len(rows) else None
+        found.append((r["version"], r["fit"], r["age_bin"], lowest - float(r["value"]), error))
+    return found
+
+
 def test_note_numbers_are_sourced(tmp_path):
-    """Every number of the note is one that the ledger took from a quoted file or derived from quoted files (fixed sentences and names excepted)."""
+    """Every number of the note is in the tables it quotes (read with pandas), and the counts are the ones its sentences name.
+
+    The oracle is not the ledger of the renderer: the allowed numbers come from the tables of the folder, whole numbers below 100 are
+    allowed only as the counts of `derived_counts`, and the sentences with counts are compared word for word with the sentence the
+    tables give. A note that quotes a wrong value, or the value of another quantity, fails.
+    """
     from rq2lib import aging_note, heldout
     for name, kwargs in (("plain", {}), ("gap", {"interval_gap": True, "changed": {("full", "joint"): [7]}}),
                          ("five", {"checks": {"span": "from 90 days on", "removed": {("full", "joint"): [6]}}})):
         folder = fx.make_results(tmp_path / name, **kwargs)
         text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
         assert ledger and all(len(item) == 3 and item[2] != "" for item in ledger)
-        sourced = set(NUMBER.findall(" ".join(item[2] for item in ledger)))
+        counts = derived_counts(folder)
         stripped = text
         for fixed in (heldout.HELD_OUT_DECLARATION, aging_note.FOUR_CONTROLS, aging_note.FIVE_CONTROLS, aging_note.CUT_LIST,
                       aging_note.FAMILIES_OPEN, aging_note.NO_GROUP_CLAIM, aging_note.FITNESS_TESTS, aging_note.SECOND_LIMIT,
                       aging_note.HEADLINE_KERNEL, aging_note.NOT_AVERAGED):
             stripped = stripped.replace(fixed, "")
         stripped = ALLOWED.sub(" ", stripped)
+        stripped = re.sub(r"\d+(?:-\d+)?d\+?|\d+d\b", " ", stripped)   # age bin labels (their edges are checked in the sentences below)
         stripped = re.sub(r"[A-Za-z][\w.:/+-]*", " ", stripped)        # names with digits: Llama-3.1-8B, exp_tau120, aging_params_{version}.csv
-        stripped = re.sub(r"\d+(?:-\d+)?d\+?|\d+d\b", " ", stripped)   # age bin labels
-        unsourced = sorted(set(NUMBER.findall(stripped)) - sourced)
-        assert not unsourced, f"{name}: numbers in the note that no quoted file gave: {unsourced}"
+        close_bins = margins_and_errors(folder)
+        worked_out = {f"{abs(x):.{d}g}" for _, _, _, margin, error in close_bins for x in (margin, error) if x is not None for d in (2, 3)}
+        unsourced = sorted(set(NUMBER.findall(stripped)) - table_numbers(folder) - set(counts.values()) - worked_out)
+        assert not unsourced, f"{name}: numbers in the note that no quoted table gave: {unsourced}"
+
+        # the sentences with counts, each against what the tables give
+        found = section(text, "What was found")
+        decided = section(text, "How it was decided")
+        meaning = section(text, "What it means for the fitness finding")
+        if name == "plain" or name == "five" or name == "gap":
+            assert (f"The test on synthetic data failed: {counts['checks passed']} of {counts['checks']} checks passed. The planted decay time, the "
+                    f"planted power and the joint beta came back in {counts['shape checks passed']} of {counts['shape checks']} checks. The planted "
+                    f"step curve did not come back in {counts['failed bins']} of {counts['bins']} age bins, and {counts['failed young bins']} of those "
+                    "lie in the three youngest bins, so no claim is made for them.") in found
+        assert (f"- joint fit: of {counts['claimed bins, joint fit']} claimed bins on all versions, the closest is gamma (fitness without attachment) "
+                f"in {counts['claimed bins, joint fit']}.") in decided
+        assert (f"- beta = 1 fit: of {counts['claimed bins, beta = 1 fit']} claimed bins on all versions, the closest is gamma (fitness without "
+                f"attachment) in {counts['claimed bins, beta = 1 fit']}.") in decided
+        assert (f"The rule called fitness in {counts['no-fitness networks called fitness']} of {counts['no-fitness networks']} networks grown with "
+                f"popularity and aging but without fitness; {counts['undetermined']} were undetermined.") in meaning
+        assert f"of {counts['comparisons']} comparisons, {counts['hits']} hit and {counts['misses']} miss" in meaning
+        assert f"{counts['own-input hits']} of the hits are the joint candidate returning the joint beta that was planted in it" in meaning
+        assert f"It was made on {counts['rows of the second reading']} rows" in meaning
+        assert f"{counts['seeds']} seeds each" in decided
+        assert f"{percent(named_number(folder, 'numbers_aging.csv', version='full', family='pooled', series='', name='dated_hit_share'))}% of 123,456 hits" in text
+        for version, fit, label, margin, error in close_bins:  # each close bin: its margin and its recovery error, from the tables
+            assert f"{version}, {'joint fit' if fit == 'joint' else 'beta = 1 fit'}, {label}: point " in decided
+            assert f"the point lies {margin:.2g} below it" in decided, (name, label, margin)
+            assert f"came back {error:.2g} from the planted value" in decided, (name, label, error)
+        close = claimed_bins_close_to_a_control(folder, "joint") + claimed_bins_close_to_a_control(folder, "beta1")
+        if close:
+            assert f"In {close} claimed bin{'s' if close > 1 else ''} the real upper limit is not below the closest control" in found, name
+        else:
+            assert "In every claimed bin the real upper limit is also below every control" in found, name
