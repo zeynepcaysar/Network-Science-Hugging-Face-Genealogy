@@ -338,8 +338,17 @@ def kernel_numbers(version, row):
 
 
 def overlap(lo_a, hi_a, lo_b, hi_b):
-    """True when the intervals [lo_a, hi_a] and [lo_b, hi_b] share a point."""
+    """True when the intervals [lo_a, hi_a] and [lo_b, hi_b] share a point, False when they do not, None when a limit is missing (not finite)."""
+    if not np.isfinite([lo_a, hi_a, lo_b, hi_b]).all():
+        return None
     return bool(lo_a <= hi_b and lo_b <= hi_a)
+
+
+def overlap_phrase(value):
+    """The words of the note for the text of an overlap number: 'True', 'False' or '' (the intervals could not be compared)."""
+    if value == "":
+        return "cannot be compared (an interval limit is missing)"
+    return {"True": "overlap", "False": "do not overlap"}[value]
 
 
 # ---------------------------------------------------------------- the figure
@@ -540,9 +549,8 @@ def render_note(ctx):
               "| version | a [lo, hi] | beta [lo, hi] | source |", "|---|---|---|---|"]
     for v in versions:
         lines.append(f"| {v} | {interval(v, 'a')} | {interval(v, 'beta')} | `results/rq2/params_{v}.csv` |")
-    verdict = {"True": "overlap", "False": "do not overlap"}
-    lines += ["", f"The intervals of a of `full` and `quant_collapsed` {verdict[get('', 'kernel_a_intervals_overlap')]}; the intervals of beta "
-              f"{verdict[get('', 'kernel_beta_intervals_overlap')]}.", "",
+    lines += ["", f"The intervals of a of `full` and `quant_collapsed` {overlap_phrase(get('', 'kernel_a_intervals_overlap'))}; the intervals of beta "
+              f"{overlap_phrase(get('', 'kernel_beta_intervals_overlap'))}.", "",
               MIRROR_TEXT, "",
               "## Coverage", "",
               f"- Versions: {', '.join(versions)}; the universe of each is its pooled four-family network ({', '.join(params.FAMILIES)}).",
@@ -730,8 +738,10 @@ def main():
         numbers.append((version, "", "", "unsloth_in_top20", int(listed["is_unsloth"].sum())))
         numbers += [(version, family, series, name, value) for family, series, name, value in kernel_numbers(version, kernels[version])]
     full, collapsed = kernels["full"], kernels["quant_collapsed"]
-    numbers += [("", "", "", "kernel_a_intervals_overlap", overlap(full["a_lo"], full["a_hi"], collapsed["a_lo"], collapsed["a_hi"])),
-                ("", "", "", "kernel_beta_intervals_overlap", overlap(full["beta_lo"], full["beta_hi"], collapsed["beta_lo"], collapsed["beta_hi"]))]
+    shared = [overlap(full["a_lo"], full["a_hi"], collapsed["a_lo"], collapsed["a_hi"]),
+              overlap(full["beta_lo"], full["beta_hi"], collapsed["beta_lo"], collapsed["beta_hi"])]
+    numbers += [("", "", "", name, "" if value is None else value)  # an empty value: the intervals could not be compared
+                for name, value in zip(("kernel_a_intervals_overlap", "kernel_beta_intervals_overlap"), shared)]
     del nets
     gc.collect()
 
