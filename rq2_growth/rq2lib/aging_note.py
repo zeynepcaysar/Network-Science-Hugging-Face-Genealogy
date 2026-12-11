@@ -261,6 +261,48 @@ def phase5_beta(inputs, version):
 
 
 # ---------------------------------------------------------------- the sections
+def point_paragraphs(inputs, found):
+    """The rule compares the point value, not the interval: the claimed bins whose upper limit is not below every control, with their margins."""
+    out = []
+    if found:
+        lines = []
+        for f in found:
+            text = (f"{f['version']}, {'joint fit' if f['fit'] == 'joint' else 'beta = 1 fit'}, {inputs.fact('aging_curve.csv', 'age bin', f['label'])}: "
+                    f"point {inputs.derived('aging_curve.csv', 'point', f['value'])}, upper limit {inputs.derived('aging_curve.csv', 'hi', f['hi'])}, "
+                    f"lowest control {inputs.figure('numbers_aging.csv', 'claim_low_percentile')} percentile "
+                    f"{inputs.derived('aging_curve.csv', 'lowest', f['lowest'])} "
+                    f"({f['closest']}); the point lies {inputs.derived('aging_curve.csv', 'margin', f['margin'])} below it")
+            if f["error"] is not None:
+                err = inputs.derived("aging_recovery.csv", "mean recovery error", f["error"])
+                if f["error"] < 0 and -f["error"] >= f["margin"]:
+                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
+                             "planted), which is more than the margin, so a bias of that size and sign would remove it")
+                else:
+                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
+                             "planted), which does not remove the margin")
+            lines.append(text)
+        out += ["The rule compares the real point value with the controls, not its interval. In these claimed bins the real upper "
+                "limit is not below every control:", ""] + [f"- {line}" for line in lines] + ["",
+                "These bins are claimed by the rule as it stands; the rule was not changed after seeing them.", ""]
+    else:
+        out += ["The rule compares the real point value with the controls, not its interval. In every claimed bin the real upper limit "
+                "is also below every control.", ""]
+    return out
+
+
+def point_sentence(inputs, found):
+    """One sentence for the first section: which claimed bins are close to the closest control, and where the figures are."""
+    if not found:
+        return "In every claimed bin the real upper limit is also below every control; the rule is spelled out under How it was decided."
+    groups = {}
+    for f in found:
+        groups.setdefault((f["version"], f["fit"]), []).append(inputs.fact("aging_curve.csv", "age bin", f["label"]))
+    parts = [f"{v} ({'joint fit' if fit == 'joint' else 'beta = 1 fit'}): {join(labels)}" for (v, fit), labels in groups.items()]
+    n = inputs.derived("aging_curve.csv", "claimed bins close to a control", len(found), count)
+    return (f"In {n} claimed {'bin' if len(found) == 1 else 'bins'} the real upper limit is not below the closest control, so the claim "
+            f"there rests on the point value ({'; '.join(parts)}); the figures and the rule are under How it was decided.")
+
+
 def first_section(inputs, state, rec, ref):
     out = ["## What was found", ""]
     ledger_file = "numbers_aging_recovery.csv+aging_recovery.csv"
@@ -316,29 +358,7 @@ def first_section(inputs, state, rec, ref):
                "curve or further, in the lower part of its seed range." if beta1_open else ""), ""]
 
     found = point_not_interval(inputs, state)
-    if found:
-        lines = []
-        for f in found:
-            text = (f"{f['version']}, {'joint fit' if f['fit'] == 'joint' else 'beta = 1 fit'}, {inputs.fact('aging_curve.csv', 'age bin', f['label'])}: "
-                    f"point {inputs.derived('aging_curve.csv', 'point', f['value'])}, upper limit {inputs.derived('aging_curve.csv', 'hi', f['hi'])}, "
-                    f"lowest control {inputs.figure('numbers_aging.csv', 'claim_low_percentile')} percentile "
-                    f"{inputs.derived('aging_curve.csv', 'lowest', f['lowest'])} "
-                    f"({f['closest']}); the point lies {inputs.derived('aging_curve.csv', 'margin', f['margin'])} below it")
-            if f["error"] is not None:
-                err = inputs.derived("aging_recovery.csv", "mean recovery error", f["error"])
-                if f["error"] < 0 and -f["error"] >= f["margin"]:
-                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
-                             "planted), which is more than the margin, so a bias of that size and sign would remove it")
-                else:
-                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
-                             "planted), which does not remove the margin")
-            lines.append(text)
-        out += ["The rule compares the real point value with the controls, not its interval. In these claimed bins the real upper "
-                "limit is not below every control:", ""] + [f"- {line}" for line in lines] + ["",
-                "These bins are claimed by the rule as it stands; the rule was not changed after seeing them.", ""]
-    else:
-        out += ["The rule compares the real point value with the controls, not its interval. In every claimed bin the real upper limit "
-                "is also below every control.", ""]
+    out += [point_sentence(inputs, found), ""]
 
     out += ["Per version, the age curve at a few bins (relative to the reference bin; with bootstrap limits; the youngest bin carries "
             "launch activity and no claim) and the beta of the joint fit beside the beta of the Phase 5 kernel:", ""]
@@ -395,6 +415,7 @@ def decided_section(inputs, state, ref):
                 f"M2 at the measured strength falls to {inputs.derived('aging_curve.csv', 'M2 oldest low', min(m2))} to "
                 f"{inputs.derived('aging_curve.csv', 'M2 oldest high', max(m2))} in the oldest bin. The closest control is the one the "
                 "real curve has to lie below.", ""]
+    out += point_paragraphs(inputs, point_not_interval(inputs, state))
     return out
 
 
@@ -560,16 +581,27 @@ def families_section(inputs):
 
 
 def coverage_section(inputs):
-    parts = []
+    dated, fitted = [], []
     for v in VERSIONS:
         share = inputs.figure("numbers_aging.csv", "dated_hit_share", v, "pooled", fmt=percent)
         hits = inputs.figure("numbers_aging.csv", "n_hits_all", v, "pooled", fmt=count)
-        parts.append(f"{v} {share} of {hits} hits")
+        dated.append(f"{v} {share} of {hits} hits")
+        n_fit = inputs.figure("numbers_aging.csv", "n_hits", v, "joint", "headline", fmt=count)
+        edge_share = inputs.figure("numbers_aging.csv", "hit_share", v, "joint", "headline", fmt=percent)
+        cut = inputs.figure("numbers_aging.csv", "k_trunc", v, "joint", "headline", fmt=count)
+        fitted.append(f"{v} {n_fit} hits, {edge_share} of the edges of the dated parents, cut at {cut} children")
     return ["## Coverage", "",
-            f"Hits that belong to dated parents, the part the headline curve is fitted on: {'; '.join(parts)}. The other hits belong to "
-            "delayed parents, which leave hits and exposure; their degrees stay as they are. The headline counts launch activity: "
-            "children uploaded by the parent's own account in its first days are in the curve, which is one reason for the height of the "
-            "youngest bins.", "", NOT_AVERAGED + " The check rows above print beside it the same curve with all parents kept, "
+            "The headline curve is fitted on part of the hits, and it is cut twice. First, only dated parents are used. The hits that "
+            f"belong to dated parents: {'; '.join(dated)}. The other hits belong to delayed parents, which leave hits and exposure; "
+            "their degrees stay as they are.", "",
+            "Second, the fit keeps a parent only while it has no more children than the cut, the upper edge of the highest degree class "
+            "that still has enough distinct parents; every parent-moment above the cut is dropped, hits and exposure alike. What the "
+            f"curve is fitted on, by version (hits, their share of all edges of the dated parents, the cut): {'; '.join(fitted)}. So the "
+            "curve says nothing about the rate of a model while it has more children than the cut, which means the very largest hubs. "
+            "The claim above holds for models below the cut; it is not a finding that the largest hubs do or do not age.", "",
+            "The headline counts launch activity: children uploaded by the parent's own account in its first days are in the curve, "
+            "which is one reason for the height of the youngest bins.", "",
+            NOT_AVERAGED + " The check rows above print beside it the same curve with all parents kept, "
             "with parents that already have a child, and relative to the youngest bin.", ""]
 
 
