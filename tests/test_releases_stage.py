@@ -11,6 +11,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_r
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -203,3 +204,119 @@ def test_numbers_file(runs):
     names = set(frame["name"])
     assert {"official_md5", "supplement_md5", "n_reps", "provisional", "window_start", "window_end", "min_children"} <= names
     assert not (frame["value"] == "nan").any()
+
+
+# ---------------------------------------------------------------- plan 07-11: the nine smaller pairs (--set small; D-10, D-13 cut list)
+SMALL_OUTPUTS = ("release_small_shares.csv", "numbers_release_small.csv", "release_small.png", "release_small.md")
+# written here from the plan, not derived from the stage: the five smaller pairs whose older or newer generation holds a matched base model
+SMALL_WITH_BASE = {("Qwen", "Qwen 2.5", "Qwen 3"): "Qwen2.5-7B", ("Gemma", "Gemma 1", "Gemma 2"): "Gemma-2-9B",
+                   ("Gemma", "Gemma 2", "Gemma 3"): "Gemma-2-9B", ("Mistral", "Mistral 7B v0.1", "Mistral 7B v0.2"): "Mistral-7B",
+                   ("Mistral", "Mistral 7B v0.2", "Mistral 7B v0.3"): "Mistral-7B"}
+SMALL_WITHOUT_BASE = (("Llama", "Llama 2", "Llama 3"), ("Qwen", "Qwen 1.5", "Qwen 2"), ("Qwen", "Qwen 3", "Qwen 3.5"),
+                      ("Gemma", "Gemma 3", "Gemma 4"))
+
+
+def test_small_set_is_the_rest():
+    """`--set small` is exactly RELEASE_PAIRS without DETAIL_PAIRS (nine pairs, in rule order) and `--set detail` is unchanged."""
+    import releases
+    from rq2lib import release
+    assert releases.SETS["small"] == tuple(p for p in release.RELEASE_PAIRS if p not in release.DETAIL_PAIRS)
+    assert len(releases.SETS["small"]) == 9 and len(release.RELEASE_PAIRS) == 11
+    assert releases.SETS["detail"] == release.DETAIL_PAIRS
+    assert not set(releases.SETS["small"]) & set(releases.SETS["detail"])
+
+
+def test_small_base_rows():
+    """The pairs with a base row are those whose old or new generation holds a base or instruct id of groups.BASE_PAIRS (found with
+    release.generation_of), and they are the five written in this test; the four others hold none."""
+    import releases
+    from rq2lib import groups, release
+    got = releases.base_release_of(releases.SETS["small"])
+    assert {pair: label for label, pair in got} == SMALL_WITH_BASE and len(got) == 5
+    held = {label: {release.generation_of(i.split("/", 1)[-1]) for i in (base, instruct)} for label, base, instruct in groups.BASE_PAIRS}
+    for pair in releases.SETS["small"]:
+        has = {label for label, gens in held.items() if gens & {pair[1], pair[2]}}
+        assert has == ({SMALL_WITH_BASE[pair]} if pair in SMALL_WITH_BASE else set()), pair
+    assert set(releases.SETS["small"]) - set(SMALL_WITH_BASE) == set(SMALL_WITHOUT_BASE)
+
+
+def test_zero_by_construction():
+    """A side of one to three weighted models has every weight 0 in at least 2.5 percent of the draws; four or more do not."""
+    import releases
+    assert [releases.zero_by_construction(n) for n in (1, 2, 3, 4, 8)] == [True, True, True, False, False]
+
+
+@pytest.fixture(scope="module")
+def small(runs):
+    """`--set small` into a copy of the folder of the detail run, twice (one and two workers)."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    out = {}
+    for name, workers in (("one", 1), ("two", 2)):
+        res = runs.base / f"res_small_{name}"
+        shutil.copytree(runs.res1, res)
+        args = ("--set", "small", "--official", runs.base / "external" / "official_list.csv", "--reps", REPS, "--provisional", "--max-workers", workers)
+        out[name] = (res, run(STAGE, *args, data=runs.data, results=res, cwd=runs.elsewhere))
+    return out
+
+
+def test_small_set_writes_own_files(runs, small):
+    """`--set small` writes the four release_small files and leaves the five files of `--set detail` byte-identical; one and two workers
+    write the same bytes; the repo's own results are untouched."""
+    (one, done_one), (two, done_two) = small["one"], small["two"]
+    assert done_one.returncode == 0, done_one.stderr
+    assert done_two.returncode == 0, done_two.stderr
+    names = {p.name for p in (one / "rq2").iterdir()}
+    assert set(SMALL_OUTPUTS) <= names
+    assert names - set(SMALL_OUTPUTS) == {p.name for p in (runs.res1 / "rq2").iterdir()}
+    for name in OUTPUTS:
+        assert (one / "rq2" / name).read_bytes() == (runs.res1 / "rq2" / name).read_bytes(), name
+    for name in SMALL_OUTPUTS:
+        assert (one / "rq2" / name).read_bytes() == (two / "rq2" / name).read_bytes(), name
+    assert (one / "rq2" / "release_small.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert listing(REPO_RESULTS) == runs.before
+
+
+def test_small_tables(small):
+    """The share rows have the columns of the detail table, belong to the smaller pairs only and hold 13 months per side; the numbers file
+    adds the weighted models of every side and the cut of the aging curve."""
+    import releases
+    from rq2lib import release
+    res, done = small["one"]
+    assert done.returncode == 0, done.stderr
+    shares = table(res, "release_small_shares.csv")
+    assert list(shares.columns) == SHARE_COLUMNS
+    allowed = {release.pair_name(p) for p in releases.SETS["small"]}
+    assert set(shares["pair"]) <= allowed and not set(shares["pair"]) & {release.pair_name(p) for p in release.DETAIL_PAIRS}
+    for (_, _, _), part in shares.groupby(["version", "pair", "side"]):
+        assert part["rel_month"].astype(int).tolist() == list(range(-6, 7))
+    bases = shares[shares["side"].str.startswith("base:")]
+    assert set(zip(bases["pair"], bases["side"])) <= {(release.pair_name(p), f"base:{label}") for p, label in
+                                                      ((p, l) for p, l in ((pair, SMALL_WITH_BASE[pair]) for pair in SMALL_WITH_BASE))}
+    numbers = table(res, "numbers_release_small.csv")
+    assert list(numbers.columns) == ["stage", "version", "family", "series", "name", "value"]
+    assert set(numbers["stage"]) == {"release_small"} or set(numbers["stage"]) == {"releases"}
+    weighted = numbers[numbers["name"] == "n_models_weighted"]
+    assert len(weighted) > 0 and (weighted["value"].astype(float) >= 0).all()
+    for name in ("aging_k_trunc", "aging_hit_share", "aging_point_id", "n_reps", "provisional"):
+        assert name in set(numbers["name"]), name
+
+
+def test_small_note(small):
+    """The note names the nine pairs, which hold a matched base model and which do not, that the two detailed pairs are in releases.md,
+    the limits that contain 0 by construction, the models left out and that the curve is applied above the cut it was fitted on."""
+    import releases
+    from rq2lib import release
+    res, done = small["one"]
+    assert done.returncode == 0, done.stderr
+    text = (res / "rq2" / "release_small.md").read_text(encoding="utf-8")
+    for pair in releases.SETS["small"]:
+        assert release.pair_name(pair) in text, pair
+    with_base = text.split("## The nine pairs", 1)[1].split("\n## ", 1)[0]
+    assert "hold a matched base model" in with_base and "hold none" in with_base
+    assert "releases.md" in text and "Llama 3 to 3.1" in text and "Qwen 2 to 2.5" in text
+    for phrase in ("by construction", "## Models left out", "where it was not fitted", "no other of these pairs holds one", "release_small.png",
+                   "describes what happened", "provisional"):
+        assert phrase in text, phrase
+    assert not CAUSAL.search(text), CAUSAL.search(text)
+    assert not re.search(r"\bbecause\b", text, re.IGNORECASE)
+    assert "\r" not in text and text.endswith("\n")
