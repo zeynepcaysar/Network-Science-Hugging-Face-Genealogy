@@ -200,3 +200,275 @@ def test_note_says_when_the_spread_cannot_be_planted():
     big = hand_frames(phi=0.09, gain=0.05, null_phi=0.0001, null_gain=0.002)
     assert "cannot be grown from the measured spread" in small and "cannot be grown from the measured spread" not in big
     assert "plantable" in big
+
+
+# ================================================================ plan 07-14: the second fitness reading per family (--families)
+FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
+FAMILY_GRIDS = {"Llama": "12 bins", "Mistral": "5 bins", "Qwen": "none", "Gemma": "12 bins"}  # a hand-made aging_groups.csv
+FAMILY_OUTPUTS = ("aging_spread_families.csv", "numbers_aging_spread_families.csv", "aging_spread_families.md")
+FAMILY_ARGS = ("--families", "--versions", "no_swarm", "--shuffles", 5, "--gain-reps", 5)
+FAMILY_COLUMNS = ["version", "group", "kernel_fit", "a", "beta", "phi", "phi_converged", "gamma_shape", "lognormal_sigma", "n_pool", "n_hits",
+                  "n_selected", "hit_coverage", "sd_log_eta_selected", "gain", "gain_lo", "gain_hi", "gain_shuffle_p95", "phi_null_p97_5",
+                  "phi_null_max", "gain_null_max", "phi_rank_p", "phi_plain", "gain_plain", "reading", "cutoff", "aging_point_id",
+                  "provisional", "grid", "n_post_hits", "fit_note"]
+NULL_FIELDS = ("phi_null_p97_5", "phi_null_max", "gain_null_max", "phi_rank_p", "aging_point_id")
+PLAIN_PHI = {"Llama": 0.054, "Mistral": 0.061, "Qwen": 0.047, "Gemma": 0.071}
+PLAIN_GAIN = {"Llama": 0.077, "Mistral": 0.081, "Qwen": 0.069, "Gemma": 0.083}
+
+
+def write_groups(results, grids=FAMILY_GRIDS, provisional=False, skip=(), versions=("full", "no_swarm", "quant_collapsed")):
+    """A hand-made aging_groups.csv: the columns the stage reads (version, group, window, grid, fit, provisional), a row per version, family and fit."""
+    rows = [{"version": v, "group": f, "window": "family", "grid": g, "fit": fit, "provisional": str(provisional)}
+            for v in versions for f, g in grids.items() if f not in skip for fit in FITS]
+    pd.DataFrame(rows).to_csv(Path(results) / "rq2" / "aging_groups.csv", index=False, lineterminator="\n")
+
+
+def write_family_fitness(results):
+    """fitness_{version}.csv with the pooled row and one row per family (reading = the family), each with its own phi and gain."""
+    for i, version in enumerate(("full", "no_swarm", "quant_collapsed")):
+        frame = pd.DataFrame({"version": version, "reading": ["pooled", *FAMILIES], "phi": [0.0503 + i, *PLAIN_PHI.values()],
+                              "gain": [0.0738 + i, *PLAIN_GAIN.values()]})
+        frame.to_csv(Path(results) / "rq2" / f"fitness_{version}.csv", index=False, lineterminator="\n")
+
+
+@pytest.fixture(scope="module")
+def family_runs(runs, tmp_path_factory):
+    """The dataset of the `runs` fixture with family inputs added, and the runs of --families: 1 and 2 workers, without --provisional, and
+    with a missing, a provisional and an incomplete aging_groups.csv; plus a copy of the plain run's folder that the flag runs in."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    base = tmp_path_factory.mktemp("aging_spread_families")
+    data = runs.base / "data"
+    elsewhere = base / "elsewhere"
+    elsewhere.mkdir()
+    folders = {}
+    for name in ("one", "two", "refused", "no_groups", "no_pooled", "provisional_groups", "lacking", "after_plain"):
+        folders[name] = base / name
+        shutil.copytree(runs.res1, folders[name])  # the plain run's folder: the pooled spread file the family rows are quoted against is in it
+        write_family_fitness(folders[name])
+        write_groups(folders[name], provisional=name == "provisional_groups", skip=("Gemma",) if name == "lacking" else ())
+    (folders["no_groups"] / "rq2" / "aging_groups.csv").unlink()
+    (folders["no_pooled"] / "rq2" / "aging_fitness.csv").unlink()
+    plain_before = {n: (folders["after_plain"] / "rq2" / n).read_bytes() for n in OUTPUTS}
+    out = {}
+    for key, res, workers, extra in (("first", "one", 1, ("--provisional",)), ("second", "two", 2, ("--provisional",)),
+                                     ("refused", "refused", 1, ()), ("no_groups", "no_groups", 1, ("--provisional",)), ("no_pooled", "no_pooled", 1, ("--provisional",)),
+                                     ("provisional_groups", "provisional_groups", 1, ("--provisional",)),
+                                     ("lacking", "lacking", 1, ("--provisional",)), ("after_plain", "after_plain", 1, ("--provisional",))):
+        out[key] = run(STAGE, *FAMILY_ARGS, "--max-workers", workers, *extra, data=data, results=folders[res], cwd=elsewhere)
+    return SimpleNamespace(base=base, data=data, plain_before=plain_before, elsewhere=elsewhere, ran=out, **folders)
+
+
+def test_families_flag_fixture(family_runs):
+    """--families writes exactly the three family files: four families and both kernel rows, reading secondary, empty null columns, a grid each."""
+    assert family_runs.ran["first"].returncode == 0, family_runs.ran["first"].stderr
+    for name in FAMILY_OUTPUTS:
+        assert (family_runs.one / "rq2" / name).is_file(), name
+    written = {p.name for p in (family_runs.one / "rq2").iterdir()} - {p.name for p in (family_runs.refused / "rq2").iterdir()}
+    assert written == set(FAMILY_OUTPUTS)  # the refused run's folder is the plain run's folder untouched
+    table = read(family_runs.one, "aging_spread_families.csv")
+    assert list(table.columns) == FAMILY_COLUMNS
+    assert len(table) == len(FAMILIES) * len(FITS)
+    for fit in FITS:
+        assert list(table.loc[table["kernel_fit"] == fit, "group"]) == list(FAMILIES)
+    assert set(table["version"]) == {"no_swarm"} and set(table["reading"]) == {"secondary"} and set(table["provisional"]) == {"True"}
+    for column in NULL_FIELDS:
+        assert set(table[column]) == {""}, column  # a family is not tested: no null network, no rank p
+    assert dict(zip(table["group"], table["grid"])) == FAMILY_GRIDS
+    assert (table["n_pool"].astype(int) > 0).all() and (table["n_hits"].astype(int) > 0).all()  # the counts are there on every row
+    assert (table["n_post_hits"].astype(int) >= 0).all()
+    assert not (set(table["group"]) & {"pooled"})
+
+
+def test_workers_give_identical_bytes(family_runs):
+    for done in (family_runs.ran["first"], family_runs.ran["second"]):
+        assert done.returncode == 0, done.stderr
+    for name in FAMILY_OUTPUTS:
+        assert (family_runs.one / "rq2" / name).read_bytes() == (family_runs.two / "rq2" / name).read_bytes(), name
+
+
+def test_family_spread_cutoffs():
+    """FAMILY_MIN_SELECTED is 100 and FAMILY_MIN_POST_HITS 1000: one below the first blanks phi, one below the second the gain, counts stay;
+    a fit without an estimate blanks both and keeps its fit_note."""
+    import aging_spread
+    assert aging_spread.FAMILY_MIN_SELECTED == 100 and aging_spread.FAMILY_MIN_POST_HITS == 1000
+    nan = float("nan")
+
+    def row(**over):
+        base = {"phi": 0.05, "phi_converged": True, "sd_log_eta_selected": 0.3, "n_selected": 100, "n_pool": 5000, "n_hits": 8000,
+                "gain": 0.02, "gain_lo": 0.01, "gain_hi": 0.03, "gain_shuffle_p95": 0.004, "n_post_hits": 1000, "fit_note": ""}
+        base.update(over)
+        return aging_spread.cut_off(base)
+
+    both = row()
+    assert both["phi"] == 0.05 and both["gain"] == 0.02
+    low_phi = row(n_selected=99)
+    assert np.isnan(low_phi["phi"]) and np.isnan(low_phi["sd_log_eta_selected"]) and low_phi["gain"] == 0.02 and low_phi["n_selected"] == 99
+    low_gain = row(n_post_hits=999)
+    assert np.isnan(low_gain["gain"]) and np.isnan(low_gain["gain_lo"]) and np.isnan(low_gain["gain_hi"]) and np.isnan(low_gain["gain_shuffle_p95"])
+    assert low_gain["phi"] == 0.05 and low_gain["n_post_hits"] == 999
+    no_fit = row(fit_note="no hit in the reference bin")
+    assert np.isnan(no_fit["phi"]) and np.isnan(no_fit["gain"]) and no_fit["fit_note"] == "no hit in the reference bin"
+    assert no_fit["n_pool"] == 5000 and no_fit["n_hits"] == 8000 and no_fit["n_selected"] == 100 and no_fit["n_post_hits"] == 1000
+    pre_only = row(fit_note="pre-cutoff: no hits", gain=nan)  # the months before the cutoff have no fit: phi stays, there is no gain
+    assert pre_only["phi"] == 0.05 and np.isnan(pre_only["gain"])
+
+
+def test_family_grid_reader(tmp_path):
+    """The grid of a family is read from aging_groups.csv: twelve bins with the reference bin 30-60 days, five bins with 30-90 days, none."""
+    import aging_spread
+    from rq2lib import agefit, agekernel
+    (tmp_path / "rq2").mkdir()
+    write_groups(tmp_path)
+    got = aging_spread.read_family_grids(["no_swarm"], path=tmp_path / "rq2" / "aging_groups.csv")
+    assert got == {("no_swarm", f): g for f, g in FAMILY_GRIDS.items()}
+    assert aging_spread.GRIDS["12 bins"] == (agefit.AGE_EDGES_DAYS_FINE, agefit.REF_BIN)
+    assert aging_spread.GRIDS["5 bins"] == (agekernel.AGE_EDGES_DAYS, 1)
+    assert "none" not in aging_spread.GRIDS
+    for problem, kwargs in (("provisional", {"provisional": True}), ("lacks", {"skip": ("Gemma",)})):
+        write_groups(tmp_path, **kwargs)
+        with pytest.raises(ValueError, match="07-13"):
+            aging_spread.read_family_grids(["no_swarm"], path=tmp_path / "rq2" / "aging_groups.csv")
+    with pytest.raises(FileNotFoundError, match="07-13"):
+        aging_spread.read_family_grids(["no_swarm"], path=tmp_path / "rq2" / "missing.csv")
+    write_groups(tmp_path, grids={**FAMILY_GRIDS, "Qwen": "7 bins"})
+    with pytest.raises(ValueError, match="grid"):
+        aging_spread.read_family_grids(["no_swarm"], path=tmp_path / "rq2" / "aging_groups.csv")
+
+
+RECOMPUTE_FAMILY = """
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path[:0] = [str(root), str(root / "rq2_growth")]
+import numpy as np
+from rq2lib import agefit, agekernel, events, fitness_real, groups
+version = sys.argv[2]
+start, end = fitness_real.window()
+inp = fitness_real.real_inputs(version, start, end)
+net = inp["net"]
+rep = events.replay(net, start, end, node_sec=inp["created_sec"])
+dated = agefit.dated_mask(rep)
+out = {}
+for family, edges, ref in (("Llama", agefit.AGE_EDGES_DAYS_FINE, agefit.REF_BIN), ("Mistral", agekernel.AGE_EDGES_DAYS, 1)):
+    ctx, ages = agefit.age_context(net, rep, inp["bounds"], inp["months"], version, "pooled4", edges_days=edges)
+    rd = agefit.age_row(ctx, ages, node_mask=groups.family_mask(net, family) & dated)
+    out[family] = {}
+    for fit, beta in (("joint", None), ("beta1", 1.0)):
+        p = None if rd["fit_note"] else agefit.fit(agefit.prepare(rd, ages["n_bins"]), beta=beta, ref_bin=ref)
+        out[family][fit] = None if p is None or p["fit_note"] else [float(p["a"]), float(p["beta"]), bool(p["converged"])]
+print(json.dumps(out))
+"""
+
+
+def test_family_grid_is_the_fit_grid(family_runs):
+    """Each family is fitted on the edges of its own grid, whole-window point: the a and beta of a row equal agefit on that grid (twelve bins for
+    Llama, five for Mistral, with their reference bins) on the family's dated parents; a family with grid none has counts and no value."""
+    assert family_runs.ran["first"].returncode == 0, family_runs.ran["first"].stderr
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    env.update(HFG_DATA=str(family_runs.data), HFG_RESULTS=str(family_runs.one))
+    done = subprocess.run([sys.executable, "-c", RECOMPUTE_FAMILY, str(ROOT), "no_swarm"], capture_output=True, text=True, encoding="utf-8",
+                          cwd=family_runs.elsewhere, env=env)
+    assert done.returncode == 0, done.stderr
+    import json
+    want = json.loads(done.stdout.strip().splitlines()[-1])
+    table = read(family_runs.one, "aging_spread_families.csv")
+    seen = 0
+    for family in ("Llama", "Mistral"):
+        for fit in FITS:
+            row = table[(table["group"] == family) & (table["kernel_fit"] == fit)].iloc[0]
+            expected = want[family][fit]
+            if row["a"] == "":
+                continue  # no estimate of the stage (not converged, a bound, or the pre-cutoff fit): nothing to compare
+            assert expected is not None, (family, fit)
+            np.testing.assert_allclose([float(row["a"]), float(row["beta"])], expected[:2], rtol=1e-6)
+            seen += 1
+    assert seen > 0, "no family row had an estimate on the fixture: the grid test compared nothing"
+    qwen = table[table["group"] == "Qwen"]
+    assert set(qwen["grid"]) == {"none"} and set(qwen["a"]) == {""} and set(qwen["phi"]) == {""} and set(qwen["gain"]) == {""}
+    assert (qwen["n_pool"].astype(int) > 0).all() and (qwen["n_hits"].astype(int) > 0).all() and (qwen["n_selected"] != "").all()
+    assert all("grid" in note or "none" in note for note in qwen["fit_note"])
+
+
+def test_family_inputs_missing_exit_1(family_runs):
+    """A missing, a provisional and an incomplete aging_groups.csv stop the run with exit 1, naming plan 07-13 Task 2, and write nothing."""
+    for key, folder in (("no_groups", family_runs.no_groups), ("provisional_groups", family_runs.provisional_groups),
+                        ("lacking", family_runs.lacking)):
+        done = family_runs.ran[key]
+        assert done.returncode == 1, (key, done.stderr)
+        assert "07-13" in done.stderr and "Task 2" in done.stderr, key
+        assert not [p for p in (folder / "rq2").iterdir() if p.name in FAMILY_OUTPUTS], key
+    assert family_runs.ran["no_pooled"].returncode == 1 and "aging_fitness.csv" in family_runs.ran["no_pooled"].stderr  # the quoted pooled rows
+    assert not [p for p in (family_runs.no_pooled / "rq2").iterdir() if p.name in FAMILY_OUTPUTS]
+    assert family_runs.ran["refused"].returncode == 2 and "--provisional" in family_runs.ran["refused"].stderr
+    assert not [p for p in (family_runs.refused / "rq2").iterdir() if p.name in FAMILY_OUTPUTS]
+
+
+def test_family_plain_values(family_runs):
+    """phi_plain and gain_plain of a family row are the family's row of the fixture's fitness_{version}.csv."""
+    assert family_runs.ran["first"].returncode == 0, family_runs.ran["first"].stderr
+    table = read(family_runs.one, "aging_spread_families.csv")
+    for family in FAMILIES:
+        part = table[table["group"] == family]
+        np.testing.assert_allclose(part["phi_plain"].astype(float), PLAIN_PHI[family], atol=1e-9)
+        np.testing.assert_allclose(part["gain_plain"].astype(float), PLAIN_GAIN[family], atol=1e-9)
+
+
+def test_families_flag_leaves_the_rest(family_runs, runs):
+    """The flag leaves the four files of the plain run byte-identical, and the plain run writes no family file."""
+    assert family_runs.ran["after_plain"].returncode == 0, family_runs.ran["after_plain"].stderr
+    for name in OUTPUTS:
+        assert (family_runs.after_plain / "rq2" / name).read_bytes() == family_runs.plain_before[name], name
+    assert not [p for p in (runs.res1 / "rq2").iterdir() if p.name in FAMILY_OUTPUTS]
+    assert not [p for p in (runs.res2 / "rq2").iterdir() if p.name in FAMILY_OUTPUTS]
+
+
+def test_no_label_in_the_family_files(family_runs):
+    """No column or number name of the three family files holds 'label'; the note holds the secondary-reading sentence and no rule label."""
+    assert family_runs.ran["first"].returncode == 0, family_runs.ran["first"].stderr
+    assert not [c for c in read(family_runs.one, "aging_spread_families.csv").columns if "label" in c.lower()]
+    numbers = read(family_runs.one, "numbers_aging_spread_families.csv")
+    assert not [n for n in numbers["name"] if "label" in n.lower()]
+    text = (family_runs.one / "rq2" / "aging_spread_families.md").read_text(encoding="utf-8")
+    assert SECONDARY_SENTENCE in text
+    for word in ("confirms", "proves", "fitness_only"):
+        assert word not in text, word
+    table = read(family_runs.one, "aging_spread_families.csv")
+    assert not ({"M0", "M1", "M2", "fitness_only"} & set(table.to_numpy().ravel()))
+    from rq2lib import heldout
+    assert not [n for n in numbers["name"] if any(part in n.lower() for part in heldout.FORBIDDEN_NAMES)]
+
+
+def test_family_note(family_runs):
+    """The note puts the pooled row above the families, says a family is described and not tested with the missing null, names the cut-offs,
+    the grid of each family, the degree cut in one sentence and the four matched bases, and holds only numbers of its numbers file or of
+    the quoted pooled file."""
+    from rq2lib import heldout
+    from test_hubs_stage import numeric_tokens
+    assert family_runs.ran["first"].returncode == 0, family_runs.ran["first"].stderr
+    text = (family_runs.one / "rq2" / "aging_spread_families.md").read_text(encoding="utf-8")
+    assert text.index("## Pooled") < text.index("## The four families")
+    assert "described and not tested" in text and "n/a" in text
+    assert "no network grown without fitness per family" in text
+    assert "aging_spread.md" in text  # the four matched bases are there
+    assert "not part of the decision rule" in text
+    assert heldout.HELD_OUT_DECLARATION in text
+    for family in FAMILIES:
+        assert family in text
+    for grid in ("12 bins", "5 bins", "none"):
+        assert grid in text, grid
+    sentence = [s for s in text.split("\n") if "where it was not fitted" in s]
+    assert len(sentence) == 1 and "parent-moments with at most" in sentence[0], sentence
+    assert not re.search(r"\b(confirm|confirms|confirmed|prove|proves|proved|because|caused by)\b", text, re.IGNORECASE)
+    numbers = read(family_runs.one, "numbers_aging_spread_families.csv")
+    quoted = read(family_runs.one, "aging_fitness.csv")
+    allowed = set()
+    for value in list(numbers["value"]) + [v for column in ("phi", "phi_plain", "gain", "gain_plain", "gain_lo", "gain_hi", "a", "beta", "n_pool", "n_hits", "n_selected")
+                                           for v in quoted[column]]:
+        try:
+            v = float(value)
+        except ValueError:
+            continue
+        allowed.update({v, float(format(v, ".3g"))})
+    body = text.replace(heldout.HELD_OUT_DECLARATION, " ")
+    stray = [t for t in numeric_tokens(body) if t not in allowed]
+    assert not stray, f"numbers in the note that no numbers file holds: {stray[:10]}"
