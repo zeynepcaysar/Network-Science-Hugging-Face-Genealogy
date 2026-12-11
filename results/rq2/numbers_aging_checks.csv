@@ -1,0 +1,71 @@
+stage,version,family,series,name,value
+aging_checks,,,,checks,sigma1
+aging_checks,,,,claim_low_percentile,2.5
+aging_checks,,,,estimator,agefit-1
+aging_checks,,,,n_reps,200
+aging_checks,,,,n_seeds,20
+aging_checks,,,,provisional,False
+aging_checks,,,,ref_bin,5
+aging_checks,,,,seed_first,701
+aging_checks,,,,seed_last,720
+aging_checks,,,,sigma1_sigma,1
+aging_checks,full,M2_sigma1,,a,0.053619852
+aging_checks,full,M2_sigma1,,measured_sigma,0.20195908
+aging_checks,full,beta1,M2_sigma1,n_converged,20
+aging_checks,full,beta1,M2_sigma1,n_seeds,20
+aging_checks,full,beta1,all_parents,claimed_bins,6
+aging_checks,full,beta1,all_parents,claimed_span,from 60 to 90 days
+aging_checks,full,beta1,headline,bins_not_below_every_seed,
+aging_checks,full,beta1,headline,bins_removed,
+aging_checks,full,beta1,headline,claim_changed_bins,
+aging_checks,full,beta1,headline,claimed_bins,6
+aging_checks,full,beta1,headline,claimed_span,from 60 to 90 days
+aging_checks,full,joint,M2_sigma1,n_converged,20
+aging_checks,full,joint,M2_sigma1,n_seeds,20
+aging_checks,full,joint,all_parents,claimed_bins,6-11
+aging_checks,full,joint,all_parents,claimed_span,from 60 days on
+aging_checks,full,joint,headline,bins_not_below_every_seed,
+aging_checks,full,joint,headline,bins_removed,
+aging_checks,full,joint,headline,claim_changed_bins,
+aging_checks,full,joint,headline,claimed_bins,6-11
+aging_checks,full,joint,headline,claimed_span,from 60 days on
+aging_checks,no_swarm,M2_sigma1,,a,0.10130509
+aging_checks,no_swarm,M2_sigma1,,measured_sigma,0.22155194
+aging_checks,no_swarm,beta1,M2_sigma1,n_converged,20
+aging_checks,no_swarm,beta1,M2_sigma1,n_seeds,20
+aging_checks,no_swarm,beta1,all_parents,claimed_bins,none
+aging_checks,no_swarm,beta1,all_parents,claimed_span,in no age bin
+aging_checks,no_swarm,beta1,headline,bins_not_below_every_seed,
+aging_checks,no_swarm,beta1,headline,bins_removed,
+aging_checks,no_swarm,beta1,headline,claim_changed_bins,
+aging_checks,no_swarm,beta1,headline,claimed_bins,none
+aging_checks,no_swarm,beta1,headline,claimed_span,in no age bin
+aging_checks,no_swarm,joint,M2_sigma1,n_converged,20
+aging_checks,no_swarm,joint,M2_sigma1,n_seeds,20
+aging_checks,no_swarm,joint,all_parents,claimed_bins,6-11
+aging_checks,no_swarm,joint,all_parents,claimed_span,from 60 days on
+aging_checks,no_swarm,joint,headline,bins_not_below_every_seed,
+aging_checks,no_swarm,joint,headline,bins_removed,
+aging_checks,no_swarm,joint,headline,claim_changed_bins,
+aging_checks,no_swarm,joint,headline,claimed_bins,6-11
+aging_checks,no_swarm,joint,headline,claimed_span,from 60 days on
+aging_checks,quant_collapsed,M2_sigma1,,a,0.022879367
+aging_checks,quant_collapsed,M2_sigma1,,measured_sigma,0.25408048
+aging_checks,quant_collapsed,beta1,M2_sigma1,n_converged,20
+aging_checks,quant_collapsed,beta1,M2_sigma1,n_seeds,20
+aging_checks,quant_collapsed,beta1,all_parents,claimed_bins,6
+aging_checks,quant_collapsed,beta1,all_parents,claimed_span,from 60 to 90 days
+aging_checks,quant_collapsed,beta1,headline,bins_not_below_every_seed,
+aging_checks,quant_collapsed,beta1,headline,bins_removed,
+aging_checks,quant_collapsed,beta1,headline,claim_changed_bins,
+aging_checks,quant_collapsed,beta1,headline,claimed_bins,6
+aging_checks,quant_collapsed,beta1,headline,claimed_span,from 60 to 90 days
+aging_checks,quant_collapsed,joint,M2_sigma1,n_converged,20
+aging_checks,quant_collapsed,joint,M2_sigma1,n_seeds,20
+aging_checks,quant_collapsed,joint,all_parents,claimed_bins,6-11
+aging_checks,quant_collapsed,joint,all_parents,claimed_span,from 60 days on
+aging_checks,quant_collapsed,joint,headline,bins_not_below_every_seed,
+aging_checks,quant_collapsed,joint,headline,bins_removed,
+aging_checks,quant_collapsed,joint,headline,claim_changed_bins,
+aging_checks,quant_collapsed,joint,headline,claimed_bins,6-11
+aging_checks,quant_collapsed,joint,headline,claimed_span,from 60 days on
