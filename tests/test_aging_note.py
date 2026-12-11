@@ -168,6 +168,54 @@ def test_note_limit_sentences_follow_the_verdict(tmp_path):
     assert "The test shows that aging of this kind can be read as fitness by the rule" in near  # triggered, so this part stays
 
 
+RECOVERY_COMMITTED = ("The decay time, the power and the joint beta each came back on every check; the step curve did not, mostly in the "
+                      "youngest bins. The details are in aging_recovery.md.")
+
+
+def edit_recovery(folder, mask):
+    """Rewrite the passed column of aging_recovery.csv: mask(row) is the new text for a row, or None to keep it."""
+    path = Path(folder) / "aging_recovery.csv"
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for i, row in frame.iterrows():
+        new = mask(row)
+        if new is not None:
+            frame.loc[i, "passed"] = new
+    frame.to_csv(path, index=False, lineterminator="\n")
+
+
+def test_recovery_sentence_follows_the_counts():
+    """The step-curve half of the sentence comes from the counts of failed bins; the committed counts (27 of 27 shape checks, 44 of 297
+    bins failed, 28 of them young) keep the committed sentence word for word."""
+    from rq2lib import aging_note
+    rec = {"n_checks": 36, "n_passed": 17, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 44, "n_young_failed": 28}
+    assert aging_note.recovery_sentence(rec) == RECOVERY_COMMITTED
+    came_back = aging_note.recovery_sentence({**rec, "n_bins_failed": 0, "n_young_failed": 0})
+    assert "the step curve did not" not in came_back and "the step curve came back in every bin" in came_back
+    spread = aging_note.recovery_sentence({**rec, "n_young_failed": 10})
+    assert "the step curve did not, mostly in the youngest bins" not in spread and "and not mostly in the youngest bins" in spread
+    shapes = aging_note.recovery_sentence({**rec, "n_shape_ok": 26})
+    assert shapes.startswith("Not every shape parameter came back; the step curve did not, mostly in the youngest bins.")
+    both = aging_note.recovery_sentence({**rec, "n_shape_ok": 26, "n_bins_failed": 0, "n_young_failed": 0})
+    assert both.startswith("Not every shape parameter came back; the step curve came back in every bin.")
+    assert "came back on every check" not in aging_note.recovery_sentence({**rec, "n_shape": 0, "n_shape_ok": 0})
+
+
+def test_note_recovery_paragraph_is_chosen_by_the_step_bins(tmp_path):
+    """The note prints the committed sentence for the failure it describes (youngest bins), and says otherwise when the step curve recovered,
+    when the failed bins are not the youngest, or when a shape parameter failed."""
+    failed = text_of(fx.make_results(tmp_path / "failed"))
+    assert RECOVERY_COMMITTED in section(failed, "Proof on synthetic data")
+    passed = section(text_of(fx.make_results(tmp_path / "passed", recovery_failed=False)), "Proof on synthetic data")
+    assert "the step curve came back in every bin" in passed and "mostly in the youngest bins" not in passed
+    old = fx.make_results(tmp_path / "old")
+    edit_recovery(old, lambda r: "False" if r["quantity"] == "bin" and int(float(r["bin"])) in (6, 7, 9) else None)
+    spread = section(text_of(old), "Proof on synthetic data")
+    assert "the step curve did not, and not mostly in the youngest bins" in spread
+    shape = fx.make_results(tmp_path / "shape")
+    edit_recovery(shape, lambda r: "False" if r["quantity"] == "tau" else None)
+    assert "Not every shape parameter came back; the step curve did not, mostly in the youngest bins." in section(text_of(shape), "Proof on synthetic data")
+
+
 def test_note_failures_first(tmp_path):
     """A failed recovery and a version whose M3 has no fitness to plant are in the first paragraph, and absent when there is none."""
     import aging_beta
