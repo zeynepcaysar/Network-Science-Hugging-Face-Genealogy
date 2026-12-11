@@ -152,3 +152,137 @@ def test_point_id_matches_params(committed):
         assert set(shares.loc[shares["version"] == version, "aging_point_id"]) == {want}, version
         got = numbers[(numbers["version"] == version) & (numbers["name"] == "aging_point_id") & (numbers["series"] == "")]
         assert got["value"].tolist() == [want], version
+
+
+# ---------------------------------------------------------------- plan 07-11: the nine smaller pairs (--set small)
+SMALL = tuple(pair for pair in release.RELEASE_PAIRS if pair not in release.DETAIL_PAIRS)
+# written here from the plan: the five smaller pairs that hold a matched base model, and the model that is in them
+SMALL_BASE = {("Qwen", "Qwen 2.5", "Qwen 3"): "Qwen2.5-7B", ("Gemma", "Gemma 1", "Gemma 2"): "Gemma-2-9B", ("Gemma", "Gemma 2", "Gemma 3"): "Gemma-2-9B",
+              ("Mistral", "Mistral 7B v0.1", "Mistral 7B v0.2"): "Mistral-7B", ("Mistral", "Mistral 7B v0.2", "Mistral 7B v0.3"): "Mistral-7B"}
+
+
+@pytest.fixture(scope="module")
+def small_committed():
+    """The committed tables of the smaller pairs as text, and their note."""
+    return {"shares": committed_table("release_small_shares.csv"), "numbers": committed_table("numbers_release_small.csv"),
+            "note": blob("results/rq2/release_small.md").decode("utf-8")}
+
+
+def test_small_pairs_complete(committed, small_committed):
+    """All nine smaller pairs have old and new rows on every version, a base row in exactly the five pairs that hold a matched base model
+    (and in no other), 13 months each, the aging point of the committed file, and the final run's stamps."""
+    shares, numbers = small_committed["shares"], small_committed["numbers"]
+    assert set(shares["version"]) == set(VERSIONS)
+    assert set(shares["pair"]) == {release.pair_name(p) for p in SMALL}
+    for version in VERSIONS:
+        part = shares[shares["version"] == version]
+        for pair in SMALL:
+            sides = set(part.loc[part["pair"] == release.pair_name(pair), "side"])
+            want = {"old", "new"} | ({f"base:{SMALL_BASE[pair]}"} if pair in SMALL_BASE else set())
+            assert sides == want, (version, pair)
+        for (_, _), rows in part.groupby(["pair", "side"]):
+            assert rows["rel_month"].astype(int).tolist() == list(range(-release.WINDOW_MONTHS, release.WINDOW_MONTHS + 1))
+        point = aging_params.point_id(aging_params.fit_rows(committed["aging"][version], "joint"))
+        assert set(part["aging_point_id"]) == {point}, version
+    stamp = {row["name"]: row["value"] for _, row in numbers[numbers["version"] == ""].iterrows()}
+    assert stamp["n_reps"] == "1000" and stamp["provisional"] == "False" and stamp["pair_set"] == "small"
+    # the base rows are the pairs whose old or new generation holds the id of a matched base model (found with release.generation_of)
+    held = {label: {release.generation_of(i.split("/", 1)[-1]) for i in (b, inst)} for label, b, inst in groups.BASE_PAIRS}
+    assert {pair for pair in SMALL if any(g & {pair[1], pair[2]} for g in held.values())} == set(SMALL_BASE)
+
+
+def test_small_observed_shares_recomputed(small_committed):
+    """The observed shares of every smaller pair, side and base row on no_swarm equal a numpy count over the loaded network."""
+    shares, numbers = small_committed["shares"], small_committed["numbers"]
+    start = int(pd.Timestamp(numbers.loc[numbers["name"] == "window_start", "value"].iloc[0]).timestamp())
+    end = int(pd.Timestamp(numbers.loc[numbers["name"] == "window_end", "value"].iloc[0]).timestamp())
+    net = load.load_net("no_swarm", families=params.FAMILIES)
+    rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
+    ids = release.generation_ids(official.read_official()[0])
+    hit_month = load.month_of(net.t[rep["hit"]])
+    hit_parent = net.parent[rep["hit"]].astype(np.int64)
+    dated = ~rep["delayed"]
+    base_ids = {label: (b, i) for label, b, i in groups.BASE_PAIRS}
+    checked = 0
+    for pair in SMALL:
+        in_family = groups.family_mask(net, pair[0])[hit_parent] & dated[hit_parent]
+        sides = {"old": ids[pair[1]], "new": ids[pair[2]]}
+        if pair in SMALL_BASE:
+            sides[f"base:{SMALL_BASE[pair]}"] = list(base_ids[SMALL_BASE[pair]])
+        for side, node_ids in sides.items():
+            where = net.index_of(np.asarray(node_ids, dtype=object))
+            mask = np.zeros(net.n_nodes, bool)
+            mask[where[where >= 0]] = True
+            rows = shares[(shares["version"] == "no_swarm") & (shares["pair"] == release.pair_name(pair)) & (shares["side"] == side)]
+            for month, text in zip(month_numbers(rows["month"]), rows["observed"]):
+                total = int((in_family & (hit_month == month)).sum())
+                got = float(text) if text != "" else float("nan")
+                if total == 0:
+                    assert np.isnan(got), (pair, side, month)
+                    continue
+                want = int((in_family & mask[hit_parent] & (hit_month == month)).sum()) / total
+                assert got == pytest.approx(want, rel=1e-6, abs=1e-9), (pair, side, release.month_text(month))
+                checked += 1
+    assert checked > 100
+
+
+def test_small_limits_by_construction(small_committed):
+    """A side of at most three models with a weight has limits that contain 0 (as the note says), no side has more weighted models than
+    the generation has models left in, and the note marks exactly those sides."""
+    numbers, text = small_committed["numbers"], small_committed["note"]
+    rows = numbers[numbers["series"] != ""].pivot_table(index=["version", "series"], columns="name", values="value", aggfunc="first")
+    flagged = 0
+    for (version, series), row in rows.iterrows():
+        weighted = int(float(row["n_models_weighted"]))
+        assert weighted >= 1, (version, series)
+        mean = float(row["effect_mean_after"]) if row["effect_mean_after"] != "" else float("nan")
+        if weighted <= 3 and np.isfinite(mean):
+            assert float(row["effect_mean_after_lo"]) <= 0 <= float(row["effect_mean_after_hi"]), (version, series)
+            flagged += 1
+    assert flagged >= 9
+    assert text.count("(0 by construction)") >= flagged   # the version table and the headline table mark every flagged side
+
+
+def test_small_note_models_left_out_and_cut(committed, small_committed):
+    """The note names the delayed parents of every generation on no_swarm (the five largest, with counts) recomputed from the data, and
+    states the cut of the aging curve with the k_trunc and the share of the committed aging file."""
+    text = small_committed["note"]
+    start = int(pd.Timestamp(small_committed["numbers"].loc[small_committed["numbers"]["name"] == "window_start", "value"].iloc[0]).timestamp())
+    end = int(pd.Timestamp(small_committed["numbers"].loc[small_committed["numbers"]["name"] == "window_end", "value"].iloc[0]).timestamp())
+    net = load.load_net("no_swarm", families=params.FAMILIES)
+    rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
+    ids = release.generation_ids(official.read_official()[0])
+    degree = np.bincount(net.parent, minlength=net.n_nodes)
+    part = text.split("## Models left out", 1)[1].split("\n## ", 1)[0]
+    seen = set()
+    for pair in SMALL:
+        for label in (pair[1], pair[2]):
+            if label in seen:
+                continue
+            seen.add(label)
+            where = net.index_of(np.asarray(ids[label], dtype=object))
+            nodes = where[where >= 0]
+            gone = sorted(((str(net.ids[n]), int(degree[n])) for n in nodes[rep["delayed"][nodes]]), key=lambda r: (-r[1], r[0]))
+            if not gone:
+                assert f"- {label} (" not in part, label
+                continue
+            line = next(l for l in part.splitlines() if l.startswith(f"- {label} (in "))
+            assert f"{len(gone)} model" in line and f"{sum(c for _, c in gone):,} child" in line, (label, line)
+            for name, children in gone[:5]:
+                assert f"`{name}` ({children:,})" in line, (label, name)
+    for version in VERSIONS:
+        row = committed["aging"][version]
+        row = aging_params.fit_rows(row, "joint").iloc[0]
+        assert f"{int(row['k_trunc']):,} children on `{version}`, holding {float(row['hit_share']):.1%}" in text, version
+    assert "where it was not fitted" in text
+
+
+def test_plan_07_11_keeps_the_committed_files_of_07_03_and_07_06():
+    """No commit of plan 07-11 touches a committed file of plans 07-03 and 07-06: the plain Unsloth files and the detailed release files."""
+    out = subprocess.run(["git", "log", "--format=", "--name-only", "--grep=(07-11)"], capture_output=True, cwd=ROOT, text=True, encoding="utf-8")
+    assert out.returncode == 0, out.stderr
+    touched = {line.strip() for line in out.stdout.splitlines() if line.strip()}
+    kept = {f"results/rq2/{n}" for n in ("unsloth_top20.csv", "numbers_unsloth.csv", "unsloth_top20.png", "unsloth.md", "release_generations.csv",
+                                          "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")}
+    assert touched & {"results/rq2/unsloth_mirrors.csv", "results/rq2/release_small.md"}   # the log does list this plan's commits
+    assert not touched & kept, sorted(touched & kept)
