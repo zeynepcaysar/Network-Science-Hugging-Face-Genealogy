@@ -375,6 +375,110 @@ def test_other_releases_keep_a_generation_released_in_the_month_of_the_event():
     assert "Llama 3.2" in names and "Llama 3.1" not in names
 
 
+# ---------------------------------------------------------------- review RWR-03: a missing pair, side or month stops the run
+def synthetic_results(pairs, base_release, drop_side=None, drop_month=None):
+    """What the tasks of a run hand back, as far as the completeness check reads it: the generation rows of the committed table, a stats row
+    per side and 13 share rows per side (the side drop_side = (version, pair text, side) is left out of both, the month drop_month = (version,
+    pair text, side, rel_month) out of the share rows)."""
+    generations = committed_generations()
+    from rq2lib import release
+    keys = [(release.pair_name(p), s) for p in pairs for s in ("old", "new")] + [(release.pair_name(p), f"base:{label}") for label, p in base_release]
+    out = {}
+    for v in VERSIONS:
+        have = [(a, b) for a, b in keys if (v, a, b) != drop_side]
+        out[v] = {"gen_rows": generations[generations["version"] == v].to_dict("records"),
+                  "stats": [{"version": v, "pair": a, "side": b} for a, b in have],
+                  "share_rows": [{"version": v, "pair": a, "side": b, "rel_month": r} for a, b in have for r in range(-6, 7)
+                                 if (v, a, b, r) != drop_month]}
+    return out
+
+
+def test_completeness_check_names_what_is_missing():
+    """A complete set of rows has no problem; a side that one version lacks, a month that a side lacks and a generation table whose rule does
+    not give the frozen pairs are each named in a problem, and a set of rows without any side is named per version."""
+    import releases
+    from rq2lib import release
+    pairs, base_release = releases.SMALL_PAIRS, releases.base_release_of(releases.SMALL_PAIRS)
+    assert releases.completeness_problems(synthetic_results(pairs, base_release), list(VERSIONS), pairs, base_release) == []
+    detail = synthetic_results(release.DETAIL_PAIRS, release.BASE_RELEASE)
+    assert releases.completeness_problems(detail, list(VERSIONS), release.DETAIL_PAIRS, release.BASE_RELEASE) == []
+
+    gone = ("quant_collapsed", "Gemma 1 to 2", "new")
+    problems = releases.completeness_problems(synthetic_results(pairs, base_release, drop_side=gone), list(VERSIONS), pairs, base_release)
+    assert len(problems) == 1 and "quant_collapsed" in problems[0] and "Gemma 1 to 2 new" in problems[0] and "full" not in problems[0]
+
+    month = ("no_swarm", "Qwen 3 to 3.5", "old", 4)
+    problems = releases.completeness_problems(synthetic_results(pairs, base_release, drop_month=month), list(VERSIONS), pairs, base_release)
+    assert len(problems) == 1 and "no_swarm" in problems[0] and "Qwen 3 to 3.5 old" in problems[0] and "12" in problems[0] and "13" in problems[0]
+
+    base_gone = ("full", "Mistral 7B v0.1 to 7B v0.2", "base:Mistral-7B")
+    problems = releases.completeness_problems(synthetic_results(pairs, base_release, drop_side=base_gone), list(VERSIONS), pairs, base_release)
+    assert len(problems) == 1 and "Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B" in problems[0]
+
+    moved = synthetic_results(pairs, base_release)
+    for row in moved["no_swarm"]["gen_rows"]:
+        if row["generation"] == "Qwen 3.5":
+            row["children"] = 10   # below MIN_CHILDREN: the rule no longer gives Qwen 3 to 3.5
+    problems = releases.completeness_problems(moved, list(VERSIONS), pairs, base_release)
+    assert len(problems) == 1 and "Qwen 3 to 3.5" in problems[0] and "RELEASE_PAIRS" in problems[0]
+    empty = releases.completeness_problems({v: {"gen_rows": [], "stats": [], "share_rows": []} for v in VERSIONS}, list(VERSIONS), pairs, base_release)
+    assert len(empty) == len(VERSIONS) + 1 and all("no rows" in text for text in empty[:len(VERSIONS)]) and "RELEASE_PAIRS" in empty[-1]
+
+
+class FakePool:
+    """A stand-in for ProcessPoolExecutor that hands back one canned result per version in this process."""
+
+    def __init__(self, **kwargs):
+        pass
+
+    def submit(self, fn, spec):
+        done = {"gen_rows": [], "share_rows": [], "stats": [], "seconds": 0.0, "peak_mb": None,
+                "aging": {"aging_point_id": "p", "aging_provisional": False, "aging_n_boot": 1000}}
+        return SimpleNamespace(result=lambda: done)
+
+    def shutdown(self, **kwargs):
+        pass
+
+
+def stub_the_inputs(monkeypatch, releases):
+    """Replace the reads of main() that need the real data and the worker pool, so that main() runs on empty task results."""
+    monkeypatch.setattr(releases.official, "read_official", lambda path: (pd.DataFrame(), "md5"))
+    monkeypatch.setattr(releases.official, "check_inputs", lambda path: [])
+    monkeypatch.setattr(releases.official, "check_counts", lambda *a: [])
+    monkeypatch.setattr(releases.stagekit, "supplement_md5", lambda: "md5")
+    monkeypatch.setattr(releases.aging_params, "read_aging_params", lambda version: None)
+    monkeypatch.setattr(releases.load, "load_net", lambda *a, **k: object())
+    monkeypatch.setattr(releases.events, "family_window", lambda net: (0, 86400))
+    monkeypatch.setattr(releases, "read_recovery", lambda: None)
+    monkeypatch.setattr(releases, "ProcessPoolExecutor", FakePool)
+
+
+def test_main_stops_before_writing_when_rows_are_missing(monkeypatch, tmp_path, capsys):
+    """A run whose tasks bring no row for the pairs it promised exits 1 and writes nothing, for the detailed and the small pairs, and names
+    what is missing; with --provisional it only warns and goes on to build the tables; the exit codes are in the docstring."""
+    import releases
+    stub_the_inputs(monkeypatch, releases)
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    for args, named in (((), "Llama 3 to 3.1 old"), (("--set", "small"), "Gemma 1 to 2 old")):
+        monkeypatch.setattr(sys, "argv", ["releases.py", *args])
+        assert releases.main() == 1
+        err = capsys.readouterr().err
+        assert "error:" in err and "no rows" in err and named in err and "RELEASE_PAIRS" in err
+        assert not [p for p in tmp_path.rglob("*") if p.is_file()]
+
+    def reached(rows):
+        raise RuntimeError("reached the tables")
+    monkeypatch.setattr(releases, "generations_frame", reached)
+    monkeypatch.setattr(sys, "argv", ["releases.py", "--provisional"])
+    with pytest.raises(RuntimeError, match="reached the tables"):
+        releases.main()
+    err = capsys.readouterr().err
+    assert "warning:" in err and "no rows" in err and "error:" not in err
+
+    exits = releases.__doc__.split("Exit codes:", 1)[1]
+    assert "missing" in exits and "--provisional" in exits
+
+
 def test_figure_is_a_png(runs):
     """The figure is written through load.save_fig: a PNG file of some size."""
     data = (runs.res1 / "rq2" / "releases.png").read_bytes()
