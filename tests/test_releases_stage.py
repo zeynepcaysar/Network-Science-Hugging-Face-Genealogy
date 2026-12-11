@@ -9,6 +9,7 @@ and that the generated note names what the plan says it must and holds no word t
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_releases_stage.py
 """
+import io
 import os
 import re
 import shutil
@@ -188,6 +189,94 @@ def test_left_out_lists_the_delayed_models():
     assert releases.left_out(net, delayed, old) == [("o/b", 2), ("o/a", 1)]
     assert releases.left_out(net, delayed, new) == []
 
+
+
+# ---------------------------------------------------------------- the fixed sentences of the notes (review WR-03)
+def committed_bytes(name):
+    """results/rq2/<name> as committed at HEAD (list-form arguments, no shell); the working tree is not read."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout
+
+
+def committed_frame(name):
+    return pd.read_csv(io.BytesIO(committed_bytes(name)), dtype=str, keep_default_na=False)
+
+
+def committed_generations():
+    """release_generations.csv as committed, with the counts as integers (the columns the notes read)."""
+    frame = committed_frame("release_generations.csv")
+    frame[["n_models", "children"]] = frame[["n_models", "children"]].astype(int)
+    return frame
+
+
+def note_paragraphs(text, *starts):
+    """The paragraphs of a note that begin with one of the given texts, in the order of the note."""
+    return [p for p in text.split("\n\n") if p.startswith(starts)]
+
+
+def empty_stats():
+    return pd.DataFrame(columns=["version", "family", "pair", "side", "left_out", "children_left_out", "event_month", "gap_mean_before",
+                                 "gap_mean_after", "observed_mean_after", "predicted_mean_after", "n_months_before", "n_months_after",
+                                 "effect_mean_after", "effect_mean_after_lo", "effect_mean_after_hi", "n_models_weighted"])
+
+
+AGING_FACTS = {v: {"aging_provisional": False, "aging_n_boot": 1000, "aging_k_trunc": 1, "aging_hit_share": 0.5} for v in VERSIONS}
+
+
+def test_release_note_sentences_follow_the_inputs_and_keep_the_committed_text():
+    """The lead, the count of models of the smallest generation, the pairs read and the recovery sentence of releases.md are built from the
+    pairs, the generation table and the recovery table; on the committed facts they are the committed paragraphs, word for word."""
+    import releases
+    from rq2lib import release
+    text = committed_bytes("releases.md").decode("utf-8")
+    generations = committed_generations()
+    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    rendered = releases.render_note(empty_stats(), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS, recovery=recovery)
+    starts = ("For the Llama 3 to 3.1", "The limits of a matched base", "The gap describes", "The aging parameter file is")
+    mine, theirs = note_paragraphs(rendered, *starts), note_paragraphs(text, *starts)
+    assert len(mine) == 4 and mine == theirs
+
+    other = releases.render_note(empty_stats(), generations, release.RELEASE_PAIRS[4:7], list(VERSIONS), 1000, False, AGING_FACTS, recovery=recovery)
+    lead = note_paragraphs(other, "For the")[0]
+    assert lead.startswith("For the Qwen 2.5 to 3, Qwen 3 to 3.5 and Gemma 1 to 2 releases, and for the four matched base models")
+    assert "Llama 3" not in lead and "(Llama 3 has five official models" not in other
+    assert "(Gemma 2 has eight official models in the list)" in other  # the smallest generation of these pairs on no_swarm
+    assert "The other eight pairs of the rule are in plan 07-11's cut list (D-13); only the three pairs above and the four" in other
+
+
+def test_recovery_sentence_of_the_release_notes_follows_the_recovery_table():
+    """The sentence on the recovery check says what the table says: the committed failure on the youngest bins, no failure, a failure that is
+    not on the youngest bins, or that the table was not read."""
+    import releases
+    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    assert recovery["n_failed"] > 0 and recovery["n_young"] * 2 > recovery["n_failed"]
+    committed = ("`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest "
+                 "age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.")
+    assert releases.recovery_sentence(recovery) == committed
+    assert committed in committed_bytes("release_small.md").decode("utf-8")
+    passed = releases.recovery_sentence({**recovery, "n_failed": 0, "n_young": 0})
+    assert "failed" not in passed and "came back in every age bin" in passed
+    spread = releases.recovery_sentence({**recovery, "n_young": 1})
+    assert "failed in part" in spread and "most clearly on the youngest" not in spread and "not mostly on the youngest age bins" in spread
+    unread = releases.recovery_sentence(None)
+    assert "aging_recovery.csv" in unread and "failed" not in unread and "was not read" in unread
+
+
+def test_small_release_note_recovery_paragraph_keeps_the_committed_text():
+    """The status paragraph of release_small.md is the committed one on the committed recovery table, and says so when the table was not read."""
+    import releases
+    from rq2lib import release
+    text = committed_bytes("release_small.md").decode("utf-8")
+    generations = committed_generations()
+    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    pairs = releases.SMALL_PAIRS
+    base_release = releases.base_release_of(pairs)
+    args = (empty_stats(), generations, pairs, list(VERSIONS), 1000, False, AGING_FACTS, base_release)
+    mine = note_paragraphs(releases.render_small_note(*args, recovery=recovery), "The aging parameter file is")
+    assert mine == note_paragraphs(text, "The aging parameter file is") and len(mine) == 1
+    unread = note_paragraphs(releases.render_small_note(*args, recovery=None), "The aging parameter file is")[0]
+    assert "failed in part" not in unread and "was not read" in unread and unread.endswith("conditional on the curve held fixed.")
 
 
 def test_figure_is_a_png(runs):
