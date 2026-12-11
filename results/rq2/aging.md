@@ -6,14 +6,7 @@ The test on synthetic data failed: 17 of 36 checks passed. The planted decay tim
 
 The claim depends on beta being free. With beta fixed at 1, the fit that M3 of Phase 8 reads, the claim is smaller: full from 60 to 90 days; no_swarm in no age bin; quant_collapsed from 60 to 90 days. In the age bins left open the control that comes closest is gamma (fitness without attachment), which falls as far as the real curve or further, in the lower part of its seed range.
 
-The rule compares the real point value with the controls, not its interval. In these claimed bins the real upper limit is not below every control:
-
-- full, beta = 1 fit, 60-90d: point 0.678, upper limit 0.753, lowest control 2.5 percentile 0.698 (gamma); the point lies 0.0199 below it; on planted step curves the estimate in this bin came back -0.0071 from the planted value (estimate minus planted), which does not remove the margin
-- quant_collapsed, joint fit, 180-270d: point 0.238, upper limit 0.324, lowest control 2.5 percentile 0.241 (gamma); the point lies 0.00264 below it; on planted step curves the estimate in this bin came back -0.00799 from the planted value (estimate minus planted), which is more than the margin, so a bias of that size and sign would remove it
-- quant_collapsed, joint fit, 365-730d: point 0.0612, upper limit 0.0836, lowest control 2.5 percentile 0.0741 (gamma); the point lies 0.0129 below it; on planted step curves the estimate in this bin came back -0.00249 from the planted value (estimate minus planted), which does not remove the margin
-- quant_collapsed, beta = 1 fit, 60-90d: point 0.653, upper limit 0.762, lowest control 2.5 percentile 0.68 (gamma); the point lies 0.0267 below it; on planted step curves the estimate in this bin came back -0.0408 from the planted value (estimate minus planted), which is more than the margin, so a bias of that size and sign would remove it
-
-These bins are claimed by the rule as it stands; the rule was not changed after seeing them.
+In 4 claimed bins the real upper limit is not below the closest control, so the claim there rests on the point value (full (beta = 1 fit): 60-90d; quant_collapsed (joint fit): 180-270d and 365-730d; quant_collapsed (beta = 1 fit): 60-90d); the figures and the rule are under How it was decided.
 
 Per version, the age curve at a few bins (relative to the reference bin; with bootstrap limits; the youngest bin carries launch activity and no claim) and the beta of the joint fit beside the beta of the Phase 5 kernel:
 
@@ -33,6 +26,15 @@ The control that comes closest, bin by bin:
 - beta = 1 fit: of 2 claimed bins on all versions, the closest is gamma (fitness without attachment) in 2.
 
 M0 and M1 stay near one in every bin older than the reference: their seeds range from 0.899 to 1.07 in all these bins on all versions. M2 at the measured strength falls to 0.652 to 0.937 in the oldest bin. The closest control is the one the real curve has to lie below.
+
+The rule compares the real point value with the controls, not its interval. In these claimed bins the real upper limit is not below every control:
+
+- full, beta = 1 fit, 60-90d: point 0.678, upper limit 0.753, lowest control 2.5 percentile 0.698 (gamma); the point lies 0.0199 below it; on planted step curves the estimate in this bin came back -0.0071 from the planted value (estimate minus planted), which does not remove the margin
+- quant_collapsed, joint fit, 180-270d: point 0.238, upper limit 0.324, lowest control 2.5 percentile 0.241 (gamma); the point lies 0.00264 below it; on planted step curves the estimate in this bin came back -0.00799 from the planted value (estimate minus planted), which is more than the margin, so a bias of that size and sign would remove it
+- quant_collapsed, joint fit, 365-730d: point 0.0612, upper limit 0.0836, lowest control 2.5 percentile 0.0741 (gamma); the point lies 0.0129 below it; on planted step curves the estimate in this bin came back -0.00249 from the planted value (estimate minus planted), which does not remove the margin
+- quant_collapsed, beta = 1 fit, 60-90d: point 0.653, upper limit 0.762, lowest control 2.5 percentile 0.68 (gamma); the point lies 0.0267 below it; on planted step curves the estimate in this bin came back -0.0408 from the planted value (estimate minus planted), which is more than the margin, so a bias of that size and sign would remove it
+
+These bins are claimed by the rule as it stands; the rule was not changed after seeing them.
 
 ## What it means for the fitness finding
 
@@ -154,7 +156,11 @@ No group row carries a claim that models age. The networks grown without aging a
 
 ## Coverage
 
-Hits that belong to dated parents, the part the headline curve is fitted on: full 95.2% of 430,492 hits; no_swarm 93.7% of 327,857 hits; quant_collapsed 98.0% of 345,665 hits. The other hits belong to delayed parents, which leave hits and exposure; their degrees stay as they are. The headline counts launch activity: children uploaded by the parent's own account in its first days are in the curve, which is one reason for the height of the youngest bins.
+The headline curve is fitted on part of the hits, and it is cut twice. First, only dated parents are used. The hits that belong to dated parents: full 95.2% of 430,492 hits; no_swarm 93.7% of 327,857 hits; quant_collapsed 98.0% of 345,665 hits. The other hits belong to delayed parents, which leave hits and exposure; their degrees stay as they are.
+
+Second, the fit keeps a parent only while it has no more children than the cut, the upper edge of the highest degree class that still has enough distinct parents; every parent-moment above the cut is dropped, hits and exposure alike. What the curve is fitted on, by version (hits, their share of all edges of the dated parents, the cut): full 278,091 hits, 67.4% of the edges of the dated parents, cut at 2,051 children; no_swarm 268,349 hits, 86.7% of the edges of the dated parents, cut at 2,051 children; quant_collapsed 225,741 hits, 66.3% of the edges of the dated parents, cut at 3,077 children. So the curve says nothing about the rate of a model while it has more children than the cut, which means the very largest hubs. The claim above holds for models below the cut; it is not a finding that the largest hubs do or do not age.
+
+The headline counts launch activity: children uploaded by the parent's own account in its first days are in the curve, which is one reason for the height of the youngest bins.
 
 The curve is an average over degrees: one value per age bin for every parent, whatever its number of children. The check rows above print beside it the same curve with all parents kept, with parents that already have a child, and relative to the youngest bin.
 
