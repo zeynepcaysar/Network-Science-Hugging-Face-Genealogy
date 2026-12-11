@@ -139,6 +139,35 @@ def test_note_names_both_fitness_readings_and_their_limits(results):
     assert "9 hit and 18 miss" in part
 
 
+def fitness_part(text):
+    return section(text, "What it means for the fitness finding")
+
+
+LIMIT_HEAD = ("The first test has a limit. The networks it reads are not close to the real network on phi, the signal the rule reads "
+              "(mean phi of the simulated networks beside phi of the real network):")
+LIMIT_TAIL = "So the test shows that aging of this kind can be read as fitness by the rule, not that the phi of the real network comes from aging."
+
+
+def test_note_limit_sentences_follow_the_verdict(tmp_path):
+    """The limit of the first test is stated as a limit only when the rule was triggered and the networks are far from the real phi; the
+    committed facts (triggered, real phi far below the simulated means) keep the committed two sentences word for word."""
+    committed = fitness_part(text_of(fx.make_results(tmp_path / "committed")))
+    assert LIMIT_HEAD in committed and LIMIT_TAIL in committed
+    assert committed.index(LIMIT_HEAD) < committed.index("- full: no fitness 0.5") < committed.index(LIMIT_TAIL)
+
+    quiet = fitness_part(text_of(fx.make_results(tmp_path / "quiet", triggered=False)))
+    assert "The rule read fitness in none of the 6 simulated networks" in quiet  # the verdict module's own sentence
+    assert "The rule did not read fitness in the simulated networks." in quiet
+    assert "can be read as fitness by the rule" not in quiet and "So the test shows" not in quiet
+    assert "- full: no fitness 0.5, with fitness 0.2, real network 0.04." in quiet  # the numbers are still listed
+
+    near = fitness_part(text_of(fx.make_results(tmp_path / "near", phi_real=0.15)))
+    assert "not close to the real network" not in near and "The first test has a limit" not in near
+    assert "(mean phi of the simulated networks beside phi of the real network):" in near
+    assert "- full: no fitness 0.5, with fitness 0.2, real network 0.15." in near
+    assert "The test shows that aging of this kind can be read as fitness by the rule" in near  # triggered, so this part stays
+
+
 def test_note_failures_first(tmp_path):
     """A failed recovery and a version whose M3 has no fitness to plant are in the first paragraph, and absent when there is none."""
     import aging_beta

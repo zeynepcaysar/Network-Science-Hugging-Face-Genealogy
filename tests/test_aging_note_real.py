@@ -94,3 +94,17 @@ def test_no_held_out_name_in_numbers():
         for row in csv.DictReader(blob(name).decode("utf-8").splitlines()):
             low = row["name"].lower()
             assert not any(part in low for part in heldout.FORBIDDEN_NAMES), f"{name}: {row['name']}"
+
+
+def test_note_renders_the_committed_bytes(tmp_path):
+    """The note code on the committed input tables gives the committed aging.md byte for byte, so a wording fix that is conditional on
+    a result cannot change a sentence of the committed outcome (review fixes WR-01, WR-02 and WR-08)."""
+    from rq2lib import aging_note, heldout
+    names = list(aging_note.INPUTS)
+    listing = subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "results/rq2/"], capture_output=True, text=True, cwd=ROOT).stdout.split()
+    if "results/rq2/" + aging_note.CHECK_INPUTS[0] in listing:
+        names += list(aging_note.CHECK_INPUTS)
+    for name in names:
+        (tmp_path / name).write_bytes(blob(name))
+    text, _ = aging_note.render(tmp_path, heldout.HELD_OUT_DECLARATION)
+    assert text.encode("utf-8") == blob("aging.md")

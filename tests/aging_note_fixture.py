@@ -1,10 +1,13 @@
 """Hand-made input files of the aging note (plan 07-13): the tables of results/rq2/ that `aging.py --note` reads, with the columns it
 reads and a few rows of round numbers, so a test can say what the note must contain without the real results.
 
-    make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False)
+    make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
+                 provisional_rule=False, triggered=True, phi_real=0.04)
 
-changed: {(version, fit): [bins]} for claim_changed_bins; checks: None (no aging_checks.csv) or a dict with the claimed span, the bins
-the fifth control removed and the provisional flag. interval_gap puts the real upper limit of the claimed bin 8 of quant_collapsed
+triggered: False writes a rule verdict that was not triggered (no no-fitness network called fitness); phi_real is the plain phi of the
+real network in aging_fitness.csv (0.04 is far below the simulated means 0.5 and 0.2; 0.15 is not). changed: {(version, fit): [bins]}
+for claim_changed_bins; checks: None (no aging_checks.csv) or a dict with the claimed span, the bins the fifth control removed and
+the provisional flag. interval_gap puts the real upper limit of the claimed bin 8 of quant_collapsed
 above the lowest control, so the note has a bin that is claimed by its point value only.
 """
 from pathlib import Path
@@ -51,7 +54,7 @@ CURVE_COLUMNS = ("version", "row", "fit", "bin", "age_bin", "value", "lo", "hi",
 
 
 def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False):
+                 provisional_rule=False, triggered=True, phi_real=0.04):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     changed = changed or {}
@@ -89,12 +92,13 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
                 failed = recovery_failed and b in (0, 1, 9)
                 rec.append((v, "step_joint", seed, "asserted", "bin", b, 0.30 if b == 8 else 1.0, 0.31 if b == 8 else 1.0, not failed))
     write(folder, "aging_recovery.csv", rec, ("version", "setting", "seed", "role", "quantity", "bin", "estimate", "planted", "passed"))
-    rows = [("", "", "", "n_nofitness_called", 4), ("", "", "", "n_nofitness_networks", 6), ("", "", "", "n_nofitness_undetermined", 2),
-            ("", "", "", "verdict_triggered", 1), ("", "", "", "provisional", provisional_rule)]
+    rows = [("", "", "", "n_nofitness_called", 4 if triggered else 0), ("", "", "", "n_nofitness_networks", 6),
+            ("", "", "", "n_nofitness_undetermined", 2), ("", "", "", "verdict_triggered", int(triggered)),
+            ("", "", "", "provisional", provisional_rule)]
     numbers(folder, "numbers_aging_rule.csv", rows, "aging_rule")
     rule = [(v, cell, seed, "M2", 0.5 if cell == "pop_aging" else 0.2) for v in VERSIONS for cell in ("pop_aging", "pop_fitness_aging") for seed in (1, 2)]
     write(folder, "aging_rule.csv", rule, ("version", "cell", "seed", "label", "phi"))
-    fit = [(v, "pooled", k, 0.3, 0.05, 0.02, 0.001, 0.04, 0.07) for v in VERSIONS for k in FITS]
+    fit = [(v, "pooled", k, 0.3, 0.05, 0.02, 0.001, phi_real, 0.07) for v in VERSIONS for k in FITS]
     write(folder, "aging_fitness.csv", fit, ("version", "group", "kernel_fit", "phi", "gain", "phi_null_max", "gain_null_max", "phi_plain", "gain_plain"))
     numbers(folder, "numbers_aging_spread.csv", [("", "", "", "n_seeds", 20)], "aging_spread")
     rows = [("", "", "", "n_comparisons", 27), ("", "", "", "n_hit", 9), ("", "", "", "n_miss", 18)]
