@@ -12,6 +12,7 @@ numbers that are in its numbers file or in one of the two quoted ones. Nothing i
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_hub_families.py
 """
+import os
 import re
 import shutil
 from datetime import datetime, timezone
@@ -310,19 +311,135 @@ def test_pooled_files_untouched(runs):
         assert (runs.one / "rq2" / name).read_bytes() == data, name
 
 
+LIBRARY = """
+import csv, json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path[:0] = [str(root), str(root / "rq2_growth")]
+import numpy as np
+from scipy import stats
+import load
+from rq2lib import events, fitness_real, params, turnover
+start, end = fitness_real.window()
+months = turnover.window_months()
+labels = {}
+with open(Path(sys.argv[2]) / "nodes.csv", newline="", encoding="utf-8") as handle:
+    for row in csv.DictReader(handle):
+        labels[row["id"]] = set(row["families"].split(";"))
+out = {}
+for version in ("full", "no_swarm", "quant_collapsed"):
+    net = load.load_net(version, families=params.FAMILIES)
+    rep = events.replay(net, start, end, node_sec=load.supplement_sec(net))
+    frame = turnover.first_movers(net, rep, end)
+    masks = {f: np.array([f in labels[i] for i in net.ids], bool) for f in params.FAMILIES}  # from the labels of the fixture, not groups.family_mask
+    here = {"_in_a_family": bool(np.logical_or.reduce(list(masks.values())).all()),
+            "_membership_max": int(np.sum([m.astype(int) for m in masks.values()], axis=0).max())}
+    total = {str(d): turnover.young_share_by_month(net, rep, months, d)["hits"].tolist() for d in turnover.YOUNG_DAYS}
+    two = np.sum([m.astype(int) for m in masks.values()], axis=0) >= 2
+    here["_total_hits"] = total
+    here["_hits_of_two_family_parents"] = {str(d): turnover.young_share_by_month(net, rep, months, d, node_mask=two)["hits"].tolist()
+                                           for d in turnover.YOUNG_DAYS}
+    for family, mask in masks.items():
+        one = {"turnover": {}, "young": {}, "movers": {}}
+        for mode in turnover.MODES:
+            tops = turnover.monthly_top(net, months, mode, node_mask=mask)
+            overlaps = turnover.overlap_series(tops, months)
+            nodes, _ = turnover.time_in_top(tops)
+            median = turnover.median_overlap(overlaps)
+            one["turnover"][mode] = {"pairs": int(np.isfinite(overlaps).sum()), "median": None if np.isnan(median) else median,
+                                     "listed": sum(t is not None for t in tops), "ever": int(len(nodes))}
+        for d in turnover.YOUNG_DAYS:
+            got = turnover.young_share_by_month(net, rep, months, d, node_mask=mask)
+            one["young"][str(d)] = {"share": [None if np.isnan(x) else float(x) for x in got["share"]], "hits": got["hits"].tolist(),
+                                    "young": got["young"].tolist()}
+        part = frame[mask[frame["node"].to_numpy(np.int64)]]
+        for m in np.unique(part["upload_month"]):
+            sub = part[part["upload_month"] == m]
+            old = sub[np.isfinite(sub["first_year_children"])]
+            one["movers"][turnover.month_label(int(m))] = {
+                "n_final": int(len(sub)), "mean_final": float(sub["final_children"].mean()),
+                "n_first": int(len(old)), "mean_first": float(old["first_year_children"].mean()) if len(old) else None}
+        for name, column in (("final", "final_children"), ("first", "first_year_children")):
+            has = part[np.isfinite(part[column]) & (part[column] > 0)]
+            rho = float(stats.spearmanr(has["upload_month"], has[column])[0]) if len(has) >= 3 else None
+            one["movers"]["_spearman_" + name] = {"n": int(len(has)), "rho": None if rho is None or np.isnan(rho) else rho}
+        here[family] = one
+    out[version] = here
+print(json.dumps(out))
+"""
+
+
+def library_values(runs):
+    """What turnover.* gives for every version and family mask, computed in a second process from the fixture's own labels."""
+    import json
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    env["HFG_DATA"] = str(runs.data)
+    done = subprocess.run([sys.executable, "-c", LIBRARY, str(ROOT), str(runs.data)], capture_output=True, text=True, encoding="utf-8",
+                          cwd=runs.base / "elsewhere", env=env)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
 def test_rows_equal_the_library(runs):
-    """The family median overlap and the models ever listed equal turnover.* applied to the same family mask in this process."""
-    # the dataset is small, so most lists are missing: the check is that table and numbers file agree and no row leaks across families
+    """Every family row equals turnover.* applied to that family's mask (built from the fixture labels), cut-offs 12, 100 and 30 included.
+
+    The rows are compared cell by cell for the three versions and four families: median overlap and models ever listed, the young
+    share and its count in every month, the models per upload month with their means, and the Spearman correlations. A family
+    that is cut by a wrong mask, or a row that leaks across families, differs from the library. The hits of the four family rows add up
+    to the hits of the whole network plus the hits of parents that are in two families, month by month.
+    """
+    assert runs.done["one"].returncode == 0, runs.done["one"].stderr
+    want = library_values(runs)
     table = read(runs.one, "hub_families.csv")
     numbers = read(runs.one, "numbers_hub_families.csv")
+
+    def check(rows, n, value, minimum, what):
+        assert len(rows) == 1, what
+        row = rows.iloc[0]
+        assert int(row["n"]) == n, (what, row["n"], n)
+        thin = n < minimum
+        assert row["too_thin"] == str(thin), (what, row["too_thin"], n)
+        if thin or value is None:
+            assert row["value"] == "", (what, row["value"])
+        else:
+            assert float(row["value"]) == pytest.approx(value, rel=1e-7, abs=1e-12), (what, row["value"], value)
+
+    def pick(version, family, measure, month=""):
+        return table[(table["version"] == version) & (table["family"] == family) & (table["measure"] == measure) & (table["month"] == month)]
+
     for version in VERSIONS:
+        lib = want[version]
+        assert lib["_in_a_family"] and lib["_membership_max"] <= 2, version  # the fixture: a node is in one or two families
         for family in FAMILIES:
+            one = lib[family]
             for mode in ("new", "total"):
-                row = table[(table["version"] == version) & (table["family"] == family) & (table["measure"] == f"median_overlap_{mode}")]
-                assert len(row) == 1
-                got = numbers[(numbers["version"] == version) & (numbers["family"] == family) & (numbers["series"] == mode)
-                              & (numbers["name"] == "median_overlap")]
-                assert len(got) == 1 and got["value"].iloc[0] == _g8(row["value"].iloc[0])
+                got = one["turnover"][mode]
+                check(pick(version, family, f"median_overlap_{mode}"), got["pairs"], got["median"], 12, (version, family, mode))
+                check(pick(version, family, f"ever_in_top_{mode}"), got["listed"], float(got["ever"]), 0, (version, family, mode, "ever"))
+                series = numbers[(numbers["version"] == version) & (numbers["family"] == family) & (numbers["series"] == mode)]
+                assert int(series[series["name"] == "n_months_listed"]["value"].iloc[0]) == got["listed"]
+            for days in (30, 90, 365):
+                got = one["young"][str(days)]
+                for j, month in enumerate(sorted(set(table[table["measure"] == f"young_share_{days}d"]["month"]))):
+                    check(pick(version, family, f"young_share_{days}d", month), got["hits"][j], got["share"][j], 100, (version, family, days, month))
+                hits, young = sum(got["hits"][-12:]), sum(got["young"][-12:])
+                check(pick(version, family, f"young_share_recent_{days}d"), hits, young / hits if hits else None, 100, (version, family, days))
+            labels = set(table[(table["version"] == version) & (table["family"] == family) & (table["measure"] == "mean_final_children")]["month"])
+            assert labels == {m for m in one["movers"] if not m.startswith("_")}, (version, family)  # no model of another family, none lost
+            for month, got in ((m, g) for m, g in one["movers"].items() if not m.startswith("_")):
+                check(pick(version, family, "mean_final_children", month), got["n_final"], got["mean_final"], 30, (version, family, month))
+                check(pick(version, family, "mean_first_year_children", month), got["n_first"], got["mean_first"], 30, (version, family, month, "first"))
+            for name, measure in (("final", "spearman_final_children"), ("first", "spearman_first_year_children")):
+                got = one["movers"]["_spearman_" + name]
+                check(pick(version, family, measure), got["n"], got["rho"], 30, (version, family, measure))
+        for days in (30, 90, 365):  # the family hits add up to the network's hits plus the hits of parents of two families
+            months = sorted(set(table[table["measure"] == f"young_share_{days}d"]["month"]))
+            summed = [sum(int(pick(version, f, f"young_share_{days}d", m)["n"].iloc[0]) for f in FAMILIES) for m in months]
+            expected = [t + x for t, x in zip(lib["_total_hits"][str(days)], lib["_hits_of_two_family_parents"][str(days)])]
+            assert summed == expected, (version, days)
+            assert sum(expected) > 0, (version, days)  # (no fixture parent of two families has a hit, so here the family hits add up to the total)
 
 
 def _g8(text):
