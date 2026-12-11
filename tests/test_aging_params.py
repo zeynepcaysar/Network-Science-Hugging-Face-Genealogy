@@ -161,17 +161,73 @@ def damage_parents(raw):
     return raw
 
 
-DAMAGES = [damage_unknown_column, damage_missing_column, damage_other_version, damage_duplicate_bin, damage_missing_bin,
-           damage_reference_value, damage_beta1_beta, damage_beta1_not_fixed, damage_edges_start, damage_edges_order,
-           damage_unknown_fit, damage_fit_column_varies, damage_age_bin_text, damage_parents]
+def damage_negative_value(raw):
+    raw.loc[(raw["fit"] == "joint") & (raw["bin"] == "3"), "value"] = "-0.5"
+    return raw
 
 
-@pytest.mark.parametrize("damage", DAMAGES, ids=[d.__name__ for d in DAMAGES])
-def test_reader_refuses(written, tmp_path, damage):
-    """Every damaged copy of a valid file is refused with a ValueError; the undamaged file reads."""
+def damage_edge_hi(raw):
+    raw.loc[(raw["fit"] == "joint") & (raw["bin"] == "2"), "edge_hi_days"] = "9"
+    return raw
+
+
+def damage_ref_bin_range(raw):
+    raw.loc[raw["fit"] == "joint", "ref_bin"] = "99"
+    return raw
+
+
+def damage_edges_differ_between_fits(raw):
+    """The joint fit gets a last edge of 731 days (its edges, hi edge and label stay consistent); the beta1 fit keeps 730."""
+    edges = [str(e) if e != EDGES[-1] else "731" for e in EDGES]
+    labels = aging_params.bin_labels([float(e) for e in edges])
+    for b in (10, 11):
+        row = (raw["fit"] == "joint") & (raw["bin"] == str(b))
+        raw.loc[row, "age_bin"] = labels[b]
+    raw.loc[(raw["fit"] == "joint") & (raw["bin"] == "10"), "edge_hi_days"] = "731"
+    raw.loc[(raw["fit"] == "joint") & (raw["bin"] == "11"), "edge_lo_days"] = "731"
+    return raw
+
+
+def damage_unknown_group(raw):
+    raw["group"] = "Llama"
+    return raw
+
+
+def damage_missing_fit_rows(raw):
+    return raw[raw["fit"] != "beta1"]
+
+
+# (damage, a fragment of the message of the check it targets); the fragment is a regular expression
+DAMAGES = [
+    (damage_unknown_column, r"unknown \['extra'\]"),
+    (damage_missing_column, r"missing \['estimator'\]"),
+    (damage_other_version, r"holds version"),
+    (damage_duplicate_bin, r"has a bin twice"),
+    (damage_missing_bin, r"has bins .* expected 0\.\.11"),
+    (damage_reference_value, r"reference bin 5 .* must have value 1"),
+    (damage_beta1_beta, r"beta1 fit of 'pooled' must have beta exactly 1"),
+    (damage_beta1_not_fixed, r"beta_fixed of 'pooled' 'beta1' must be True"),
+    (damage_edges_start, r"must start at 0 and increase strictly"),
+    (damage_edges_order, r"must start at 0 and increase strictly"),
+    (damage_unknown_fit, r"outside FITS"),
+    (damage_fit_column_varies, r"column 'a' changes within"),
+    (damage_age_bin_text, r"age_bin of 'pooled' 'joint' does not follow from the edges"),
+    (damage_parents, r"parents must be 'dated', not 'all'"),
+    (damage_negative_value, r"a value of 'pooled' 'joint' is negative"),
+    (damage_edge_hi, r"edge_hi_days of 'pooled' 'joint' must be the next lower edge"),
+    (damage_ref_bin_range, r"ref_bin 99 is outside the bins"),
+    (damage_edges_differ_between_fits, r"the two fits of group 'pooled' have different edges"),
+    (damage_unknown_group, r"has group \['Llama'\] outside GROUPS"),
+    (damage_missing_fit_rows, r"has no 'beta1' rows for group 'pooled'"),
+]
+
+
+@pytest.mark.parametrize("damage, message", DAMAGES, ids=[d.__name__ for d, _ in DAMAGES])
+def test_reader_refuses(written, tmp_path, damage, message):
+    """Every damaged copy of a valid file is refused by the check that targets that damage (the message says which); the undamaged file reads."""
     aging_params.read_aging_params(VERSION, path=written)
     path = save_raw(damage(raw_of(written)), tmp_path)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         aging_params.read_aging_params(VERSION, path=path)
 
 
