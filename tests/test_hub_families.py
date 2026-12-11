@@ -270,7 +270,9 @@ def test_stage_writes_exactly_its_three_files(runs):
     thin = table[table["too_thin"] == "True"]
     assert (thin["value"] == "").all() and (thin["n"] != "").all()  # a thin cell has its count and no value
     shown = table[table["too_thin"] == "False"]
-    assert (shown["value"] != "").all() or (shown["measure"].str.startswith("ever_in_top")).any()
+    # a cell with an adequate count has a value. (The stage would write an empty value without too_thin only for a measure that does
+    # not exist at an adequate count, such as a Spearman correlation of one point; the fixture has no such cell, so none is allowed here.)
+    assert len(shown) > 0 and (shown["value"] != "").all(), shown[shown["value"] == ""]
     assert runs.after == runs.before  # nothing written to the repo's own results/rq2
 
 
