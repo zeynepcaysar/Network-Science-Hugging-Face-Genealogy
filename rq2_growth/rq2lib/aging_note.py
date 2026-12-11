@@ -32,6 +32,7 @@ SETTING_OF = {"joint": "step_joint", "beta1": "step_beta1"}  # the recovery sett
 CHECK_ROWS = ("headline", "all_parents", "k_ge_1", "first_bin_reference")
 SHOWN_BINS = (0, 4, 6, 8, 11)  # the bins of the short curve per version
 YOUNG_BINS = 3  # the bins younger than 7 days, where the recovery of the step curve failed
+NOT_CLOSE_RATIO = 2  # "not close on phi": the phi of the real network is below half of both simulated means, on every version
 INPUTS = ("numbers_aging.csv", "aging_curve.csv", "aging_parametric.csv", "numbers_aging_recovery.csv", "aging_recovery.csv",
           "numbers_aging_rule.csv", "aging_rule.csv", "aging_fitness.csv", "numbers_aging_spread.csv", "numbers_aging_beta.csv",
           "aging_groups.csv", "numbers_aging_groups.csv") + tuple(f"params_{v}.csv" for v in VERSIONS)
@@ -445,16 +446,23 @@ def fitness_section(inputs):
             "", FITNESS_TESTS, ""]
     rule = inputs.frames["aging_rule.csv"].copy()
     rule["phi"] = pd.to_numeric(rule["phi"])
-    lines = []
+    lines, far = [], True
     for v in VERSIONS:
         real = inputs.cell("aging_fitness.csv", "phi_plain", g3, version=v, group="pooled", kernel_fit="joint")
-        nofit = inputs.derived("aging_rule.csv", "mean phi no fitness", rule[(rule["version"] == v) & (rule["cell"] == "pop_aging")]["phi"].mean())
-        withfit = inputs.derived("aging_rule.csv", "mean phi with fitness", rule[(rule["version"] == v) & (rule["cell"] == "pop_fitness_aging")]["phi"].mean())
+        means = [rule[(rule["version"] == v) & (rule["cell"] == cell)]["phi"].mean() for cell in ("pop_aging", "pop_fitness_aging")]
+        nofit = inputs.derived("aging_rule.csv", "mean phi no fitness", means[0])
+        withfit = inputs.derived("aging_rule.csv", "mean phi with fitness", means[1])
         lines.append(f"- {v}: no fitness {nofit}, with fitness {withfit}, real network {real}.")
-    out += ["The first test has a limit. The networks it reads are not close to the real network on phi, the signal the rule reads "
-            "(mean phi of the simulated networks beside phi of the real network):", ""] + lines + [
-            "", "So the test shows that aging of this kind can be read as fitness by the rule, not that the phi of the real network "
-            "comes from aging.", "", SECOND_LIMIT, ""]
+        raw = inputs.raw("aging_fitness.csv", "phi_plain", version=v, group="pooled", kernel_fit="joint")
+        far = far and raw != "" and float(raw) * NOT_CLOSE_RATIO < min(means)  # an empty or NaN phi claims no distance
+    head = ("The first test has a limit. The networks it reads are not close to the real network on phi, the signal the rule reads "
+            if far else "The signal the rule reads is phi ")
+    if triggered:
+        tail = (("So the test shows" if far else "The test shows") + " that aging of this kind can be read as fitness by the rule, not that "
+                "the phi of the real network comes from aging.")
+    else:
+        tail = "The rule did not read fitness in the simulated networks."
+    out += [head + "(mean phi of the simulated networks beside phi of the real network):", ""] + lines + ["", tail, "", SECOND_LIMIT, ""]
     sep = ", ".join(f"{v} {inputs.figure('numbers_aging.csv', 'separability_share', v, 'pooled')}" for v in VERSIONS)
     out += [f"For the real curve, the share of what age adds to the model of month and degree that one age profile accounts for is: "
             f"{sep}.", ""]
