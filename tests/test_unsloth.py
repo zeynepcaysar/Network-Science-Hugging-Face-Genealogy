@@ -8,8 +8,10 @@ the repo root nor rq2_growth/, with HFG_DATA at the dataset and HFG_RESULTS at a
 Run from the repo root after activating the venv:  python -m pytest tests/test_unsloth.py -m "not data and not slow"
 """
 import ast
+import io
 import re
 import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -150,6 +152,54 @@ def test_version_numbers_and_unsloth_share():
     got = unsloth.version_numbers(collapsed)
     assert (got["n_nodes"], got["n_edges"], got["unsloth_models"], got["unsloth_children"]) == (13, 10, 0, 0)
     assert got["unsloth_share"] == 0.0
+
+
+def committed_bytes(name):
+    """results/rq2/<name> as committed at HEAD (list-form arguments, no shell); the working tree is not read."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout
+
+
+def committed_ctx():
+    """The note context of the committed run: the typed rows of unsloth_top20.csv and the text frame of numbers_unsloth.csv."""
+    import unsloth
+    top = pd.read_csv(io.BytesIO(committed_bytes("unsloth_top20.csv")))
+    rows = [{k: (None if pd.isna(v) else v) for k, v in r.items()} for r in top.to_dict("records")]
+    numbers = pd.read_csv(io.BytesIO(committed_bytes("numbers_unsloth.csv")), dtype=str, keep_default_na=False)
+    return {"top": unsloth.typed_rows(rows), "numbers": numbers, "versions": list(VERSIONS), "top_n": 20}
+
+
+def test_overlap_of_intervals_is_none_when_a_limit_is_missing():
+    """Two intervals either share a point or do not; a missing limit (NaN) is neither, and gives None."""
+    import unsloth
+    nan = float("nan")
+    assert unsloth.overlap(1.0, 2.0, 1.5, 3.0) is True and unsloth.overlap(1.0, 2.0, 2.0, 3.0) is True
+    assert unsloth.overlap(1.0, 2.0, 2.5, 3.0) is False
+    for limits in ((nan, 2.0, 1.5, 3.0), (1.0, nan, 1.5, 3.0), (1.0, 2.0, nan, 3.0), (1.0, 2.0, 1.5, nan)):
+        assert unsloth.overlap(*limits) is None, limits
+
+
+def test_note_says_cannot_be_compared_for_a_missing_interval():
+    """The overlap sentence follows the numbers file: overlap, do not overlap, or cannot be compared where a limit is missing; the committed
+    values (a: False, beta: True) give the committed note word for word."""
+    import unsloth
+    ctx = committed_ctx()
+    text = unsloth.render_note(ctx)
+    assert text.encode("utf-8") == committed_bytes("unsloth.md")
+    assert "The intervals of a of `full` and `quant_collapsed` do not overlap; the intervals of beta overlap." in text
+
+    def with_overlaps(a, beta):
+        numbers = ctx["numbers"].copy()
+        numbers.loc[numbers["name"] == "kernel_a_intervals_overlap", "value"] = a
+        numbers.loc[numbers["name"] == "kernel_beta_intervals_overlap", "value"] = beta
+        return unsloth.render_note({**ctx, "numbers": numbers})
+
+    unknown = with_overlaps("", "True")
+    assert "The intervals of a of `full` and `quant_collapsed` cannot be compared (an interval limit is missing); the intervals of beta overlap." in unknown
+    assert "do not overlap" not in unknown
+    both = with_overlaps("True", "")
+    assert "of `full` and `quant_collapsed` overlap; the intervals of beta cannot be compared (an interval limit is missing)." in both
 
 
 def test_module_does_not_refit():
