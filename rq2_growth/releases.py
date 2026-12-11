@@ -212,15 +212,32 @@ def number_rows(stats, auxiliary, stamps, names=STAT_NAMES):
 
 
 # ---------------------------------------------------------------- figure
-def other_releases(generations, family, event):
-    """[(generation label, months relative to event)] of the family's generations with an event within six months of event, nearest last."""
-    part = generations[(generations["family"] == family) & (generations["event_month"] != "")]
+def other_releases(generations, pair, event):
+    """[(generation label, months relative to event)] of the generations of the pair's family, other than the pair's newer generation, with
+    an event within six months of event (the event month of that generation), in table order. The newer generation is left out by its
+    label: a generation released in the same month is another release and stays, at 0 months."""
+    part = generations[(generations["family"] == pair[0]) & (generations["event_month"] != "") & (generations["generation"] != pair[2])]
     out = []
     for _, row in part.iterrows():
         rel = release.month_index(row["event_month"]) - event
         if abs(rel) <= release.WINDOW_MONTHS:
             out.append((row["generation"], int(rel)))
     return out
+
+
+def other_release_lines(generations, pairs):
+    """The bullet lines of "Other releases inside the windows" (generations: the rows of the shown version): per pair the other releases of
+    the family with their months from the event and their children, or that there is none; one line saying so when no pair has an event."""
+    children = {row["generation"]: int(row["children"]) for _, row in generations.iterrows()}
+    lines = []
+    for pair in pairs:
+        new = generations[generations["generation"] == pair[2]]
+        if not len(new) or not new["event_month"].iloc[0]:
+            continue
+        near = other_releases(generations, pair, release.month_index(new["event_month"].iloc[0]))
+        text = ", ".join(f"{label} ({rel:+d} months, {children[label]:,} children)" for label, rel in near)
+        lines.append(f"- {release.pair_name(pair)}: {text if text else 'no other release of the family has its event inside the window'}.")
+    return lines or ["- no pair has an event on this data."]
 
 
 def figure(shares, generations, pairs, versions):
@@ -250,9 +267,7 @@ def figure(shares, generations, pairs, versions):
             event = release.month_index(first) + release.WINDOW_MONTHS
         left.axvline(0, color="black", linewidth=1.2)
         if event is not None:
-            for label, rel in other_releases(generations[generations["version"] == shown], pair[0], event):
-                if rel == 0:
-                    continue
+            for label, rel in other_releases(generations[generations["version"] == shown], pair, event):
                 left.axvline(rel, color="grey", linestyle=":", linewidth=0.9)
                 left.text(rel, 0.02, f" {label} ", rotation=90, fontsize=6.5, color="dimgrey", va="bottom", ha="right" if rel < 0 else "left",
                           transform=left.get_xaxis_transform(),
@@ -453,20 +468,7 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging, r
               f"{fewest_models_text(generations, pairs, shown)}.", ""]
     lines += left_out_section(stats[stats["version"] == shown], pairs)
     lines += ["## Other releases inside the windows", ""]
-    got = False
-    part = generations[generations["version"] == shown]
-    for pair in pairs:
-        new = part[part["generation"] == pair[2]]
-        if not len(new) or not new["event_month"].iloc[0]:
-            continue
-        event = release.month_index(new["event_month"].iloc[0])
-        near = [(label, rel) for label, rel in other_releases(part, pair[0], event) if rel != 0]
-        children = {row["generation"]: int(row["children"]) for _, row in part.iterrows()}
-        text = ", ".join(f"{label} ({'+' if rel > 0 else ''}{rel} months, {children[label]:,} children)" for label, rel in near)
-        lines += [f"- {release.pair_name(pair)}: {text if text else 'no other release of the family has its event inside the window'}."]
-        got = True
-    if not got:
-        lines += ["- no pair has an event on this data."]
+    lines += other_release_lines(generations[generations["version"] == shown], pairs)
     lines += ["", "These other releases share the family's hits in the same months, so a gap in a window can come from them as well as from the "
               "pair; they are drawn in the left panels as dotted lines.", "",
               "## What this is and is not", "",
@@ -713,20 +715,7 @@ def render_small_note(stats, generations, pairs, versions, reps, provisional, ag
     lines += [""]
     lines += small_left_out_lines(stats, versions, shown)
     lines += ["## Other releases inside the windows", ""]
-    got = False
-    part = generations[generations["version"] == shown]
-    for pair in pairs:
-        new = part[part["generation"] == pair[2]]
-        if not len(new) or not new["event_month"].iloc[0]:
-            continue
-        event = release.month_index(new["event_month"].iloc[0])
-        near = [(label, rel) for label, rel in other_releases(part, pair[0], event) if rel != 0]
-        children = {row["generation"]: int(row["children"]) for _, row in part.iterrows()}
-        text = ", ".join(f"{label} ({'+' if rel > 0 else ''}{rel} months, {children[label]:,} children)" for label, rel in near)
-        lines += [f"- {release.pair_name(pair)}: {text if text else 'no other release of the family has its event inside the window'}."]
-        got = True
-    if not got:
-        lines += ["- no pair has an event on this data."]
+    lines += other_release_lines(generations[generations["version"] == shown], pairs)
     lines += ["", "These other releases share the family's hits in the same months, so a gap in a window can come from them as well as from the pair.", "",
               "## What this is and is not", "",
               "The gap describes what happened in a month next to what popularity and age predict; it describes what happened and does not explain it. "
