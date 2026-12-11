@@ -200,8 +200,8 @@ def second_reading(inputs, ages, point, pre_point, node_mask=None, n_shuffles=0,
     return summarise(read_chain(inputs, ages, point, pre_point), node_mask, n_shuffles, gain_reps, labels)
 
 
-def plain_values(version, path=None):
-    """{phi, gain} of the pooled row of the committed fitness_{version}.csv (the Phase 6 reading, quoted and never recomputed here)."""
+def plain_values(version, path=None, reading="pooled"):
+    """{phi, gain} of the `reading` row (pooled, or a family) of the committed fitness_{version}.csv (the Phase 6 reading, quoted and never recomputed here)."""
     path = load.results_dir(RQ) / f"fitness_{version}.csv" if path is None else Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"{path} not found - run the stage that writes it (rq2_growth/fitness.py)")
@@ -209,9 +209,9 @@ def plain_values(version, path=None):
     missing = [c for c in ("reading", "phi", "gain") if c not in frame.columns]
     if missing:
         raise ValueError(f"{path} has no column {missing}")
-    rows = frame[frame["reading"] == "pooled"]
+    rows = frame[frame["reading"] == reading]
     if len(rows) != 1:
-        raise ValueError(f"{path} has {len(rows)} pooled rows, expected exactly 1")
+        raise ValueError(f"{path} has {len(rows)} {reading} rows, expected exactly 1")
     number = lambda text: float(text) if text != "" else float("nan")  # noqa: E731
     return {"phi": number(rows["phi"].iloc[0]), "gain": number(rows["gain"].iloc[0])}
 

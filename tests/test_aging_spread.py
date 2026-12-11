@@ -11,6 +11,7 @@ identity across worker counts, and the wording of the note for hand-made rows ab
 Run from the repo root after activating the venv:  python -m pytest tests/test_aging_spread.py
 """
 import os
+import re
 import shutil
 import subprocess
 import sys

@@ -31,6 +31,22 @@ Runtime and memory: one task per version for the real readings (a few minutes: 2
        of two rows) and one per (version, kernel row, 5 seeds) for the null networks (about a minute per network, about 1.5 GB per
        worker); --max-workers 8 for the real data.
 Exit codes: 0 done; 1 an input or a task failed (nothing is written); 2 a partial run without --provisional or a bad argument.
+
+Families (--families, plan 07-14; may be dropped without changing a required result)
+Run:   python rq2_growth/aging_spread.py --families [--versions ...] [--shuffles 200] [--gain-reps 1000] [--max-workers 3] [--provisional]
+Input: results/rq2/aging_groups.csv (the grid of each family and version, "12 bins", "5 bins" or "none", chosen by the aging rows of the
+       families and read here, never chosen again; a missing, provisional or incomplete file stops the run with exit 1 and names its plan,
+       07-13 Task 2), the committed aging_fitness.csv (the pooled rows, quoted) and the family rows of fitness_{version}.csv (phi_plain and
+       gain_plain). Steps: per version, family and kernel row (joint, beta = 1) the family's own aging fit on its grid (rq2lib.agefit on its
+       dated parents; the months before the cutoff refitted on the same grid), then rq2lib.aging_fitness.second_reading with the family's
+       nodes of the Phase 6 reading (a model of two families in its first family) as the mask, so the value stands beside the plain value of
+       the same family. A family on grid "none", a fit with a fit_note, without convergence or with a joint beta on a bound of the kernel
+       fit gives its counts and no value. FAMILY_MIN_SELECTED (parents with at least 10 hits, for phi) and FAMILY_MIN_POST_HITS (hits after
+       the cutoff, for the gain) were set and tested before any family reading was computed. A family is described and not tested: no network
+       without fitness is grown per family, so the null columns are empty (n/a in the note).
+Output: aging_spread_families.csv (the columns of aging_fitness.csv, group = the family, plus grid, n_post_hits and fit_note; every row
+       secondary and without a label), numbers_aging_spread_families.csv and aging_spread_families.md. read_spread and Phase 8 read none of
+       them, and the four files of the plain run are not touched. One task per version.
 """
 import argparse
 import gc
@@ -48,8 +64,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import (agefit, aging_fitness, aging_params, aging_sim, bootstrap, events, exposure, fitness, fitness_real,  # noqa: E402
-                    groups, heldout, holdout, note, params)
+from rq2lib import (agefit, agekernel, aging_fitness, aging_params, aging_sim, bootstrap, events, exposure, fitness,  # noqa: E402
+                    fitness_params, fitness_real, groups, heldout, holdout, kernel, note, params, stagekit)
 from rq2lib.numbers import numbers_frame  # noqa: E402
 from rq2lib.stagekit import all_true_to_none, peak_memory_mb  # noqa: E402
 
@@ -316,6 +332,349 @@ def render_note(spread, null, versions, n_seeds, provisional):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- the family rows (plan 07-14, --families)
+# The cut-offs of a family row. They were set, with their test (tests/test_aging_spread.py), before the first family reading was
+# computed, and nothing about them changes after a family row has been seen.
+FAMILY_MIN_SELECTED = 100    # parents of the family with at least 10 hits (fitness.MIN_HITS), for phi
+FAMILY_MIN_POST_HITS = 1000  # hits of the family after the cutoff, for the gain
+FAMILY_STAGE = "aging_spread_families"
+NO_GRID = "none"
+GRIDS = {"12 bins": (agefit.AGE_EDGES_DAYS_FINE, agefit.REF_BIN), "5 bins": (agekernel.AGE_EDGES_DAYS, 1)}  # grid name -> (edges in days, reference bin)
+FAMILY_EXTRA = ("grid", "n_post_hits", "fit_note")
+FAMILY_COLUMNS = aging_fitness.SPREAD_COLUMNS + FAMILY_EXTRA
+FAMILY_TYPES = {**aging_fitness.TYPES, "grid": "text", "n_post_hits": "int", "fit_note": "text"}
+FAMILY_SHUFFLE_STREAM = "aging_spread_family_shuffle"
+BETA_BOUND_TOL = 1e-6  # a joint beta this close to a bound of the kernel fit is not an estimate (as in aging_groups.py)
+PRE_PREFIX = "pre-cutoff: "
+GROUPS_PLAN = "plan 07-13 Task 2 (python rq2_growth/aging_groups.py --groups families)"
+DEGREE_CUT_SENTENCE = ("A family's aging curve is fitted only on parent-moments with at most k_trunc children, the cut of that family's own fit "
+                       "(the table below), so a reading that puts the curve into the kernel applies it to parents above the cut as well, "
+                       "where it was not fitted; this changes no value in the tables.")
+FAMILY_TESTED_SENTENCE = ("A family is described and not tested: there is no network grown without fitness per family (a simulated attachment "
+                          "is not restricted to a family), so the null columns of aging_spread_families.csv are empty and read n/a here, and "
+                          "two families whose values lie close are compared by eye and not called different.")
+
+
+def read_family_grids(versions, path=None):
+    """{(version, family): grid} for the four families on `versions`, read from results/rq2/aging_groups.csv (plan 07-13 Task 2).
+
+    The grid is "12 bins", "5 bins" or "none" and is read, never chosen again. FileNotFoundError when the file is missing; ValueError when
+    it is provisional, has no row for a family on a version, or names a grid outside those three. Every message names the plan that writes it.
+    """
+    path = load.results_dir(RQ) / "aging_groups.csv" if path is None else Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} not found - the family rows read the grid of each family from it; run {GROUPS_PLAN}")
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    missing = [c for c in ("version", "group", "grid", "provisional") if c not in frame.columns]
+    if missing:
+        raise ValueError(f"{path} has no column {missing}; it is written by {GROUPS_PLAN}")
+    frame = frame[frame["group"].isin(params.FAMILIES)]
+    if (frame["provisional"] == "True").any():
+        raise ValueError(f"{path} holds provisional family rows; run {GROUPS_PLAN} as a complete run")
+    out = {}
+    for version in versions:
+        for family in params.FAMILIES:
+            seen = sorted(set(frame[(frame["version"] == version) & (frame["group"] == family)]["grid"]))
+            if not seen:
+                raise ValueError(f"{path} has no row for {family} on {version}; {GROUPS_PLAN} writes the family rows")
+            if len(seen) != 1 or (seen[0] not in GRIDS and seen[0] != NO_GRID):
+                raise ValueError(f"{path} gives {family} on {version} the grid {seen}: expected one of {[*GRIDS, NO_GRID]} ({GROUPS_PLAN})")
+            out[(version, family)] = seen[0]
+    return out
+
+
+def cut_off(row):
+    """A copy of a family row with the values removed that its counts cannot carry; the counts and the fit_note stay.
+
+    phi (with its convergence flag and the spread of log eta) needs FAMILY_MIN_SELECTED parents with at least 10 hits, the gain (with its
+    interval and shuffle limit) needs FAMILY_MIN_POST_HITS hits after the cutoff. A row whose whole-window fit has no estimate (a fit_note that
+    is not about the pre-cutoff fit) loses both. A pre-cutoff fit without an estimate has no gain to score and keeps phi.
+    """
+    nan = float("nan")
+    out = dict(row)
+    no_estimate = bool(out.get("fit_note")) and not str(out["fit_note"]).startswith(PRE_PREFIX)
+    if no_estimate or out["n_selected"] < FAMILY_MIN_SELECTED:
+        out.update(phi=nan, phi_converged=False, sd_log_eta_selected=nan)
+    if no_estimate or out["n_post_hits"] < FAMILY_MIN_POST_HITS:
+        out.update(gain=nan, gain_lo=nan, gain_hi=nan, gain_shuffle_p95=nan)
+    return out
+
+
+def family_estimate(ctx_age, ages, fit, node_mask, ref_bin, calendar_mask=None):
+    """(point, rd, note) of one family's aging fit on a grid: the agefit.fit dict or None, the row data, and why there is no point ("" with one).
+
+    There is no point when the row has no fit, the fit has a fit_note or did not converge, or a joint beta sits on a bound of the kernel fit.
+    """
+    rd = agefit.age_row(ctx_age, ages, node_mask=node_mask, calendar_mask=calendar_mask)
+    if rd["fit_note"]:
+        return None, rd, rd["fit_note"]
+    point = agefit.fit(agefit.prepare(rd, ages["n_bins"]), beta=None if fit == "joint" else 1.0, ref_bin=ref_bin)
+    note = point["fit_note"]
+    if not note and not point["converged"]:
+        note = "fit did not converge"
+    if not note and fit == "joint":
+        beta = float(point["beta"])
+        if beta <= kernel.BETA_MIN + BETA_BOUND_TOL or beta >= kernel.BETA_MAX - BETA_BOUND_TOL:
+            note = f"joint fit: beta {beta:.4g} is on a bound of the kernel fit ({kernel.BETA_MIN:g} to {kernel.BETA_MAX:g})"
+    return (None if note else point), rd, note
+
+
+def fit_free_counts(inputs, ages, read_mask):
+    """{n_pool, n_hits, n_selected, hit_share} of the family's pool, from the hits alone (a kernel point plays no part in the counts)."""
+    ctx = aging_fitness.aged_ctx(inputs["ctx"], ages, np.ones(int(ages["n_bins"])))
+    est = fitness.estimate_eta(ctx, 1.0, 1.0, cohort_family=inputs["cohort_family"])
+    pool = est["in_pool"] & read_mask
+    return fitness.coverage(est["n"], fitness.select_nodes(est["n"]) & pool, pool)
+
+
+def family_task(spec):
+    """The rows of one version: the four families on their grids, both kernel rows. Keys: rows (dicts of the family columns), extras."""
+    nan = float("nan")
+    version, start, end, grids = spec["version"], spec["start"], spec["end"], spec["grids"]
+    inp = fitness_real.real_inputs(version, start, end)
+    net, ctx, codes = inp["net"], inp["ctx"], inp["cohort_family"]
+    rep = events.replay(net, start, end, node_sec=inp["created_sec"])
+    dated = agefit.dated_mask(rep)
+    pre, post = holdout.cutoff_masks(ctx)
+    plain = {family: aging_fitness.plain_values(version, reading=family) for family in params.FAMILIES}
+    rows, extras = [], []
+    for grid in (*GRIDS, NO_GRID):  # one age context at a time: the pieces of a grid are large
+        members = [family for family in params.FAMILIES if grids[family] == grid]
+        if not members:
+            continue
+        edges, ref = GRIDS.get(grid, GRIDS["5 bins"])  # a family without a grid still gets its counts, from the coarse pieces
+        ctx_age, ages = agefit.age_context(net, rep, inp["bounds"], inp["months"], version, AGE_NET_KEY, edges_days=edges)
+        for family in members:
+            read_mask = codes == params.FAMILIES.index(family)  # the nodes of the Phase 6 family reading: a model of two families in its first
+            fit_mask = groups.family_mask(net, family) & dated  # the nodes of aging_groups.py: the family's dated parents
+            counts = fit_free_counts(inp, ages, read_mask)
+            n_post = int((post[ctx["hit_month"]] & read_mask[ctx["hit_parent"]]).sum())
+            for fit in KERNEL_FITS:
+                row = {"version": version, "group": family, "kernel_fit": fit, "a": nan, "beta": nan, "phi": nan, "phi_converged": False,
+                       "n_pool": counts["n_pool"], "n_hits": counts["n_hits"], "n_selected": counts["n_selected"], "hit_coverage": counts["hit_share"],
+                       "sd_log_eta_selected": nan, "gain": nan, "gain_lo": nan, "gain_hi": nan, "gain_shuffle_p95": nan,
+                       "phi_null_p97_5": nan, "phi_null_max": nan, "gain_null_max": nan, "phi_rank_p": nan,
+                       "phi_plain": plain[family]["phi"], "gain_plain": plain[family]["gain"], "reading": aging_fitness.READING,
+                       "cutoff": aging_fitness.CUTOFF, "aging_point_id": "", "provisional": spec["provisional"], "grid": grid,
+                       "n_post_hits": n_post, "fit_note": ""}
+                if grid == NO_GRID:
+                    row["fit_note"] = f"no grid: aging_groups.csv gives {family} the grid {NO_GRID}"
+                    rows.append(cut_off(row))
+                    continue
+                point, rd, note = family_estimate(ctx_age, ages, fit, fit_mask, ref)
+                extras += [(version, family, fit, "k_trunc", stagekit.or_nan(rd["k_trunc"])), (version, family, fit, "fit_hits", int(rd["n_hits"])),
+                           (version, family, fit, "fit_hit_share", rd["hit_share"])]
+                if point is None:
+                    row["fit_note"] = note
+                    rows.append(cut_off(row))
+                    continue
+                row.update(a=point["a"], beta=point["beta"])
+                pre_point, _, pre_note = family_estimate(ctx_age, ages, fit, fit_mask, ref, calendar_mask=pre)
+                if pre_point is None:
+                    row["fit_note"] = PRE_PREFIX + pre_note
+                    pre_point = {"a": nan, "beta": nan, "values": point["values"]}
+                got = aging_fitness.second_reading({"ctx": ctx, "cohort_family": codes}, ages, point, pre_point, node_mask=read_mask,
+                                                   n_shuffles=spec["shuffles"], gain_reps=spec["gain_reps"],
+                                                   labels=(FAMILY_SHUFFLE_STREAM, version, fit, family))
+                row.update({key: got[key] for key in ("phi", "phi_converged", "n_pool", "n_hits", "n_selected", "hit_coverage", "gain", "gain_lo",
+                                                      "gain_hi", "gain_shuffle_p95")})
+                row["sd_log_eta_selected"] = got["sd_log_eta"]
+                row = cut_off(row)
+                rows.append(row)
+                print(f"note: {version} {family} ({grid}) {fit}: phi = {row['phi']:.4g}, gain = {row['gain']:.4g}, {row['n_selected']:,} parents with 10+ hits, "
+                      f"{n_post:,} hits after the cutoff{'' if not row['fit_note'] else ', ' + row['fit_note']}", flush=True)
+            gc.collect()
+        del ctx_age, ages
+        gc.collect()
+    return {"rows": rows, "extras": extras}
+
+
+def run_family_task(spec):
+    """Entry point of one worker process: the family rows of one version plus its seconds and peak memory."""
+    t0 = time.time()
+    out = family_task(spec)
+    gc.collect()
+    out["seconds"] = time.time() - t0
+    out["peak_mb"] = peak_memory_mb()
+    return out
+
+
+def family_frame(rows):
+    """aging_spread_families.csv as a typed frame in FAMILY_COLUMNS order, rows by version, kernel fit and family.
+
+    ValueError for a column that names a label, a reading other than secondary, a missing or unknown column, and a row twice.
+    """
+    frame = pd.DataFrame(list(rows))
+    named = [c for c in frame.columns if "label" in str(c).lower()]
+    if named:
+        raise ValueError(f"the family rows have a column that names a label {named}: a family row carries no label (D-05)")
+    wanted = [c for c in FAMILY_COLUMNS if c not in aging_fitness.COMPUTED]
+    missing, extra = [c for c in wanted if c not in frame.columns], [c for c in frame.columns if c not in wanted]
+    if missing or extra:
+        raise ValueError(f"family rows need exactly {wanted}: missing {missing}, unknown {extra}")
+    if set(frame["reading"]) - {aging_fitness.READING}:
+        raise ValueError(f"every family row must say {aging_fitness.READING!r} (D-05)")
+    if frame.duplicated(["version", "group", "kernel_fit"]).any():
+        raise ValueError("a (version, family, kernel_fit) twice in the family rows")
+    shape, sigma = fitness_params._moments(pd.to_numeric(frame["phi"]).to_numpy(float))
+    frame["gamma_shape"], frame["lognormal_sigma"] = pd.Series(shape, index=frame.index), pd.Series(sigma, index=frame.index)
+    frame = frame[list(FAMILY_COLUMNS)].copy()
+    for column, kind in FAMILY_TYPES.items():
+        if kind == "text":
+            frame[column] = frame[column].astype(str)
+        elif kind == "bool":
+            frame[column] = frame[column].astype(bool)
+        elif kind == "int":
+            frame[column] = pd.to_numeric(frame[column]).astype("Int64")
+        else:
+            frame[column] = pd.to_numeric(frame[column]).astype(float).map(lambda v: float(format(v, ".8g")))
+    order = np.lexsort((frame["group"].map(list(params.FAMILIES).index).to_numpy(), frame["kernel_fit"].map(KERNEL_FITS.index).to_numpy(),
+                        frame["version"].map(load.VERSIONS.index).to_numpy()))
+    return frame.iloc[order].reset_index(drop=True)
+
+
+def family_number_rows(frame, extras, shuffles, gain_reps, provisional):
+    """The numbers-file rows (version, family, kernel row, name, value) of the family frame plus the cut-offs and the fit sizes."""
+    out = [("", "", "", name, value) for name, value in (
+        ("family_min_selected", FAMILY_MIN_SELECTED), ("family_min_post_hits", FAMILY_MIN_POST_HITS), ("min_hits_selected", fitness.MIN_HITS),
+        ("n_shuffles", shuffles), ("n_gain_reps", gain_reps), ("provisional", provisional), ("cutoff", aging_fitness.CUTOFF),
+        ("n_bins_fine", len(agefit.AGE_EDGES_DAYS_FINE) + 1), ("n_bins_coarse", len(agekernel.AGE_EDGES_DAYS) + 1))]
+    names = ("a", "beta", "phi", "phi_converged", "gamma_shape", "lognormal_sigma", "n_pool", "n_hits", "n_selected", "hit_coverage",
+             "sd_log_eta_selected", "gain", "gain_lo", "gain_hi", "gain_shuffle_p95", "phi_plain", "gain_plain", "n_post_hits", "grid", "fit_note")
+    for _, row in frame.iterrows():
+        out += [(row["version"], row["group"], row["kernel_fit"], name, row[name]) for name in names]
+    return out + list(extras)
+
+
+def family_cell(row, value_name, count_name, unit):
+    """A value as three significant digits, or n/a with the reason: no estimate when the fit has none, else the count under its cut-off."""
+    if not pd.isna(row[value_name]):
+        return g3(row[value_name])
+    if row["fit_note"] and not str(row["fit_note"]).startswith(PRE_PREFIX):
+        return "n/a (no estimate)"
+    return f"n/a ({int(row[count_name]):,} {unit})"
+
+
+def render_family_note(frame, numbers, pooled, versions, provisional):
+    """The family note as text (LF line ends, final newline): the typed family frame, the numbers frame, the pooled spread rows (quoted), the versions."""
+    lines = ["# Second fitness reading per family: fitness with aging in the kernel", "",
+             "Phi (the overdispersion of node hit counts beyond the kernel) and the held-out gain per hit, read with each family's own measured aging "
+             "curve in the kernel, for Llama, Mistral, Qwen and Gemma on the "
+             f"{', '.join(versions[:-1]) + ' and ' + versions[-1] if len(versions) > 1 else versions[0]} version{'s' if len(versions) > 1 else ''}, "
+             "once with the kernel fitted together with the curve (joint) and once with beta fixed at 1. Pooled stays the headline: the pooled reading "
+             "comes first, quoted from the committed spread file of aging_spread.md, and the family rows follow it. "
+             "Generated by `rq2_growth/aging_spread.py --families` from the frozen v1 data." + (" This run is provisional." if provisional else ""), "",
+             SECONDARY_SENTENCE + " No row below carries a label, and neither the pooled spread file nor a Phase 6 file changes.", "",
+             "## Pooled reading (quoted)", "",
+             "The pooled four-family reading of the committed spread file: plain (kernel in the degree alone, Phase 6) and aged (the pooled curve in the kernel).", ""]
+    rows = [[r["version"], r["kernel_fit"], g3(r["phi_plain"]), g3(r["phi"]), g3(r["gain_plain"]), g3(r["gain"])]
+            for _, r in pooled[pooled["group"] == "pooled"].iterrows() if r["version"] in versions]
+    lines += table(["version", "kernel row", "phi plain", "phi aged", "gain plain", "gain aged"], rows)
+    lines += ["", "## The four families", "",
+              "Each family is fitted on the age grid that the aging rows of the families chose for it (aging_groups.csv), on its dated parents, and read "
+              "on its own nodes (a model of two families in its first family, as in Phase 6), so the aged value stands beside the plain value of the "
+              "same family. A cell whose count is below its cut-off, or whose fit has no estimate, is n/a with the reason. Gain is per held-out hit, "
+              "with the parent-bootstrap interval of the gain in brackets.", ""]
+    for version in versions:
+        lines += [f"**{version}**", ""]
+        rows = []
+        for _, r in frame[frame["version"] == version].iterrows():
+            gain = family_cell(r, "gain", "n_post_hits", "hits after the cutoff")
+            if not pd.isna(r["gain"]):
+                gain += f" [{g3(r['gain_lo'])}, {g3(r['gain_hi'])}]"
+            rows.append([r["group"], r["kernel_fit"], r["grid"], g3(r["a"]), g3(r["beta"]), g3(r["phi_plain"]),
+                         family_cell(r, "phi", "n_selected", "parents"), g3(r["gain_plain"]), gain, f"{int(r['n_selected']):,}", f"{int(r['n_post_hits']):,}"])
+        lines += table(["family", "kernel row", "grid", "a", "beta", "phi plain", "phi aged", "gain plain", "gain aged", "parents with 10+ hits",
+                        "hits after the cutoff"], rows) + [""]
+
+    def of(version, family, name):
+        got = numbers[(numbers["version"] == version) & (numbers["family"] == family) & (numbers["series"] == "joint") & (numbers["name"] == name)]["value"]
+        return got.iloc[0] if len(got) else ""
+
+    def whole(name):
+        return numbers[(numbers["version"] == "") & (numbers["name"] == name)]["value"].iloc[0]
+
+    lines += ["## What a family row is", "", FAMILY_TESTED_SENTENCE, "",
+              "A family is read inside the pooled aged reading: its nodes keep the fitness and the cohorts of the pooled reading under the family's own "
+              "curve, so the month factors come from the whole pool, while the Phase 6 family reading takes them from the family alone. The two are "
+              "comparable in kind and not identical in construction.", "",
+              DEGREE_CUT_SENTENCE, "",
+              "Each cell is k_trunc of the joint fit, then the share of the family's edges that the fit uses as hits.", "",
+              "| family | " + " | ".join(versions) + " |", "|---|" + "---|" * len(versions)]
+    for family in params.FAMILIES:
+        cells = []
+        for version in versions:
+            k, share = of(version, family, "k_trunc"), of(version, family, "fit_hit_share")
+            cells.append(f"{int(float(k)):,}, {g3(float(share))}" if k != "" and share != "" else "n/a")
+        lines.append(f"| {family} | " + " | ".join(cells) + " |")
+    lines += ["", "## Cut-offs and grids", "",
+              f"A family's phi needs {whole('family_min_selected')} parents with at least {whole('min_hits_selected')} hits, and its gain needs "
+              f"{whole('family_min_post_hits')} hits after the cutoff; both were set before any family reading was computed. The grid of a family is read "
+              f"from aging_groups.csv and not chosen again: {whole('n_bins_fine')} bins (12 bins), {whole('n_bins_coarse')} bins (5 bins, wide) or none "
+              "(no fit, only the counts).", "",
+              "| family | " + " | ".join(versions) + " |", "|---|" + "---|" * len(versions)]
+    for family in params.FAMILIES:
+        lines.append(f"| {family} | " + " | ".join(str(frame[(frame["version"] == v) & (frame["group"] == family)]["grid"].iloc[0]) for v in versions) + " |")
+    lines += ["", "## The matched base models", "",
+              "The four matched base models keep their own rows in `aging_spread.md`; this note does not repeat them.", "",
+              "## Held out", "", heldout.HELD_OUT_DECLARATION, "", "## Run", "",
+              "`python rq2_growth/aging_spread.py --families --max-workers 3` (after the aging rows of the families, `rq2_growth/aging_groups.py`, "
+              "and the plain spread run).", ""]
+    return "\n".join(lines)
+
+
+def families_main(args):
+    """The --families run: the second reading of each family on its own grid, written to three files of its own; the exit code."""
+    partial = set(args.versions) != set(load.VERSIONS) or args.shuffles < holdout.N_SHUFFLES or args.gain_reps < bootstrap.N_BOOT
+    if partial and not args.provisional:
+        print(f"error: a --versions subset, fewer than {holdout.N_SHUFFLES} shuffles or {bootstrap.N_BOOT} gain replicates would write final-looking "
+              "results; pass --provisional", file=sys.stderr)
+        return 2
+    versions = [v for v in load.VERSIONS if v in args.versions]
+    try:
+        grids = read_family_grids(versions)
+        pooled = aging_fitness.read_spread()
+        for version in versions:
+            for fit in KERNEL_FITS:
+                aging_fitness.spread_row(pooled, version, fit)
+        start, end = fitness_real.window()
+    except (FileNotFoundError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"note: {len(versions)} version(s), the four families, {args.shuffles} shuffles, {args.gain_reps} gain replicates"
+          f"{' (provisional)' if args.provisional else ''}", flush=True)
+    results, key = {}, versions[0]
+    pool = ProcessPoolExecutor(max_workers=args.max_workers, max_tasks_per_child=1)
+    try:
+        futures = {v: pool.submit(run_family_task, {"version": v, "start": start, "end": end, "shuffles": args.shuffles, "gain_reps": args.gain_reps,
+                                                    "provisional": bool(args.provisional), "grids": {f: grids[(v, f)] for f in params.FAMILIES}})
+                   for v in versions}
+        for key in versions:
+            results[key] = futures[key].result()
+            peak = results[key]["peak_mb"]
+            print(f"note: task {key} done in {results[key]['seconds']:.0f}s{f', peak memory {peak:,.0f} MB' if peak is not None else ''}", flush=True)
+    except Exception as e:  # a failed task stops the stage; nothing has been written yet
+        pool.shutdown(wait=True, cancel_futures=True)
+        print(f"error: task {key} failed: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+    pool.shutdown(wait=True)
+    try:
+        frame = family_frame([row for v in versions for row in results[v]["rows"]])
+        extras = [item for v in versions for item in results[v]["extras"]]
+        numbers = numbers_frame([(FAMILY_STAGE, *row) for row in family_number_rows(frame, extras, args.shuffles, args.gain_reps, bool(args.provisional))])
+        bad = [name for name in numbers["name"] if any(part in name.lower() for part in heldout.FORBIDDEN_NAMES)]
+        if bad:
+            raise ValueError(f"a number name holds a held-out name (D-15): {sorted(set(bad))}")
+        text = render_family_note(frame, numbers, pooled, versions, bool(args.provisional))
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"wrote {load.save_table(frame, 'aging_spread_families', RQ, float_format=params.FLOAT_FORMAT)}")
+    print(f"wrote {load.save_table(numbers, 'numbers_aging_spread_families', RQ, float_format=params.FLOAT_FORMAT)}")
+    print(f"wrote {note.write_note(text, load.results_dir(RQ) / 'aging_spread_families.md')}")
+    return 0
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -325,6 +684,9 @@ def main():
     ap.add_argument("--gain-reps", type=int, default=bootstrap.N_BOOT, help="parent-bootstrap replicates of the gain interval of the real rows")
     ap.add_argument("--max-workers", type=int, default=1, help="tasks run at a time, each in its own process")
     ap.add_argument("--provisional", action="store_true", help="mark every row provisional; required for a subset, fewer seeds, shuffles or replicates")
+    ap.add_argument("--families", action="store_true",
+                    help="the second reading of each of the four families on the age grid of aging_groups.csv, written to three files of its own "
+                         "(no null network; --seeds is not used)")
     args = ap.parse_args()
     if not 0 <= args.seeds <= N_SEEDS:
         ap.error(f"--seeds must be between 0 and {N_SEEDS}")
@@ -333,6 +695,8 @@ def main():
             ap.error(f"--{name.replace('_', '-')} must be at least 0")
     if args.max_workers < 1:
         ap.error("--max-workers must be at least 1")
+    if args.families:
+        return families_main(args)
     partial = (set(args.versions) != set(load.VERSIONS) or args.seeds < N_SEEDS or args.shuffles < holdout.N_SHUFFLES
                or args.gain_reps < bootstrap.N_BOOT)
     if partial and not args.provisional:
