@@ -22,6 +22,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_a
 import importlib.util
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -50,6 +51,13 @@ NUMBER_COLUMNS = ["stage", "version", "family", "series", "name", "value"]
 FIXTURE_ARGS = ("--versions", "no_swarm", "--settings", "exp_tau120", "step_beta1", "--n-calib", "2", "--assert-seeds", "101",
                 "--reps", "5")
 FORBIDDEN = ("top1", "top10", "top20", "turnover", "young_share", "kmax")  # numbers names of an aging stage (D-15)
+MONTH_BIAS_FILE = "numbers_aging_month_bias.csv"
+# sentinel values of the month-bias file of the fixture: none of them is a value of the committed file (largest committed shift 6.6%,
+# largest share of the half-width 22%), so a note that quotes them read the fixture's file and not the repo's
+MONTH_BIAS = {("no_swarm", "joint"): {"max_abs_shift_young": 0.0733, "max_abs_shift": 0.0733, "max_shift_over_half_width": 0.3141,
+                                      "a_rel_shift": -0.0123, "beta_shift": 0.0456},
+              ("no_swarm", "beta1"): {"max_abs_shift_young": 0.0644, "max_abs_shift": 0.0644, "max_shift_over_half_width": 0.2718,
+                                      "a_rel_shift": -0.0321, "beta_shift": 0.0}}
 
 
 def round_up_2sf(x):
@@ -85,17 +93,37 @@ def read(results, name):
 
 # ---------------------------------------------------------------- hand rows
 def hand_row(seed, role, quantity="tau", fit="param", bin=None, planted=120.0, estimate=120.0, lo=float("nan"), hi=float("nan"), hits=1000,
-             setting="exp_tau120", estimator="ageparam-1"):
+             setting="exp_tau120", estimator="ageparam-1", sim_step=0.000625, bin_average=float("nan")):
     """One raw row of the stage (the keys network_rows returns)."""
-    return {"version": "no_swarm", "setting": setting, "seed": seed, "role": role, "sim_step": 0.000625, "quantity": quantity, "fit": fit,
+    return {"version": "no_swarm", "setting": setting, "seed": seed, "role": role, "sim_step": sim_step, "quantity": quantity, "fit": fit,
             "bin": bin, "estimator": estimator, "planted": planted, "estimate": estimate, "lo": lo, "hi": hi, "hits": hits, "k_trunc": 100,
-            "converged": True, "fit_note": "", "n_boot": 0 if role == "calibration" else 200, "n_boot_failed": 0, "aging_point_id": ""}
+            "converged": True, "fit_note": "", "n_boot": 0 if role in ("calibration", "default_step") else 200, "n_boot_failed": 0,
+            "aging_point_id": "", "bin_average": bin_average}
 
 
 def judged(rows):
     mod = stage_module()
     tolerances = mod.tolerance_rows(rows)
     return mod.judge(rows, tolerances), tolerances
+
+
+def month_bias_frame(provisional=False):
+    """The numbers file of the month-bias stage as text columns: the sentinel values for no_swarm, a neighbour for the other versions."""
+    rows = [("aging_month_bias", "", "", "", name, value) for name, value in (("estimator", "monthbias-1"), ("n_bins", 12), ("n_young_bins", 3),
+                                                                           ("provisional", provisional), ("ref_bin", 5))]
+    for version in ("full", "no_swarm", "quant_collapsed"):
+        for fit in ("beta1", "joint"):
+            values = MONTH_BIAS.get((version, fit)) or {name: 0.1111 for name in MONTH_BIAS[("no_swarm", fit)]}
+            rows += [("aging_month_bias", version, fit, "headline", name, value) for name, value in values.items()]
+    from rq2lib.numbers import numbers_frame
+    return numbers_frame(rows)
+
+
+def write_month_bias(results):
+    """Write the month-bias numbers of the fixture into rq2/ of a results root (HFG_RESULTS of the runs), the way its stage writes them."""
+    folder = Path(results) / "rq2"
+    folder.mkdir(parents=True, exist_ok=True)
+    month_bias_frame().to_csv(folder / MONTH_BIAS_FILE, index=False, lineterminator="\n")
 
 
 def smallest_count(n, p, level=0.975):
@@ -499,16 +527,20 @@ def runs(tmp_path_factory):
     elsewhere.mkdir()
     made = run(AGING, "--versions", "no_swarm", "--reps", 0, "--seeds", 0, "--provisional", data=data, results=results, cwd=elsewhere)
     assert made.returncode == 0, made.stderr
+    write_month_bias(results)  # the stage reads the real-data month-factor bias from its results root; the fixture writes its own
     folders = {}
-    for name in ("res1", "res2", "res3", "res4", "res5"):
+    for name in ("res1", "res2", "res3", "res4", "res5", "res6", "res7"):
         folders[name] = base / name
         shutil.copytree(results, folders[name])
+    (folders["res6"] / "rq2" / MONTH_BIAS_FILE).unlink()  # the copy without the file
     out = {}
     out["first"] = run(STAGE, *FIXTURE_ARGS, "--max-workers", 1, "--provisional", data=data, results=folders["res1"], cwd=elsewhere)
     out["second"] = run(STAGE, *FIXTURE_ARGS, "--max-workers", 2, "--provisional", data=data, results=folders["res2"], cwd=elsewhere)
     out["refused"] = run(STAGE, *FIXTURE_ARGS, data=data, results=folders["res3"], cwd=elsewhere)
     out["overlap"] = run(STAGE, "--versions", "no_swarm", "--n-calib", "2", "--assert-seeds", "1", "--provisional", data=data,
                          results=folders["res4"], cwd=elsewhere)
+    out["nobias"] = run(STAGE, *FIXTURE_ARGS, "--provisional", data=data, results=folders["res6"], cwd=elsewhere)
+    out["stepdiv"] = run(STAGE, "--step-divisor", 4, data=data, results=folders["res7"], cwd=elsewhere)  # every default but the step: refused
     driver = ("import sys; sys.path.insert(0, sys.argv.pop(1)); import aging_recovery as m; m.TOL_SD_MULTIPLE = 0; m.TOL_MISS_LEVEL = 0.0; "
               "sys.exit(m.main())")
     env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
@@ -531,7 +563,7 @@ def test_recovery_fixture_run(runs):
     table = read(runs.res1, "aging_recovery.csv")
     assert list(table.columns) == RECOVERY_COLUMNS
     assert set(table["setting"]) == {"exp_tau120", "step_beta1"} and set(table["version"]) == {"no_swarm"}
-    assert {"calibration", "asserted", "reported"} <= set(table["role"]) and set(table["role"]) <= {"calibration", "asserted", "reported"}
+    assert {"calibration", "asserted", "reported"} <= set(table["role"]) and set(table["role"]) <= {"calibration", "asserted", "reported", "default_step"}
     assert sorted(table.loc[table["role"] == "calibration", "seed"].unique()) == ["1", "2"]
     tau = table[(table["setting"] == "exp_tau120") & (table["quantity"] == "tau")]
     assert len(tau) > 0 and set(tau["estimator"]) == {"ageparam-1"} and set(tau["planted"]) == {"120"}
@@ -542,8 +574,6 @@ def test_recovery_fixture_run(runs):
     assert len(step["aging_point_id"].unique()) == 1 and step["aging_point_id"].iloc[0] != ""
     assert set(table["provisional"]) == {"True"}
     assert ((table["quantity"] == "bin") == (table["bin"] != "")).all()  # a bin index on the bin rows only
-    half = table[table["sim_step"].astype(float) < 0.000625]
-    assert len(half) > 0 and set(half["role"]) == {"reported"} and set(half["setting"]) == {"step_beta1"}  # the half-step rows, reported
     is_bin = table["quantity"] == "bin"  # the weighted bin average sits beside the target on every bin row and only there
     assert (table.loc[is_bin, "bin_average"] != "").all() and (table.loc[~is_bin, "bin_average"] == "").all()
     asserted = table[table["role"] == "asserted"]
@@ -602,6 +632,385 @@ def test_failed_row_exits_3(runs):
     asserted = table[table["role"] == "asserted"]
     assert len(asserted) > 0 and (asserted["stage_passed"] == "False").all() and (asserted["passed"] == "False").any()
     assert "failed" in (runs.res5 / "rq2" / "aging_recovery.md").read_text(encoding="utf-8").lower()
+
+
+# ---------------------------------------------------------------- the recovery step, the default-step rows, the numbers and the note
+DEFAULT_STEP = 0.000625   # written here, not read from load
+FIT_OF = {"exp_tau120": "beta1", "power_nu1": "beta1", "step_beta1": "beta1", "step_joint": "joint"}  # the fit of the planted kernel
+BIN_AVERAGE_SCALE = 1 / 1.05   # hand tables: the weighted bin average is the target over 1.05, so the target is 5.0% above it
+
+
+def as_text(frame):
+    """A typed frame as the text columns the files are read with."""
+    import io
+    return pd.read_csv(io.StringIO(frame.to_csv(index=False)), dtype=str, keep_default_na=False)
+
+
+def nan_if_empty(text):
+    return float(text) if text != "" else float("nan")
+
+
+def hand_run(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE):
+    """(table, tolerances, args) of a hand-built run: step_beta1 (bins 0 to 2) and power_nu1 (nu and bins 0 to 2) on no_swarm, ten calibration
+    seeds at the recovery step with errors of mean zero, asserted seeds 101 to 103 right on the target, three seeds at the default step.
+
+    Calibration errors of the bins are plus and minus 0.02 (so against the weighted bin average, which is 5% below the target, they are
+    biased); the default step is 10% too high; nu errors are 0.002 at the recovery step (0.05 when nu_recovery_worse) and 0.01 at the default.
+    """
+    mod = stage_module()
+    recovery_step = DEFAULT_STEP / 8
+    rows = []
+    for setting in ("step_beta1", "power_nu1"):
+        for seed in range(1, 11):
+            sign = (-1) ** seed
+            for b in range(3):
+                target = 1.0 + 0.1 * b
+                rows.append(hand_row(seed, "calibration", "bin", "beta1", bin=b, planted=target, estimate=target + 0.02 * sign, hits=500,
+                                     setting=setting, estimator="agefit-1", sim_step=recovery_step, bin_average=target * average_scale))
+            if setting == "power_nu1":
+                rows.append(hand_row(seed, "calibration", "nu", "param", planted=1.0, estimate=1.0 + (0.05 if nu_recovery_worse else 0.002) * sign,
+                                     setting=setting, estimator="ageparam-1", sim_step=recovery_step))
+        for seed in (101, 102, 103):
+            for b in range(3):
+                target = 1.0 + 0.1 * b
+                rows.append(hand_row(seed, "assert", "bin", "beta1", bin=b, planted=target, estimate=target, lo=target - 0.1, hi=target + 0.1,
+                                     hits=500, setting=setting, estimator="agefit-1", sim_step=recovery_step, bin_average=target * average_scale))
+            if setting == "power_nu1":
+                rows.append(hand_row(seed, "assert", "nu", "param", planted=1.0, estimate=1.0, lo=0.5, hi=1.5, setting=setting,
+                                     estimator="ageparam-1", sim_step=recovery_step))
+        for seed in (1, 2, 3):
+            for b in range(3):
+                target = 1.0 + 0.1 * b
+                rows.append(hand_row(seed, "default_step", "bin", "beta1", bin=b, planted=target, estimate=target * 1.1, hits=500,
+                                     setting=setting, estimator="agefit-1", sim_step=DEFAULT_STEP, bin_average=target * average_scale))
+            if setting == "power_nu1":
+                rows.append(hand_row(seed, "default_step", "nu", "param", planted=1.0, estimate=1.01, setting=setting,
+                                     estimator="ageparam-1", sim_step=DEFAULT_STEP))
+    out, tolerances = judged(rows)
+    table = mod.typed_frame(out, mod.RECOVERY_COLUMNS, provisional=False)
+    frame = mod.typed_frame(tolerances, mod.TOLERANCE_COLUMNS)
+    args = SimpleNamespace(provisional=False, reps=200, n_calib=10, assert_seeds=[101, 102, 103], step_divisor=8)
+    return table, frame, args
+
+
+def expected_chances(table, tolerances, use_average=False):
+    """The rule and chance numbers of a run, recomputed from the written tables as text (independent of chance_rows).
+
+    With use_average the bin rows are judged against bin_average instead of the target: the errors of the calibration seeds, the tolerance
+    (4 sd, rounded up to two significant digits), the interval and the guard are all re-derived with it.
+    """
+    from scipy import stats
+    quantities = tolerances[tolerances["asserted"] == "True"]
+    k = len(quantities)
+    cal, asserted = table[table["role"] == "calibration"], table[table["role"] == "asserted"]
+
+    def target(frame):
+        planted = frame["planted"].astype(float)
+        average = frame["bin_average"].map(nan_if_empty)
+        return average.where((frame["quantity"] == "bin") & average.notna(), planted) if use_average else planted
+
+    flags = tol_misses = interval_misses = 0
+    n_calib = int(quantities["n_calib"].astype(int).max())
+    for _, t in quantities.iterrows():
+        same = lambda f: f[(f["version"] == t["version"]) & (f["setting"] == t["setting"]) & (f["fit"] == t["fit"]) & (f["quantity"] == t["quantity"])
+                           & (f["bin"] == t["bin"])]
+        mine = same(cal)
+        errors = (mine["estimate"].astype(float) - target(mine)).to_numpy()
+        errors = errors[np.isfinite(errors)]
+        sd = np.std(errors, ddof=1)
+        flags += not (abs(errors.mean()) <= stats.t(len(errors) - 1).isf(0.05 / (2 * k)) * sd / math.sqrt(len(errors)))
+        tol = float(t["tol"]) if not use_average else round_up_2sf(4 * sd)
+        rows = same(asserted)
+        goal = target(rows)
+        tol_misses += int((~((rows["estimate"].astype(float) - goal).abs() <= tol)).sum())
+        interval_misses += int((~((rows["lo"].astype(float) <= goal) & (goal <= rows["hi"].astype(float)))).sum())
+    n_checks = len(asserted)
+    p_tol = 2 * stats.t(n_calib - 1).sf(4)
+    tol_bound, interval_bound = smallest_count(n_checks, p_tol), smallest_count(n_checks, 0.05)
+    passes = flags == 0 and tol_misses <= tol_bound and interval_misses <= interval_bound
+    out = {"n_asserted": k, "n_bias_flags": flags, "n_tol_checks": n_checks, "n_tol_misses": tol_misses, "tol_miss_bound": tol_bound,
+           "n_interval_checks": n_checks, "n_interval_misses": interval_misses, "interval_miss_bound": interval_bound, "stage_passes": int(passes)}
+    if not use_average:
+        p_guard = 1 - (1 - 0.05 / k) ** k
+        p_in_tol, p_in_interval = stats.binom.cdf(tol_bound, n_checks, p_tol), stats.binom.cdf(interval_bound, n_checks, 0.05)
+        out.update({"bias_crit": stats.t(n_calib - 1).isf(0.05 / (2 * k)), "p_guard_false_flag": p_guard, "tol_chance_per_check": p_tol,
+                    "p_tol_within_bound": p_in_tol, "interval_chance_per_check": 0.05, "p_interval_within_bound": p_in_interval,
+                    "p_pass_unbiased": (1 - p_guard) * p_in_tol * p_in_interval, "p_old_rule_tol_part": (1 - p_tol) ** n_checks,
+                    "tol_miss_level": 0.975, "interval_miss_level": 0.975, "bias_family_alpha": 0.05})
+    return out
+
+
+def expected_error_corr(table, tolerances):
+    """The mean pairwise correlation of the standardized calibration errors of the asserted quantities of one version and setting,
+    averaged over the groups with at least two quantities and three calibration seeds (NaN when there is none)."""
+    cal = table[table["role"] == "calibration"]
+    means = []
+    for _, group in tolerances[tolerances["asserted"] == "True"].groupby(["version", "setting"]):
+        errors = []
+        for _, t in group.iterrows():
+            mine = cal[(cal["version"] == t["version"]) & (cal["setting"] == t["setting"]) & (cal["fit"] == t["fit"])
+                       & (cal["quantity"] == t["quantity"]) & (cal["bin"] == t["bin"])].sort_values("seed", key=lambda s: s.astype(int))
+            errors.append((mine["estimate"].astype(float) - mine["planted"].astype(float)).to_numpy() / float(t["sd_error"]))
+        errors = np.array(errors)
+        if len(errors) >= 2 and errors.shape[1] >= 3:
+            with np.errstate(invalid="ignore"):
+                c = np.corrcoef(errors)
+            means.append(np.nanmean(c[~np.eye(len(c), dtype=bool)]))
+    return float(np.mean(means)) if means else float("nan")
+
+
+def test_recovery_step_constant(runs):
+    """The recovery step is the default step over 8, passed to load.simulate's step argument for the calibration and asserted networks; the
+    comparison networks use the default step; another divisor needs --provisional (exit 2, nothing written)."""
+    import load
+    mod = stage_module()
+    assert mod.RECOVERY_STEP_DIVISOR == 8 and mod.RECOVERY_STEP == load.SIM_STEP / 8 and load.SIM_STEP == DEFAULT_STEP
+    args = SimpleNamespace(n_calib=2, assert_seeds=[101], reps=5, step_divisor=8)
+    specs = mod.build_specs(["no_swarm"], ["step_beta1", "power_nu1", "exp_tau120"], args)
+    assert {s["step"] for s in specs if s["role"] in ("calibration", "assert")} == {mod.RECOVERY_STEP}
+    default = [s for s in specs if s["role"] == "default_step"]
+    assert {s["step"] for s in default} == {load.SIM_STEP} and all(s["reps"] == 0 for s in default)
+    assert {(s["setting"], s["seed"]) for s in default} == {(setting, seed) for setting in ("step_beta1", "power_nu1") for seed in (1, 2, 3)}
+    assert mod.DEFAULT_STEP_SETTINGS == ("step_beta1", "step_joint", "power_nu1") and mod.DEFAULT_STEP_SEEDS == (1, 2, 3)
+    assert {s["step"] for s in mod.build_specs(["no_swarm"], ["step_beta1"], SimpleNamespace(n_calib=2, assert_seeds=[101], reps=5,
+                                                                                        step_divisor=2)) if s["role"] == "calibration"} == {load.SIM_STEP / 2}
+    assert runs.stepdiv.returncode == 2 and "--provisional" in runs.stepdiv.stderr, runs.stepdiv.stderr
+    assert not any((runs.res7 / "rq2" / name).exists() for name in OUTPUTS)
+    source = STAGE.read_text(encoding="utf-8")
+    assert "HALF_STEP" not in source and "half_step" not in source and '("default_step",)' in source
+
+
+def test_default_step_rows(runs):
+    """The fixture run has role default_step rows for step_beta1 (the only one of the three settings it runs), seeds 1 to 3, at the default
+    step, without bootstrap, tolerance or verdict; every row is at the recovery step or the default step; the half-step rows are gone."""
+    table = read(runs.res1, "aging_recovery.csv")
+    default = table[table["role"] == "default_step"]
+    assert set(default["setting"]) == {"step_beta1"} and set(default["version"]) == {"no_swarm"}
+    assert sorted(default["seed"].unique()) == ["1", "2", "3"]
+    assert set(default["sim_step"].astype(float)) == {DEFAULT_STEP}
+    assert (default["n_boot"] == "0").all() and (default["tol"] == "").all() and (default["lo"] == "").all()
+    for column in ("covered", "within_tol", "passed", "stage_passed"):
+        assert (default[column] == "").all(), column
+    steps = {round(x, 12) for x in table["sim_step"].astype(float)}
+    recovery = {round(x, 12) for x in table.loc[table["role"] != "default_step", "sim_step"].astype(float)}
+    assert recovery == {round(DEFAULT_STEP / 8, 12)} and steps == recovery | {round(DEFAULT_STEP, 12)}
+    assert set(table["role"]) <= {"calibration", "asserted", "reported", "default_step"}
+
+
+def test_step_numbers(runs):
+    """numbers_aging_recovery.csv: per version, setting and bin (with enough hits) the mean relative error against the target at the default
+    and at the recovery step, the mean absolute errors, and the target against the weighted bin average on the asserted seeds."""
+    table, tolerances = read(runs.res1, "aging_recovery.csv"), read(runs.res1, "aging_recovery_tolerances.csv")
+    numbers = read(runs.res1, "numbers_aging_recovery.csv")
+    got = {(r["version"], r["family"], r["series"], r["name"]): r["value"] for _, r in numbers.iterrows()}
+    assert not any("half" in name for _, _, _, name in got)  # the old half-step names are gone
+    version, setting, fit = "no_swarm", "step_beta1", "beta1"
+    bins_ok = sorted(int(b) for b in tolerances.loc[(tolerances["setting"] == setting) & (tolerances["fit"] == fit) & (tolerances["quantity"] == "bin")
+                                                    & (tolerances["min_hits"].astype(int) >= 30), "bin"])
+    assert bins_ok
+    pick = lambda role: table[(table["role"] == role) & (table["setting"] == setting) & (table["fit"] == fit) & (table["quantity"] == "bin")
+                              & (table["bin"].isin([str(b) for b in bins_ok]))]
+    default = pick("default_step")
+    recovery = pick("calibration")
+    recovery = recovery[recovery["seed"].isin(["1", "2", "3"])]
+    for b in bins_ok:
+        for name, frame in (("default", default), ("recovery", recovery)):
+            f = frame[frame["bin"] == str(b)]
+            want = np.nanmean((f["estimate"].astype(float) - f["planted"].astype(float)) / f["planted"].astype(float))
+            assert float(got[(version, "pooled", setting, f"bin{b}_{name}_rel_error")]) == pytest.approx(want, rel=1e-6, abs=1e-9), (b, name)
+        a = table[(table["role"] == "asserted") & (table["setting"] == setting) & (table["fit"] == fit) & (table["quantity"] == "bin") & (table["bin"] == str(b))]
+        if len(a):
+            want = np.mean(a["planted"].astype(float) / a["bin_average"].astype(float) - 1)
+            assert float(got[(version, "pooled", setting, f"bin{b}_target_vs_average")]) == pytest.approx(want, rel=1e-6, abs=1e-9), b
+    for name, frame in (("default", default), ("recovery", recovery)):
+        want = np.nanmean((frame["estimate"].astype(float) - frame["planted"].astype(float)).abs())
+        assert float(got[(version, "pooled", setting, f"bin_{name}_abs_error")]) == pytest.approx(want, rel=1e-6, abs=1e-9), name
+    assert not any(name.startswith("nu_") for _, _, _, name in got)  # no power_nu1 in the fixture run
+
+
+def test_step_rows_hand():
+    """step_rows on a hand run: the bins' relative errors at both steps (default +10%, recovery about -0.7% over seeds 1 to 3 ... computed
+    here), the nu errors for power_nu1, and the target against the weighted bin average (5.0% above it)."""
+    mod = stage_module()
+    table, tolerances, _ = hand_run()
+    got = {(v, g, s, n): float(x) for v, g, s, n, x in mod.step_rows(table, tolerances)}
+    for setting in ("step_beta1", "power_nu1"):
+        for b in range(3):
+            target = 1.0 + 0.1 * b
+            assert got[("no_swarm", "pooled", setting, f"bin{b}_default_rel_error")] == pytest.approx(0.1)
+            assert got[("no_swarm", "pooled", setting, f"bin{b}_recovery_rel_error")] == pytest.approx(-0.02 / target / 3)  # seeds 1 to 3: -, +, -
+            assert got[("no_swarm", "pooled", setting, f"bin{b}_target_vs_average")] == pytest.approx(0.05)
+        assert got[("no_swarm", "pooled", setting, "bin_default_abs_error")] == pytest.approx(np.mean([0.1, 0.11, 0.12]))
+        assert got[("no_swarm", "pooled", setting, "bin_recovery_abs_error")] == pytest.approx(0.02)
+    assert got[("no_swarm", "pooled", "power_nu1", "nu_default_error")] == pytest.approx(0.01)
+    assert got[("no_swarm", "pooled", "power_nu1", "nu_recovery_error")] == pytest.approx(-0.002 / 3)
+    assert ("no_swarm", "pooled", "step_beta1", "nu_default_error") not in got
+
+
+CHANCE_NAMES = ("recovery_step", "default_step", "bias_family_alpha", "n_asserted", "bias_crit", "n_bias_flags", "p_guard_false_flag",
+                "n_tol_checks", "tol_chance_per_check", "tol_miss_level", "tol_miss_bound", "p_tol_within_bound", "n_tol_misses",
+                "n_interval_checks", "interval_chance_per_check", "interval_miss_level", "interval_miss_bound", "p_interval_within_bound",
+                "n_interval_misses", "p_pass_unbiased", "p_old_rule_tol_part", "mean_error_corr", "stage_passes", "n_bias_flags_bin_average",
+                "old_target_passes")
+
+
+def test_chance_numbers(runs):
+    """The rule and chance numbers of the numbers file are recomputed here from the written tables (fixture run) and from a hand run."""
+    from scipy import stats
+    mod = stage_module()
+    numbers = read(runs.res1, "numbers_aging_recovery.csv")
+    stage_wide = numbers[(numbers["version"] == "") & (numbers["family"] == "") & (numbers["series"] == "")]
+    got = {r["name"]: nan_if_empty(r["value"]) for _, r in stage_wide.iterrows()}
+    assert set(CHANCE_NAMES) <= set(got) and not {"expected_bias_flags", "bias_flags_q95", "max_bin_misses"} & set(got)
+    table, tolerances = read(runs.res1, "aging_recovery.csv"), read(runs.res1, "aging_recovery_tolerances.csv")
+    want = expected_chances(table, tolerances)
+    for name, value in want.items():
+        assert got[name] == pytest.approx(value, rel=1e-6, abs=1e-9), name
+    assert got["recovery_step"] == pytest.approx(DEFAULT_STEP / 8) and got["default_step"] == pytest.approx(DEFAULT_STEP)
+    old = expected_chances(table, tolerances, use_average=True)
+    assert got["n_bias_flags_bin_average"] == old["n_bias_flags"] and got["old_target_passes"] == old["stage_passes"]
+    corr = expected_error_corr(table, tolerances)
+    assert (np.isnan(got["mean_error_corr"]) and np.isnan(corr)) or got["mean_error_corr"] == pytest.approx(corr, abs=1e-6)
+    assert got["stage_passes"] == (1 if runs.first.returncode == 0 else 0)
+    # a hand run with ten calibration seeds: every number again, and the stage's own dict
+    table, tolerances, args = hand_run()
+    rows = dict(mod.chance_rows(table, tolerances))
+    assert set(CHANCE_NAMES) <= set(rows)
+    text_table, text_tolerances = as_text(table), as_text(tolerances)
+    want = expected_chances(text_table, text_tolerances)
+    assert (want["n_asserted"], want["n_tol_checks"], want["n_bias_flags"]) == (7, 21, 0)
+    for name, value in want.items():
+        assert rows[name] == pytest.approx(value, rel=1e-9, abs=1e-12), name
+    assert rows["bias_crit"] == pytest.approx(stats.t(9).isf(0.05 / 14))
+    assert rows["mean_error_corr"] == pytest.approx(expected_error_corr(text_table, text_tolerances)) == pytest.approx(1.0)
+    old = expected_chances(text_table, text_tolerances, use_average=True)
+    assert old["n_bias_flags"] > 0 and old["stage_passes"] == 0  # the bin average is 5% off: the same rule fails it
+    assert rows["n_bias_flags_bin_average"] == old["n_bias_flags"] and rows["old_target_passes"] == 0 and rows["stage_passes"] == 1
+
+
+def hand_note(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE, earlier=()):
+    mod = stage_module()
+    table, tolerances, args = hand_run(nu_recovery_worse, average_scale)
+    saved = mod.EARLIER_RUNS
+    mod.EARLIER_RUNS = tuple(earlier)
+    try:
+        return mod.render_note(table, tolerances, args, month_bias_frame()), (table, tolerances, args)
+    finally:
+        mod.EARLIER_RUNS = saved
+
+
+def test_note_sections():
+    """The note of a hand run: the target (month-factor bias on the simulated networks and on the real data, wide-bin shape of the curve),
+    the guard, the pass rule with its derivation and the figures said to be accepted before the run, the step and the simulator finding."""
+    from rq2lib import note as notelib
+    mod = stage_module()
+    text, (table, tolerances, args) = hand_note()
+    for phrase in ("month-factor bias", "wide-bin shape of the curve", "in-batch lag", "Bias guard.", "Pass rule.", "Simulator step.",
+                   "## Simulator finding for load.py and Phase 8", "bin_average", "numbers_aging_month_bias.csv"):
+        assert phrase in text, phrase
+    rules = dict(mod.chance_rows(table, tolerances))
+    assert "K = 7" in text and f"{rules['bias_crit']:.2f}" in text and "family level" in text and "flagged" in text
+    assert "changed after the first recovery run" in text and "accepted before this run" in text and "independent" in text
+    assert f"{round(100 * rules['p_old_rule_tol_part'])}%" in text and f"{round(100 * rules['p_pass_unbiased'])}%" in text
+    assert f"{rules['mean_error_corr']:.2f}" in text
+    assert str(rules["tol_miss_bound"]) in text and str(rules["interval_miss_bound"]) in text and "97.5%" in text
+    assert "0.95" not in text and "0.951" not in text
+    assert re.search(r"\bplan 07|07-\d\d|\.planning|\bA2\b|\bB2\b|\bC2\b|\bW1\b|\bW4\b|decision B", text) is None, "a planning id or label in the note"
+    assert "\r" not in text and text.endswith("\n")
+    # the same rule with the weighted bin average as target: fails here (the average is 5% off), and the note says so
+    assert rules["n_bias_flags_bin_average"] > 0 and rules["old_target_passes"] == 0
+    assert re.search(r"bin average[^.]*\b" + str(int(rules["n_bias_flags_bin_average"])) + r"\b[^.]*flag", text) and "fails" in text
+    # the month-factor bias on the simulated networks (target 5.0% above the average) and on the real data (the file's values)
+    assert "5.0%" in text
+    for value in (0.0733, 0.3141, 0.0644, 0.2718):
+        assert notelib.percent(value) in text, value
+    same, _ = hand_note(average_scale=1.0)  # a bin average equal to the target: nothing flagged, with either target
+    assert "Flagged:" not in same
+
+
+def test_note_names_flagged_quantities():
+    """A flagged quantity is named in the note with its mean error and standard error, and the stage is said to fail."""
+    mod = stage_module()
+    table, tolerances, args = hand_run()
+    rows = [{k: (None if v is pd.NA else v) for k, v in r.items()} for r in table.to_dict("records")]
+    for r in rows:
+        if r["role"] == "calibration" and r["quantity"] == "nu":  # the nu estimates sit 0.01 too high on every seed: 14 standard errors
+            r["estimate"] = r["estimate"] + 0.01
+    raw = [{**r, "role": {"asserted": "assert", "reported": "assert"}.get(r["role"], r["role"])} for r in rows]
+    out, tol = judged(raw)
+    text = mod.render_note(mod.typed_frame(out, mod.RECOVERY_COLUMNS, provisional=False), mod.typed_frame(tol, mod.TOLERANCE_COLUMNS), args,
+                           month_bias_frame())
+    assert "Flagged:" in text and "power_nu1 nu" in text and "mean error" in text and "standard errors" in text
+    assert "**Failed.**" in text or "fails" in text
+    assert [t for t in tol if t["quantity"] == "nu"][0]["bias_ok"] is False
+
+
+def test_note_no_bare_cause_letters(runs):
+    """The note of the fixture run, the note of a hand run and the module docstring name the causes in words, never by a bare letter."""
+    mod = stage_module()
+    texts = {"fixture note": (runs.res1 / "rq2" / "aging_recovery.md").read_text(encoding="utf-8"), "hand note": hand_note()[0],
+             "docstring": mod.__doc__}
+    label = re.compile(r"(Table|Panel|Figure|Group|Person) $")
+    for name, text in texts.items():
+        assert not re.search(r"\((A|B|C)\)", text), name
+        for m in re.finditer(r"(?<![\w'])([ABC])(?![\w'])", text):
+            before, after = text[:m.start()], text[m.end():]
+            if label.search(before):
+                continue
+            if m.group(1) == "A" and (before == "" or before.endswith(("\n", ". ", ": ", "| "))) and not re.match(r" [A-Z](?![\w'])", after):
+                continue
+            raise AssertionError(f"{name}: bare cause letter {m.group(1)!r} in ...{text[max(0, m.start() - 40):m.end() + 40]!r}...")
+    for words in ("month-factor bias", "wide-bin shape of the curve", "in-batch lag"):
+        assert words in texts["hand note"] and words in texts["docstring"], words
+
+
+def test_month_bias_read_from_fixture(runs):
+    """The fixture writes its own month-bias numbers into the results root of the run; the note quotes those sentinel values, a root
+    without the file stops the run before any network is grown, and the repo's own results/rq2 is neither read nor written."""
+    from rq2lib import note as notelib
+    text = (runs.res1 / "rq2" / "aging_recovery.md").read_text(encoding="utf-8")
+    for value in (0.0733, 0.3141, 0.0644, 0.2718):
+        assert notelib.percent(value) in text, value
+    assert runs.nobias.returncode == 1, runs.nobias.stderr
+    assert MONTH_BIAS_FILE in runs.nobias.stderr and "aging_month_bias.py" in runs.nobias.stderr
+    assert not any((runs.res6 / "rq2" / name).exists() for name in OUTPUTS) and "networks" not in runs.nobias.stdout
+    source = STAGE.read_text(encoding="utf-8")
+    assert source.count("results_dir(") >= 1 and MONTH_BIAS_FILE in source
+    assert not re.search(r"(?<![A-Z_])RESULTS\b", source), "the stage must not build a results path itself"
+    assert runs.after == runs.before  # the repo's results listing is unchanged by the fixture runs
+
+
+def test_note_earlier_runs():
+    """With EARLIER_RUNS empty the note has no sentence on earlier runs; with an entry it says that an earlier full run at 1/8 of the default
+    step failed with its counts and that the step was made smaller after it."""
+    mod = stage_module()
+    assert mod.EARLIER_RUNS == ()
+    text, _ = hand_note()
+    assert "earlier full run" not in text
+    entry = {"divisor": 8, "commit": "abc1234", "n_bias_flags": 3, "n_tol_misses": 9, "n_interval_misses": 41}
+    saved = mod.EARLIER_RUNS
+    table, tolerances, args = hand_run()
+    args.step_divisor = 16
+    try:
+        mod.EARLIER_RUNS = (entry,)
+        text = mod.render_note(table, tolerances, args, month_bias_frame())
+    finally:
+        mod.EARLIER_RUNS = saved
+    sentence = next(line for line in text.split("\n") if "earlier full run" in line)
+    for fragment in ("1/8 of the default step", "abc1234", "3 flagged", "9 tolerance misses", "41 interval misses", "smaller"):
+        assert fragment in sentence, (fragment, sentence)
+
+
+def test_note_direction_from_data():
+    """The sentence that compares the two steps says smaller or larger from the numbers: the bins improve at the recovery step here, and nu
+    does or does not."""
+    for worse, nu_word, other in ((True, "larger", "smaller"), (False, "smaller", "larger")):
+        text, _ = hand_note(nu_recovery_worse=worse)
+        nu_line = next(line for line in text.split("\n") if line.startswith("Step comparison, power_nu1, nu"))
+        assert nu_word in nu_line and other not in nu_line, nu_line
+        for setting in ("step_beta1", "power_nu1"):
+            line = next(line for line in text.split("\n") if line.startswith(f"Step comparison, {setting}, bins"))
+            assert "smaller" in line and "larger" not in line, line
 
 
 # ---------------------------------------------------------------- recovery on a synthetic schedule
