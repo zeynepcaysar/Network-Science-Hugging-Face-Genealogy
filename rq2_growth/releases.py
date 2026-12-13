@@ -20,9 +20,14 @@ Steps: per version the pooled four-family net with the window of the headline st
        generation per month, the share the held-fixed curve predicts, their gap, and the effect (the gap minus its mean over the six
        months before the event) for the months -6 to +6; and the four matched bases (a base and its paired instruct model) around the
        release of their own generation. Intervals: 1,000 two-way Poisson weight draws of rq2lib.bootstrap with the curve and kernel
-       held fixed at the committed point.
+       held fixed at the committed point. Beside them an uploader-only check (a check added after the results were seen, so it never
+       replaces the headline): the same replicates with every model's weight at 1 and a Poisson(1) weight per uploader only
+       (rq2lib.bootstrap.draw_weights, mode "uploader"), so a side of a few models is no longer 0 by construction; a side whose hits in the
+       months 0 to +6 come from at most three uploaders is marked in the notes.
 Output (results/rq2/, HFG_RESULTS replaces results/): release_generations.csv (one row per generation and version), release_shares.csv
-       (one row per version, pair, side and month), numbers_releases.csv, releases.png and releases.md (the generated note). Written only
+       (one row per version, pair, side and month; the uploader-only limits are the last two columns, lo_uploader and hi_uploader),
+       numbers_releases.csv (per side also effect_mean_after_lo_uploader, effect_mean_after_hi_uploader and n_uploaders_after, the distinct
+       uploaders of the side's hits in the months 0 to +6), releases.png and releases.md (the generated note). Written only
        through load.save_table, load.save_fig and note.write_note with 8 significant digits; no file holds a date or time of the run and
        results are collected by key, so a rerun gives the same bytes whatever --max-workers is. Nothing is written until every task is done.
        --set small writes release_small_shares.csv, numbers_release_small.csv, release_small.png and release_small.md instead (in the
@@ -67,12 +72,14 @@ SMALL_OUTPUTS = ("release_small_shares.csv", "numbers_release_small.csv", "relea
 SMALL_STAT_NAMES = ("n_models_weighted",)  # also written for --set small: the models of a side that carry a parent weight (not left out)
 ZERO_SHARE = 0.025   # a limit cuts off this share of the draws on each side; a point mass of at least this size at 0 puts 0 inside the limits
 SHARE_COLUMNS = ("version", "pair", "side", "month", "rel_month", "observed", "predicted", "gap", "effect", "lo", "hi", "n_hits",
-                 "n_hits_family", "coverage", "aging_point_id")
-SHARE_FLOATS = ("observed", "predicted", "gap", "effect", "lo", "hi", "n_hits", "n_hits_family", "coverage")
+                 "n_hits_family", "coverage", "aging_point_id", "lo_uploader", "hi_uploader")   # the last two: the check added after the results
+SHARE_FLOATS = ("observed", "predicted", "gap", "effect", "lo", "hi", "n_hits", "n_hits_family", "coverage", "lo_uploader", "hi_uploader")
 GENERATION_COLUMNS = ("version", "family", "generation", "n_models", "children", "event_month", "qualifies")
 STAT_NAMES = ("event_month", "effect_mean_after", "effect_mean_after_lo", "effect_mean_after_hi", "effect_at_event", "gap_mean_before",
               "gap_mean_after", "observed_mean_before", "observed_mean_after", "predicted_mean_before", "predicted_mean_after",
-              "n_months_before", "n_months_after", "n_hits_after", "coverage_mean", "n_models_left_out", "children_left_out")
+              "n_months_before", "n_months_after", "n_hits_after", "coverage_mean", "n_models_left_out", "children_left_out",
+              "effect_mean_after_lo_uploader", "effect_mean_after_hi_uploader", "n_uploaders_after")   # the last three: the check added after the results
+UPLOADER_HEADING = "## Uploader-only check (added after the results were seen)"
 SIDE_COLORS = {"old": "#0072B2", "new": "#D55E00"}   # Okabe-Ito, colour-blind safe
 NAN = float("nan")
 
@@ -118,7 +125,34 @@ def side_stats(version, side, result, event_month, point_id, n_weighted=0):
             "n_months_before": int(np.isfinite(result["gap"][before]).sum()), "n_months_after": int(np.isfinite(result["gap"][after]).sum()),
             "n_hits_after": float(np.nansum(result["n_hits"][after])), "coverage_mean": finite_mean(result["coverage"]),
             "n_models_left_out": len(side["left_out"]), "children_left_out": sum(c for _, c in side["left_out"]),
-            "left_out": side["left_out"], "aging_point_id": point_id, "n_models_weighted": int(n_weighted)}
+            "effect_mean_after_lo_uploader": result["after_lo_uploader"], "effect_mean_after_hi_uploader": result["after_hi_uploader"],
+            "n_uploaders_after": result["n_uploaders_after"], "left_out": side["left_out"], "aging_point_id": point_id, "n_models_weighted": int(n_weighted)}
+
+
+def uploader_draws(ctx, reps):
+    """The replicate weights of the uploader-only check: every model weighs 1 and each uploader has the Poisson(1) weight of the two-way draw
+    of the same replicate (rq2lib.bootstrap.draw_weights, mode "uploader")."""
+    return (bootstrap.draw_weights(ctx, r, mode="uploader") for r in range(reps))
+
+
+def uploaders_after(study, side):
+    """The number of distinct uploaders of the hits on a side in the months 0 to +WINDOW_MONTHS after its event (the months of the mean effect)."""
+    hits = np.flatnonzero(np.asarray(side["mask"], bool)[study["hit_parent"]])
+    month = study["hit_month"][hits] - int(side["event_index"])
+    inside = (month >= 0) & (month <= release.WINDOW_MONTHS)
+    return int(len(np.unique(study["hit_uploader"][hits[inside]])))
+
+
+def run_both(study, sides, ctx, reps):
+    """release.run_sides with the two-way draws (the headline) and, beside it, with the uploader-only draws: the result dicts of the two-way
+    run with lo_uploader, hi_uploader (13 months), after_lo_uploader, after_hi_uploader and n_uploaders_after added; nothing of the two-way run
+    changes."""
+    two_way = release.run_sides(study, sides, (bootstrap.draw_weights(ctx, r) for r in range(reps)))
+    uploader = release.run_sides(study, sides, uploader_draws(ctx, reps))
+    for side, result, extra in zip(sides, two_way, uploader):
+        result.update({"lo_uploader": extra["lo"], "hi_uploader": extra["hi"], "after_lo_uploader": extra["after_lo"],
+                       "after_hi_uploader": extra["after_hi"], "n_uploaders_after": uploaders_after(study, side)})
+    return two_way
 
 
 def version_task(spec):
@@ -152,8 +186,7 @@ def version_task(spec):
         if not run:
             continue
         study = release.study_data(ages, ctx, rep, point, groups.family_mask(net, family))
-        draws = (bootstrap.draw_weights(ctx, r) for r in range(reps))
-        results = release.run_sides(study, run, draws)
+        results = run_both(study, run, ctx, reps)
         weighted = np.unique(study["node"])   # the models of the family that carry a parent weight (dated, with exposure)
         for side, result in zip(run, results):
             pair = release.pair_name(side["pair"])
@@ -162,7 +195,8 @@ def version_task(spec):
                                    "rel_month": int(result["rel_month"][i]), "observed": result["observed"][i], "predicted": result["predicted"][i],
                                    "gap": result["gap"][i], "effect": result["effect"][i], "lo": result["lo"][i], "hi": result["hi"][i],
                                    "n_hits": result["n_hits"][i], "n_hits_family": result["n_hits_family"][i],
-                                   "coverage": result["coverage"][i], "aging_point_id": point_id})
+                                   "coverage": result["coverage"][i], "aging_point_id": point_id,
+                                   "lo_uploader": result["lo_uploader"][i], "hi_uploader": result["hi_uploader"][i]})
             stats.append(side_stats(version, side, result, release.month_text(side["event"]), point_id,
                                     int(np.isin(np.flatnonzero(side["mask"]), weighted).sum())))
             print(f"note: {version} {pair} {side['side']}: mean effect months 0 to 6 = {result['after_mean']:.4g} "
@@ -472,8 +506,9 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging, r
     lines += ["## Other releases inside the windows", ""]
     lines += other_release_lines(generations[generations["version"] == shown], pairs)
     lines += ["", "These other releases share the family's hits in the same months, so a gap in a window can come from them as well as from the "
-              "pair; they are drawn in the left panels as dotted lines.", "",
-              "## What this is and is not", "",
+              "pair; they are drawn in the left panels as dotted lines.", ""]
+    lines += uploader_section(stats, pairs, versions, release.BASE_RELEASE)
+    lines += ["## What this is and is not", "",
               "The gap describes what happened in a month next to what popularity and age predict; it does not explain it. The prediction "
               "conditions on the models' realised child counts and ages, so it is not a forecast made before the release. The other "
               f"{pairs_count(len(release.RELEASE_PAIRS) - len(pairs))} of the rule are in plan 07-11's cut list (D-13); only the "
@@ -552,6 +587,57 @@ def flagged(row):
 def small_limits(row):
     """limits_text of a side, with '(0 by construction)' where flagged."""
     return limits_text(row) + (" (0 by construction)" if flagged(row) else "")
+
+
+def few_uploaders(row):
+    """True when a side has an effect and its hits in the months 0 to +6 come from at most three uploaders: under the uploader-only draws
+    every one of them weighs 0 in at least ZERO_SHARE of the draws, so the side has no hit at all there and its lower limit is set by that case."""
+    return bool(np.isfinite(row["effect_mean_after"]) and zero_by_construction(row["n_uploaders_after"]))
+
+
+def uploader_limits_text(row):
+    """'effect [lo, hi]' of the uploader-only draws, with '(at most three uploaders)' where few_uploaders, or 'n/a'."""
+    if not np.isfinite(row["effect_mean_after"]):
+        return "n/a"
+    lo, hi = row["effect_mean_after_lo_uploader"], row["effect_mean_after_hi_uploader"]
+    limits = f"[{note.g3(lo)}, {note.g3(hi)}]" if np.isfinite(lo) and np.isfinite(hi) else "[n/a]"
+    return f"{note.g3(row['effect_mean_after'])} {limits}" + (" (at most three uploaders)" if few_uploaders(row) else "")
+
+
+def uploader_sides(pairs, base_release):
+    """[(pair, side)] of the uploader-only tables: old and new of every pair, each followed by the matched base of its pair, then the matched
+    bases whose pair is not in pairs."""
+    out = []
+    for pair in pairs:
+        out += [(pair, "old"), (pair, "new")] + [(pair, f"base:{label}") for label, base_pair in base_release if base_pair == pair]
+    return out + [(base_pair, f"base:{label}") for label, base_pair in base_release if base_pair not in pairs]
+
+
+def uploader_section(stats, pairs, versions, base_release):
+    """The lines of "Uploader-only check (added after the results were seen)": what each set of limits resamples, the mark of a side of at most
+    three uploaders, and per version a table of the two sets of limits side by side for every side of the set."""
+    lines = [UPLOADER_HEADING, "",
+             "The headline limits of this note give a Poisson(1) weight to every model and every uploader (two-way). This check keeps the weight of "
+             "every model at 1 and draws only the uploaders' weights (uploader-only), so a side of a few models is no longer 0 by construction. It was "
+             "added after the results were seen and changes no headline number: the two-way limits and every other column are as they were, and the "
+             "tables below set the two sets of limits side by side.", "",
+             "A side whose hits in the months 0 to +6 come from at most three uploaders is marked (at most three uploaders) in the uploader-only "
+             f"column: one of its uploaders weighs 0 in {100 * math.exp(-1):.1f} percent of the draws, two of them both in {100 * math.exp(-2):.1f}, "
+             f"three in {100 * math.exp(-3):.1f}, so in at least {100 * ZERO_SHARE:.1f} percent of the draws the side has no hit at all in those months and "
+             "its lower limit is set by that case, not by the spread of many uploaders. Read the observed next to the predicted share for such a side.", ""]
+    sides = uploader_sides(pairs, base_release)
+    for version in versions:
+        lines += [f"### {version}", ""]
+        rows = []
+        for pair, side in sides:
+            hit = stats[(stats["version"] == version) & (stats["pair"] == release.pair_name(pair)) & (stats["side"] == side)]
+            if not len(hit):
+                rows.append([release.pair_name(pair), side_label(pair, side), "n/a", "n/a", "n/a"])
+                continue
+            r = hit.iloc[0]
+            rows.append([release.pair_name(pair), side_label(pair, side), small_limits(r), uploader_limits_text(r), f"{int(r['n_uploaders_after']):,}"])
+        lines += table(["pair", "side", "two-way limits", "uploader-only limits", "uploaders in months 0 to +6"], rows) + [""]
+    return lines
 
 
 def cut_sentence(aging, versions):
@@ -657,8 +743,9 @@ def render_small_note(stats, generations, pairs, versions, reps, provisional, ag
                 f"({int(r['n_models_weighted'])})" for w, r in flag_rows if w == v]
         lines += [f"- On `{v}`, the limits of these sides contain 0 by construction (models with a weight in brackets): {'; '.join(rows)}." if rows
                   else f"- On `{v}`, no side has at most three models with a weight."]
-    lines += ["- Degree cut. " + cut_sentence(aging, versions), "",
-              f"## The {count} pairs", "",
+    lines += ["- Degree cut. " + cut_sentence(aging, versions), ""]
+    lines += uploader_section(stats, pairs, versions, base_release)
+    lines += [f"## The {count} pairs", "",
               f"The pairs hold a matched base model when the older or the newer generation contains the base or the paired instruct model of one of "
               f"the four matched base models. {len(with_base)} pairs hold a matched base model and {len(pairs) - len(with_base)} hold none; no other of these "
               "pairs holds one." + repeated_base_sentence(base_release, generations[generations["version"] == shown]), ""]

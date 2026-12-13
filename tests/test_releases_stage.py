@@ -767,8 +767,9 @@ def test_uploader_section_labelled():
     import releases
     from rq2lib import release
     generations = committed_generations()
+    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
     detail = releases.render_note(stats_for(release.DETAIL_PAIRS, release.BASE_RELEASE), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False,
-                                  AGING_FACTS)
+                                  AGING_FACTS, recovery=recovery)
     pairs = releases.SMALL_PAIRS
     base_release = releases.base_release_of(pairs)
     small = releases.render_small_note(stats_for(pairs, base_release), generations, pairs, list(VERSIONS), 1000, False, AGING_FACTS, base_release)
@@ -805,7 +806,8 @@ def test_uploader_columns_for_every_side(runs, small):
         sides = shares.groupby(["version", "pair", "side"])
         for _, part in sides:
             assert part["rel_month"].astype(int).tolist() == list(range(-6, 7))
-            assert (part.loc[part["effect"] != "", "lo_uploader"] != "").any()
+            shown = part[part["effect"] != ""]
+            assert len(shown) == 0 or (shown["lo_uploader"] != "").any()   # a side without any month with a gap has no limits to write
         series = numbers[numbers["name"] == "effect_mean_after"].set_index(["version", "family", "series"]).index
         for name in UPLOADER_NAMES:
             assert set(numbers.loc[numbers["name"] == name].set_index(["version", "family", "series"]).index) == set(series), name
