@@ -264,7 +264,8 @@ def test_recovery_sentence_of_the_release_notes_follows_the_recovery_table():
     assert releases.recovery_sentence(recovery) == committed
     assert committed in committed_bytes("release_small.md").decode("utf-8")
     passed = releases.recovery_sentence({**recovery, "n_failed": 0, "n_young": 0})
-    assert "failed" not in passed and "came back in every age bin" in passed
+    assert "failed" not in passed and "came back in every age bin" not in passed
+    assert "recovery check of the step curve passed" in passed and "no more misses than chance allows" in passed and "aging_recovery.md" in passed
     spread = releases.recovery_sentence({**recovery, "n_young": 1})
     assert "failed in part" in spread and "most clearly on the youngest" not in spread and "not mostly on the youngest age bins" in spread
     unread = releases.recovery_sentence(None)
@@ -458,6 +459,7 @@ def stub_the_inputs(monkeypatch, releases):
     monkeypatch.setattr(releases.load, "load_net", lambda *a, **k: object())
     monkeypatch.setattr(releases.events, "family_window", lambda net: (0, 86400))
     monkeypatch.setattr(releases, "read_recovery", lambda: None)
+    monkeypatch.setattr(releases.aging_caveats, "read_cut", lambda versions: {v: dict(AGING_FACTS[v]) for v in versions})
     monkeypatch.setattr(releases, "ProcessPoolExecutor", FakePool)
 
 
@@ -815,3 +817,61 @@ def test_uploader_columns_for_every_side(runs, small):
         assert len(counts) == len(series) == sides.ngroups and (counts >= 0).all()
         text = (res / "rq2" / note_name).read_text(encoding="utf-8")
         assert UPLOADER_HEADING in text and text.count(UPLOADER_HEADER) == len(VERSIONS)
+
+
+# ---------------------------------------------------------------- the degree cut of the aging curve in releases.md
+def committed_cut():
+    """The cut of the aging curve of every version as the committed numbers_release_small.csv holds it (written by the stage from the fit rows)."""
+    frame = committed_frame("numbers_release_small.csv")
+    out = {}
+    for v in VERSIONS:
+        part = frame[(frame["version"] == v) & (frame["series"] == "") & (frame["family"] == "")].set_index("name")["value"]
+        out[v] = {"aging_k_trunc": int(part["aging_k_trunc"]), "aging_hit_share": float(part["aging_hit_share"])}
+    return out
+
+
+def test_release_note_has_cut_sentence():
+    """render_note given the cut holds aging_caveats.cut_sentence as its own paragraph directly after the paragraph 'The gap describes' under
+    'What this is and is not'; without the cut there is none; the bullet 'Degree cut.' of release_small.md is the committed one."""
+    import releases
+    from rq2lib import aging_caveats, release
+    generations = committed_generations()
+    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    cut = committed_cut()
+    sentence = aging_caveats.cut_sentence("the predicted shares", cut, list(VERSIONS))
+    text = releases.render_note(empty_stats(), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS, recovery=recovery, cut=cut)
+    paragraphs = text.split("\n\n")
+    where = next(i for i, p in enumerate(paragraphs) if p.startswith("The gap describes"))
+    assert paragraphs[where + 1] == sentence and paragraphs.count(sentence) == 1
+    assert text.index("## What this is and is not") < text.index(sentence) < text.index("## Inputs and status")
+    assert "2,051 children on `full`" in sentence and "3,077 children on `quant_collapsed`" in sentence and "k_trunc" in sentence
+    bare = releases.render_note(empty_stats(), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS, recovery=recovery)
+    assert sentence not in bare and bare.replace("\n\n" + sentence, "") == text.replace("\n\n" + sentence, "")
+    pinned = ("For the Llama 3 to 3.1", "The limits of a matched base", "The gap describes", "The aging parameter file is")
+    assert note_paragraphs(text, *pinned) == note_paragraphs(committed_bytes("releases.md").decode("utf-8"), *pinned)
+
+    pairs = releases.SMALL_PAIRS
+    small = releases.render_small_note(empty_stats(), generations, pairs, list(VERSIONS), 1000, False, cut, releases.base_release_of(pairs),
+                                       recovery=recovery)
+    mine = [line for line in small.splitlines() if line.startswith("- Degree cut. ")]
+    theirs = [line for line in committed_bytes("release_small.md").decode("utf-8").splitlines() if line.startswith("- Degree cut. ")]
+    assert len(mine) == 1 and mine == theirs
+
+
+def test_main_stops_before_writing_when_the_cut_cannot_be_read(monkeypatch, tmp_path, capsys):
+    """A numbers_aging.csv without the cut of a version stops main() with exit 1 and a message that names the file, before any task starts and
+    before anything is written, for both sets."""
+    import releases
+    stub_the_inputs(monkeypatch, releases)
+
+    def broken(versions):
+        raise ValueError("numbers_aging.csv has no k_trunc row of the joint headline fit on full")
+    monkeypatch.setattr(releases.aging_caveats, "read_cut", broken)
+    started = []
+    monkeypatch.setattr(releases, "ProcessPoolExecutor", lambda **kwargs: started.append(kwargs))
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    for args in ((), ("--set", "small")):
+        monkeypatch.setattr(sys, "argv", ["releases.py", *args])
+        assert releases.main() == 1
+        assert "error:" in capsys.readouterr().err
+        assert not started and not [p for p in tmp_path.rglob("*") if p.is_file()]
