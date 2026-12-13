@@ -20,12 +20,18 @@ estimator would give if the realised hits equalled their expectation. On a netwo
 step=0) the estimate has mean zero around this target; on the default step the simulator's own batch lags (a stale clock, a stale
 degree and a stale pool inside a batch) remain a separate and visible difference.
 
-Two curves are exact so far. A step table whose edges are the age edges of the pieces is constant on every piece, so its weight is
+Three curves are exact. A step table whose edges are the age edges of the pieces is constant on every piece, so its weight is
 (k + a0)^beta x the value of the piece's age bin, and W is a running sum (a difference array over the piece starts and ends). The
 exponential exp(-age / tau) factorises, exp(-(t - e) / tau) = exp(e / tau) x exp(-t / tau): the second factor is the same for
-every candidate of a hit and cancels in the probability, so only the entry seconds enter; time is cut into blocks and each
-block is rebased on the newest parent alive at its start, so no exponent leaves the range of float64, even when the pool holds
-only parents decades older than the window. A step table reads the age at the second before the hit, as the estimator does.
+every candidate of a hit and cancels in the probability, so only the entry seconds enter. The power law (1 + age in days)^-nu is
+written as a sum of decaying exponentials, (1 + x)^-nu = sum_m w_m exp(-r_m x), with the weights and rates of power_terms (a
+trapezoid rule on the Gamma integral, its relative error checked every time the terms are built); every term factorises like the
+exponential, and the terms are summed per hit. Time is cut into blocks and each block is rebased, so that no exponent leaves the
+range of float64: a single exponential is rebased on the newest parent alive at the start of its block, even when the pool holds
+only parents decades older than the window; a term of the power law is cut at calendar months and at 30 / r_m days, and a
+(piece, term) pair stops counting once its factor is below e^-50 of its start (the slow terms carry the old parents). A step
+table reads the age at the second before the hit, as the estimator does; the exponential and the power law read it at the event
+second, the clock of load.simulate (one second later, which changes a weight by 1e-5 at most and a ratio of weights by less).
 
     ctx, ages = agefit.age_context(net, rep, bounds, months, version, net_key)
     rd = agefit.age_row(ctx, ages, node_mask=None)
@@ -38,23 +44,27 @@ Arrays only, no network access, no os.chdir. The module works on networks grown 
 (rq2lib.heldout) and imports none of the held-out modules.
 """
 import numpy as np
+from scipy import special
 
 from rq2lib import agefit, exposure
 
 SECONDS_PER_DAY = 86400
 BLOCK_EXPONENT = 30.0  # a block of time is at most this many e-folds of one term long, so exp(rate x time inside a block) stays far from overflow
 DROP_EXPONENT = 50.0   # a (piece, term) pair of a multi-term curve stops counting when its factor is below e^-50 of its start
+POWER_TOL = 1e-8       # largest relative error of the expansion of (1 + x)^-nu over the ages of a network, checked on every build
+POWER_STEPS = (0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15)  # step h of the trapezoid rule in log rate, coarse to fine
+POWER_MAX_TERMS = 2000  # a nu so small that the expansion needs more terms than this is refused
 
 
 # ---------------------------------------------------------------- the curve
 def _check_curve(aging, ages):
-    """The kind of a planted aging spec ("piecewise" or "exp") after checking it against the pieces; ValueError for anything else.
+    """The kind of a planted aging spec ("piecewise", "exp" or "power") after checking it against the pieces; ValueError for anything else.
 
     A piecewise spec is ("piecewise", edges_days, values) as load.simulate takes it: its edges (days, the first 0) must be the age
     edges the pieces were cut at, in seconds, so that its value is constant on every piece (the weight is exact only then).
     """
     if not isinstance(aging, (tuple, list)) or len(aging) == 0 or not isinstance(aging[0], str):
-        raise ValueError(f"aging must be a tuple ('piecewise', edges_days, values) or ('exp', tau_days), not {aging!r}")
+        raise ValueError(f"aging must be a tuple ('piecewise', edges_days, values), ('exp', tau_days) or ('power', nu), not {aging!r}")
     kind = aging[0]
     if kind == "piecewise":
         if len(aging) != 3:
@@ -72,12 +82,57 @@ def _check_curve(aging, ages):
         if len(aging) != 2 or not (np.isfinite(float(aging[1])) and float(aging[1]) > 0):
             raise ValueError(f"aging ('exp', tau_days) needs a finite tau > 0, got {aging!r}")
         return kind
-    raise ValueError(f"aging kind {kind!r} has no exact target (known: 'piecewise', 'exp')")
+    if kind == "power":
+        if len(aging) != 2 or not (np.isfinite(float(aging[1])) and float(aging[1]) >= 0):
+            raise ValueError(f"aging ('power', nu) needs a finite nu >= 0, got {aging!r}")
+        return kind
+    raise ValueError(f"aging kind {kind!r} has no exact target (known: 'piecewise', 'exp', 'power')")
 
 
-def _terms(aging):
+def power_terms(nu, max_age_days, tol=POWER_TOL):
+    """(weights, rates per day) with  sum_m weights[m] exp(-rates[m] x) = (1 + x)^-nu  for x in days from 0 to max_age_days.
+
+    From (1 + x)^-nu = (1 / Gamma(nu)) x the integral over t of exp(nu t - e^t (1 + x)) the trapezoid rule in t gives the weights
+    h exp(nu t_m - e^(t_m)) / Gamma(nu) and the rates e^(t_m) (per day). The range of t covers both tails to a hundredth of tol and
+    the step h is taken from POWER_STEPS, the coarsest that keeps the largest relative error on a dense logarithmic grid of x from
+    0 to max_age_days at or below tol (the error is checked every time the terms are built; about 70 to 130 terms for nu between
+    0.5 and 2 over 25,000 days). ValueError when no step reaches tol (naming the tolerance and the best error), for nu < 0 or not
+    finite, and for a nu that would need more than POWER_MAX_TERMS terms. nu = 0 is one term of weight 1 and rate 0.
+    """
+    nu, top = float(nu), max(float(max_age_days), 0.0)
+    if not (np.isfinite(nu) and nu >= 0):
+        raise ValueError(f"the power law needs a finite nu >= 0, got nu = {nu}")
+    if nu == 0:
+        return np.array([1.0]), np.array([0.0])
+    scale = tol * 1e-2
+    t_lo = np.log(scale * special.gamma(nu + 1.0)) / nu - np.log1p(top)  # below it the integral is under scale x its value at any age
+    t_hi = max(np.log(nu), 0.0)
+    while nu * t_hi - np.exp(t_hi) > np.log(scale * special.gamma(nu)) and t_hi < 700:
+        t_hi += 0.25
+    days = np.concatenate([[0.0], np.geomspace(1e-6, max(top, 1e-6), 4000)])
+    exact = (1.0 + days) ** -nu
+    best = float("inf")
+    for h in POWER_STEPS:
+        n = int(np.ceil((t_hi - t_lo) / h)) + 1
+        if n > POWER_MAX_TERMS:
+            raise ValueError(f"nu = {nu:g} needs {n} terms over {top:g} days, more than the {POWER_MAX_TERMS} allowed")
+        t = t_lo + h * np.arange(n)
+        rates = np.exp(t)
+        weights = h * np.exp(nu * t - rates - special.gammaln(nu))
+        error = float(np.max(np.abs(np.exp(-np.outer(days, rates)) @ weights / exact - 1.0)))
+        best = min(best, error)
+        if error <= tol:
+            return weights, rates
+    raise ValueError(f"the expansion of (1 + x)^-{nu:g} over 0 .. {top:g} days reaches a relative error of {best:.2e}, "
+                     f"not the tolerance {tol:g}")
+
+
+def _terms(aging, max_age_days):
     """(weights, rates per day, single): the aging function as a sum of decaying exponentials; single when it is one exponential."""
-    return np.array([1.0]), np.array([1.0 / float(aging[1])]), True
+    if aging[0] == "exp":
+        return np.array([1.0]), np.array([1.0 / float(aging[1])]), True
+    weights, rates = power_terms(float(aging[1]), max_age_days)
+    return weights, rates, len(weights) == 1
 
 
 # ---------------------------------------------------------------- the step table
@@ -119,6 +174,11 @@ def _block_edges(bounds, rate):
     return np.append(bounds[month] + (length[month] * j) // n_sub[month], bounds[-1])
 
 
+def _seconds(x):
+    """x seconds as a whole number of seconds, at most 1e15 (a rate of 1e-30 per second reaches farther than any network is old)."""
+    return int(min(np.ceil(x), 1e15))
+
+
 def _newest_edges(bounds, rate, entry):
     """Block edges of a single exponential: a block runs until a parent enters more than BLOCK_EXPONENT / rate seconds after the
     newest parent alive at the block's start; that entry second starts the next block (so no factor exceeds e^30, and the pool
@@ -126,7 +186,7 @@ def _newest_edges(bounds, rate, entry):
     start, stop = int(bounds[0]), int(bounds[-1])
     if rate <= 0:
         return np.array([start, stop], np.int64)
-    reach = int(np.ceil(BLOCK_EXPONENT / rate))
+    reach = _seconds(BLOCK_EXPONENT / rate)
     later = np.unique(entry)
     later = later[(later > start) & (later < stop)]
     alive = entry[entry <= start]
@@ -153,7 +213,7 @@ def _parts(lo, hi, entry, c, bounds, rate, single):
     """
     hi_eff = hi
     if rate > 0 and not single:
-        hi_eff = np.minimum(hi, entry + int(np.ceil(DROP_EXPONENT / rate)))
+        hi_eff = np.minimum(hi, entry + _seconds(DROP_EXPONENT / rate))
     piece = np.flatnonzero(hi_eff > lo)
     edges = _newest_edges(bounds, rate, entry) if single else _block_edges(bounds, rate)
     first = np.searchsorted(edges, lo[piece], side="right") - 1
@@ -249,7 +309,7 @@ def expected_piece_hits(ages, hit_t, entry_sec, a, beta, aging, t0=None):
 
     ages is agekernel.age_pieces' dict (node, k, lo, seconds, age_bin, bounds, edges_seconds, n_bins; a piece covers the seconds
     lo .. lo + seconds - 1); hit_t the event seconds of the counted hits (ctx["hit_t"]); entry_sec the pool entry second of every
-    node (ctx["entry_sec"]); aging ("piecewise", edges_days, values) or ("exp", tau_days) as load.simulate takes
+    node (ctx["entry_sec"]); aging ("piecewise", edges_days, values), ("exp", tau_days) or ("power", nu) as load.simulate takes
     them; t0 the window start, checked against ages["bounds"][0]. A hit at second t is placed at t - 1, where its parent was last at
     risk (the estimator's convention); the pool at that second is every piece alive then, with no node mask and no degree cut. The
     pieces keep the order of ages. The values add up to the number of hits. ValueError for a curve the target does not know, a
@@ -278,7 +338,8 @@ def expected_piece_hits(ages, hit_t, entry_sec, a, beta, aging, t0=None):
     if kind == "piecewise":
         values = np.asarray(aging[2], np.float64)
         return _step_hits(lo, hi, c * values[np.asarray(ages["age_bin"], np.int64)], hit_s)
-    weights, rates, single = _terms(aging)
+    oldest = (int(hit_s[-1]) + 1 - int(entry.min())) / SECONDS_PER_DAY if len(entry) else 0.0
+    weights, rates, single = _terms(aging, oldest + 1.0)
     return _exponential_hits(lo, hi, entry, c, bounds, hit_s, weights, rates, single)
 
 
