@@ -12,6 +12,96 @@ The same study as `releases.md`, with the same rule, windows, event, kernel, agi
 - On `quant_collapsed`, the limits of these sides contain 0 by construction (models with a weight in brackets): Mistral 7B v0.1 to 7B v0.2 / Mistral 7B v0.1 (2); Mistral 7B v0.1 to 7B v0.2 / Mistral 7B v0.2 (1); Mistral 7B v0.2 to 7B v0.3 / Mistral 7B v0.2 (1); Mistral 7B v0.2 to 7B v0.3 / Mistral 7B v0.3 (2); Mistral 7B v0.1 to 7B v0.2 / Mistral-7B (matched base) (2); Mistral 7B v0.2 to 7B v0.3 / Mistral-7B (matched base) (2); Qwen 2.5 to 3 / Qwen2.5-7B (matched base) (2); Gemma 1 to 2 / Gemma-2-9B (matched base) (1); Gemma 2 to 3 / Gemma-2-9B (matched base) (1).
 - Degree cut. The aging curve behind the predicted shares is fitted only on parent-moments with at most k_trunc children (the cut of its fit: 2,051 children on `full`, holding 67.4% of the edges of the dated parents; 2,051 children on `no_swarm`, holding 86.7% of the edges of the dated parents; 3,077 children on `quant_collapsed`, holding 66.3% of the edges of the dated parents), so the prediction applies the curve above the cut, where it was not fitted; this is stated here and changes no value of this note.
 
+## Uploader-only check (added after the results were seen)
+
+The headline limits of this note give a Poisson(1) weight to every model and every uploader (two-way). This check keeps the weight of every model at 1 and draws only the uploaders' weights (uploader-only), so a side of a few models is no longer 0 by construction. It was added after the results were seen and changes no headline number: the two-way limits and every other column are as they were, and the tables below set the two sets of limits side by side.
+
+A side whose hits in the months 0 to +6 come from at most three uploaders is marked (at most three uploaders) in the uploader-only column: one of its uploaders weighs 0 in 36.8 percent of the draws, two of them both in 13.5, three in 5.0, so in at least 2.5 percent of the draws the side has no hit at all in those months and its lower limit is set by that case, not by the spread of many uploaders. Read the observed next to the predicted share for such a side.
+
+### full
+
+| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |
+|---|---|---|---|---|
+| Llama 2 to 3 | Llama 2 | -0.0391 [-0.313, 0.0481] | -0.0391 [-0.0873, 0.0092] | 350 |
+| Llama 2 to 3 | Llama 3 | -0.0306 [-0.15, 0.0197] | -0.0306 [-0.0574, -0.00291] | 896 |
+| Qwen 1.5 to 2 | Qwen 1.5 | 0.0379 [-0.157, 0.149] | 0.0379 [-0.0991, 0.111] | 316 |
+| Qwen 1.5 to 2 | Qwen 2 | -0.0269 [-0.0599, 0.11] | -0.0269 [-0.0457, 0.00858] | 255 |
+| Qwen 2.5 to 3 | Qwen 2.5 | -0.0499 [-0.133, 0.0357] | -0.0499 [-0.1, -0.00236] | 1,101 |
+| Qwen 2.5 to 3 | Qwen 3 | 0.123 [0.0303, 0.215] | 0.123 [0.0895, 0.16] | 1,463 |
+| Qwen 2.5 to 3 | Qwen2.5-7B (matched base) | -0.00761 [-0.045, 0.0192] (0 by construction) | -0.00761 [-0.0232, 0.0067] | 585 |
+| Qwen 3 to 3.5 | Qwen 3 | -0.0863 [-0.223, 0.0108] | -0.0863 [-0.127, -0.0531] | 4,229 |
+| Qwen 3 to 3.5 | Qwen 3.5 | 0.0247 [-0.0151, 0.0686] | 0.0247 [0.00789, 0.0419] | 2,537 |
+| Gemma 1 to 2 | Gemma 1 | -0.354 [-0.502, -0.136] | -0.354 [-0.485, -0.266] | 394 |
+| Gemma 1 to 2 | Gemma 2 | 0.0395 [0.00727, 0.219] | 0.0395 [0.0199, 0.0908] | 463 |
+| Gemma 1 to 2 | Gemma-2-9B (matched base) | 0.0113 [0, 0.106] (0 by construction) | 0.0113 [0.00399, 0.0331] | 161 |
+| Gemma 2 to 3 | Gemma 2 | -0.0883 [-0.222, -0.00308] | -0.0883 [-0.161, -0.0535] | 359 |
+| Gemma 2 to 3 | Gemma 3 | 0.25 [0.0494, 0.39] | 0.25 [0.201, 0.3] | 1,472 |
+| Gemma 2 to 3 | Gemma-2-9B (matched base) | -0.00584 [-0.0591, 0.0158] (0 by construction) | -0.00584 [-0.0348, 0.01] | 64 |
+| Gemma 3 to 4 | Gemma 3 | -0.197 [-0.327, -0.0024] | -0.197 [-0.282, -0.13] | 832 |
+| Gemma 3 to 4 | Gemma 4 | 0.127 [0.00641, 0.23] | 0.127 [0.0761, 0.176] | 1,972 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral 7B v0.1 | -0.184 [-0.447, 0.116] (0 by construction) | -0.184 [-0.352, -0.0882] | 849 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral 7B v0.2 | 0.00757 [-0.0237, 0.0445] (0 by construction) | 0.00757 [-0.0116, 0.032] | 573 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral-7B (matched base) | -0.247 [-0.49, 0.0259] (0 by construction) | -0.247 [-0.479, -0.139] | 1,174 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral 7B v0.2 | -0.107 [-0.269, 0] (0 by construction) | -0.107 [-0.14, -0.0705] | 189 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral 7B v0.3 | 0.0404 [-0.0223, 0.119] (0 by construction) | 0.0404 [-0.00864, 0.096] | 255 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral-7B (matched base) | -0.174 [-0.306, 0] (0 by construction) | -0.174 [-0.221, -0.122] | 409 |
+
+### no_swarm
+
+| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |
+|---|---|---|---|---|
+| Llama 2 to 3 | Llama 2 | -0.0822 [-0.373, 0.0205] | -0.0822 [-0.13, -0.0322] | 350 |
+| Llama 2 to 3 | Llama 3 | -0.0233 [-0.134, 0.0236] | -0.0233 [-0.0487, 0.00382] | 896 |
+| Qwen 1.5 to 2 | Qwen 1.5 | 0.0505 [-0.146, 0.182] | 0.0505 [-0.0913, 0.134] | 74 |
+| Qwen 1.5 to 2 | Qwen 2 | 0.00621 [-0.14, 0.141] | 0.00621 [-0.112, 0.0861] | 255 |
+| Qwen 2.5 to 3 | Qwen 2.5 | -0.0369 [-0.128, 0.0492] | -0.0369 [-0.0998, 0.0145] | 1,101 |
+| Qwen 2.5 to 3 | Qwen 3 | 0.0474 [-0.00592, 0.115] | 0.0474 [0.0143, 0.0866] | 1,463 |
+| Qwen 2.5 to 3 | Qwen2.5-7B (matched base) | -0.00988 [-0.0476, 0.0166] (0 by construction) | -0.00988 [-0.0298, 0.00639] | 585 |
+| Qwen 3 to 3.5 | Qwen 3 | -0.0326 [-0.162, 0.0608] | -0.0326 [-0.0731, 0.00176] | 4,229 |
+| Qwen 3 to 3.5 | Qwen 3.5 | 0.00599 [-0.0247, 0.042] | 0.00599 [-0.0101, 0.025] | 2,537 |
+| Gemma 1 to 2 | Gemma 1 | -0.352 [-0.537, -0.117] | -0.352 [-0.466, -0.206] | 125 |
+| Gemma 1 to 2 | Gemma 2 | 0.0903 [-0.00307, 0.221] | 0.0903 [0.0193, 0.199] | 463 |
+| Gemma 1 to 2 | Gemma-2-9B (matched base) | 0.0405 [0, 0.122] (0 by construction) | 0.0405 [0.0178, 0.0737] | 161 |
+| Gemma 2 to 3 | Gemma 2 | -0.0725 [-0.23, 0.0283] | -0.0725 [-0.216, 0.00596] | 359 |
+| Gemma 2 to 3 | Gemma 3 | 0.086 [0.0198, 0.152] | 0.086 [0.0382, 0.134] | 1,472 |
+| Gemma 2 to 3 | Gemma-2-9B (matched base) | -0.00228 [-0.0754, 0.0208] (0 by construction) | -0.00228 [-0.0385, 0.016] | 64 |
+| Gemma 3 to 4 | Gemma 3 | -0.0511 [-0.143, 0.033] | -0.0511 [-0.134, 0.0121] | 832 |
+| Gemma 3 to 4 | Gemma 4 | 0.0529 [-0.00361, 0.123] | 0.0529 [0.00527, 0.105] | 1,972 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral 7B v0.1 | -0.172 [-0.42, 0.133] (0 by construction) | -0.172 [-0.33, -0.074] | 849 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral 7B v0.2 | 0.0124 [-0.0134, 0.0557] (0 by construction) | 0.0124 [-0.00699, 0.0377] | 573 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral-7B (matched base) | -0.228 [-0.482, 0.0451] (0 by construction) | -0.228 [-0.455, -0.124] | 1,174 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral 7B v0.2 | -0.0999 [-0.242, 0] (0 by construction) | -0.0999 [-0.132, -0.0642] | 189 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral 7B v0.3 | 0.0439 [-0.0171, 0.131] (0 by construction) | 0.0439 [-0.00513, 0.104] | 255 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral-7B (matched base) | -0.186 [-0.307, 0] (0 by construction) | -0.186 [-0.232, -0.134] | 409 |
+
+### quant_collapsed
+
+| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |
+|---|---|---|---|---|
+| Llama 2 to 3 | Llama 2 | 0.0212 [-0.214, 0.101] | 0.0212 [-0.0267, 0.068] | 332 |
+| Llama 2 to 3 | Llama 3 | -0.202 [-0.239, 0.00621] | -0.202 [-0.236, -0.165] | 1,888 |
+| Qwen 1.5 to 2 | Qwen 1.5 | -0.00354 [-0.232, 0.143] | -0.00354 [-0.164, 0.0913] | 302 |
+| Qwen 1.5 to 2 | Qwen 2 | -0.0128 [-0.0546, 0.126] | -0.0128 [-0.0297, 0.0216] | 176 |
+| Qwen 2.5 to 3 | Qwen 2.5 | -0.0627 [-0.168, 0.0519] | -0.0627 [-0.123, -0.00414] | 1,382 |
+| Qwen 2.5 to 3 | Qwen 3 | 0.143 [0.0463, 0.241] | 0.143 [0.117, 0.174] | 1,342 |
+| Qwen 2.5 to 3 | Qwen2.5-7B (matched base) | -0.00824 [-0.0572, 0.0281] (0 by construction) | -0.00824 [-0.0293, 0.0101] | 564 |
+| Qwen 3 to 3.5 | Qwen 3 | -0.0993 [-0.228, 0.023] | -0.0993 [-0.147, -0.0589] | 4,175 |
+| Qwen 3 to 3.5 | Qwen 3.5 | 0.0315 [-0.00461, 0.0766] | 0.0315 [0.0159, 0.0499] | 1,832 |
+| Gemma 1 to 2 | Gemma 1 | -0.311 [-0.473, -0.0879] | -0.311 [-0.438, -0.205] | 372 |
+| Gemma 1 to 2 | Gemma 2 | 0.0527 [0.00272, 0.284] | 0.0527 [0.0229, 0.153] | 442 |
+| Gemma 1 to 2 | Gemma-2-9B (matched base) | 0.0209 [0, 0.145] (0 by construction) | 0.0209 [0.00556, 0.078] | 154 |
+| Gemma 2 to 3 | Gemma 2 | -0.116 [-0.362, 0] | -0.116 [-0.241, -0.0561] | 378 |
+| Gemma 2 to 3 | Gemma 3 | 0.434 [0.0847, 0.584] | 0.434 [0.378, 0.486] | 1,980 |
+| Gemma 2 to 3 | Gemma-2-9B (matched base) | -0.0209 [-0.165, 0.0148] (0 by construction) | -0.0209 [-0.081, 0.00498] | 65 |
+| Gemma 3 to 4 | Gemma 3 | -0.303 [-0.422, -0.0392] | -0.303 [-0.367, -0.236] | 901 |
+| Gemma 3 to 4 | Gemma 4 | 0.161 [0.0294, 0.284] | 0.161 [0.117, 0.211] | 1,353 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral 7B v0.1 | -0.0769 [-0.157, 0.0396] (0 by construction) | -0.0769 [-0.124, -0.0183] | 952 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral 7B v0.2 | 0.0284 [-0.0057, 0.0809] (0 by construction) | 0.0284 [0.0037, 0.0575] | 687 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral-7B (matched base) | -0.146 [-0.284, 0.0721] (0 by construction) | -0.146 [-0.266, 0.034] | 1,272 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral 7B v0.2 | -0.0913 [-0.213, 0] (0 by construction) | -0.0913 [-0.134, -0.0402] | 324 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral 7B v0.3 | 0.121 [0, 0.222] (0 by construction) | 0.121 [0.0546, 0.192] | 409 |
+| Mistral 7B v0.2 to 7B v0.3 | Mistral-7B (matched base) | -0.16 [-0.247, 0] (0 by construction) | -0.16 [-0.219, -0.0934] | 527 |
+
 ## The nine pairs
 
 The pairs hold a matched base model when the older or the newer generation contains the base or the paired instruct model of one of the four matched base models. 5 pairs hold a matched base model and 4 hold none; no other of these pairs holds one. Two of the base rows (Gemma 1 to 2 and Mistral 7B v0.1 to 7B v0.2) repeat the rows of the same name in `releases.md`.

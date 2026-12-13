@@ -19,7 +19,9 @@ releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,coverage_mean,0.99069098
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_at_event,0.033787951
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after,0.011302518
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_hi,0.10608722
+releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_hi_uploader,0.033113986
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_lo,0
+releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_lo_uploader,0.0039891952
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,event_month,2024-06
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,gap_mean_after,0.011302518
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,gap_mean_before,0
@@ -27,6 +29,7 @@ releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_hits_after,267
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_models_left_out,1
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_months_after,7
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_months_before,4
+releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_uploaders_after,161
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,observed_mean_after,0.021595109
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,observed_mean_before,0
 releases,full,Gemma,Gemma 1 to 2 base:Gemma-2-9B,predicted_mean_after,0.010292591
@@ -37,7 +40,9 @@ releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,coverage_mean,0.97228957
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_at_event,0.069828449
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after,0.028978152
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_hi,0.081914011
+releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_hi_uploader,0.056108784
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_lo,-0.032753866
+releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_lo_uploader,0.0047852148
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,event_month,2024-07
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,gap_mean_after,0.028978152
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,gap_mean_before,0
@@ -45,6 +50,7 @@ releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_hits_after,2527
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_models_left_out,0
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_months_after,7
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_months_before,6
+releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_uploaders_after,1091
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,observed_mean_after,0.12876799
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,observed_mean_before,0
 releases,full,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,predicted_mean_after,0.099789836
@@ -55,7 +61,9 @@ releases,full,Llama,Llama 3 to 3.1 new,coverage_mean,0.97228957
 releases,full,Llama,Llama 3 to 3.1 new,effect_at_event,0.092277664
 releases,full,Llama,Llama 3 to 3.1 new,effect_mean_after,0.039463695
 releases,full,Llama,Llama 3 to 3.1 new,effect_mean_after_hi,0.093408037
+releases,full,Llama,Llama 3 to 3.1 new,effect_mean_after_hi_uploader,0.068930619
 releases,full,Llama,Llama 3 to 3.1 new,effect_mean_after_lo,-0.025012415
+releases,full,Llama,Llama 3 to 3.1 new,effect_mean_after_lo_uploader,0.012964033
 releases,full,Llama,Llama 3 to 3.1 new,event_month,2024-07
 releases,full,Llama,Llama 3 to 3.1 new,gap_mean_after,0.039463695
 releases,full,Llama,Llama 3 to 3.1 new,gap_mean_before,0
@@ -63,6 +71,7 @@ releases,full,Llama,Llama 3 to 3.1 new,n_hits_after,2862
 releases,full,Llama,Llama 3 to 3.1 new,n_models_left_out,0
 releases,full,Llama,Llama 3 to 3.1 new,n_months_after,7
 releases,full,Llama,Llama 3 to 3.1 new,n_months_before,6
+releases,full,Llama,Llama 3 to 3.1 new,n_uploaders_after,1155
 releases,full,Llama,Llama 3 to 3.1 new,observed_mean_after,0.14743498
 releases,full,Llama,Llama 3 to 3.1 new,observed_mean_before,0
 releases,full,Llama,Llama 3 to 3.1 new,predicted_mean_after,0.10797129
@@ -73,7 +82,9 @@ releases,full,Llama,Llama 3 to 3.1 old,coverage_mean,0.97228957
 releases,full,Llama,Llama 3 to 3.1 old,effect_at_event,-0.016113618
 releases,full,Llama,Llama 3 to 3.1 old,effect_mean_after,-0.062450257
 releases,full,Llama,Llama 3 to 3.1 old,effect_mean_after_hi,-0.0017402315
+releases,full,Llama,Llama 3 to 3.1 old,effect_mean_after_hi_uploader,-0.040518275
 releases,full,Llama,Llama 3 to 3.1 old,effect_mean_after_lo,-0.16448197
+releases,full,Llama,Llama 3 to 3.1 old,effect_mean_after_lo_uploader,-0.087230046
 releases,full,Llama,Llama 3 to 3.1 old,event_month,2024-07
 releases,full,Llama,Llama 3 to 3.1 old,gap_mean_after,-0.062639189
 releases,full,Llama,Llama 3 to 3.1 old,gap_mean_before,-0.00018893198
@@ -81,6 +92,7 @@ releases,full,Llama,Llama 3 to 3.1 old,n_hits_after,1380
 releases,full,Llama,Llama 3 to 3.1 old,n_models_left_out,1
 releases,full,Llama,Llama 3 to 3.1 old,n_months_after,7
 releases,full,Llama,Llama 3 to 3.1 old,n_months_before,6
+releases,full,Llama,Llama 3 to 3.1 old,n_uploaders_after,554
 releases,full,Llama,Llama 3 to 3.1 old,observed_mean_after,0.084407903
 releases,full,Llama,Llama 3 to 3.1 old,observed_mean_before,0.11964171
 releases,full,Llama,Llama 3 to 3.1 old,predicted_mean_after,0.14704709
@@ -91,7 +103,9 @@ releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,coverage_mean,0
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_at_event,-0.19494155
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after,-0.24652514
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_hi,0.025858749
+releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_hi_uploader,-0.13946721
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_lo,-0.4901379
+releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_lo_uploader,-0.47861863
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,event_month,2023-12
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,gap_mean_after,-0.058492103
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,gap_mean_before,0.18803303
@@ -99,6 +113,7 @@ releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_hits_after,27
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_models_left_out,0
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_months_after,7
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_months_before,3
+releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_uploaders_after,1174
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,observed_mean_after,0.35246775
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,observed_mean_before,0.43292626
 releases,full,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,predicted_mean_after,0.41095986
@@ -109,7 +124,9 @@ releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,coverage_mean,0.95666532
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_at_event,-0.0001893992
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after,0.039163784
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_hi,0.09875442
+releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_hi_uploader,0.052467498
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_lo,0
+releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_lo_uploader,0.028785077
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,event_month,2024-09
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,gap_mean_after,0.039163784
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,gap_mean_before,0
@@ -117,6 +134,7 @@ releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_hits_after,1473
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_models_left_out,0
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_months_after,7
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_months_before,6
+releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_uploaders_after,558
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,observed_mean_after,0.047565044
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,observed_mean_before,0
 releases,full,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,predicted_mean_after,0.0084012599
@@ -127,7 +145,9 @@ releases,full,Qwen,Qwen 2 to 2.5 new,coverage_mean,0.95666532
 releases,full,Qwen,Qwen 2 to 2.5 new,effect_at_event,-0.0011687931
 releases,full,Qwen,Qwen 2 to 2.5 new,effect_mean_after,0.1205198
 releases,full,Qwen,Qwen 2 to 2.5 new,effect_mean_after_hi,0.19624897
+releases,full,Qwen,Qwen 2 to 2.5 new,effect_mean_after_hi_uploader,0.15496039
 releases,full,Qwen,Qwen 2 to 2.5 new,effect_mean_after_lo,0.041564715
+releases,full,Qwen,Qwen 2 to 2.5 new,effect_mean_after_lo_uploader,0.08959251
 releases,full,Qwen,Qwen 2 to 2.5 new,event_month,2024-09
 releases,full,Qwen,Qwen 2 to 2.5 new,gap_mean_after,0.1205198
 releases,full,Qwen,Qwen 2 to 2.5 new,gap_mean_before,0
@@ -135,6 +155,7 @@ releases,full,Qwen,Qwen 2 to 2.5 new,n_hits_after,4798
 releases,full,Qwen,Qwen 2 to 2.5 new,n_models_left_out,2
 releases,full,Qwen,Qwen 2 to 2.5 new,n_months_after,7
 releases,full,Qwen,Qwen 2 to 2.5 new,n_months_before,6
+releases,full,Qwen,Qwen 2 to 2.5 new,n_uploaders_after,1130
 releases,full,Qwen,Qwen 2 to 2.5 new,observed_mean_after,0.14714062
 releases,full,Qwen,Qwen 2 to 2.5 new,observed_mean_before,0
 releases,full,Qwen,Qwen 2 to 2.5 new,predicted_mean_after,0.02662082
@@ -145,7 +166,9 @@ releases,full,Qwen,Qwen 2 to 2.5 old,coverage_mean,0.95666532
 releases,full,Qwen,Qwen 2 to 2.5 old,effect_at_event,0.071507613
 releases,full,Qwen,Qwen 2 to 2.5 old,effect_mean_after,0.05720094
 releases,full,Qwen,Qwen 2 to 2.5 old,effect_mean_after_hi,0.10948114
+releases,full,Qwen,Qwen 2 to 2.5 old,effect_mean_after_hi_uploader,0.085499703
 releases,full,Qwen,Qwen 2 to 2.5 old,effect_mean_after_lo,-0.20608731
+releases,full,Qwen,Qwen 2 to 2.5 old,effect_mean_after_lo_uploader,0.022790051
 releases,full,Qwen,Qwen 2 to 2.5 old,event_month,2024-09
 releases,full,Qwen,Qwen 2 to 2.5 old,gap_mean_after,0.020447479
 releases,full,Qwen,Qwen 2 to 2.5 old,gap_mean_before,-0.036753461
@@ -153,6 +176,7 @@ releases,full,Qwen,Qwen 2 to 2.5 old,n_hits_after,3632
 releases,full,Qwen,Qwen 2 to 2.5 old,n_models_left_out,1
 releases,full,Qwen,Qwen 2 to 2.5 old,n_months_after,7
 releases,full,Qwen,Qwen 2 to 2.5 old,n_months_before,6
+releases,full,Qwen,Qwen 2 to 2.5 old,n_uploaders_after,361
 releases,full,Qwen,Qwen 2 to 2.5 old,observed_mean_after,0.048672702
 releases,full,Qwen,Qwen 2 to 2.5 old,observed_mean_before,0.030707091
 releases,full,Qwen,Qwen 2 to 2.5 old,predicted_mean_after,0.028225223
@@ -166,7 +190,9 @@ releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,coverage_mean,0.96852626
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_at_event,0.25072662
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after,0.040465267
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_hi,0.1224559
+releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_hi_uploader,0.073709506
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_lo,0
+releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_lo_uploader,0.017815511
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,event_month,2024-06
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,gap_mean_after,0.040465267
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,gap_mean_before,0
@@ -174,6 +200,7 @@ releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_hits_after,267
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_models_left_out,1
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_months_after,7
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_months_before,4
+releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_uploaders_after,161
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,observed_mean_after,0.095993631
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,observed_mean_before,0
 releases,no_swarm,Gemma,Gemma 1 to 2 base:Gemma-2-9B,predicted_mean_after,0.055528365
@@ -184,7 +211,9 @@ releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,coverage_mean,0.9722895
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_at_event,0.070508579
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after,0.031147082
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_hi,0.080064208
+releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_hi_uploader,0.057185352
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_lo,-0.016508862
+releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_lo_uploader,0.0083257208
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,event_month,2024-07
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,gap_mean_after,0.031147082
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,gap_mean_before,0
@@ -192,6 +221,7 @@ releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_hits_after,2527
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_models_left_out,0
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_months_after,7
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_months_before,6
+releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_uploaders_after,1091
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,observed_mean_after,0.12876799
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,observed_mean_before,0
 releases,no_swarm,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,predicted_mean_after,0.097620905
@@ -202,7 +232,9 @@ releases,no_swarm,Llama,Llama 3 to 3.1 new,coverage_mean,0.97228957
 releases,no_swarm,Llama,Llama 3 to 3.1 new,effect_at_event,0.092958564
 releases,no_swarm,Llama,Llama 3 to 3.1 new,effect_mean_after,0.041565844
 releases,no_swarm,Llama,Llama 3 to 3.1 new,effect_mean_after_hi,0.094516716
+releases,no_swarm,Llama,Llama 3 to 3.1 new,effect_mean_after_hi_uploader,0.06896025
 releases,no_swarm,Llama,Llama 3 to 3.1 new,effect_mean_after_lo,-0.0078646355
+releases,no_swarm,Llama,Llama 3 to 3.1 new,effect_mean_after_lo_uploader,0.016740556
 releases,no_swarm,Llama,Llama 3 to 3.1 new,event_month,2024-07
 releases,no_swarm,Llama,Llama 3 to 3.1 new,gap_mean_after,0.041565844
 releases,no_swarm,Llama,Llama 3 to 3.1 new,gap_mean_before,0
@@ -210,6 +242,7 @@ releases,no_swarm,Llama,Llama 3 to 3.1 new,n_hits_after,2862
 releases,no_swarm,Llama,Llama 3 to 3.1 new,n_models_left_out,0
 releases,no_swarm,Llama,Llama 3 to 3.1 new,n_months_after,7
 releases,no_swarm,Llama,Llama 3 to 3.1 new,n_months_before,6
+releases,no_swarm,Llama,Llama 3 to 3.1 new,n_uploaders_after,1155
 releases,no_swarm,Llama,Llama 3 to 3.1 new,observed_mean_after,0.14743498
 releases,no_swarm,Llama,Llama 3 to 3.1 new,observed_mean_before,0
 releases,no_swarm,Llama,Llama 3 to 3.1 new,predicted_mean_after,0.10586914
@@ -220,7 +253,9 @@ releases,no_swarm,Llama,Llama 3 to 3.1 old,coverage_mean,0.97228957
 releases,no_swarm,Llama,Llama 3 to 3.1 old,effect_at_event,-0.013609123
 releases,no_swarm,Llama,Llama 3 to 3.1 old,effect_mean_after,-0.056728119
 releases,no_swarm,Llama,Llama 3 to 3.1 old,effect_mean_after_hi,0
+releases,no_swarm,Llama,Llama 3 to 3.1 old,effect_mean_after_hi_uploader,-0.035312166
 releases,no_swarm,Llama,Llama 3 to 3.1 old,effect_mean_after_lo,-0.14553088
+releases,no_swarm,Llama,Llama 3 to 3.1 old,effect_mean_after_lo_uploader,-0.082478127
 releases,no_swarm,Llama,Llama 3 to 3.1 old,event_month,2024-07
 releases,no_swarm,Llama,Llama 3 to 3.1 old,gap_mean_after,-0.0544434
 releases,no_swarm,Llama,Llama 3 to 3.1 old,gap_mean_before,0.0022847192
@@ -228,6 +263,7 @@ releases,no_swarm,Llama,Llama 3 to 3.1 old,n_hits_after,1380
 releases,no_swarm,Llama,Llama 3 to 3.1 old,n_models_left_out,1
 releases,no_swarm,Llama,Llama 3 to 3.1 old,n_months_after,7
 releases,no_swarm,Llama,Llama 3 to 3.1 old,n_months_before,6
+releases,no_swarm,Llama,Llama 3 to 3.1 old,n_uploaders_after,554
 releases,no_swarm,Llama,Llama 3 to 3.1 old,observed_mean_after,0.084407903
 releases,no_swarm,Llama,Llama 3 to 3.1 old,observed_mean_before,0.11964171
 releases,no_swarm,Llama,Llama 3 to 3.1 old,predicted_mean_after,0.1388513
@@ -238,7 +274,9 @@ releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,coverage_me
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_at_event,-0.18435563
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after,-0.22821552
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_hi,0.045113326
+releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_hi_uploader,-0.1243251
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_lo,-0.48243304
+releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_lo_uploader,-0.45544029
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,event_month,2023-12
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,gap_mean_after,-0.032488946
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,gap_mean_before,0.19572657
@@ -246,6 +284,7 @@ releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_hits_afte
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_models_left_out,0
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_months_after,7
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_months_before,3
+releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_uploaders_after,1174
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,observed_mean_after,0.35246775
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,observed_mean_before,0.43292626
 releases,no_swarm,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,predicted_mean_after,0.3849567
@@ -256,7 +295,9 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,coverage_mean,0.89638793
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_at_event,-0.0219561
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after,0.014508144
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_hi,0.05817733
+releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_hi_uploader,0.041356545
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_lo,-0.0046350587
+releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_lo_uploader,-0.0016059269
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,event_month,2024-09
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,gap_mean_after,0.014508144
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,gap_mean_before,0
@@ -264,6 +305,7 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_hits_after,1473
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_models_left_out,0
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_months_after,7
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_months_before,6
+releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_uploaders_after,558
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,observed_mean_after,0.066035603
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,observed_mean_before,0
 releases,no_swarm,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,predicted_mean_after,0.051527459
@@ -274,7 +316,9 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 new,coverage_mean,0.89638793
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,effect_at_event,-0.10343756
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,effect_mean_after,0.035647711
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,effect_mean_after_hi,0.12665194
+releases,no_swarm,Qwen,Qwen 2 to 2.5 new,effect_mean_after_hi_uploader,0.12222663
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,effect_mean_after_lo,-0.02549432
+releases,no_swarm,Qwen,Qwen 2 to 2.5 new,effect_mean_after_lo_uploader,-0.012298533
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,event_month,2024-09
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,gap_mean_after,0.035647711
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,gap_mean_before,0
@@ -282,6 +326,7 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 new,n_hits_after,4798
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,n_models_left_out,2
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,n_months_after,7
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,n_months_before,6
+releases,no_swarm,Qwen,Qwen 2 to 2.5 new,n_uploaders_after,1130
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,observed_mean_after,0.20721218
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,observed_mean_before,0
 releases,no_swarm,Qwen,Qwen 2 to 2.5 new,predicted_mean_after,0.17156447
@@ -292,7 +337,9 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 old,coverage_mean,0.89638793
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,effect_at_event,0.31384544
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,effect_mean_after,-0.11661057
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,effect_mean_after_hi,0.045409635
+releases,no_swarm,Qwen,Qwen 2 to 2.5 old,effect_mean_after_hi_uploader,-0.053208631
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,effect_mean_after_lo,-0.33498
+releases,no_swarm,Qwen,Qwen 2 to 2.5 old,effect_mean_after_lo_uploader,-0.23951743
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,event_month,2024-09
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,gap_mean_after,-0.077343092
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,gap_mean_before,0.039267482
@@ -300,6 +347,7 @@ releases,no_swarm,Qwen,Qwen 2 to 2.5 old,n_hits_after,3632
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,n_models_left_out,1
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,n_months_after,7
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,n_months_before,6
+releases,no_swarm,Qwen,Qwen 2 to 2.5 old,n_uploaders_after,361
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,observed_mean_after,0.1602273
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,observed_mean_before,0.25549219
 releases,no_swarm,Qwen,Qwen 2 to 2.5 old,predicted_mean_after,0.23757039
@@ -313,7 +361,9 @@ releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,coverage_mean,0.9805
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_at_event,0.0044378551
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after,0.020862928
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_hi,0.14538389
+releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_hi_uploader,0.077983973
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_lo,0
+releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,effect_mean_after_lo_uploader,0.0055649062
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,event_month,2024-06
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,gap_mean_after,0.020862928
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,gap_mean_before,0
@@ -321,6 +371,7 @@ releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_hits_after,326
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_models_left_out,1
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_months_after,7
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_months_before,4
+releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,n_uploaders_after,154
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,observed_mean_after,0.032477832
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,observed_mean_before,0
 releases,quant_collapsed,Gemma,Gemma 1 to 2 base:Gemma-2-9B,predicted_mean_after,0.011614904
@@ -331,7 +382,9 @@ releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,coverage_mean,0.
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_at_event,0.10696097
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after,0.04278939
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_hi,0.11129427
+releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_hi_uploader,0.071686226
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_lo,-0.07166963
+releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,effect_mean_after_lo_uploader,0.017060982
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,event_month,2024-07
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,gap_mean_after,0.04278939
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,gap_mean_before,0
@@ -339,6 +392,7 @@ releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_hits_after,350
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_models_left_out,0
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_months_after,7
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_months_before,6
+releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,n_uploaders_after,1443
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,observed_mean_after,0.24680169
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,observed_mean_before,0
 releases,quant_collapsed,Llama,Llama 3 to 3.1 base:Llama-3.1-8B,predicted_mean_after,0.2040123
@@ -349,7 +403,9 @@ releases,quant_collapsed,Llama,Llama 3 to 3.1 new,coverage_mean,0.99730859
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,effect_at_event,0.1198463
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,effect_mean_after,0.053701956
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,effect_mean_after_hi,0.12200366
+releases,quant_collapsed,Llama,Llama 3 to 3.1 new,effect_mean_after_hi_uploader,0.085818298
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,effect_mean_after_lo,-0.063967333
+releases,quant_collapsed,Llama,Llama 3 to 3.1 new,effect_mean_after_lo_uploader,0.025887342
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,event_month,2024-07
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,gap_mean_after,0.053701956
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,gap_mean_before,0
@@ -357,6 +413,7 @@ releases,quant_collapsed,Llama,Llama 3 to 3.1 new,n_hits_after,3794
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,n_models_left_out,0
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,n_months_after,7
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,n_months_before,6
+releases,quant_collapsed,Llama,Llama 3 to 3.1 new,n_uploaders_after,1510
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,observed_mean_after,0.26812169
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,observed_mean_before,0
 releases,quant_collapsed,Llama,Llama 3 to 3.1 new,predicted_mean_after,0.21441973
@@ -367,7 +424,9 @@ releases,quant_collapsed,Llama,Llama 3 to 3.1 old,coverage_mean,0.99730859
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,effect_at_event,-0.066228276
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,effect_mean_after,-0.20388464
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,effect_mean_after_hi,0
+releases,quant_collapsed,Llama,Llama 3 to 3.1 old,effect_mean_after_hi_uploader,-0.16575227
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,effect_mean_after_lo,-0.32762231
+releases,quant_collapsed,Llama,Llama 3 to 3.1 old,effect_mean_after_lo_uploader,-0.24558618
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,event_month,2024-07
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,gap_mean_after,-0.26144795
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,gap_mean_before,-0.057563311
@@ -375,6 +434,7 @@ releases,quant_collapsed,Llama,Llama 3 to 3.1 old,n_hits_after,2355
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,n_models_left_out,1
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,n_months_after,7
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,n_months_before,6
+releases,quant_collapsed,Llama,Llama 3 to 3.1 old,n_uploaders_after,1023
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,observed_mean_after,0.20187692
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,observed_mean_before,0.29022545
 releases,quant_collapsed,Llama,Llama 3 to 3.1 old,predicted_mean_after,0.46332486
@@ -385,7 +445,9 @@ releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,cove
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_at_event,-0.12755197
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after,-0.14569149
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_hi,0.072097385
+releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_hi_uploader,0.033999619
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_lo,-0.28379938
+releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,effect_mean_after_lo_uploader,-0.26574399
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,event_month,2023-12
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,gap_mean_after,-0.018169945
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,gap_mean_before,0.12752154
@@ -393,6 +455,7 @@ releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_hi
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_models_left_out,0
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_months_after,7
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_months_before,3
+releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,n_uploaders_after,1272
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,observed_mean_after,0.40853977
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,observed_mean_before,0.57628007
 releases,quant_collapsed,Mistral,Mistral 7B v0.1 to 7B v0.2 base:Mistral-7B,predicted_mean_after,0.42670971
@@ -403,7 +466,9 @@ releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,coverage_mean,0.9930
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_at_event,-0.00021155495
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after,0.047031035
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_hi,0.11736643
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_hi_uploader,0.059738734
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_lo,0
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,effect_mean_after_lo_uploader,0.039057617
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,event_month,2024-09
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,gap_mean_after,0.047031035
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,gap_mean_before,0
@@ -411,6 +476,7 @@ releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_hits_after,1349
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_models_left_out,0
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_months_after,7
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_months_before,6
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,n_uploaders_after,505
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,observed_mean_after,0.056697601
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,observed_mean_before,0
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 base:Qwen2.5-7B,predicted_mean_after,0.0096665652
@@ -421,7 +487,9 @@ releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,coverage_mean,0.99301144
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,effect_at_event,-0.00050824552
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,effect_mean_after,0.18544463
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,effect_mean_after_hi,0.26098537
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,effect_mean_after_hi_uploader,0.21606016
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,effect_mean_after_lo,0.086361934
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,effect_mean_after_lo_uploader,0.16410778
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,event_month,2024-09
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,gap_mean_after,0.18544463
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,gap_mean_before,0
@@ -429,6 +497,7 @@ releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,n_hits_after,5534
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,n_models_left_out,0
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,n_months_after,7
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,n_months_before,6
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,n_uploaders_after,1375
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,observed_mean_after,0.22288231
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,observed_mean_before,0
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 new,predicted_mean_after,0.037437687
@@ -439,7 +508,9 @@ releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,coverage_mean,0.99301144
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,effect_at_event,0.052133597
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,effect_mean_after,0.03583204
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,effect_mean_after_hi,0.089750421
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,effect_mean_after_hi_uploader,0.06054569
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,effect_mean_after_lo,-0.32071602
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,effect_mean_after_lo_uploader,0.013299421
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,event_month,2024-09
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,gap_mean_after,0.017103491
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,gap_mean_before,-0.018728549
@@ -447,6 +518,7 @@ releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,n_hits_after,3570
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,n_models_left_out,1
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,n_months_after,7
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,n_months_before,6
+releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,n_uploaders_after,331
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,observed_mean_after,0.054791105
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,observed_mean_before,0.016242833
 releases,quant_collapsed,Qwen,Qwen 2 to 2.5 old,predicted_mean_after,0.037687614

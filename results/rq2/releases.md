@@ -59,9 +59,56 @@ The models left out differ by version (`n_models_left_out` and `children_left_ou
 
 These other releases share the family's hits in the same months, so a gap in a window can come from them as well as from the pair; they are drawn in the left panels as dotted lines.
 
+## Uploader-only check (added after the results were seen)
+
+The headline limits of this note give a Poisson(1) weight to every model and every uploader (two-way). This check keeps the weight of every model at 1 and draws only the uploaders' weights (uploader-only), so a side of a few models is no longer 0 by construction. It was added after the results were seen and changes no headline number: the two-way limits and every other column are as they were, and the tables below set the two sets of limits side by side.
+
+A side whose hits in the months 0 to +6 come from at most three uploaders is marked (at most three uploaders) in the uploader-only column: one of its uploaders weighs 0 in 36.8 percent of the draws, two of them both in 13.5, three in 5.0, so in at least 2.5 percent of the draws the side has no hit at all in those months and its lower limit is set by that case, not by the spread of many uploaders. Read the observed next to the predicted share for such a side.
+
+### full
+
+| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |
+|---|---|---|---|---|
+| Llama 3 to 3.1 | Llama 3 | -0.0625 [-0.164, -0.00174] | -0.0625 [-0.0872, -0.0405] | 554 |
+| Llama 3 to 3.1 | Llama 3.1 | 0.0395 [-0.025, 0.0934] | 0.0395 [0.013, 0.0689] | 1,155 |
+| Llama 3 to 3.1 | Llama-3.1-8B (matched base) | 0.029 [-0.0328, 0.0819] (0 by construction) | 0.029 [0.00479, 0.0561] | 1,091 |
+| Qwen 2 to 2.5 | Qwen 2 | 0.0572 [-0.206, 0.109] | 0.0572 [0.0228, 0.0855] | 361 |
+| Qwen 2 to 2.5 | Qwen 2.5 | 0.121 [0.0416, 0.196] | 0.121 [0.0896, 0.155] | 1,130 |
+| Qwen 2 to 2.5 | Qwen2.5-7B (matched base) | 0.0392 [0, 0.0988] (0 by construction) | 0.0392 [0.0288, 0.0525] | 558 |
+| Gemma 1 to 2 | Gemma-2-9B (matched base) | 0.0113 [0, 0.106] (0 by construction) | 0.0113 [0.00399, 0.0331] | 161 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral-7B (matched base) | -0.247 [-0.49, 0.0259] (0 by construction) | -0.247 [-0.479, -0.139] | 1,174 |
+
+### no_swarm
+
+| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |
+|---|---|---|---|---|
+| Llama 3 to 3.1 | Llama 3 | -0.0567 [-0.146, 0] | -0.0567 [-0.0825, -0.0353] | 554 |
+| Llama 3 to 3.1 | Llama 3.1 | 0.0416 [-0.00786, 0.0945] | 0.0416 [0.0167, 0.069] | 1,155 |
+| Llama 3 to 3.1 | Llama-3.1-8B (matched base) | 0.0311 [-0.0165, 0.0801] (0 by construction) | 0.0311 [0.00833, 0.0572] | 1,091 |
+| Qwen 2 to 2.5 | Qwen 2 | -0.117 [-0.335, 0.0454] | -0.117 [-0.24, -0.0532] | 361 |
+| Qwen 2 to 2.5 | Qwen 2.5 | 0.0356 [-0.0255, 0.127] | 0.0356 [-0.0123, 0.122] | 1,130 |
+| Qwen 2 to 2.5 | Qwen2.5-7B (matched base) | 0.0145 [-0.00464, 0.0582] (0 by construction) | 0.0145 [-0.00161, 0.0414] | 558 |
+| Gemma 1 to 2 | Gemma-2-9B (matched base) | 0.0405 [0, 0.122] (0 by construction) | 0.0405 [0.0178, 0.0737] | 161 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral-7B (matched base) | -0.228 [-0.482, 0.0451] (0 by construction) | -0.228 [-0.455, -0.124] | 1,174 |
+
+### quant_collapsed
+
+| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |
+|---|---|---|---|---|
+| Llama 3 to 3.1 | Llama 3 | -0.204 [-0.328, 0] | -0.204 [-0.246, -0.166] | 1,023 |
+| Llama 3 to 3.1 | Llama 3.1 | 0.0537 [-0.064, 0.122] | 0.0537 [0.0259, 0.0858] | 1,510 |
+| Llama 3 to 3.1 | Llama-3.1-8B (matched base) | 0.0428 [-0.0717, 0.111] (0 by construction) | 0.0428 [0.0171, 0.0717] | 1,443 |
+| Qwen 2 to 2.5 | Qwen 2 | 0.0358 [-0.321, 0.0898] | 0.0358 [0.0133, 0.0605] | 331 |
+| Qwen 2 to 2.5 | Qwen 2.5 | 0.185 [0.0864, 0.261] | 0.185 [0.164, 0.216] | 1,375 |
+| Qwen 2 to 2.5 | Qwen2.5-7B (matched base) | 0.047 [0, 0.117] (0 by construction) | 0.047 [0.0391, 0.0597] | 505 |
+| Gemma 1 to 2 | Gemma-2-9B (matched base) | 0.0209 [0, 0.145] (0 by construction) | 0.0209 [0.00556, 0.078] | 154 |
+| Mistral 7B v0.1 to 7B v0.2 | Mistral-7B (matched base) | -0.146 [-0.284, 0.0721] (0 by construction) | -0.146 [-0.266, 0.034] | 1,272 |
+
 ## What this is and is not
 
 The gap describes what happened in a month next to what popularity and age predict; it does not explain it. The prediction conditions on the models' realised child counts and ages, so it is not a forecast made before the release. The other nine pairs of the rule are in plan 07-11's cut list (D-13); only the two pairs above and the four matched bases are read here.
+
+The aging curve behind the predicted shares is fitted only on parent-moments with at most k_trunc children (the cut of its fit: 2,051 children on `full`, holding 67.4% of the edges of the dated parents; 2,051 children on `no_swarm`, holding 86.7% of the edges of the dated parents; 3,077 children on `quant_collapsed`, holding 66.3% of the edges of the dated parents) and is applied above the cut, where it was not fitted, so it is extrapolated for the largest hubs; this is stated here and changes no value of this note.
 
 ## Inputs and status
 
