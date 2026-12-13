@@ -115,7 +115,8 @@ def test_pack_ledger_real(text, src, inputs_folder, pm):
 def test_pack_inputs_md5(text, src, pm):
     """Every file of the Inputs table is committed and its md5 is that of the committed blob; the table holds every file the ledger names."""
     listed = tcp.inputs_table(src)
-    assert len(listed) == 18 and set(pm.PHASE5_INPUTS) <= set(listed) and "numbers_aging_rule.csv" in listed
+    assert len(listed) == 20 and set(pm.PHASE5_INPUTS) <= set(listed) and "numbers_aging_rule.csv" in listed
+    assert {"aging_fitness.csv", "numbers_aging_spread.csv"} <= set(listed)
     for name, md5 in listed.items():
         assert hashlib.md5(committed(name)).hexdigest() == md5, name
     assert {e["file"] for e in tcp.sources(src)} - {pm.QUOTED_FILE} <= set(listed)
@@ -274,3 +275,71 @@ def test_pack_aging_verdict_real(text):
         for (cell, label), row in zip(tcp.AGING_LABELS.items(), rows):
             counts = numbers[(numbers["version"] == version) & (numbers["family"] == cell)].set_index("name")["value"]
             assert row[1:] == [label, counts["n_networks"], counts["n_called_fitness"], counts["n_undetermined"]], (version, cell)
+
+
+# ---------------------------------------------------------------- the second fitness reading (secondary, D-05)
+BASE_NAMES = {f"base:{name}": name for name in BASES}
+
+
+def second_part_lines(text):
+    """(start, end) line indexes of the second-reading subsection of the pack: its heading up to the next heading."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if line.startswith(tcp.SECOND_HEAD)]
+    assert len(starts) == 1
+    end = next(i for i in range(starts[0] + 1, len(lines)) if lines[i].startswith("#"))
+    return starts[0], end
+
+
+def test_second_reading_real(text, src):
+    """The committed subsection is there once; its tables are the committed cells of aging_fitness.csv in g3, its count is n_seeds, and its sentence names the committed negative base gains."""
+    fitness, spread = frame("aging_fitness.csv"), frame("numbers_aging_spread.csv")
+    part = tcp.second_part(text)
+    assert text.count(tcp.SECOND_HEAD) == 1 and "(secondary)" in text[text.index(tcp.SECOND_HEAD):].splitlines()[0]
+    assert tcp.section(text, tcp.S_FITNESS).count(tcp.SECOND_HEAD) == 1 and tcp.AGEING_HEAD in tcp.section(text, tcp.S_FITNESS)
+    n = spread[(spread["name"] == "n_seeds") & (spread["version"] == "") & (spread["family"] == "")]
+    assert len(n) == 1 and f"the {n['value'].iloc[0]} networks of its version" in part
+    assert set(fitness["reading"]) == {"secondary"} and len(fitness) == 30
+    rows = fitness.set_index(["version", "group", "kernel_fit"])
+
+    def g3(raw):
+        return format(float(raw), ".3g")
+
+    kernel_text = dict(tcp.KERNEL_TEXT)
+    for version in VERSIONS:  # the pooled table, and the claim it carries
+        for fit in tcp.KERNEL_FITS:
+            r = rows.loc[(version, "pooled", fit)]
+            assert float(r["phi"]) > float(r["phi_null_max"]) and float(r["gain"]) > float(r["gain_null_max"]) and float(r["phi"]) > float(r["phi_plain"])
+            assert [tcp.cells(x) for x in part.splitlines() if x.startswith(f"| {version} | {kernel_text[fit]} |")] == [[
+                version, kernel_text[fit], g3(r["phi_plain"]), g3(r["phi"]), g3(r["phi_null_max"]), f"{g3(r['gain'])} [{g3(r['gain_lo'])}, {g3(r['gain_hi'])}]",
+                g3(r["gain_null_max"]), g3(r["phi_rank_p"])]], (version, fit)
+    table = [tcp.cells(x) for x in part.splitlines() if x.startswith("| ") and tcp.cells(x)[0] in BASES]  # the base table: 8 rows, bases then kernel rows
+    assert [(r[0], r[1]) for r in table] == [(base, kernel_text[fit]) for base in BASES for fit in tcp.KERNEL_FITS]
+    for row in table:
+        fit = [k for k, v in kernel_text.items() if v == row[1]][0]
+        for version, cell in zip(VERSIONS, row[2:]):
+            r = rows.loc[(version, f"base:{row[0]}", fit)]
+            assert cell == f"{g3(r['phi'])}; {g3(r['gain'])} [{g3(r['gain_lo'])}, {g3(r['gain_hi'])}]", (row[0], fit, version)
+    negative = {(group, fit, version) for (version, group, fit), r in rows.iterrows() if group != "pooled" and float(r["gain"]) < 0}
+    assert negative == set(tcp.NEGATIVE_ROWS) and len(negative) == 4
+    sentence = [x for x in part.splitlines() if "below zero" in x]
+    assert len(sentence) == 1
+    for group, fit, version in negative:
+        assert f"{BASE_NAMES[group]}, {kernel_text[fit]} row, {version} ({g3(rows.loc[(version, group, fit), 'gain'])})" in sentence[0]
+    assert sentence[0].count("(") == 4  # no other row is named
+    assert "M1" not in part and "M2" not in part and "carries no label and changes no label of this pack" in part
+
+
+def test_pack_without_second_reading_real(text, src, inputs_folder, tmp_path):
+    """A rebuild without the two second-reading files is the committed pack with the subsection lines removed, line for line: the headline and every earlier number stand."""
+    folder = tmp_path / "rq2"
+    folder.mkdir()
+    for path in inputs_folder.iterdir():
+        if path.name not in ("aging_fitness.csv", "numbers_aging_spread.csv"):
+            (folder / path.name).write_bytes(path.read_bytes())
+    out = tmp_path / "checkpoint2.md"
+    done = tcp.run_pack(folder, out=out)
+    assert done.returncode == 0, done.stderr
+    start, end = second_part_lines(text)
+    lines = text.splitlines()
+    assert out.read_text(encoding="utf-8").splitlines() == lines[:start] + lines[end:]
+    assert "aging_fitness.csv" not in (tmp_path / "checkpoint2_sources.md").read_text(encoding="utf-8")
