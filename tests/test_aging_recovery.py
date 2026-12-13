@@ -217,12 +217,12 @@ def test_bin_target_is_no_noise_fit(monkeypatch):
         assert sorted(str(c["beta"]) for c in calls) == ["1.0", "None"], (setting, calls)
         assert all(c["t0"] == c["start"] and c["aging"] == aging for c in calls)
         bins_ = [r for r in rows if r["quantity"] == "bin"]
-        assert len(bins_) == 2 * 11 and all(np.isfinite(r["estimate"]) for r in bins_), setting
+        assert len(bins_) == 2 * 11 and all(np.isfinite(r["estimate"]) for r in bins_ if r["hits"] > 0), setting  # a bin without hits has none
         for r in bins_:
             assert r["planted"] == 100.5 + r["bin"] and r["bin_average"] == 7.25 + r["bin"], (setting, r["fit"], r["bin"])
         for r in rows:
             if r["quantity"] != "bin":
-                assert np.isnan(r["bin_average"]) and r["planted"] == (120.0 if name == "tau" else 1.0), (setting, r["quantity"])
+                assert np.isnan(r["bin_average"]) and r["planted"] == (120.0 if r["quantity"] == "tau" else 1.0), (setting, r["quantity"])
     monkeypatch.setattr(mod.agebias, "no_noise_fit",
                         lambda *a, **k: {"values": np.full(n_bins, np.nan), "fit_note": "the target did not converge", "converged": False})
     rows = mod.network_rows(calibration_spec("step_beta1", end), schedule, {"a": 1.0, "beta": 1.0, "aging": STEP_SPEC, "point_id": ""})
