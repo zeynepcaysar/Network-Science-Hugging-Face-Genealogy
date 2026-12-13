@@ -5,12 +5,13 @@ estimators of the phase find it: rq2lib.ageparam.profile (tau of an exponential,
 rq2lib.agefit.fit (the 12-step curve of the real data, ESTIMATOR agefit-1) bin by bin. A quantity passes on an asserted seed only
 when the planted value lies inside its bootstrap interval and the estimate is within TOL of it, TOL = 4 x the sample standard
 deviation of the error over the calibration seeds 1 to 10, rounded up to two significant digits; the asserted seeds 101 to 103 never
-set a tolerance. Bins: every asserted bin must be within its tolerance and at most one may miss its interval.
+set a tolerance. The stage is judged on counts: no quantity flagged by the family-wise bias guard, tolerance misses and interval misses
+each at most the 97.5% binomial bound of their number of checks.
 
 What each group proves:
 
-- rule tests on hand rows (no simulation): the bin rule, the minimum hits per bin, the mean error and its standard error that a
-  tolerance would hide, and the wording of the note.
+- rule tests on hand rows (no simulation): the exact target of every step bin, the minimum hits per bin, the bias guard and its
+  critical value, the count bounds, the row verdicts that follow the stage's verdict, and the wording of the note.
 - stage tests: the stage on the generated four-family dataset of tests/kernel_fixture.py (subprocess, HFG_DATA and HFG_RESULTS, run
   from a folder that is not the repo root): the four outputs, their layout, byte identity for one and two workers, the refusals
   (partial run without --provisional, asserted seed that is a calibration seed) and exit 3 when a tolerance is forced to zero.
@@ -42,9 +43,9 @@ REPO_RESULTS = ROOT / "results" / "rq2"
 OUTPUTS = ("aging_recovery.csv", "aging_recovery_tolerances.csv", "numbers_aging_recovery.csv", "aging_recovery.md")
 RECOVERY_COLUMNS = ["version", "setting", "seed", "role", "sim_step", "quantity", "fit", "bin", "estimator", "planted", "estimate", "lo",
                     "hi", "hits", "k_trunc", "converged", "fit_note", "n_boot", "n_boot_failed", "aging_point_id", "tol", "covered",
-                    "within_tol", "passed", "setting_passed", "provisional"]
+                    "within_tol", "passed", "stage_passed", "provisional", "bin_average"]
 TOLERANCE_COLUMNS = ["version", "setting", "quantity", "fit", "bin", "estimator", "asserted", "reason", "n_calib", "min_hits",
-                     "mean_error", "se_error", "sd_error", "tol"]
+                     "mean_error", "se_error", "sd_error", "tol", "bias_t", "bias_crit", "bias_ok"]
 NUMBER_COLUMNS = ["stage", "version", "family", "series", "name", "value"]
 FIXTURE_ARGS = ("--versions", "no_swarm", "--settings", "exp_tau120", "step_beta1", "--n-calib", "2", "--assert-seeds", "101",
                 "--reps", "5")
@@ -97,48 +98,286 @@ def judged(rows):
     return mod.judge(rows, tolerances), tolerances
 
 
-def expected_exit(results):
-    """The exit code the written rows call for: 3 when a setting check on an asserted seed failed, else 0.
+def smallest_count(n, p, level=0.975):
+    """The smallest m with P(Binomial(n, p) <= m) >= level, found by walking up (written here, not imported from the stage)."""
+    from scipy import stats
+    m = 0
+    while m < n and stats.binom.cdf(m, n, p) < level:
+        m += 1
+    return m
 
-    The verdict of every (version, setting, seed) is re-derived here from the estimate, planted value, interval and tol of its asserted
-    rows (the rule of the module docstring, not the stage's setting_passes), and has to agree with the setting_passed column and with
-    n_checks and n_checks_passed of numbers_aging_recovery.csv. So a stage that fails (or passes) every setting regardless of its rows
-    breaks the agreement.
+
+def expected_exit(results, tol_level=0.975):
+    """The exit code the written rows call for: 3 when the stage failed on its counts, else 0.
+
+    The verdict is re-derived here from the estimate, planted value, interval and tol of the asserted rows and from the mean error and
+    standard error of the tolerance table (the rule of the module docstring, not the stage's stage_verdict): no asserted quantity beyond
+    the Bonferroni limit of the guard, tolerance misses and interval misses at most their 97.5% binomial bounds. It has to agree with the
+    stage_passed column, with the bias_ok column of the tolerance table, with n_checks and n_checks_passed of
+    numbers_aging_recovery.csv, and with the row verdicts: a row's passed is False only for a reason the stage fails on.
     """
+    from scipy import stats
     table = read(results, "aging_recovery.csv")
+    tolerances = read(results, "aging_recovery_tolerances.csv")
     asserted = table[table["role"] == "asserted"]
-    verdicts = {}
-    for key, rows in asserted.groupby(["version", "setting", "seed"]):
-        within = (rows["estimate"].astype(float) - rows["planted"].astype(float)).abs() <= rows["tol"].astype(float)
-        covered = (rows["lo"].astype(float) <= rows["planted"].astype(float)) & (rows["planted"].astype(float) <= rows["hi"].astype(float))
-        is_bin = rows["quantity"] == "bin"
-        verdicts[key] = bool(within.all() and covered[~is_bin].all() and (~covered[is_bin]).sum() <= 1)
-        assert set(rows["setting_passed"]) == {str(verdicts[key])}, (key, set(rows["setting_passed"]), verdicts[key])
+    quantities = tolerances[tolerances["asserted"] == "True"]
+    k = len(quantities)
+    n_calib = int(quantities["n_calib"].astype(int).max())
+    flagged = set()
+    for _, t in quantities.iterrows():
+        n = int(t["n_calib"])
+        limit = stats.t(n - 1).isf(0.05 / (2 * k))
+        se = float(t["se_error"])
+        flag = not (abs(float(t["mean_error"])) <= limit * se)
+        flagged |= {(t["version"], t["setting"], t["fit"], t["quantity"], t["bin"])} if flag else set()
+        assert t["bias_ok"] == str(not flag), (dict(t), flag)
+    within = (asserted["estimate"].astype(float) - asserted["planted"].astype(float)).abs() <= asserted["tol"].astype(float)
+    covered = (asserted["lo"].astype(float) <= asserted["planted"].astype(float)) & (asserted["planted"].astype(float) <= asserted["hi"].astype(float))
+    n_checks = len(asserted)
+    p_tol = 2 * stats.t(n_calib - 1).sf(4)
+    tol_bound = smallest_count(n_checks, p_tol, tol_level)
+    interval_bound = smallest_count(n_checks, 0.05)
+    passes = not flagged and int((~within).sum()) <= tol_bound and int((~covered).sum()) <= interval_bound
+    assert n_checks > 0 and set(asserted["stage_passed"]) == {str(passes)}, (set(asserted["stage_passed"]), passes)
+    keys = list(zip(asserted["version"], asserted["setting"], asserted["fit"], asserted["quantity"], asserted["bin"]))
+    for key, w, c, passed in zip(keys, within, covered, asserted["passed"]):
+        owed = key in flagged or (not w and int((~within).sum()) > tol_bound) or (not c and int((~covered).sum()) > interval_bound)
+        assert passed == str(not owed), (key, w, c, passed)
     numbers = read(results, "numbers_aging_recovery.csv")
     value = lambda name: int(float(numbers.loc[numbers["name"] == name, "value"].iloc[0]))
-    n_passed = sum(verdicts.values())
-    assert value("n_checks") == len(verdicts) > 0 and value("n_checks_passed") == n_passed, (value("n_checks"), value("n_checks_passed"), verdicts)
-    return 3 if n_passed < len(verdicts) else 0
+    groups = asserted.groupby(["version", "setting", "seed"])["passed"].apply(lambda s: bool((s == "True").all()))  # a setting on one seed
+    assert value("n_checks") == len(groups) and value("n_checks_passed") == int(groups.sum()), (value("n_checks"), value("n_checks_passed"))
+    return 0 if passes else 3
 
 
-def test_step_rule_constant():
-    """A setting passes with one asserted bin outside its interval, fails with two, fails with one tolerance miss."""
+def hand_tolerance(b, mean_error=0.0, se_error=0.1, n_calib=10, asserted=True, tol=0.2, bias_ok=True, setting="step_beta1", quantity="bin",
+                   fit="beta1"):
+    """One row of the tolerance table (the keys tolerance_rows returns before the guard, plus bias_ok as the guard sets it)."""
+    return {"version": "no_swarm", "setting": setting, "quantity": quantity, "fit": fit, "bin": b, "estimator": "agefit-1",
+            "asserted": asserted, "reason": "" if asserted else "reported: hand", "n_calib": n_calib, "min_hits": 100,
+            "mean_error": mean_error, "se_error": se_error, "sd_error": se_error * math.sqrt(n_calib),
+            "tol": tol if asserted else float("nan"), "bias_ok": bias_ok if asserted else None}
+
+
+def assert_row(b, seed, estimate=1.0, planted=1.0, lo=0.9, hi=1.1, setting="step_beta1", quantity="bin", fit="beta1"):
+    """One raw row of an asserted seed (role assert); the defaults are inside the tolerance 0.2 and the interval."""
+    return hand_row(seed, "assert", quantity, fit, bin=b, planted=planted, estimate=estimate, lo=lo, hi=hi, setting=setting,
+                    estimator="agefit-1")
+
+
+def verdict_inputs(n_quantities, n_seeds=3, tol_misses=0, interval_misses=0, flagged=0, reported=2):
+    """(rows, tolerances) for stage_verdict: n_quantities asserted quantities x n_seeds asserted seeds, the first tol_misses rows outside
+    their tolerance, the last interval_misses rows outside their interval (different rows), the first `flagged` quantities flagged by the
+    guard, and `reported` reported rows that are outside both (they count in nothing)."""
+    tolerances = [hand_tolerance(b, bias_ok=b >= flagged) for b in range(n_quantities)]
+    rows = [{"role": "asserted", "within_tol": True, "covered": True} for _ in range(n_quantities * n_seeds)]
+    for r in rows[:tol_misses]:
+        r["within_tol"] = False
+    for r in (rows[len(rows) - interval_misses:] if interval_misses else []):
+        r["covered"] = False
+    rows += [{"role": "reported", "within_tol": False, "covered": False} for _ in range(reported)]
+    return rows, tolerances
+
+
+def syn_schedule(n_arrivals):
+    """(schedule, end second) of a synthetic network: n_arrivals slots one per 4,000 s from 2023 on, 20 roots, one parent per slot."""
+    import load
+    base = load.synthetic_arrivals(n_arrivals, n_roots=SYN_ROOTS, m=1)
+    schedule = load.Schedule(base.root_sec, base.slot_sec * SYN_STRETCH + 1_700_000_000, base.slot_m, meta=base.meta)
+    return schedule, int(load.month_start_sec(load.month_of(int(schedule.slot_sec.max())) + 1))
+
+
+STEP_EDGES = (0.0, 1.0, 3.0, 7.0, 14.0, 30.0, 60.0, 90.0, 180.0, 270.0, 365.0, 730.0)  # written here, the 12 age bins of the fine edges
+STEP_SPEC = ("piecewise", STEP_EDGES, (6.0, 3.5, 2.2, 1.6, 1.25, 1.0, 0.8, 0.65, 0.5, 0.42, 0.35, 0.3))
+SPECS = (("step_beta1", STEP_SPEC, None), ("exp_tau120", ("exp", 120.0), "tau"), ("power_nu1", ("power", 1.0), "nu"))
+
+
+def calibration_spec(setting, end, seed=1, step=0):
+    return {"version": "synthetic", "setting": setting, "seed": seed, "role": "calibration", "reps": 0, "step": step, "end_sec": end}
+
+
+def test_bin_target_is_no_noise_fit(monkeypatch):
+    """Every bin row of a step, an exponential and a power-law network has the planted value of agebias.no_noise_fit (called with the
+    fit's beta, 1 or None for the joint fit, and the window start) and the old weighted bin average in bin_average; the parameter rows
+    keep their planted value and have no bin_average. A target with a fit note leaves the bin rows without a planted value, with the note."""
     mod = stage_module()
-    row = lambda quantity, covered, within, role="asserted": {"quantity": quantity, "role": role, "covered": covered, "within_tol": within,
-                                                                "passed": bool(within and (covered or quantity == "bin"))}
-    param = row("tau", True, True)
-    bins_ok = [row("bin", True, True) for _ in range(9)]
-    assert mod.setting_passes([param, *bins_ok, row("bin", False, True)]) is True        # one interval miss: allowed
-    assert mod.setting_passes([param, *bins_ok, row("bin", False, True), row("bin", False, True)]) is False  # two: not
-    assert mod.setting_passes([param, *bins_ok, row("bin", True, False)]) is False        # a tolerance miss: never
-    assert mod.setting_passes([row("tau", False, True), *bins_ok]) is False               # the parameter must be covered
-    assert mod.setting_passes([row("tau", True, False), *bins_ok]) is False
-    assert mod.setting_passes([param, row("bin", False, False, role="reported"), *bins_ok]) is True  # a reported row cannot fail it
-    assert mod.MAX_BIN_MISSES == 1 and mod.MIN_BIN_HITS == 30
+    n_bins = 12
+    calls = []
+
+    def target(ctx, ages, rd, table, planted, beta, t0=None, node_mask=None):
+        calls.append({"beta": beta, "t0": t0, "aging": planted["aging"], "start": int(ages["bounds"][0]), "node_mask": node_mask})
+        return {"values": 100.5 + np.arange(n_bins, dtype=float), "fit_note": "", "converged": True}
+
+    monkeypatch.setattr(mod.agebias, "no_noise_fit", target)
+    monkeypatch.setattr(mod.ageparam, "bin_average", lambda kind, params, ages, weights, entry_sec, **k: 7.25 + np.arange(n_bins, dtype=float))
+    schedule, end = syn_schedule(3000)
+    for setting, aging, name in SPECS:
+        calls.clear()
+        rows = mod.network_rows(calibration_spec(setting, end), schedule, {"a": 1.0, "beta": 1.0, "aging": aging, "point_id": ""})
+        assert sorted(str(c["beta"]) for c in calls) == ["1.0", "None"], (setting, calls)
+        assert all(c["t0"] == c["start"] and c["aging"] == aging for c in calls)
+        bins_ = [r for r in rows if r["quantity"] == "bin"]
+        assert len(bins_) == 2 * 11 and all(np.isfinite(r["estimate"]) for r in bins_), setting
+        for r in bins_:
+            assert r["planted"] == 100.5 + r["bin"] and r["bin_average"] == 7.25 + r["bin"], (setting, r["fit"], r["bin"])
+        for r in rows:
+            if r["quantity"] != "bin":
+                assert np.isnan(r["bin_average"]) and r["planted"] == (120.0 if name == "tau" else 1.0), (setting, r["quantity"])
+    monkeypatch.setattr(mod.agebias, "no_noise_fit",
+                        lambda *a, **k: {"values": np.full(n_bins, np.nan), "fit_note": "the target did not converge", "converged": False})
+    rows = mod.network_rows(calibration_spec("step_beta1", end), schedule, {"a": 1.0, "beta": 1.0, "aging": STEP_SPEC, "point_id": ""})
+    bins_ = [r for r in rows if r["quantity"] == "bin"]
+    assert bins_ and all(np.isnan(r["planted"]) and "the target did not converge" in r["fit_note"] for r in bins_)
+
+
+def test_target_on_real_networks():
+    """With nothing patched, the three curves on exact-draw networks give a finite target for every bin that was fitted, and the target
+    differs from the weighted bin average (the month-factor bias and the wide-bin shape of the curve are in it)."""
+    mod = stage_module()
+    schedule, end = syn_schedule(4000)
+    for setting, aging, name in SPECS:
+        rows = mod.network_rows(calibration_spec(setting, end), schedule, {"a": 1.0, "beta": 1.0, "aging": aging, "point_id": ""})
+        bins_ = [r for r in rows if r["quantity"] == "bin" and r["fit"] == "beta1" and r["hits"] >= 100]
+        assert len(bins_) >= 4, setting
+        assert all(np.isfinite(r["planted"]) and r["planted"] > 0 and np.isfinite(r["bin_average"]) for r in bins_), setting
+        assert any(abs(r["planted"] / r["bin_average"] - 1) > 1e-4 for r in bins_), setting
+
+
+def test_power_bins_asserted():
+    """The power-law bins of the beta = 1 fit are asserted (judged against the exact target); the other six kinds are unchanged, and a
+    power-law bin that is reported says why: too few hits, or the joint fit."""
+    mod = stage_module()
+    assert mod.ASSERTED_KINDS == frozenset({("exp_tau120", "param", "tau"), ("power_nu1", "param", "nu"), ("exp_tau120", "beta1", "bin"),
+                                            ("power_nu1", "beta1", "bin"), ("step_beta1", "beta1", "bin"), ("step_joint", "joint", "beta"),
+                                            ("step_joint", "joint", "bin")})
+    assert mod.is_asserted_kind("power_nu1", "beta1", "bin") and not mod.is_asserted_kind("power_nu1", "joint", "bin")
+    rows = []
+    for seed in (1, 2, 3, 4):
+        for b, hits in ((0, 100), (1, 100 if seed != 3 else 29)):
+            rows.append(hand_row(seed, "calibration", "bin", "beta1", bin=b, planted=1.0, estimate=1.0 + 0.01 * (-1) ** seed, hits=hits,
+                                 setting="power_nu1", estimator="agefit-1"))
+            rows.append(hand_row(seed, "calibration", "bin", "joint", bin=b, planted=1.0, estimate=1.0 + 0.01 * (-1) ** seed, hits=100,
+                                 setting="power_nu1", estimator="agefit-1"))
+    tol = {(t["fit"], t["bin"]): t for t in mod.tolerance_rows(rows)}
+    assert tol[("beta1", 0)]["asserted"] is True and tol[("beta1", 1)]["asserted"] is False and tol[("joint", 0)]["asserted"] is False
+    assert "30" in tol[("beta1", 1)]["reason"] and "batch" not in tol[("beta1", 1)]["reason"]
+    assert "joint" in tol[("joint", 0)]["reason"] and "batch" not in tol[("joint", 0)]["reason"]
+    assert "batch" not in mod._reason("power_nu1", "joint", "bin", False) and "joint fit" in mod._reason("power_nu1", "joint", "bin", False)
+
+
+def test_bias_crit_formula():
+    """The critical value is t(n - 1).isf(alpha / (2 K)): 5.554 for K = 141 and 4.210 for K = 22 at n = 10; a quantity with fewer
+    calibration errors uses its own degrees of freedom; a reported quantity has no bias statistic."""
+    from scipy import stats
+    mod = stage_module()
+    assert mod.BIAS_FAMILY_ALPHA == 0.05
+    for k, want in ((141, 5.554), (22, 4.210)):
+        out = mod.bias_guard([hand_tolerance(b) for b in range(k)])
+        assert round(out[0]["bias_crit"], 3) == want and {round(t["bias_crit"], 6) for t in out} == {round(out[0]["bias_crit"], 6)}, k
+    rows = [hand_tolerance(b) for b in range(22)] + [hand_tolerance(22, n_calib=5), hand_tolerance(23, asserted=False)]
+    out = mod.bias_guard(rows)  # K counts the 23 asserted rows
+    assert out[22]["bias_crit"] == pytest.approx(stats.t(4).isf(0.05 / (2 * 23)))
+    assert out[0]["bias_crit"] == pytest.approx(stats.t(9).isf(0.05 / (2 * 23)))
+    assert out[23]["bias_ok"] is None and np.isnan(out[23]["bias_t"]) and np.isnan(out[23]["bias_crit"])
+    assert mod.bias_guard([hand_tolerance(0, mean_error=0.3, se_error=0.1)], alpha=0.5)[0]["bias_t"] == pytest.approx(3.0)
+
+
+def test_bias_guard_hand_rows():
+    """A quantity with |mean error| at c + 0.01 standard errors is flagged (bias_ok False), at c - 0.01 it is not; a flagged quantity's rows
+    all fail and so does the stage; a reported quantity has empty bias_t, bias_crit and bias_ok."""
+    mod = stage_module()
+    c = mod.bias_guard([hand_tolerance(b) for b in range(22)])[0]["bias_crit"]  # K = 22
+    for off, flagged in ((0.01, True), (-0.01, False)):
+        for sign in (1, -1):
+            tolerances = [hand_tolerance(b) for b in range(21)] + [hand_tolerance(21, mean_error=sign * (c + off) * 0.1, se_error=0.1)]
+            out = mod.bias_guard(tolerances)
+            assert [t["bias_ok"] for t in out[:21]] == [True] * 21 and out[21]["bias_ok"] is not flagged, (off, sign)
+            assert out[21]["bias_t"] == pytest.approx(sign * (c + off))
+            rows = [assert_row(b, seed) for b in range(22) for seed in (101, 102, 103)]
+            verdict_rows = mod.judge(rows, out)
+            mine = [r for r in verdict_rows if r["bin"] == 21]
+            assert [r["passed"] for r in mine] == ([False] * 3 if flagged else [True] * 3)
+            assert all(r["passed"] is True for r in verdict_rows if r["bin"] != 21)  # only the flagged quantity's rows fail
+            assert all(r["stage_passed"] is (not flagged) for r in verdict_rows)
+            assert mod.stage_verdict(verdict_rows, out)["passes"] is (not flagged)
+    reported = mod.bias_guard([hand_tolerance(0), hand_tolerance(1, mean_error=5.0, asserted=False)])[1]
+    assert reported["bias_ok"] is None and np.isnan(reported["bias_t"]) and np.isnan(reported["bias_crit"])
+
+
+def test_count_bound_formula():
+    """count_bound(n, p) is the smallest m with P(Binomial(n, p) <= m) >= 0.975; the stage's two chances are the 4-sd tolerance's and 5%."""
+    from scipy import stats
+    mod = stage_module()
+    p_tol = 2 * stats.t(9).sf(4)
+    assert mod.tol_miss_chance() == pytest.approx(p_tol) and round(p_tol, 5) == 0.00311
+    assert mod.TOL_MISS_LEVEL == 0.975 and mod.INTERVAL_MISS_LEVEL == 0.975 and mod.INTERVAL_MISS_CHANCE == 0.05
+    assert (mod.count_bound(423, p_tol), mod.count_bound(423, 0.05)) == (4, 30)
+    assert (mod.count_bound(22, p_tol), mod.count_bound(22, 0.05), mod.count_bound(23, 0.05), mod.count_bound(23, p_tol)) == (1, 3, 4, 1)
+    assert mod.count_bound(0, 0.05) == 0
+    for n, p in ((423, p_tol), (423, 0.05), (36, 0.05), (7, 0.3)):
+        m = mod.count_bound(n, p, 0.975)
+        assert stats.binom.cdf(m, n, p) >= 0.975 and (m == 0 or stats.binom.cdf(m - 1, n, p) < 0.975), (n, p, m)
+    assert mod.count_bound(100, 0.05, 0.0) == 0 and mod.count_bound(100, 0.05, 0.5) < mod.count_bound(100, 0.05, 0.99)
+
+
+def test_stage_verdict_counts():
+    """141 quantities x 3 seeds: 4 tolerance misses pass and 5 fail, 30 interval misses pass and 31 fail, one guard flag fails with no
+    miss; the dict names every count; a reported row counts in nothing."""
+    mod = stage_module()
+    want_keys = {"n_tol_checks", "n_tol_misses", "tol_miss_bound", "n_interval_checks", "n_interval_misses", "interval_miss_bound",
+                 "n_asserted", "n_bias_flags", "passes"}
+    for kwargs, passes in (({}, True), ({"tol_misses": 4}, True), ({"tol_misses": 5}, False), ({"interval_misses": 30}, True),
+                           ({"interval_misses": 31}, False), ({"tol_misses": 4, "interval_misses": 30}, True), ({"flagged": 1}, False)):
+        rows, tolerances = verdict_inputs(141, **kwargs)
+        out = mod.stage_verdict(rows, tolerances)
+        assert want_keys <= set(out), set(out)
+        assert out["passes"] is passes, (kwargs, out)
+        assert (out["n_tol_checks"], out["n_interval_checks"], out["n_asserted"]) == (423, 423, 141)
+        assert (out["tol_miss_bound"], out["interval_miss_bound"]) == (4, 30)
+        assert (out["n_tol_misses"], out["n_interval_misses"], out["n_bias_flags"]) == (kwargs.get("tol_misses", 0), kwargs.get("interval_misses", 0),
+                                                                                       kwargs.get("flagged", 0))
+    rows, tolerances = verdict_inputs(141, reported=50)
+    assert mod.stage_verdict(rows, tolerances)["n_tol_checks"] == 423 and mod.stage_verdict(rows, tolerances)["passes"] is True
+
+
+def test_row_passed_follows_stage():
+    """judge: when the stage passes every asserted row has passed True and stage_passed True while within_tol and covered keep the misses;
+    over the tolerance bound exactly the rows outside their tolerance fail (likewise for the interval); a flagged quantity's rows fail."""
+    mod = stage_module()
+    n_q, seeds = 12, (101, 102, 103)  # 36 checks of each kind
+    tol_bound, interval_bound = smallest_count(36, 0.003110428), smallest_count(36, 0.05)
+    assert (tol_bound, interval_bound) == (1, 5) and mod.count_bound(36, mod.tol_miss_chance()) == tol_bound
+
+    def run_with(out_tol=(), out_interval=(), flagged=()):
+        tolerances = [hand_tolerance(b, bias_ok=b not in flagged) for b in range(n_q)]
+        rows = []
+        for b in range(n_q):
+            for seed in seeds:
+                kw = {}
+                if (b, seed) in out_tol:
+                    kw["estimate"] = 2.0
+                if (b, seed) in out_interval:
+                    kw.update(lo=1.5, hi=2.0)
+                rows.append(assert_row(b, seed, **kw))
+        return mod.judge(rows, tolerances)
+
+    keys = [(b, s) for b in range(n_q) for s in seeds]
+    out = run_with(out_tol=keys[:tol_bound], out_interval=keys[-interval_bound:])  # at both bounds: the stage passes
+    assert all(r["stage_passed"] is True and r["passed"] is True for r in out)
+    assert sum(r["within_tol"] is False for r in out) == tol_bound and sum(r["covered"] is False for r in out) == interval_bound
+    out = run_with(out_tol=keys[:tol_bound + 1])  # one over the tolerance bound
+    assert all(r["stage_passed"] is False for r in out)
+    assert {(r["bin"], r["seed"]) for r in out if r["passed"] is False} == set(keys[:tol_bound + 1])
+    out = run_with(out_interval=keys[-(interval_bound + 1):])  # one over the interval bound
+    assert all(r["stage_passed"] is False for r in out)
+    assert {(r["bin"], r["seed"]) for r in out if r["passed"] is False} == set(keys[-(interval_bound + 1):])
+    out = run_with(flagged=(3,))  # a flagged quantity and nothing else
+    assert all(r["stage_passed"] is False for r in out)
+    assert {r["bin"] for r in out if r["passed"] is False} == {3} and sum(r["passed"] is False for r in out) == 3
 
 
 def test_thin_bin_is_reported():
-    """A bin with fewer than MIN_BIN_HITS hits on one calibration seed is reported: its asserted-seed row cannot fail the setting."""
+    """A bin with fewer than MIN_BIN_HITS hits on one calibration seed is reported: its asserted-seed row cannot fail the stage."""
     rows = []
     for seed in (1, 2, 3, 4):
         rows.append(hand_row(seed, "calibration", "tau", "param", estimate=120.0 + (-1) ** seed))
@@ -152,14 +391,16 @@ def test_thin_bin_is_reported():
     by = {(r["quantity"], r["bin"], r["seed"]): r for r in out}
     assert by[("bin", 0, 101)]["role"] == "asserted" and by[("bin", 1, 101)]["role"] == "reported"
     assert by[("bin", 1, 101)]["covered"] is False and by[("bin", 1, 101)]["passed"] is None  # wildly off, reported, nothing passed or failed
-    assert all(r["setting_passed"] is True for r in out if r["role"] == "asserted")
+    assert all(r["stage_passed"] is True for r in out if r["role"] == "asserted")
     tol = {(t["quantity"], t["bin"]): t for t in tolerances}
     assert tol[("bin", 0)]["asserted"] is True and tol[("bin", 1)]["asserted"] is False
     assert "30" in tol[("bin", 1)]["reason"] and tol[("bin", 1)]["min_hits"] == 29
+    assert tol[("bin", 1)]["bias_ok"] is None and np.isnan(tol[("bin", 1)]["bias_crit"])
 
 
 def test_mean_error():
-    """mean_error and se_error are the hand values; a bias below the tolerance leaves the row passed and the tolerance unchanged, and the note names it."""
+    """mean_error and se_error are the hand values; a bias below the tolerance is caught by the guard, which leaves the tolerance unchanged
+    and fails the row; a bias inside the guard's limit leaves the row passed."""
     mod = stage_module()
     errors = [0.3, 0.1] * 5
     rows = [hand_row(seed, "calibration", estimate=120.0 + e) for seed, e in zip(range(1, 11), errors)]
@@ -170,14 +411,13 @@ def test_mean_error():
     assert tol["mean_error"] == pytest.approx(0.2) and tol["sd_error"] == pytest.approx(sd)
     assert tol["se_error"] == pytest.approx(sd / math.sqrt(10)) and tol["n_calib"] == 10
     assert tol["tol"] == round_up_2sf(4 * sd) == 0.43 and tol["mean_error"] < tol["tol"]  # a bias the tolerance would hide
+    assert tol["bias_t"] == pytest.approx(0.2 / (sd / math.sqrt(10))) and tol["bias_ok"] is False  # 6 standard errors, K = 1: limit 2.26
     (asserted,) = [r for r in out if r["role"] == "asserted"]
-    assert asserted["passed"] is True and asserted["tol"] == tol["tol"] and asserted["setting_passed"] is True
-    table = mod.typed_frame(out, mod.RECOVERY_COLUMNS, provisional=False)
-    frame = mod.typed_frame(tolerances, mod.TOLERANCE_COLUMNS)
-    args = SimpleNamespace(provisional=False, reps=200, n_calib=10, assert_seeds=[101])
-    text = mod.render_note(table, frame, args)
-    assert "beyond two standard errors" in text and "tau" in text and "0.6" in text and "8 in 100" in text
-    assert "DELIV-04" in text and "Mistral-7B" in text and "aging_groups.csv" in text
+    assert asserted["within_tol"] is True and asserted["covered"] is True and asserted["passed"] is False and asserted["stage_passed"] is False
+    rows = [hand_row(seed, "calibration", estimate=120.0 + e) for seed, e in zip(range(1, 11), [0.3, -0.1] * 5)]  # mean 0.1, se 0.0667
+    rows.append(hand_row(101, "assert", estimate=120.2, lo=100.0, hi=140.0))
+    out, tolerances = judged(rows)
+    assert tolerances[0]["bias_ok"] is True and [r["passed"] for r in out if r["role"] == "asserted"] == [True]
 
 
 def test_round_up_2sf_is_the_kernel_recovery_one():
@@ -188,28 +428,64 @@ def test_round_up_2sf_is_the_kernel_recovery_one():
 
 
 def test_fixed_settings():
-    """The design constants: four settings, seeds 1 to 10 against 101 to 103, 200 replicates, a simulator called once, both estimators used."""
+    """The design constants: four settings, seeds 1 to 10 against 101 to 103, 200 replicates, a simulator called once, both estimators and
+    the exact target used, and the rule's constants fixed in code."""
     mod = stage_module()
     assert mod.SETTING_NAMES == ("exp_tau120", "power_nu1", "step_beta1", "step_joint")
     assert mod.N_CALIB == 10 and mod.ASSERT_SEEDS == (101, 102, 103) and mod.TOL_SD_MULTIPLE == 4
     assert not set(mod.ASSERT_SEEDS) & set(range(1, mod.N_CALIB + 1))
     assert mod.STAGE == "aging_recovery" and mod.MIN_BIN_HITS == 30
     assert mod.PLANTED_TAU_DAYS == 120.0 and mod.PLANTED_NU == 1.0
+    assert mod.BIAS_FAMILY_ALPHA == 0.05 and mod.TOL_MISS_LEVEL == 0.975 and mod.INTERVAL_MISS_LEVEL == 0.975
+    assert not hasattr(mod, "MAX_BIN_MISSES") and not hasattr(mod, "setting_passes")
     source = STAGE.read_text(encoding="utf-8")
     assert source.count("load.simulate(") == 1 and "load.arrivals_like(" in source
-    assert "agefit.fit(" in source and "ageparam.profile(" in source and "read_aging_params(" in source
+    assert "agefit.fit(" in source and "ageparam.profile(" in source and "read_aging_params(" in source and "agebias.no_noise_fit(" in source
     assert "import turnover" not in source and "import sim_stats" not in source  # D-15 (tests/test_aging_guard.py walks the imports)
 
 
 def test_asserted_kinds():
-    """Which quantities are asserted: the planted parameter, the beta = 1 bins of the beta = 1 plants, the joint beta and bins of the joint plant."""
+    """Which quantities are asserted: the planted parameter, the beta = 1 bins of the beta = 1 plants (the power law included), the joint
+    beta and bins of the joint plant."""
     mod = stage_module()
     assert mod.is_asserted_kind("exp_tau120", "param", "tau") and mod.is_asserted_kind("power_nu1", "param", "nu")
     assert mod.is_asserted_kind("exp_tau120", "beta1", "bin") and mod.is_asserted_kind("step_beta1", "beta1", "bin")
+    assert mod.is_asserted_kind("power_nu1", "beta1", "bin")
     assert mod.is_asserted_kind("step_joint", "joint", "bin") and mod.is_asserted_kind("step_joint", "joint", "beta")
-    for kind in (("power_nu1", "beta1", "bin"), ("power_nu1", "joint", "bin"), ("exp_tau120", "joint", "bin"), ("exp_tau120", "joint", "beta"),
+    for kind in (("power_nu1", "joint", "bin"), ("exp_tau120", "joint", "bin"), ("exp_tau120", "joint", "beta"),
                  ("step_beta1", "joint", "bin"), ("step_joint", "beta1", "bin")):
         assert not mod.is_asserted_kind(*kind), kind
+
+
+def committed_at(commit, path):
+    """The text of a committed file at a commit (git show), a test failure when the commit is not in the repository."""
+    done = subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+    assert done.returncode == 0, f"git show {commit}:{path} failed: {done.stderr}"
+    return done.stdout
+
+
+@pytest.mark.data
+def test_old_target_fails_count_rule():
+    """The guard and the count rule applied to the committed run of plan 07-04 (target: the weighted bin average) fail: the guard flags 40
+    of its 108 asserted quantities, at least one in each of exp_tau120, step_beta1 and step_joint (the old target is the negative control)."""
+    import io
+    mod = stage_module()
+    commit = "46dacde"
+    tolerances = pd.read_csv(io.StringIO(committed_at(commit, "results/rq2/aging_recovery_tolerances.csv")), dtype=str, keep_default_na=False)
+    table = pd.read_csv(io.StringIO(committed_at(commit, "results/rq2/aging_recovery.csv")), dtype=str, keep_default_na=False)
+    number = lambda text: float(text) if text != "" else float("nan")
+    rows = [{"version": t["version"], "setting": t["setting"], "quantity": t["quantity"], "fit": t["fit"], "bin": int(t["bin"]) if t["bin"] else None,
+             "asserted": t["asserted"] == "True", "n_calib": int(t["n_calib"]), "mean_error": number(t["mean_error"]),
+             "se_error": number(t["se_error"]), "sd_error": number(t["sd_error"]), "tol": number(t["tol"])} for _, t in tolerances.iterrows()]
+    guarded = mod.bias_guard(rows)
+    flagged = [t for t in guarded if t["asserted"] and t["bias_ok"] is False]
+    assert sum(t["asserted"] for t in guarded) == 108
+    assert {t["setting"] for t in flagged} >= {"exp_tau120", "step_beta1", "step_joint"}
+    assert len(flagged) == 40, len(flagged)
+    asserted = table[table["role"] == "asserted"]
+    judged_rows = [{"role": "asserted", "within_tol": w == "True", "covered": c == "True"} for w, c in zip(asserted["within_tol"], asserted["covered"])]
+    verdict = mod.stage_verdict(judged_rows, guarded)
+    assert verdict["passes"] is False and verdict["n_bias_flags"] == 40 and verdict["n_asserted"] == 108 and verdict["n_tol_checks"] == 324
 
 
 # ---------------------------------------------------------------- the stage on the generated dataset
@@ -233,7 +509,7 @@ def runs(tmp_path_factory):
     out["refused"] = run(STAGE, *FIXTURE_ARGS, data=data, results=folders["res3"], cwd=elsewhere)
     out["overlap"] = run(STAGE, "--versions", "no_swarm", "--n-calib", "2", "--assert-seeds", "1", "--provisional", data=data,
                          results=folders["res4"], cwd=elsewhere)
-    driver = ("import sys; sys.path.insert(0, sys.argv.pop(1)); import aging_recovery as m; m.TOL_SD_MULTIPLE = 0; "
+    driver = ("import sys; sys.path.insert(0, sys.argv.pop(1)); import aging_recovery as m; m.TOL_SD_MULTIPLE = 0; m.TOL_MISS_LEVEL = 0.0; "
               "sys.exit(m.main())")
     env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
     env.update(HFG_DATA=str(data), HFG_RESULTS=str(folders["res5"]))
@@ -268,6 +544,10 @@ def test_recovery_fixture_run(runs):
     assert ((table["quantity"] == "bin") == (table["bin"] != "")).all()  # a bin index on the bin rows only
     half = table[table["sim_step"].astype(float) < 0.000625]
     assert len(half) > 0 and set(half["role"]) == {"reported"} and set(half["setting"]) == {"step_beta1"}  # the half-step rows, reported
+    is_bin = table["quantity"] == "bin"  # the weighted bin average sits beside the target on every bin row and only there
+    assert (table.loc[is_bin, "bin_average"] != "").all() and (table.loc[~is_bin, "bin_average"] == "").all()
+    asserted = table[table["role"] == "asserted"]
+    assert len(asserted) > 0 and set(asserted["stage_passed"]) <= {"True", "False"} and (table.loc[table["role"] != "asserted", "stage_passed"] == "").all()
     assert runs.after == runs.before  # nothing written to the repo's own results/rq2
 
 
@@ -277,6 +557,10 @@ def test_tolerance_and_numbers_files(runs):
     tolerances = read(runs.res1, "aging_recovery_tolerances.csv")
     assert list(tolerances.columns) == TOLERANCE_COLUMNS and len(tolerances) > 0
     assert set(tolerances["asserted"]) <= {"True", "False"}
+    on, off = tolerances[tolerances["asserted"] == "True"], tolerances[tolerances["asserted"] == "False"]
+    assert len(on) > 0 and set(on["bias_ok"]) <= {"True", "False"} and (on["bias_t"] != "").all() and (on["bias_crit"] != "").all()
+    assert (off["bias_ok"] == "").all() and (off["bias_t"] == "").all() and (off["bias_crit"] == "").all()  # a reported quantity has no guard
+    assert len(set(on["bias_crit"])) == 1  # one n_calib, so one critical value for the whole family
     numbers = read(runs.res1, "numbers_aging_recovery.csv")
     assert list(numbers.columns) == NUMBER_COLUMNS and set(numbers["stage"]) == {"aging_recovery"} and len(numbers) > 0
     for name in numbers["name"]:
@@ -308,14 +592,15 @@ def test_seed_overlap_refused(runs):
 
 
 def test_failed_row_exits_3(runs):
-    """With the tolerance forced to zero through the module constant the stage writes its tables, names the failed rows and exits 3."""
+    """With the tolerance and the tolerance count bound forced to zero through the module constants the stage writes its tables, names the
+    failed rows and exits 3."""
     assert runs.zero.returncode == 3, runs.zero.stderr + runs.zero.stdout
     for name in OUTPUTS:
         assert (runs.res5 / "rq2" / name).is_file(), name
     assert "FAIL" in runs.zero.stdout
     table = read(runs.res5, "aging_recovery.csv")
     asserted = table[table["role"] == "asserted"]
-    assert len(asserted) > 0 and (asserted["setting_passed"] == "False").any()
+    assert len(asserted) > 0 and (asserted["stage_passed"] == "False").all() and (asserted["passed"] == "False").any()
     assert "failed" in (runs.res5 / "rq2" / "aging_recovery.md").read_text(encoding="utf-8").lower()
 
 
