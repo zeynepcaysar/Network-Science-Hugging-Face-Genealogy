@@ -10,6 +10,7 @@ Run from the repository root with the environment active:
 python rq1_structure/degree_fits.py        # ~1 min
 python rq1_structure/xmin_sensitivity.py   # ~2 min
 python rq1_structure/sim_alpha.py          # ~2 min (no_swarm, 5 simulated families per family)
+python rq1_structure/top_hubs.py           # ~1 min
 python rq1_structure/tree_shape.py         # ~5 min (10 null networks per rule, family and version)
 python rq1_structure/children_null.py      # ~1 min (10 null forests and 10 Yule trees per family and version)
 python rq1_structure/tree_shape.py --runs 2 --versions no_swarm   # quick check
@@ -21,6 +22,7 @@ python rq1_structure/tree_shape.py --runs 2 --versions no_swarm   # quick check
 | `degree_fits.py` | Part 1: discrete power-law fits of the children counts, compared with lognormal, truncated power law and exponential |
 | `xmin_sensitivity.py` | Part 1b: alpha with xmin fixed at 1, 2, 5, 10, 20, 50, 100, 200, to check the tail fit does not hinge on the cutoff 20 |
 | `sim_alpha.py` | Part 1c: the same xmin sweep on families regrown with linear preferential attachment (M1), compared with the real ones |
+| `top_hubs.py` | Who the hubs are: top 10 models by children per family, marked official (uploaded by the family's own organisation) or not |
 | `tree_shape.py` | Part 2: family shape compared with null networks grown on each family's own arrival schedule |
 | `rq1_nulls.py` | Children-count null forest (cycle lemma) and Yule tree |
 | `children_null.py` | Part 3: do the hubs sit closer to the roots than their children counts alone imply? Plus the Yule reference |
@@ -99,6 +101,7 @@ preferential attachment) and from Wei et al.'s 1.92, in standard errors.
 | --- | --- |
 | `degree_fits.csv` | One row per version, family and fit (all / tail) |
 | `ccdf_<version>.png` | Children CCDF per family with both fitted power laws |
+| `top_hubs.csv`, `top_hubs_summary.csv` | Top 10 hubs per version and family; official share of the hubs and of all children |
 | `sim_alpha.csv`, `sim_alpha_<version>.png` | Alpha per xmin for the real family and each M1 run |
 | `xmin_sensitivity.csv`, `xmin_sensitivity.png` | Alpha with its 95% interval at each fixed xmin, per version and family |
 | `tree_shape_observed.csv` | Shape measures of the real families |
