@@ -20,7 +20,7 @@ RESULTS = ROOT / "results" / "rq2"
 # written independently of rq2lib.heldout
 FORBIDDEN_IMPORTS = ("turnover", "sim_stats", "hubs", "first_movers")
 GUARDED_NAMES = ("aging_sim.py", "aging_fitness.py", "aging_verdict.py", "aging.py", "aging_spread.py", "aging_rule.py",
-                 "aging_beta.py", "aging_recovery.py", "aging_checks.py")
+                 "aging_beta.py", "aging_recovery.py", "aging_checks.py", "agebias.py")
 
 
 def hand_net(aging=None):
