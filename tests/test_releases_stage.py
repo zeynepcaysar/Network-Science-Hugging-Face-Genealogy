@@ -33,8 +33,16 @@ REPO_RESULTS = ROOT / "results" / "rq2"
 # written independently of the stage (not imported from it)
 OUTPUTS = ("release_generations.csv", "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")
 AGING_OUTPUTS = ("aging_curve.csv", "aging_controls.csv", "aging_parametric.csv", "numbers_aging.csv", "aging_curve.png")  # the aging stage the fixture runs first
-SHARE_COLUMNS = ["version", "pair", "side", "month", "rel_month", "observed", "predicted", "gap", "effect", "lo", "hi", "n_hits",
-                 "n_hits_family", "coverage", "aging_point_id"]
+COMMITTED_SHARE_COLUMNS = ["version", "pair", "side", "month", "rel_month", "observed", "predicted", "gap", "effect", "lo", "hi", "n_hits",
+                           "n_hits_family", "coverage", "aging_point_id"]
+UPLOADER_COLUMNS = ["lo_uploader", "hi_uploader"]   # the uploader-only limits, appended to the committed columns
+SHARE_COLUMNS = COMMITTED_SHARE_COLUMNS + UPLOADER_COLUMNS
+COMMITTED_STAT_NAMES = ("event_month", "effect_mean_after", "effect_mean_after_lo", "effect_mean_after_hi", "effect_at_event", "gap_mean_before",
+                        "gap_mean_after", "observed_mean_before", "observed_mean_after", "predicted_mean_before", "predicted_mean_after",
+                        "n_months_before", "n_months_after", "n_hits_after", "coverage_mean", "n_models_left_out", "children_left_out")
+UPLOADER_NAMES = ("effect_mean_after_lo_uploader", "effect_mean_after_hi_uploader", "n_uploaders_after")
+UPLOADER_HEADING = "## Uploader-only check (added after the results were seen)"
+UPLOADER_HEADER = "| pair | side | two-way limits | uploader-only limits | uploaders in months 0 to +6 |"
 GENERATION_COLUMNS = ["version", "family", "generation", "n_models", "children", "event_month", "qualifies"]
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
 SIDES = ("old", "new", "base:Llama-3.1-8B", "base:Qwen2.5-7B", "base:Gemma-2-9B", "base:Mistral-7B")
@@ -628,3 +636,180 @@ def test_small_note(small):
     assert not CAUSAL.search(text), CAUSAL.search(text)
     assert not re.search(r"\bbecause\b", text, re.IGNORECASE)
     assert "\r" not in text and text.endswith("\n")
+
+
+# ---------------------------------------------------------------- the uploader-only check beside the two-way limits (added after the results)
+def tiny_study(n_months=30, n_nodes=6, n_uploaders=6):
+    """A hand-made study: six models with a weight in every month, 600 hits; the hits of model 0 in months 10 to 16 come from two uploaders."""
+    rng = np.random.default_rng(7)
+    hit_parent = rng.integers(1, n_nodes, 600)
+    hit_month = rng.integers(0, n_months, 600)
+    hit_uploader = rng.integers(2, n_uploaders, 600)
+    hit_parent[:14], hit_month[:14], hit_uploader[:14] = 0, np.tile(np.arange(10, 17), 2), np.repeat([0, 1], 7)
+    study = {"n_nodes": n_nodes, "n_months": n_months, "months": np.arange(n_months, dtype=np.int64) + 600,
+             "node": np.repeat(np.arange(n_nodes), n_months), "month": np.tile(np.arange(n_months), n_nodes),
+             "w": rng.uniform(0.5, 2.0, n_nodes * n_months), "hit_parent": hit_parent, "hit_month": hit_month, "hit_uploader": hit_uploader,
+             "hits_all": np.bincount(hit_month, minlength=n_months).astype(float)}
+    ctx = {"version": "full", "net_key": "pooled4", "n_nodes": n_nodes, "n_uploaders": n_uploaders}
+    sides = [{"pair": ("Llama", "Llama 3", "Llama 3.1"), "side": "old", "mask": np.array([1, 0, 0, 0, 0, 0], bool), "event_index": 10},
+             {"pair": ("Llama", "Llama 3", "Llama 3.1"), "side": "new", "mask": np.array([0, 1, 1, 1, 0, 0], bool), "event_index": 10}]
+    return study, ctx, sides
+
+
+def test_uploader_draws_fix_parent_weights():
+    """The uploader-only draws are bootstrap.draw_weights(ctx, r, mode="uploader"): every model weighs 1 and the uploader weights are those of
+    the two-way draw of the same replicate."""
+    import releases
+    from rq2lib import bootstrap
+    _, ctx, _ = tiny_study()
+    got = list(releases.uploader_draws(ctx, 5))
+    assert len(got) == 5
+    for r, (wp, wu) in enumerate(got):
+        two_wp, two_wu = bootstrap.draw_weights(ctx, r)
+        assert (wp == 1).all() and len(wp) == ctx["n_nodes"]
+        assert np.array_equal(wu, two_wu) and not np.array_equal(wp, two_wp)
+
+
+def test_two_way_unchanged_by_the_check():
+    """The second set of draws leaves the headline alone: the limits and the mean effect of the two-way draws are those of release.run_sides
+    with the two-way draws alone, and the uploader-only limits are those of run_sides with the uploader-only draws alone."""
+    import releases
+    from rq2lib import bootstrap, release
+    study, ctx, sides = tiny_study()
+    reps = 12
+    alone = release.run_sides(study, sides, (bootstrap.draw_weights(ctx, r) for r in range(reps)))
+    only = release.run_sides(study, sides, (bootstrap.draw_weights(ctx, r, mode="uploader") for r in range(reps)))
+    both = releases.run_both(study, sides, ctx, reps)
+    for one, two, up, got in zip(alone, only, only, both):
+        for key in one:
+            assert np.array_equal(one[key], got[key], equal_nan=True), key
+        assert np.array_equal(two["lo"], got["lo_uploader"], equal_nan=True) and np.array_equal(two["hi"], got["hi_uploader"], equal_nan=True)
+        assert up["after_lo"] == got["after_lo_uploader"] and up["after_hi"] == got["after_hi_uploader"]
+        assert len(got["lo_uploader"]) == release.N_REL
+    assert np.isfinite([r["after_lo_uploader"] for r in both]).all()
+
+
+def test_uploaders_counted_in_the_months_of_the_mean():
+    """n_uploaders_after is the number of distinct uploaders of the side's hits in the months 0 to +6 after its event (the months of the
+    mean effect): two for the old side (its hits of months 10 to 16 come from uploaders 0 and 1), none of its earlier or later hits count."""
+    import releases
+    study, ctx, sides = tiny_study()
+    study["hit_parent"] = np.append(study["hit_parent"], [0, 0])   # a hit of the old side in month 9 and one in month 17: outside the months
+    study["hit_month"] = np.append(study["hit_month"], [9, 17])
+    study["hit_uploader"] = np.append(study["hit_uploader"], [5, 5])
+    study["hits_all"] = np.bincount(study["hit_month"], minlength=study["n_months"]).astype(float)
+    got = releases.run_both(study, sides, ctx, 3)
+    assert got[0]["n_uploaders_after"] == 2
+    inside = np.isin(study["hit_parent"], [1, 2, 3]) & (study["hit_month"] >= 10) & (study["hit_month"] <= 16)
+    assert got[1]["n_uploaders_after"] == len(set(study["hit_uploader"][inside].tolist()))
+
+
+def stat_row(version, pair, side, **over):
+    """A statistics row of a side as the stage hands it to the note: a side of many models and uploaders, with limits that contain 0."""
+    from rq2lib import release
+    row = {"version": version, "family": pair[0], "pair": release.pair_name(pair), "side": side, "event_month": "2024-07",
+           "gap_mean_before": 0.01, "gap_mean_after": 0.02, "observed_mean_before": 0.1, "observed_mean_after": 0.12,
+           "predicted_mean_before": 0.09, "predicted_mean_after": 0.1, "n_months_before": 6, "n_months_after": 7,
+           "effect_mean_after": 0.012, "effect_mean_after_lo": -0.01, "effect_mean_after_hi": 0.03,
+           "effect_mean_after_lo_uploader": -0.005, "effect_mean_after_hi_uploader": 0.02, "n_uploaders_after": 40,
+           "n_models_weighted": 12, "left_out": [], "children_left_out": 0, "n_models_left_out": 0}
+    row.update(over)
+    return row
+
+
+def stats_for(pairs, base_release, change=lambda row: row):
+    """The statistics frame of a note: every side of the pairs and the base rows on the three versions, each row passed through change."""
+    rows = []
+    for v in VERSIONS:
+        for pair in pairs:
+            rows += [stat_row(v, pair, side) for side in ("old", "new")]
+        rows += [stat_row(v, pair, f"base:{label}") for label, pair in base_release]
+    return pd.DataFrame([change(row) for row in rows])
+
+
+def uploader_section(text):
+    """The lines of the uploader-only section of a note, up to the next heading."""
+    assert text.count(UPLOADER_HEADING) == 1
+    return text.split(UPLOADER_HEADING + "\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_few_uploaders_marked():
+    """A side whose hits after the release come from at most three uploaders is marked in the uploader-only column and the section says why;
+    a side that is flagged 0 by construction under the two-way limits but has more uploaders is not marked, and none of the others is."""
+    import releases
+    from rq2lib import release
+    generations = committed_generations()
+
+    def change(row):
+        if row["version"] == "no_swarm" and row["pair"] == "Llama 3 to 3.1" and row["side"] == "old":
+            return {**row, "n_models_weighted": 2, "n_uploaders_after": 2}
+        if row["version"] == "no_swarm" and row["pair"] == "Qwen 2 to 2.5" and row["side"] == "new":
+            return {**row, "n_models_weighted": 2, "n_uploaders_after": 31}
+        return row
+
+    stats = stats_for(release.DETAIL_PAIRS, release.BASE_RELEASE, change)
+    text = releases.render_note(stats, generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS)
+    section = uploader_section(text)
+    rows = [line for line in section.split("### no_swarm", 1)[1].split("###", 1)[0].splitlines() if line.startswith("| ")]
+    marked = [line for line in rows if "(at most three uploaders)" in line]
+    assert len(marked) == 1 and marked[0].startswith("| Llama 3 to 3.1 | Llama 3 |") and marked[0].rstrip().endswith("| 2 |")
+    flagged = next(line for line in rows if line.startswith("| Qwen 2 to 2.5 | Qwen 2.5 |"))
+    assert "(0 by construction)" in flagged and "(at most three uploaders)" not in flagged and flagged.rstrip().endswith("| 31 |")
+    assert "at most three uploaders" in section.split("###", 1)[0] and "no hit" in section.split("###", 1)[0]
+    other = section.split("### full", 1)[1].split("###", 1)[0]
+    assert "(at most three uploaders)" not in other and "(0 by construction)" not in other
+
+
+def test_uploader_section_labelled():
+    """Both notes carry the section headed as a check added after the results were seen, one paragraph on what each set of limits resamples,
+    and a table per version with the five columns; releases.md puts it before 'What this is and is not', release_small.md after 'Limits of this
+    reading', and the paragraphs that other tests pin stay their own paragraphs."""
+    import releases
+    from rq2lib import release
+    generations = committed_generations()
+    detail = releases.render_note(stats_for(release.DETAIL_PAIRS, release.BASE_RELEASE), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False,
+                                  AGING_FACTS)
+    pairs = releases.SMALL_PAIRS
+    base_release = releases.base_release_of(pairs)
+    small = releases.render_small_note(stats_for(pairs, base_release), generations, pairs, list(VERSIONS), 1000, False, AGING_FACTS, base_release)
+    for text, rows in ((detail, 2 * 2 + 4), (small, 2 * 9 + 5)):
+        section = uploader_section(text)
+        first = section.split("\n\n")[0].strip()
+        for phrase in ("added after the results were seen", "Poisson(1) weight to every model and every uploader", "keeps the weight of every model at 1",
+                       "draws only the uploaders", "no longer 0 by construction", "changes no headline number"):
+            assert phrase in first, phrase
+        assert section.count(UPLOADER_HEADER) == len(VERSIONS)
+        assert [line.strip() for line in section.splitlines() if line.startswith("### ")] == [f"### {v}" for v in VERSIONS]
+        assert len([line for line in section.splitlines() if line.startswith("| ") and line != UPLOADER_HEADER]) == len(VERSIONS) * rows
+        assert not CAUSAL.search(section) and not re.search(r"\bbecause\b", section, re.IGNORECASE)
+    assert detail.index(UPLOADER_HEADING) < detail.index("## What this is and is not")
+    assert detail.index("## Other releases inside the windows") < detail.index(UPLOADER_HEADING)
+    assert small.index("## Limits of this reading") < small.index(UPLOADER_HEADING) < small.index("## The nine pairs")
+    starts = ("For the Llama 3 to 3.1", "The limits of a matched base", "The gap describes", "The aging parameter file is")
+    committed = note_paragraphs(committed_bytes("releases.md").decode("utf-8"), *starts)
+    assert note_paragraphs(detail, *starts) == committed
+
+
+def test_uploader_columns_for_every_side(runs, small):
+    """A fixture run of both sets writes lo_uploader and hi_uploader in every share row and the three new names for every side; the committed
+    columns and names keep their order at the front of the tuples of the stage."""
+    import releases
+    assert list(releases.SHARE_COLUMNS[:len(COMMITTED_SHARE_COLUMNS)]) == COMMITTED_SHARE_COLUMNS and list(releases.SHARE_COLUMNS) == SHARE_COLUMNS
+    assert releases.STAT_NAMES[:len(COMMITTED_STAT_NAMES)] == COMMITTED_STAT_NAMES
+    assert set(releases.STAT_NAMES[len(COMMITTED_STAT_NAMES):]) == set(UPLOADER_NAMES)
+    assert set(releases.SHARE_FLOATS) >= set(UPLOADER_COLUMNS)
+    for res, shares_name, numbers_name, note_name in ((runs.res1, "release_shares.csv", "numbers_releases.csv", "releases.md"),
+                                                      (small["one"][0], "release_small_shares.csv", "numbers_release_small.csv", "release_small.md")):
+        shares, numbers = table(res, shares_name), table(res, numbers_name)
+        assert list(shares.columns) == SHARE_COLUMNS
+        sides = shares.groupby(["version", "pair", "side"])
+        for _, part in sides:
+            assert part["rel_month"].astype(int).tolist() == list(range(-6, 7))
+            assert (part.loc[part["effect"] != "", "lo_uploader"] != "").any()
+        series = numbers[numbers["name"] == "effect_mean_after"].set_index(["version", "family", "series"]).index
+        for name in UPLOADER_NAMES:
+            assert set(numbers.loc[numbers["name"] == name].set_index(["version", "family", "series"]).index) == set(series), name
+        counts = numbers[numbers["name"] == "n_uploaders_after"]["value"].astype(int)
+        assert len(counts) == len(series) == sides.ngroups and (counts >= 0).all()
+        text = (res / "rq2" / note_name).read_text(encoding="utf-8")
+        assert UPLOADER_HEADING in text and text.count(UPLOADER_HEADER) == len(VERSIONS)
