@@ -244,6 +244,38 @@ The rule read fitness in 28 of the 30 networks that age and have no fitness, and
 
 The kernel and fitness numbers of this pack are those without ageing. The networks we grew age by one curve for every degree, so they cannot show whether an ageing curve that differs by degree would read as fitness.
 
+### Second fitness reading, with ageing in the kernel (secondary)
+
+Phi and the held-out gain were read a second time with the measured ageing curve in the kernel, on the pooled four-family network of each version, once with the kernel fitted together with the curve (joint) and once with beta fixed at one. Each reading is set against the 20 networks of its version and kernel row that have popularity and ageing but no fitness. On every version and kernel row, the aged phi and the aged held-out gain both lie above the largest value of those networks.
+
+Limits of this reading. The aged phi is several times the plain phi of the same version, and why is not explained yet. The networks without fitness are grown with the measured 12-step curve at the simulator's default step, and the youngest bins of that curve are under review after this pack (aging_recovery.md). The ageing is separable, one curve for every degree, so these networks cannot show whether an ageing curve that differs by degree would read as fitness. The cohorts that normalise each model's expected hits already remove the part of an age effect that a family and an entry month share, so a phi that hardly moves between the plain and the aged reading is not evidence that ageing is weak. This reading is secondary: it is not part of the decision rule, carries no label and changes no label of this pack (D-05).
+
+| version | kernel row | phi plain | phi aged | largest phi without fitness | gain aged [interval] | largest gain without fitness | rank p of phi |
+|---|---|---:|---:|---:|---|---:|---:|
+| full | joint | 0.0416 | 0.184 | 0.025 | 0.052 [0.0173, 0.0865] | 0.00112 | 0.0476 |
+| full | beta fixed at one | 0.0416 | 0.244 | 0.000358 | 0.0898 [0.047, 0.139] | 2.3e-05 | 0.0476 |
+| no_swarm | joint | 0.0503 | 0.169 | 0.00369 | 0.0317 [0.00716, 0.0549] | 0.00042 | 0.0476 |
+| no_swarm | beta fixed at one | 0.0503 | 0.196 | 0.000245 | 0.0667 [0.033, 0.0999] | 5.36e-06 | 0.0476 |
+| quant_collapsed | joint | 0.0667 | 0.207 | 0.0369 | 0.0444 [0.00876, 0.0802] | 0.00153 | 0.0476 |
+| quant_collapsed | beta fixed at one | 0.0667 | 0.277 | 0.000176 | 0.0598 [0.0175, 0.103] | 1.39e-05 | 0.0476 |
+
+Matched base models (phi and held-out gain of the same reading on each base's own models; no comparison with networks without fitness):
+
+No network without fitness was grown for a single base, so these rows show the size of the reading for each base and test nothing. Each cell is phi; held-out gain [interval].
+
+| base model | kernel row | full | no_swarm | quant_collapsed |
+|---|---|---|---|---|
+| Llama-3.1-8B | joint | 0.174; 0.103 [-0.0163, 0.275] | 0.179; 0.0766 [-0.0162, 0.242] | 0.172; 0.053 [-0.0974, 0.271] |
+| Llama-3.1-8B | beta fixed at one | 0.337; 0.198 [0.0479, 0.365] | 0.233; 0.138 [0.0595, 0.286] | 0.318; 0.0479 [-0.0806, 0.351] |
+| Mistral-7B | joint | 0.2; -0.0847 [-0.202, 0.0223] | 0.103; -0.0588 [-0.141, 0.0267] | 0.234; -0.114 [-0.302, -0.00313] |
+| Mistral-7B | beta fixed at one | 0.335; 0.0419 [-0.0779, 0.128] | 0.258; 0.0671 [-0.0428, 0.133] | 0.465; -0.0418 [-0.231, 0.0926] |
+| Qwen2.5-7B | joint | 0.141; 0.123 [0.0238, 0.304] | 0.172; 0.111 [0.0038, 0.27] | 0.13; 0.0722 [-0.0174, 0.151] |
+| Qwen2.5-7B | beta fixed at one | 0.27; 0.303 [0.143, 0.464] | 0.297; 0.224 [0.0247, 0.351] | 0.289; 0.188 [0.0272, 0.338] |
+| Gemma-2-9B | joint | 0.0651; 0.0465 [-0.105, 0.188] | 0.0246; 0.0894 [0.00729, 0.218] | 0.0341; 0.0507 [-0.0738, 0.466] |
+| Gemma-2-9B | beta fixed at one | 0.223; 0.123 [-0.152, 0.188] | 0.172; 0.158 [-0.0843, 0.21] | 0.224; 0.134 [0.00124, 0.514] |
+
+The held-out gain is below zero on Mistral-7B, joint row, full (-0.0847); Mistral-7B, joint row, no_swarm (-0.0588); Mistral-7B, joint row, quant_collapsed (-0.114); Mistral-7B, beta fixed at one row, quant_collapsed (-0.0418): on those rows the reading did not improve the held-out prediction for that base.
+
 ## 2x2 recovery matrix (preliminary)
 
 A 2x2 matrix of simulated networks: preferential attachment present or not, fitness present or not, labelled M0 (neither), M1 (attachment only), fitness_only (fitness only) and M2 (both). The rule reads each simulated network the way it reads the real one. The asserted matrix is scored on networks grown on the observed arrival schedule of no_swarm (D-09). A seed is right when its label is the planted one, undetermined when the two fitness signals disagree, and wrong otherwise. An undetermined seed of a cell with planted fitness is fitness that was planted and not found, so the right count of such a cell is the power of the rule and is not a success rate to read without the undetermined columns. Mark met says that no seed of the cell is wrong.
