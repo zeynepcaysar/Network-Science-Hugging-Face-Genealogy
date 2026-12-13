@@ -16,6 +16,12 @@ Input: committed files of results/rq2 (--results replaces the folder), read with
        upload-burst check and the ageing sentence of Question 1 report the counts, and the agreed sentence of that test stands in the
        summary and in Question 1 exactly when the rule read fitness in a network without fitness. A file of another rule version, or a
        complete file without its verdict rows, stops the run; a provisional file is refused like a provisional Phase 6 file.
+       Phase 7 (optional, second reading): aging_fitness.csv and numbers_aging_spread.csv, phi and the held-out gain read again with the
+       measured ageing curve in the kernel, and the count of networks without fitness. Only when both are there, the fitness section gets
+       one more secondary subsection after the ageing subsection (pooled table and matched-base table, numbers through the ledger); with
+       either missing the pack is what it was before, byte for byte. The fixed claim that the aged phi and gain lie above every network
+       without fitness is checked against the pooled rows, and the sentence on the negative base gains against the base rows, and a
+       contradicting row stops the run (exit 1) instead of changing the wording. The reading carries no label and changes none (D-05).
 Output: results/rq2/checkpoint2.md (--out replaces the path) and beside it checkpoint2_sources.md (<name>_sources.md), both written once
        through rq2lib.note.write_note (UTF-8, LF), and nothing else. The text holds no date or time of the run, so two runs on the same
        inputs give the same bytes.
@@ -38,6 +44,7 @@ Exit codes: 0 written; 1 a Phase 5 file, key or figure is missing, or an input c
 """
 import argparse
 import hashlib
+import math
 import sys
 from pathlib import Path
 
@@ -69,8 +76,10 @@ PHASE6_INPUTS = {"prereg": ("fitness_rule.csv", "numbers_fitness_recovery.csv"),
                  "matrix": ("numbers_fitness_recovery.csv",),
                  "outside": ("fitness_outside.csv",),
                  "outside_bases": ("fitness_sensitivity_outside.csv",)}
-PHASE7_INPUTS = {"aging_rule": ("numbers_aging_rule.csv",)}  # optional, plan 07-07: a missing file changes nothing in the pack
+PHASE7_INPUTS = {"aging_rule": ("numbers_aging_rule.csv",),  # optional, plan 07-07: a missing file changes nothing in the pack
+                 "second_reading": ("aging_fitness.csv", "numbers_aging_spread.csv")}  # optional: both files, or no subsection
 AGING_RULE_FILE = PHASE7_INPUTS["aging_rule"][0]
+AGING_FITNESS_FILE, AGING_SPREAD_FILE = PHASE7_INPUTS["second_reading"]
 PHASE6_OWNERS = {"fitness_rule.csv": "06-07", "numbers_fitness_recovery.csv": "06-07", "fitness_outside.csv": "06-09",
                  "numbers_fitness_null.csv": "06-04", "fitness_sensitivity.csv": "06-12", "fitness_sensitivity_outside.csv": "06-12",
                  **{f"fitness_{version}.csv": "06-09" for version in load.VERSIONS}}
@@ -264,6 +273,31 @@ AGEING_TESTED_LOUD = (
 AGEING_TESTED_SCOPE = (
     "The kernel and fitness numbers of this pack are those without ageing. The networks we grew age by one curve for every degree, so "
     "they cannot show whether an ageing curve that differs by degree would read as fitness.")
+SECOND_READING_TITLE = "Second fitness reading, with ageing in the kernel (secondary)"
+SECOND_READING_INTRO = (
+    "Phi and the held-out gain were read a second time with the measured ageing curve in the kernel, on the pooled four-family network "
+    "of each version, once with the kernel fitted together with the curve (joint) and once with beta fixed at one. Each reading is set "
+    "against the {n} networks of its version and kernel row that have popularity and ageing but no fitness. On every version and kernel "
+    "row, the aged phi and the aged held-out gain both lie above the largest value of those networks.")
+SECOND_READING_LIMITS = (
+    "Limits of this reading. The aged phi is several times the plain phi of the same version, and why is not explained yet. The networks "
+    "without fitness are grown with the measured 12-step curve at the simulator's default step, and the youngest bins of that curve are "
+    "under review after this pack (aging_recovery.md). The ageing is separable, one curve for every degree, so these networks cannot show "
+    "whether an ageing curve that differs by degree would read as fitness. The cohorts that normalise each model's expected hits already "
+    "remove the part of an age effect that a family and an entry month share, so a phi that hardly moves between the plain and the aged "
+    "reading is not evidence that ageing is weak. This reading is secondary: it is not part of the decision rule, carries no label and "
+    "changes no label of this pack (D-05).")
+SECOND_READING_BASE_LABEL = ("Matched base models (phi and held-out gain of the same reading on each base's own models; no comparison with "
+                             "networks without fitness):")
+SECOND_READING_BASE_TEXT = (
+    "No network without fitness was grown for a single base, so these rows show the size of the reading for each base and test nothing. "
+    "Each cell is phi; held-out gain [interval].")
+SECOND_READING_NEGATIVE = (
+    "The held-out gain is below zero on {rows}: on those rows the reading did not improve the held-out prediction for that base.")
+KERNEL_ROWS = (("joint", "joint"), ("beta1", "beta fixed at one"))  # (kernel_fit in aging_fitness.csv, name in the text)
+BASE_GROUPS = tuple(f"base:{label}" for label in params.BASE_LABELS)
+NEGATIVE_BASE_GAINS = ((BASE_GROUPS[1], "joint", "full"), (BASE_GROUPS[1], "joint", "no_swarm"), (BASE_GROUPS[1], "joint", "quant_collapsed"),
+                       (BASE_GROUPS[1], "beta1", "quant_collapsed"))  # (group, kernel_fit, version) of the base rows whose held-out gain is below zero
 QUESTION_ONE_OLD = "but none of those networks has ageing, so attachment with ageing is the case it has not been tested on."
 QUESTION_ONE_QUIET = (
     "and we also grew {n} networks that age and have no fitness and read them with the same rule: it read fitness in {called} of them, "
@@ -554,6 +588,88 @@ def ageing_lines(state):
     return lines + ["", variant.format(sentence=AGREED_SENTENCE, **aging_fields(state)), "", AGEING_TESTED_SCOPE, ""]
 
 
+def second_reading_rows(state):
+    """{(version, group, kernel_fit): row} of aging_fitness.csv for the six pooled and the 24 base rows; the checks that stop the run.
+
+    The claim of the subsection is fixed wording: the aged phi and gain lie above the largest value of the networks without fitness. It is
+    checked on the pooled rows only (a base row has no such networks). A base row must be there and be read as secondary, and the base
+    rows with a negative gain must be exactly NEGATIVE_BASE_GAINS, so the fixed sentence cannot outlive the table. A check that fails
+    raises PackInputError naming the row; nothing here picks a wording or enters the ledger.
+    """
+    frame = read_input(state, AGING_FITNESS_FILE, 7)
+    rows, negative = {}, set()
+
+    def value(row, column, version, group, fit):
+        try:
+            number = float(row[column])
+        except (KeyError, ValueError) as e:
+            raise PackInputError(f"{AGING_FITNESS_FILE}: {column} of {group} on {version}, kernel row {fit} is not a number ({e})") from e
+        if not math.isfinite(number):
+            raise PackInputError(f"{AGING_FITNESS_FILE}: {column} of {group} on {version}, kernel row {fit} is not finite")
+        return number
+
+    for version in load.VERSIONS:
+        for fit, _ in KERNEL_ROWS:
+            for group in ("pooled",) + BASE_GROUPS:
+                try:
+                    row = stagekit.pick(frame, version=version, group=group, kernel_fit=fit)
+                except KeyError as e:
+                    raise PackInputError(f"{AGING_FITNESS_FILE}: no single row for {group} on {version}, kernel row {fit} ({e})") from e
+                if row["reading"] != "secondary":
+                    raise PackInputError(f"{AGING_FITNESS_FILE}: {group} on {version}, kernel row {fit} has reading {row['reading']!r}, expected 'secondary'")
+                rows[(version, group, fit)] = row
+                if group == "pooled":
+                    phi, gain = value(row, "phi", version, group, fit), value(row, "gain", version, group, fit)
+                    checks = (("phi", phi, value(row, "phi_null_max", version, group, fit), "the largest phi of the networks without fitness"),
+                              ("gain", gain, value(row, "gain_null_max", version, group, fit), "the largest gain of the networks without fitness"),
+                              ("phi", phi, value(row, "phi_plain", version, group, fit), "the plain phi"))
+                    for column, observed, bound, what in checks:
+                        if not observed > bound:
+                            raise PackInputError(f"{AGING_FITNESS_FILE}: {column} of pooled on {version}, kernel row {fit} is not above {what}: "
+                                                 "the fixed claim of the second reading no longer holds")
+                elif value(row, "gain", version, group, fit) < 0:
+                    negative.add((group, fit, version))
+    expected = set(NEGATIVE_BASE_GAINS)
+    for key in sorted(negative - expected):
+        raise PackInputError(f"{AGING_FITNESS_FILE}: {key[0]} on {key[2]}, kernel row {key[1]} has a negative held-out gain that the fixed sentence does not name")
+    for key in sorted(expected - negative):
+        raise PackInputError(f"{AGING_FITNESS_FILE}: {key[0]} on {key[2]}, kernel row {key[1]} no longer has a negative held-out gain, the fixed sentence names it")
+    return rows
+
+
+def second_reading_lines(state):
+    """The second-reading subsection of the fitness section (secondary, no label), or nothing when either input is not committed."""
+    if not all((state.results / name).is_file() for name in PHASE7_INPUTS["second_reading"]):
+        return []  # nothing is read, so nothing enters the ledger or the Inputs table
+    read_input(state, AGING_SPREAD_FILE, 7)
+    second_reading_rows(state)
+    n = take_number(state, AGING_SPREAD_FILE, "", "", "n_seeds", "", "count", 7)
+    lines = [f"### {SECOND_READING_TITLE}", ""] + provisional_lines(state, "second_reading")
+    lines += [SECOND_READING_INTRO.format(n=n), "", SECOND_READING_LIMITS, "", "| version | kernel row | phi plain | phi aged | largest phi without fitness | "
+             "gain aged [interval] | largest gain without fitness | rank p of phi |", "|---|---|---:|---:|---:|---|---:|---:|"]
+
+    def cell(version, group, fit, column):
+        return take_cell(state, AGING_FITNESS_FILE, {"version": version, "group": group, "kernel_fit": fit}, column, "g3", 7)
+
+    for version in load.VERSIONS:
+        for fit, kernel in KERNEL_ROWS:
+            phi_plain, phi, phi_null = (cell(version, "pooled", fit, column) for column in ("phi_plain", "phi", "phi_null_max"))
+            gain, lo, hi, gain_null, rank = (cell(version, "pooled", fit, column) for column in ("gain", "gain_lo", "gain_hi", "gain_null_max", "phi_rank_p"))
+            lines.append(f"| {version} | {kernel} | {phi_plain} | {phi} | {phi_null} | {interval(gain, lo, hi)} | {gain_null} | {rank} |")
+    lines += ["", SECOND_READING_BASE_LABEL, "", SECOND_READING_BASE_TEXT, "", "| base model | kernel row | " + " | ".join(load.VERSIONS) + " |",
+              "|---|---|" + "---|" * len(load.VERSIONS)]
+    for group in BASE_GROUPS:
+        for fit, kernel in KERNEL_ROWS:
+            parts = []
+            for version in load.VERSIONS:
+                phi, gain, lo, hi = (cell(version, group, fit, column) for column in ("phi", "gain", "gain_lo", "gain_hi"))
+                parts.append(f"{phi}; {interval(gain, lo, hi)}")
+            lines.append(f"| {group.split(':', 1)[1]} | {kernel} | {' | '.join(parts)} |")
+    kernel_text = dict(KERNEL_ROWS)
+    rows = [f"{group.split(':', 1)[1]}, {kernel_text[fit]} row, {version} ({cell(version, group, fit, 'gain')})" for group, fit, version in NEGATIVE_BASE_GAINS]
+    return lines + ["", SECOND_READING_NEGATIVE.format(rows="; ".join(rows)), ""]
+
+
 def question_one_text(state, text):
     """The text of Question 1, with the sentence that no tested network had ageing replaced by the counts when the rule test is committed."""
     if state.aging is None:
@@ -776,7 +892,7 @@ def section_fitness(state, title):
                 lines += [base_fitness_row(state, version, base) for base in params.BASE_LABELS]
             lines += [""] + pooled_reading_lines(state, name) + [""]
         lines += [figure_line(state, fname, alt, title) for fname, alt in PHASE6_FIGURES["fitness"]] + [""]
-        lines += burst_lines(state, title) + ageing_lines(state)
+        lines += burst_lines(state, title) + ageing_lines(state) + second_reading_lines(state)
     return lines + ([] if bases else bases_lines(BASES_PENDING_INTRO, BASES_PENDING_TEXT))
 
 

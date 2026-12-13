@@ -920,7 +920,7 @@ def test_no_unsourced_numbers(full, pm):
     assert stray == []
 
 
-ALLOWED_DIGITS = [r"\b[A-Za-z_][A-Za-z_]*\d[\w.]*", r"\b[A-Za-z]+-\d{1,2}\b", r"\b\d\d-\d\d\b", r"\b\d{2} Dec\b", r"\b12-month\b",
+ALLOWED_DIGITS = [r"\b[A-Za-z_][A-Za-z_]*\d[\w.]*", r"\b[A-Za-z]+-\d{1,2}\b", r"\b\d\d-\d\d\b", r"\b\d{2} Dec\b", r"\b12-month\b", r"\b12-step\b",
                   r"\b2x2\b", r"\b(?:Phase|Checkpoint|Question) \d\b", r"\bat least 10 hits\b"]
 
 
@@ -1350,7 +1350,7 @@ def test_second_reading_ledger(second, pm):
         assert resolve(second["folder"], entry) == entry["text"], entry
     part = second_part(second["text"])
     allowed = {tok for e in entries for tok in NUMBER.findall(e["text"])} | {"12"} | {tok for base in pm.params.BASE_LABELS for tok in NUMBER.findall(base)}
-    stray = sorted({tok for tok in NUMBER.findall(part) if tok not in allowed})
+    stray = sorted({tok for tok in NUMBER.findall(CODES.sub("", part)) if tok not in allowed})  # decision ids such as D-05 are not numbers
     assert stray == []
     assert "numbers_aging_spread.csv" in inputs_table(second["sources"]) and "aging_fitness.csv" in inputs_table(second["sources"])
     for name, md5 in inputs_table(second["sources"]).items():
