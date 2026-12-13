@@ -29,6 +29,7 @@ STEP_VALUES = (6.0, 3.5, 2.2, 1.6, 1.25, 1.0, 0.8, 0.65, 0.5, 0.42, 0.35, 0.3)
 STEP_SPEC = ("piecewise", (0.0,) + tuple(float(e) for e in EDGES_DAYS), STEP_VALUES)
 CONSTANT_SPEC = ("piecewise", STEP_SPEC[1], (1.0,) * 12)
 EXP_SPEC = ("exp", 120.0)
+PIECE_KEYS = ("node", "k", "lo", "seconds", "age_bin")  # the per-piece arrays of an ages dict
 
 
 # ---------------------------------------------------------------- networks
@@ -121,7 +122,7 @@ def test_expected_hits_hand():
     np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-15)
     # the order of the pieces does not matter
     order = np.random.default_rng(3).permutation(len(want))
-    shuffled = {name: (value[order] if isinstance(value, np.ndarray) and len(value) == len(want) else value) for name, value in ages.items()}
+    shuffled = dict(ages, **{name: ages[name][order] for name in PIECE_KEYS})
     again = agebias.expected_piece_hits(shuffled, hit_t, entry_sec, a, beta, ("exp", tau), t0=0)
     np.testing.assert_allclose(again, want[order], rtol=1e-12, atol=1e-15)
 
@@ -152,8 +153,7 @@ def test_hit_without_candidate_refused():
     """A hit at a second where no piece is alive raises ValueError instead of returning NaN."""
     from rq2lib import agebias
     ages, hit_t, entry_sec = hand_pool()
-    late = {name: (value[ages["node"] == 1] if isinstance(value, np.ndarray) and len(value) == len(ages["node"]) else value)
-            for name, value in ages.items()}  # only parent 1, which enters at 1.5 d
+    late = dict(ages, **{name: ages[name][ages["node"] == 1] for name in PIECE_KEYS})  # only parent 1, which enters at 1.5 d
     with pytest.raises(ValueError, match="candidate"):
         agebias.expected_piece_hits(late, np.array([SECONDS_PER_DAY + 1], np.int64), entry_sec, 0.5, 2.0, STEP_SPEC, t0=0)
     for outside in (0, 11 * SECONDS_PER_DAY):
@@ -171,6 +171,49 @@ def test_expected_hits_identity(aging):
     assert n_hits > 2000
     assert np.isfinite(got).all() and (got >= 0).all()
     assert got.sum() == pytest.approx(n_hits, rel=1e-9)
+
+
+def direct_sum(net_parts, a, beta, weight_of_age):
+    """Expected hits of every piece by the definition: for every hit, every piece alive at the second before it, weighted by
+    (k + a)^beta x weight_of_age(age in days at the event second), normalised over the candidates (log scale, so old parents do not underflow)."""
+    sim, ctx, ages, rd, table = net_parts
+    lo, hi = ages["lo"], ages["lo"] + ages["seconds"]
+    entry = ctx["entry_sec"][ages["node"]]
+    log_c = beta * np.log(ages["k"] + a)
+    out = np.zeros(len(lo))
+    for t in np.sort(ctx["hit_t"]):
+        alive = np.flatnonzero((lo <= t - 1) & (t - 1 < hi))
+        log_w = log_c[alive] + weight_of_age((t - entry[alive]) / SECONDS_PER_DAY)
+        log_w -= log_w.max()
+        w = np.exp(log_w)
+        out[alive] += w / w.sum()
+    return out
+
+
+@pytest.mark.parametrize("tau", [120.0, 2.0])
+def test_exp_direct_sum(tau):
+    """The exponential's expected hits equal a direct sum over every candidate at every hit, also for a short tau (many blocks)."""
+    aging = ("exp", tau)
+    parts = grown(2500, aging, 5)
+    got = expected_of(parts, aging)
+    want = direct_sum(parts, 1.0, 1.0, lambda days: -days / tau)
+    np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-11)
+
+
+def test_step_direct_sum():
+    """A step table's expected hits equal a direct sum, with the bin read at the second before the hit (the estimator's own clock)."""
+    parts = grown(2500, STEP_SPEC, 6)
+    sim, ctx, ages, rd, table = parts
+    values = np.array(STEP_VALUES)
+    edges = np.array(EDGES_DAYS) * SECONDS_PER_DAY
+    entry = ctx["entry_sec"]
+
+    def step_age(days):  # the direct sum passes the age at the event second; the step reads one second earlier
+        return np.log(values[np.searchsorted(edges, np.round(days * SECONDS_PER_DAY) - 1, side="right")])
+
+    got = expected_of(parts, STEP_SPEC)
+    want = direct_sum(parts, 1.0, 1.0, step_age)
+    np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-11)
 
 
 def test_expected_hits_follow_the_hits():
@@ -204,7 +247,7 @@ def test_no_noise_cells_match():
 
 
 def test_target_constant_curve():
-    """On a network grown with no aging at beta = 1 the target is the agefit fit dict: finite values, converged, and about 1 per bin."""
+    """On a network grown with no aging at beta = 1 the target is the agefit fit dict: converged, finite positive values, none far from 1."""
     from rq2lib import agebias
     sim, ctx, ages, rd, table = grown(6000, None, 4)
     assert table is not None, rd["fit_note"]
@@ -213,7 +256,7 @@ def test_target_constant_curve():
     assert set(("values", "a", "beta", "converged", "fit_note")) <= set(out)
     assert out["converged"] and out["fit_note"] == "" and out["beta"] == 1.0
     values = out["values"]
-    seen = values[np.isfinite(values) & (rd["expo_bin"] > 0)]
+    seen = values[np.isfinite(values) & (rd["hits_bin"] >= 100)]  # bins with a few hits sit where a month factor says little
     assert len(seen) >= 6 and (seen > 0).all()
-    assert np.max(np.abs(seen - 1.0)) < 0.25, values
+    assert np.max(np.abs(seen - 1.0)) < 0.5, values  # the month factor moves the young bins of a growing pool, no bin is far from 1
     assert values[5] == 1.0

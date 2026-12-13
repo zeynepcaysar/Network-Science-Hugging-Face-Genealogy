@@ -32,7 +32,7 @@ FORBIDDEN_IMPORTS = ("turnover", "sim_stats", "hubs", "first_movers")  # names a
 GUARDED = (  # repo-relative paths of the modules that hold or read networks grown with aging
     "rq2_growth/rq2lib/aging_sim.py", "rq2_growth/rq2lib/aging_fitness.py", "rq2_growth/rq2lib/aging_verdict.py",
     "rq2_growth/aging.py", "rq2_growth/aging_spread.py", "rq2_growth/aging_rule.py", "rq2_growth/aging_beta.py",
-    "rq2_growth/aging_recovery.py", "rq2_growth/aging_checks.py")
+    "rq2_growth/aging_recovery.py", "rq2_growth/aging_checks.py", "rq2_growth/rq2lib/agebias.py")
 
 
 def refuse_aging(net):
