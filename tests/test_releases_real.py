@@ -286,3 +286,96 @@ def test_plan_07_11_keeps_the_committed_files_of_07_03_and_07_06():
                                           "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")}
     assert touched & {"results/rq2/unsloth_mirrors.csv", "results/rq2/release_small.md"}   # the log does list this plan's commits
     assert not touched & kept, sorted(touched & kept)
+
+
+# ---------------------------------------------------------------- the uploader-only check and the degree cut (added after the results were seen)
+BEFORE = "e3d5cab"   # the commit of the release files before the uploader-only check; its two-way columns and numbers must be unchanged
+UPLOADER_HEADING = "## Uploader-only check (added after the results were seen)"
+MARK = "(at most three uploaders)"
+
+
+def text_frame(name, ref="HEAD"):
+    return pd.read_csv(io.BytesIO(blob(f"results/rq2/{name}", ref)), dtype=str, keep_default_na=False)
+
+
+@pytest.mark.parametrize("shares, numbers", [("release_shares.csv", "numbers_releases.csv"), ("release_small_shares.csv", "numbers_release_small.csv")])
+def test_two_way_columns_kept(shares, numbers):
+    """Every column of the share table of the commit before the check equals the same column now, row for row, the new columns come after them,
+    and every (version, family, series, name, value) row of the numbers file of that commit is in the committed file unchanged."""
+    before, now = text_frame(shares, BEFORE), text_frame(shares)
+    assert list(now.columns) == list(before.columns) + ["lo_uploader", "hi_uploader"]
+    assert len(now) == len(before)
+    for column in before.columns:
+        assert now[column].tolist() == before[column].tolist(), column
+    old, new = text_frame(numbers, BEFORE), text_frame(numbers)
+    assert list(old.columns) == list(new.columns)
+    keep = set(map(tuple, old.itertuples(index=False)))
+    have = set(map(tuple, new.itertuples(index=False)))
+    assert keep <= have, sorted(keep - have)[:5]
+    added = {name for _, _, _, _, name, _ in have - keep}
+    assert added == {"effect_mean_after_lo_uploader", "effect_mean_after_hi_uploader", "n_uploaders_after"}
+
+
+def note_rows(text):
+    """{(version, pair, side label): (two-way text, uploader-only text, uploaders)} of the tables of the uploader-only section of a note."""
+    section = text.split(UPLOADER_HEADING + "\n", 1)[1].split("\n## ", 1)[0]
+    out = {}
+    for part in section.split("\n### ")[1:]:
+        version, body = part.split("\n", 1)
+        for line in body.splitlines():
+            if line.startswith("| ") and not line.startswith("| pair |"):
+                pair, side, two, up, n = (c.strip() for c in line.strip().strip("|").split("|"))
+                out[(version.strip(), pair, side)] = (two, up, n)
+    return out
+
+
+@pytest.mark.parametrize("numbers, note, small", [("numbers_releases.csv", "releases.md", False), ("numbers_release_small.csv", "release_small.md", True)])
+def test_uploader_limits_every_side(numbers, note, small):
+    """Every side with an effect has finite uploader-only limits that contain its effect or sit on one side of it as the draws give, and every
+    side that the two-way limits flag as 0 by construction either has uploader-only limits that are not both 0 or is marked as a side of at most
+    three uploaders in the note; the mark is on exactly the sides whose hits after the release come from at most three uploaders."""
+    frame = text_frame(numbers)
+    pairs = {release.pair_name(p): p for p in release.RELEASE_PAIRS}
+    pairs.update({release.pair_name(p): p for _, p in release.BASE_RELEASE})
+    wide = frame[frame["series"] != ""].pivot_table(index=["version", "series"], columns="name", values="value", aggfunc="first")
+    table = note_rows(blob(f"results/rq2/{note}").decode("utf-8"))
+    flagged = marked = checked = 0
+    for (version, series), row in wide.iterrows():
+        pair_text = next(p for p in sorted(pairs, key=len, reverse=True) if series.startswith(p + " "))
+        side = series[len(pair_text) + 1:]
+        pair = pairs[pair_text]
+        label = pair[1] if side == "old" else pair[2] if side == "new" else f"{side.split(':', 1)[1]} (matched base)"
+        two, up, n = table[(version, pair_text, label)]
+        assert n == f"{int(float(row['n_uploaders_after'])):,}", (version, series)
+        if row["effect_mean_after"] == "":
+            assert up == "n/a", (version, series)
+            continue
+        lo, hi = float(row["effect_mean_after_lo_uploader"]), float(row["effect_mean_after_hi_uploader"])
+        assert np.isfinite(lo) and np.isfinite(hi) and lo <= hi, (version, series)
+        few = int(float(row["n_uploaders_after"])) <= 3
+        assert (MARK in up) == few, (version, series, up)
+        marked += few
+        checked += 1
+        by_construction = "(0 by construction)" in two
+        if small:   # the small numbers file holds the models with a weight of every side, so the mark can be checked against it
+            assert by_construction == (int(float(row["n_models_weighted"])) <= 3), (version, series)
+        if by_construction:
+            flagged += 1
+            assert (lo, hi) != (0.0, 0.0) or few, (version, series)
+    assert checked >= 20 and len(table) >= checked and flagged >= 12 and marked >= 0
+
+
+def test_cut_sentence_real():
+    """releases.md holds the sentence on the degree cut with the k_trunc of the committed numbers_aging.csv (2,051 on full and no_swarm, 3,077
+    on quant_collapsed) and their hit shares, and says the curve is extrapolated for the largest hubs; release_small.md keeps its own sentence."""
+    text = blob("results/rq2/releases.md").decode("utf-8")
+    numbers = text_frame("numbers_aging.csv")
+    want = {"full": 2051, "no_swarm": 2051, "quant_collapsed": 3077}
+    for version, k in want.items():
+        rows = numbers[(numbers["version"] == version) & (numbers["family"] == "joint") & (numbers["series"] == "headline")].set_index("name")["value"]
+        assert int(rows["k_trunc"]) == k
+        assert f"{k:,} children on `{version}`, holding {float(rows['hit_share']):.1%} of the edges of the dated parents" in text, version
+    assert text.count("is fitted only on parent-moments with at most k_trunc children") == 1
+    assert "extrapolated for the largest hubs" in text and "where it was not fitted" in text
+    small = blob("results/rq2/release_small.md").decode("utf-8")
+    assert small.count("where it was not fitted") == 1 and "extrapolated for the largest hubs" not in small
