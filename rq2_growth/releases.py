@@ -57,8 +57,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import (agefit, aging_note, aging_params, bootstrap, events, exposure, groups, note, official, params, release,  # noqa: E402
-                    stagekit)
+from rq2lib import (agefit, aging_caveats, aging_note, aging_params, bootstrap, events, exposure, groups, note, official, params,  # noqa: E402
+                    release, stagekit)
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "releases"
@@ -429,7 +429,8 @@ def recovery_sentence(recovery):
     if not recovery["n_bins"]:
         return "`results/rq2/aging_recovery.md` records no bin of the step curve, so the note does not say how well the curve was recovered."
     if not recovery["n_failed"]:
-        return "`results/rq2/aging_recovery.md` records that the step curve of the recovery check came back in every age bin."
+        return ("`results/rq2/aging_recovery.md` records that the recovery check of the step curve passed, with no more misses than chance allows "
+                "(the note has the counts).")
     if recovery["n_young"] * 2 > recovery["n_failed"]:
         return ("`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest "
                 "age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.")
@@ -437,8 +438,9 @@ def recovery_sentence(recovery):
             "bins, so a gap in a month of the window rests on a curve that is not fully recovered.")
 
 
-def render_note(stats, generations, pairs, versions, reps, provisional, aging, recovery=None):
-    """The note as text (LF line ends, final newline) from the statistics, the generation table and recovery_of (None: not read)."""
+def render_note(stats, generations, pairs, versions, reps, provisional, aging, recovery=None, cut=None):
+    """The note as text (LF line ends, final newline) from the statistics, the generation table and recovery_of (None: not read); cut is
+    aging_caveats.read_cut's result (None: no sentence on the degree cut)."""
     shown = "no_swarm" if "no_swarm" in versions else versions[0]
     aging_provisional = any(a["aging_provisional"] for a in aging.values())
     lines = ["# Release pulses: attachments around a new generation against what popularity and aging predict", "",
@@ -512,8 +514,10 @@ def render_note(stats, generations, pairs, versions, reps, provisional, aging, r
               "The gap describes what happened in a month next to what popularity and age predict; it does not explain it. The prediction "
               "conditions on the models' realised child counts and ages, so it is not a forecast made before the release. The other "
               f"{pairs_count(len(release.RELEASE_PAIRS) - len(pairs))} of the rule are in plan 07-11's cut list (D-13); only the "
-              f"{pairs_count(len(pairs))} above and the four matched bases are read here.", "",
-              "## Inputs and status", "",
+              f"{pairs_count(len(pairs))} above and the four matched bases are read here.", ""]
+    if cut is not None:
+        lines += [aging_caveats.cut_sentence("the predicted shares", cut, versions), ""]
+    lines += ["## Inputs and status", "",
               f"The aging parameter file is {'provisional (' + str(min(a['aging_n_boot'] for a in aging.values())) + ' bootstrap replicates): its point values are final and its intervals are not' if aging_provisional else 'final'}. "
               + recovery_sentence(recovery), ""]
     lines += ["## Run", "", "`python rq2_growth/releases.py` (after plan 07-01's `rq2_growth/aging.py` has written `results/rq2/aging_params_{version}.csv`).", ""]
@@ -882,6 +886,7 @@ def main():
         failed += [text for ok, text in official.check_counts(net_full, official_df, args.official) if not ok]
         start, end = events.family_window(net_full)
         recovery = read_recovery()
+        cut = aging_caveats.read_cut(versions)
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -941,7 +946,7 @@ def main():
             fig = small_figure(shares, pairs, versions)
         else:
             numbers = numbers_frame([(STAGE, *row) for row in number_rows(results_stats(results, versions), aging, stamps)])
-            text = render_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging, recovery)
+            text = render_note(stats, generations, pairs, versions, args.reps, bool(args.provisional), aging, recovery, cut)
             fig = figure(shares, generations, pairs, versions)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)

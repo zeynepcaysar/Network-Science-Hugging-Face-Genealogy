@@ -851,7 +851,8 @@ def test_release_note_has_cut_sentence():
     assert note_paragraphs(text, *pinned) == note_paragraphs(committed_bytes("releases.md").decode("utf-8"), *pinned)
 
     pairs = releases.SMALL_PAIRS
-    small = releases.render_small_note(empty_stats(), generations, pairs, list(VERSIONS), 1000, False, cut, releases.base_release_of(pairs),
+    facts = {v: {**AGING_FACTS[v], **cut[v]} for v in VERSIONS}
+    small = releases.render_small_note(empty_stats(), generations, pairs, list(VERSIONS), 1000, False, facts, releases.base_release_of(pairs),
                                        recovery=recovery)
     mine = [line for line in small.splitlines() if line.startswith("- Degree cut. ")]
     theirs = [line for line in committed_bytes("release_small.md").decode("utf-8").splitlines() if line.startswith("- Degree cut. ")]
