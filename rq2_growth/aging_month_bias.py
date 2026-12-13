@@ -28,8 +28,9 @@ Output (results/rq2/, HFG_RESULTS replaces results/): aging_month_bias.csv (vers
        beta_month). Written only through load.save_table and the numbers writer with 8 significant digits; no file holds a date or
        time of the run, so a rerun gives the same bytes whatever --max-workers is. A bin without an estimate has empty cells.
 Coverage: three versions x two fits x 12 bins; a day fit that does not converge or has no estimate stops the run (exit 1).
-Runtime and memory: one task per version in its own worker process (max_tasks_per_child=1), the dense day table is about 2 GB
-       (12 bins x k_trunc + 1 degrees x about 1,700 days of float64), the whole run 15 to 25 min at --max-workers 3.
+Runtime and memory: one task per version in its own worker process (max_tasks_per_child=1), about 2.5 GB each at the peak (the dense
+       day table is 12 bins x (k_trunc + 1) degrees x about 1,200 days of float64); no bootstrap, so the whole run takes about 30 s at
+       --max-workers 3.
 Exit codes: 0 done, 1 an input or a task failed or the month fit is not the committed curve (nothing is written), 2 a partial run
        without --provisional or a bad argument.
 """
