@@ -29,6 +29,7 @@ STEP_VALUES = (6.0, 3.5, 2.2, 1.6, 1.25, 1.0, 0.8, 0.65, 0.5, 0.42, 0.35, 0.3)
 STEP_SPEC = ("piecewise", (0.0,) + tuple(float(e) for e in EDGES_DAYS), STEP_VALUES)
 CONSTANT_SPEC = ("piecewise", STEP_SPEC[1], (1.0,) * 12)
 EXP_SPEC = ("exp", 120.0)
+POWER_SPEC = ("power", 1.0)
 PIECE_KEYS = ("node", "k", "lo", "seconds", "age_bin")  # the per-piece arrays of an ages dict
 
 
@@ -162,9 +163,9 @@ def test_hit_without_candidate_refused():
 
 
 # ---------------------------------------------------------------- identity on a grown network
-@pytest.mark.parametrize("aging", [STEP_SPEC, EXP_SPEC], ids=["step", "exp"])
+@pytest.mark.parametrize("aging", [STEP_SPEC, EXP_SPEC, POWER_SPEC], ids=["step", "exp", "power"])
 def test_expected_hits_identity(aging):
-    """On a small synthetic network the expected hits of all pieces sum to the counted hits to 1e-9 relative."""
+    """On a small synthetic network the expected hits of all pieces sum to the counted hits to 1e-9 relative, for all three curves."""
     parts = grown(3000, aging, 1)
     got = expected_of(parts, aging)
     n_hits = len(parts[1]["hit_t"])
@@ -214,6 +215,51 @@ def test_step_direct_sum():
     got = expected_of(parts, STEP_SPEC)
     want = direct_sum(parts, 1.0, 1.0, step_age)
     np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-11)
+
+
+# ---------------------------------------------------------------- the power law
+@pytest.mark.parametrize("nu", [0.5, 1.0, 2.0])
+def test_power_terms_accuracy(nu):
+    """The terms of power_terms add up to (1 + days)^-nu within 1e-8 relative on a dense grid from 0 to the largest age."""
+    from rq2lib import agebias
+    max_days = 25000.0
+    weights, rates = agebias.power_terms(nu, max_days)
+    assert len(weights) == len(rates) and 20 <= len(weights) <= 400 and (weights > 0).all() and (rates > 0).all()
+    days = np.concatenate([[0.0], np.geomspace(1e-6, max_days, 20000), np.linspace(0, max_days, 20000)])
+    approx = np.exp(-np.outer(days, rates)) @ weights
+    exact = (1.0 + days) ** -nu
+    assert np.max(np.abs(approx - exact) / exact) < 1e-8
+
+
+def test_power_terms_refuse_what_the_grid_cannot_reach():
+    """A tolerance that float64 cannot reach raises ValueError naming the tolerance and the error reached; nu = 0 is one constant term."""
+    from rq2lib import agebias
+    with pytest.raises(ValueError, match="tolerance 1e-20"):
+        agebias.power_terms(1.0, 5000.0, tol=1e-20)
+    weights, rates = agebias.power_terms(0.0, 5000.0)
+    assert list(weights) == [1.0] and list(rates) == [0.0]
+    with pytest.raises(ValueError, match="nu"):
+        agebias.power_terms(-0.5, 5000.0)
+
+
+@pytest.mark.parametrize("nu", [1.0, 0.5])
+def test_power_hits_direct(nu):
+    """The expected hits of the power law equal a direct sum over every candidate at every hit to 1e-6 relative (ages from the roots too)."""
+    aging = ("power", nu)
+    parts = grown(3000, aging, 7)
+    got = expected_of(parts, aging)
+    want = direct_sum(parts, 1.0, 1.0, lambda days: -nu * np.log1p(days))
+    big = want > 1e-9
+    np.testing.assert_allclose(got[big], want[big], rtol=1e-6)
+    assert np.abs(got - want).max() < 1e-6
+
+
+def test_power_constant_limit():
+    """nu = 0 is the constant curve: its expected hits equal those of a step table of ones to 1e-9."""
+    parts = grown(3000, None, 8)
+    flat = expected_of(parts, ("power", 0.0))
+    ones = expected_of(parts, CONSTANT_SPEC)
+    np.testing.assert_allclose(flat, ones, rtol=1e-9, atol=1e-12)
 
 
 def test_expected_hits_follow_the_hits():
