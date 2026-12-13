@@ -306,3 +306,66 @@ def test_target_constant_curve():
     assert len(seen) >= 6 and (seen > 0).all()
     assert np.max(np.abs(seen - 1.0)) < 0.5, values  # the month factor moves the young bins of a growing pool, no bin is far from 1
     assert values[5] == 1.0
+
+
+# ---------------------------------------------------------------- unbiased on exact draws (slow)
+SLOW_ARRIVALS = 20000           # the schedule of test_small_recovery in tests/test_aging_recovery.py
+SLOW_SEEDS = tuple(range(1, 11))
+FAMILY_LEVEL = 0.05             # the family-wise level of the recovery check (Bonferroni over the tested bins)
+MIN_BIN_HITS = 100              # a bin is tested when every seed has at least this many hits in it
+
+
+def step_table_spec():
+    """The step table of the step_beta1 setting (no_swarm): the committed beta = 1 curve on the 12 age bins, as load.simulate takes it."""
+    from rq2lib import aging_params
+    return aging_params.aging_spec(aging_params.fit_rows(aging_params.read_aging_params("no_swarm"), "beta1"))
+
+
+def old_target(parts, point, aging):
+    """The weighted bin average of the planted exponential, the target the recovery check used before (ageparam.bin_average)."""
+    from rq2lib import ageparam
+    sim, ctx, ages, rd, table = parts
+    factor = ageparam.month_factors(rd, table, point, ages)
+    keep = ages["k"] <= rd["k_trunc"]
+    weights = ageparam.piece_weights(ages["k"], ages["seconds"], ages["calendar_month"], factor, 1.0, 1.0) * keep
+    return ageparam.bin_average("exp", (float(aging[1]),), ages, weights, ctx["entry_sec"])
+
+
+@pytest.mark.slow
+def test_target_unbiased_exact():
+    """Ten exact-draw networks per curve: estimate minus target has mean zero in every tested bin (family-wise), the old bin average does not."""
+    from scipy import stats
+    from rq2lib import agebias, agefit
+    curves = {"exp": EXP_SPEC, "power": POWER_SPEC, "step": step_table_spec()}
+    errors, old_errors, hits = {}, {}, {}
+    for name, aging in curves.items():
+        for seed in SLOW_SEEDS:
+            parts = grown(SLOW_ARRIVALS, aging, seed)
+            sim, ctx, ages, rd, table = parts
+            assert table is not None, (name, seed, rd["fit_note"])
+            point = agefit.fit(table, beta=1.0)
+            target = agebias.no_noise_fit(ctx, ages, rd, table, {"a": 1.0, "beta": 1.0, "aging": aging}, 1.0, t0=int(ages["bounds"][0]))
+            assert point["fit_note"] == "" and target["fit_note"] == "", (name, seed, point["fit_note"], target["fit_note"])
+            errors.setdefault(name, []).append(point["values"] - target["values"])
+            hits.setdefault(name, []).append(rd["hits_bin"])
+            if name == "exp":
+                old_errors.setdefault(name, []).append(point["values"] - old_target(parts, point, aging))
+            grown.cache_clear()  # twenty thousand arrivals: keep one network in memory at a time
+    tested = {name: [b for b in range(12) if b != 5 and min(h[b] for h in hits[name]) >= MIN_BIN_HITS and
+                     np.isfinite(np.array(errors[name])[:, b]).all()] for name in curves}
+    k_tests = sum(len(bins_) for bins_ in tested.values())
+    assert k_tests >= 20, tested
+    crit = stats.t(len(SLOW_SEEDS) - 1).isf(FAMILY_LEVEL / (2 * k_tests))
+
+    def standardised(table, name, b):
+        e = np.array(table[name])[:, b]
+        mean, se = float(e.mean()), float(e.std(ddof=1) / np.sqrt(len(e)))
+        return mean, se, abs(mean) / se
+
+    off = [f"{name} bin {b}: mean error {m:+.4f}, se {se:.4f}, |t| {t:.2f} > c {crit:.2f} (K = {k_tests})"
+           for name in curves for b in tested[name] for m, se, t in [standardised(errors, name, b)] if t > crit]
+    assert not off, "estimate minus target is not mean zero:\n" + "\n".join(off)
+    old_off = [b for b in tested["exp"] if standardised(old_errors, "exp", b)[2] > crit]
+    assert old_off, "the old bin average passes the same rule in every bin of the exponential, so the test cannot tell a biased target"
+    print(f"K = {k_tests}, c = {crit:.3f}; largest |t| of the target "
+          f"{max(standardised(errors, n, b)[2] for n in curves for b in tested[n]):.2f}; old target fails exp bins {old_off}")
