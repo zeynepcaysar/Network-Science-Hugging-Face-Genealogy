@@ -1102,7 +1102,7 @@ def test_agreed_sentence_is_shared(pm):
     """The pack's sentence is the one of rq2lib.aging_verdict, and the pack reads its input list from PHASE7_INPUTS."""
     from rq2lib import aging_verdict
     assert pm.AGREED_SENTENCE == aging_verdict.SENTENCE == AGREED
-    assert pm.PHASE7_INPUTS == {"aging_rule": ("numbers_aging_rule.csv",)}
+    assert pm.PHASE7_INPUTS == {"aging_rule": ("numbers_aging_rule.csv",), "second_reading": ("aging_fitness.csv", "numbers_aging_spread.csv")}
 
 
 def aging_part(text):
@@ -1238,3 +1238,230 @@ def test_aging_rule_input_is_checked(tmp_path):
         done = run_pack(folder, out=out)
         assert done.returncode == 1, (name, done.stdout)
         assert "numbers_aging_rule.csv" in done.stderr and not out.exists()
+
+
+# ================================================================ the second fitness reading (aging_fitness.csv, secondary, D-05)
+# aging_fitness.csv and numbers_aging_spread.csv are optional Phase 7 inputs. Without both the pack is what it was before the subsection,
+# byte for byte; with both the only change is one inserted subsection of the fitness section, after the ageing subsection.
+SECOND_READING_OLD_MD5 = {"pack": "71df6373e21ab7850baf5c62a9c15c18", "sources": "498c90cc6fcbc209e7a2daf70733d1eb"}  # the quiet 07-07 fixture named "quiet", built before the subsection
+SECOND_HEAD = "### Second fitness reading"
+SECOND_FILES = ("aging_fitness.csv", "numbers_aging_spread.csv")
+KERNEL_FITS = ("joint", "beta1")
+KERNEL_TEXT = {"joint": "joint", "beta1": "beta fixed at one"}  # the kernel rows as the pack names them
+NEGATIVE_ROWS = (("base:Mistral-7B", "joint", "full"), ("base:Mistral-7B", "joint", "no_swarm"), ("base:Mistral-7B", "joint", "quant_collapsed"),
+                 ("base:Mistral-7B", "beta1", "quant_collapsed"))  # the committed base rows with a negative held-out gain
+AGING_FITNESS_COLUMNS = ("version", "group", "kernel_fit", "a", "beta", "phi", "phi_converged", "gamma_shape", "lognormal_sigma", "n_pool", "n_hits",
+                         "n_selected", "hit_coverage", "sd_log_eta_selected", "gain", "gain_lo", "gain_hi", "gain_shuffle_p95", "phi_null_p97_5",
+                         "phi_null_max", "gain_null_max", "phi_rank_p", "phi_plain", "gain_plain", "reading", "cutoff", "aging_point_id", "provisional")
+
+
+def second_reading_rows():
+    """The 30 rows of a fixture aging_fitness.csv as dicts of text: pooled rows above their null and above the plain phi, base rows with empty null columns."""
+    rows = []
+    for v, version in enumerate(VERSIONS):
+        for k, fit in enumerate(KERNEL_FITS):
+            rows.append({"version": version, "group": "pooled", "kernel_fit": fit, "phi": f"{0.2213 + 0.0171 * v + 0.0293 * k:.8g}",
+                         "phi_plain": f"{0.0417 + 0.0113 * v:.8g}", "gain": f"{0.0517 + 0.0071 * v + 0.0129 * k:.8g}",
+                         "gain_lo": f"{0.0113 + 0.0031 * v:.8g}", "gain_hi": f"{0.0919 + 0.0043 * v + 0.0061 * k:.8g}",
+                         "phi_null_max": f"{0.0257 + 0.0067 * v:.8g}", "gain_null_max": f"{0.00137 + 0.00041 * v:.8g}",
+                         "phi_rank_p": "0.047619048"})
+            for b, base in enumerate(BASES):
+                negative = ("base:" + base, fit, version) in NEGATIVE_ROWS
+                gain = -(0.0431 + 0.0197 * v + 0.0083 * k) if negative else 0.0621 + 0.0237 * b + 0.0071 * v + 0.0137 * k
+                rows.append({"version": version, "group": "base:" + base, "kernel_fit": fit, "phi": f"{0.1109 + 0.0311 * b + 0.0173 * v + 0.0397 * k:.8g}",
+                             "gain": f"{gain:.8g}", "gain_lo": f"{gain - 0.0913 - 0.0059 * b:.8g}", "gain_hi": f"{gain + 0.1177 + 0.0067 * v:.8g}"})
+    return rows
+
+
+def write_second_reading(folder, edit=None, files=SECOND_FILES, provisional=False, n_seeds=20):
+    """Write aging_fitness.csv (edit may change the list of row dicts) and numbers_aging_spread.csv (n_seeds) into folder."""
+    rows = second_reading_rows()
+    if edit is not None:
+        edit(rows)
+    frame = pd.DataFrame([{**{c: "" for c in AGING_FITNESS_COLUMNS}, "reading": "secondary", "cutoff": "2026-05-01T00:00:00Z", "provisional": str(bool(provisional)),
+                           **row} for row in rows], columns=list(AGING_FITNESS_COLUMNS))
+    if "aging_fitness.csv" in files:
+        pack_fixture.write_table(folder, "aging_fitness.csv", frame)
+    if "numbers_aging_spread.csv" in files:
+        pack_fixture.write_numbers(folder, "numbers_aging_spread.csv", [("aging_spread", "", "", "", "cutoff", "2026-05-01T00:00:00Z"),
+                                                                        ("aging_spread", "", "", "", "n_seeds", n_seeds),
+                                                                        ("aging_spread", "", "", "", "provisional", str(bool(provisional)))])
+    return rows
+
+
+def build_second(base, name, edit=None, files=SECOND_FILES, args=(), provisional=False):
+    """The 07-07 fixture (rule test not triggered) plus the second-reading files, one run of the pack named <name>.md."""
+    folder = Path(base) / name / "rq2"
+    pack_fixture.write_phase5(folder)
+    pack_fixture.write_phase6(folder)
+    pack_fixture.write_phase7(folder, triggered=False)
+    rows = write_second_reading(folder, edit, files, provisional)
+    out = Path(base) / f"{name}.md"
+    done = run_pack(folder, *args, out=out)
+    text = out.read_text(encoding="utf-8") if out.exists() else None
+    src = sources_path(out).read_text(encoding="utf-8") if sources_path(out).exists() else None
+    return {"folder": folder, "rows": rows, "out": out, "done": done, "text": text, "sources": src}
+
+
+def second_part(text):
+    """The second-reading subsection of the fitness section (up to the next '### ' or '## ')."""
+    return section(text, S_FITNESS).split(SECOND_HEAD, 1)[1].split("\n### ", 1)[0]
+
+
+@pytest.fixture(scope="module")
+def second(tmp_path_factory):
+    case = build_second(tmp_path_factory.mktemp("pack_second"), "quiet")
+    assert case["done"].returncode == 0, case["done"].stderr
+    return case
+
+
+def test_second_reading_absent_is_unchanged(tmp_path):
+    """Without both files (none, or only one of them) the pack and its sources file are the bytes of the code before the subsection, and neither file is read."""
+    for name, files in (("none", ()), ("only_fitness", ("aging_fitness.csv",)), ("only_spread", ("numbers_aging_spread.csv",))):
+        case = build_second(Path(tmp_path) / name, "quiet", files=files)
+        assert case["done"].returncode == 0, case["done"].stderr
+        assert hashlib.md5(case["out"].read_bytes()).hexdigest() == SECOND_READING_OLD_MD5["pack"], name
+        assert hashlib.md5(sources_path(case["out"]).read_bytes()).hexdigest() == SECOND_READING_OLD_MD5["sources"], name
+        assert "aging_fitness.csv" not in case["sources"] and "numbers_aging_spread.csv" not in case["sources"], name
+
+
+def test_second_reading_inserted_only(tmp_path, second):
+    """With the files the pack differs from the pack without them by insertions only, in one subsection after the ageing subsection."""
+    import difflib
+    without = build_second(Path(tmp_path) / "without", "quiet", files=())
+    before, after = without["text"].splitlines(), second["text"].splitlines()
+    ops = [op for op in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes() if op[0] != "equal"]
+    assert [op[0] for op in ops] == ["insert"], ops
+    inserted = after[ops[0][3]:ops[0][4]]
+    assert inserted[0].startswith(SECOND_HEAD) and "(secondary)" in inserted[0]
+    assert not any(line.startswith("## ") or (line.startswith("### ") and i > 0) for i, line in enumerate(inserted))
+    fitness = section(second["text"], S_FITNESS)
+    assert fitness.index(AGEING_HEAD) < fitness.index(SECOND_HEAD) and fitness.count(SECOND_HEAD) == 1
+    assert aging_part(second["text"]) == aging_part(without["text"])
+
+
+def test_second_reading_ledger(second, pm):
+    """Every number of the subsection is a ledger entry of aging_fitness.csv or numbers_aging_spread.csv, and every such entry resolves to its cell."""
+    entries = [e for e in sources(second["sources"]) if e["file"] in SECOND_FILES]
+    assert {e["file"] for e in entries} == set(SECOND_FILES)
+    keys = [e["key"] for e in entries if e["file"] == "aging_fitness.csv"]
+    assert all(re.fullmatch(r"version=\S+ group=\S+ kernel_fit=\S+", key) for key in keys)
+    for entry in entries:
+        assert resolve(second["folder"], entry) == entry["text"], entry
+    part = second_part(second["text"])
+    allowed = {tok for e in entries for tok in NUMBER.findall(e["text"])} | {"12"} | {tok for base in pm.params.BASE_LABELS for tok in NUMBER.findall(base)}
+    stray = sorted({tok for tok in NUMBER.findall(part) if tok not in allowed})
+    assert stray == []
+    assert "numbers_aging_spread.csv" in inputs_table(second["sources"]) and "aging_fitness.csv" in inputs_table(second["sources"])
+    for name, md5 in inputs_table(second["sources"]).items():
+        assert hashlib.md5((second["folder"] / name).read_bytes()).hexdigest() == md5, name
+
+
+def test_second_reading_pooled_table(second):
+    """One row per version and kernel row with the committed cells in g3, the interval of the held-out gain, and the count of networks without fitness."""
+    part = second_part(second["text"])
+    rows = {(r["version"], r["kernel_fit"]): r for r in second["rows"] if r["group"] == "pooled"}
+    assert len(rows) == 6
+    header = [x for x in part.splitlines() if x.startswith("| version |")]
+    assert len(header) == 1 and "phi plain" in header[0] and "phi aged" in header[0] and "rank p" in header[0]
+    for version in VERSIONS:
+        for fit in KERNEL_FITS:
+            r = rows[(version, fit)]
+            found = [cells(x) for x in part.splitlines() if x.startswith(f"| {version} | {KERNEL_TEXT[fit]} |")]
+            assert found == [[version, KERNEL_TEXT[fit], g3(r["phi_plain"]), g3(r["phi"]), g3(r["phi_null_max"]),
+                              f"{g3(r['gain'])} [{g3(r['gain_lo'])}, {g3(r['gain_hi'])}]", g3(r["gain_null_max"]), g3(r["phi_rank_p"])]], (version, fit)
+    assert "20 networks" in part and "both lie above the largest value" in part
+
+
+def test_second_reading_guards(tmp_path):
+    """A pooled row that contradicts the fixed claim, lacks a reading of 'secondary' or is missing stops the build (exit 1, aging_fitness.csv named, nothing written)."""
+    def pooled(version, fit, **change):
+        def edit(rows):
+            for row in rows:
+                if (row["version"], row["group"], row["kernel_fit"]) == (version, "pooled", fit):
+                    row.update(change)
+        return edit
+
+    def drop(rows):
+        rows[:] = [r for r in rows if (r["version"], r["group"], r["kernel_fit"]) != ("no_swarm", "pooled", "beta1")]
+
+    cases = {"phi_not_above_null": pooled("full", "joint", phi="0.0211"), "gain_not_above_null": pooled("no_swarm", "beta1", gain="0.0000011"),
+             "phi_not_above_plain": pooled("quant_collapsed", "joint", phi="0.0301", phi_null_max="0.0101", phi_plain="0.0411"),
+             "reading_not_secondary": pooled("full", "beta1", reading="primary"), "pooled_row_missing": drop,
+             "null_empty": pooled("full", "joint", phi_null_max="")}
+    for name, edit in cases.items():
+        case = build_second(Path(tmp_path) / name, "quiet", edit=edit)
+        assert case["done"].returncode == 1, (name, case["done"].stdout)
+        assert "aging_fitness.csv" in case["done"].stderr and not case["out"].exists(), name
+
+
+def test_second_reading_provisional(tmp_path):
+    """A provisional aging_fitness.csv exits 2 and writes nothing; with --allow-provisional the pack says which files are provisional."""
+    case = build_second(Path(tmp_path) / "refused", "quiet", provisional=True)
+    assert case["done"].returncode == 2 and "provisional" in case["done"].stderr and not case["out"].exists()
+    allowed = build_second(Path(tmp_path) / "allowed", "quiet", provisional=True, args=("--allow-provisional",))
+    assert allowed["done"].returncode == 0, allowed["done"].stderr
+    assert "aging_fitness.csv" in allowed["text"].split("\n## ", 1)[0] or "provisional run" in second_part(allowed["text"])
+
+
+def test_second_reading_base_table(second):
+    """The four matched bases in one labelled table: a row per base and kernel row, a column per version, 'phi; gain [interval]' in g3; no null comparison; the negative gains named."""
+    part = second_part(second["text"])
+    assert part.count("Matched base models") == 1 and "no comparison with networks without fitness" in part
+    header = [cells(x) for x in part.splitlines() if x.startswith("| base model |")]
+    assert header == [["base model", "kernel row", *VERSIONS]]
+    rows = {(r["version"], r["group"], r["kernel_fit"]): r for r in second["rows"]}
+    table = [cells(x) for x in part.splitlines() if x.startswith("| ") and cells(x)[0] in BASES]
+    assert [(r[0], r[1]) for r in table] == [(base, KERNEL_TEXT[fit]) for base in BASES for fit in KERNEL_FITS]
+    for row in table:
+        fit = [k for k, v in KERNEL_TEXT.items() if v == row[1]][0]
+        for version, cell in zip(VERSIONS, row[2:]):
+            r = rows[(version, "base:" + row[0], fit)]
+            assert cell == f"{g3(r['phi'])}; {g3(r['gain'])} [{g3(r['gain_lo'])}, {g3(r['gain_hi'])}]", (row[0], fit, version)
+    negative = [x for x in part.splitlines() if "below zero" in x]
+    assert len(negative) == 1
+    for base, fit, version in NEGATIVE_ROWS:
+        r = rows[(version, base, fit)]
+        assert f"{g3(r['gain'])}" in negative[0] and version in negative[0]
+    assert negative[0].count("Mistral-7B") == len(NEGATIVE_ROWS) and not any(b in negative[0] for b in BASES if b != "Mistral-7B")
+
+
+def test_second_reading_base_guards(tmp_path):
+    """Base rows are checked for presence, reading and the set of negative gains, never against the null: a base row with a null value above its phi is fine."""
+    def base_row(version, base, fit):
+        return lambda rows: [r for r in rows if (r["version"], r["group"], r["kernel_fit"]) == (version, "base:" + base, fit)][0]
+
+    def null_above(rows):
+        base_row("full", "Llama-3.1-8B", "joint")(rows).update(phi_null_max="0.9", gain_null_max="0.9", phi_plain="0.9")
+
+    case = build_second(Path(tmp_path) / "null", "quiet", edit=null_above)
+    assert case["done"].returncode == 0, case["done"].stderr
+
+    def missing(rows):
+        rows.remove(base_row("quant_collapsed", "Gemma-2-9B", "beta1")(rows))
+
+    def extra(rows):
+        base_row("full", "Llama-3.1-8B", "joint")(rows).update(gain="-0.0123")
+
+    def fewer(rows):
+        base_row("no_swarm", "Mistral-7B", "joint")(rows).update(gain="0.0123")
+
+    def other_reading(rows):
+        base_row("full", "Qwen2.5-7B", "beta1")(rows).update(reading="primary")
+
+    for name, edit, needles in (("missing", missing, ("base:Gemma-2-9B", "quant_collapsed", "beta1")),
+                                ("extra", extra, ("base:Llama-3.1-8B", "full", "joint")),
+                                ("fewer", fewer, ("base:Mistral-7B", "no_swarm", "joint")),
+                                ("reading", other_reading, ("base:Qwen2.5-7B", "full", "beta1"))):
+        case = build_second(Path(tmp_path) / name, "quiet", edit=edit)
+        assert case["done"].returncode == 1, (name, case["done"].stdout)
+        assert all(needle in case["done"].stderr for needle in ("aging_fitness.csv", *needles)) and not case["out"].exists(), (name, case["done"].stderr)
+
+
+def test_second_reading_caveats(second):
+    """The five caveats stand in the subsection, and it carries no label name of the rule."""
+    part = second_part(second["text"])
+    for phrase in ("several times the plain phi", "not explained", "12-step curve at the simulator's default step", "under review",
+                   "one curve for every degree", "family and an entry month share", "carries no label and changes no label of this pack"):
+        assert phrase in part, phrase
+    assert "M1" not in part and "M2" not in part and "M0" not in part
