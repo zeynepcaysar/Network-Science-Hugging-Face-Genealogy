@@ -7,6 +7,8 @@ Run:   python rq2_growth/aging_groups.py [--groups bases families] [--versions f
        A subset of versions or fewer than 200 replicates need --provisional: the run then marks every row provisional and exits 2
        without it, writing nothing. --groups bases alone is a complete run (it writes the two tables and no figure); the figure is
        drawn when both groups are run, and then needs results/rq2/aging_params_{version}.csv (the pooled headline curve).
+       results/rq2/aging_recovery.csv is read once for the caption of the figure when it is there (the caption says how the step-curve
+       recovery check came out in the young bins, or that the table was not read); no table or number depends on it.
 Input: the frozen network through load.py (HFG_DATA replaces data/) and the date supplement (load.supplement_sec, on by default).
        Window: from the full pooled net, as the headline stage (rq2lib.events.family_window), used unchanged for every version.
 Steps: per version one pooled four-family net, replayed once, the dated parents only (the delayed parents, undated or created after
@@ -58,7 +60,7 @@ import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
 from kernel_age import units_of  # noqa: E402  (the matched base units of Phase 5, used as is)
-from rq2lib import agefit, agekernel, aging_params, events, exposure, groups, heldout, kernel, params, stagekit  # noqa: E402
+from rq2lib import agefit, agekernel, aging_note, aging_params, events, exposure, groups, heldout, kernel, params, stagekit  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "aging_groups"
@@ -349,7 +351,7 @@ def run_task(spec):
 PLOT_EDGES = {FINE_NAME: (0.5,) + tuple(float(e) for e in FINE_EDGES) + (1460.0,),
               COARSE_NAME: (0.5,) + tuple(float(e) for e in COARSE_EDGES) + (1460.0,)}  # bin edges as drawn: from half a day to four years
 REF_TEXT = {FINE_NAME: "ref 30-60 d", COARSE_NAME: "ref 30-90 d"}
-FIGURE_CAPTION = (
+CAPTION_HEAD = (
     "Attachment against a model's age since its pool entry, joint fit (kernel and curve together), dated parents only. Top row: the four "
     "families on the whole window; bottom row: the four matched base models on their first 25 calendar months. Grey: the pooled four "
     "families (twelve bins, reference 30-60 days). Solid: a group on the twelve bins; dashed: a group on the five bins (reference "
@@ -357,7 +359,40 @@ FIGURE_CAPTION = (
     "bins). Each curve is relative to its own reference bin and its own month factors, so groups are comparable in shape only; the "
     "shaded bands are 95% two-way bootstrap limits (200 replicates), wide for a small group, and overlapping bands are not a difference. "
     "No row claims that models age: a group is described, not tested. Bins younger than the reference bin carry the uploader's own "
-    "launch children and the step-curve recovery failed there (aging_recovery.md). The beta = 1 rows are in aging_groups.csv.")
+    "launch children; ")
+CAPTION_TAIL = " The beta = 1 rows are in aging_groups.csv."
+
+
+def recovery_clause(recovery):
+    """The clause of the caption on the recovery check of the step curve, from an aging_recovery.csv frame read as text (None: not read)."""
+    if recovery is None:
+        return ("the recovery check of the step curve (aging_recovery.csv) was not read for this figure, so the figure does not say how well "
+                "the curve was recovered there.")
+    n_bins, n_failed, n_young = aging_note.step_failures(recovery)
+    if not n_bins:
+        return "aging_recovery.md records no bin of the step curve, so the figure does not say how well the curve was recovered there."
+    if not n_failed:
+        return "the step curve passed the recovery check with no more misses than chance allows (aging_recovery.md)."
+    if n_young:
+        return "the step-curve recovery failed in the youngest bins (aging_recovery.md)."
+    return "the step-curve recovery failed in part, but not in the youngest bins (aging_recovery.md)."
+
+
+def caption(recovery):
+    """The text under the figure; its recovery clause follows the committed recovery table (recovery_clause), the rest is fixed."""
+    return CAPTION_HEAD + recovery_clause(recovery) + CAPTION_TAIL
+
+
+def read_recovery():
+    """The committed results/rq2/aging_recovery.csv (HFG_RESULTS applies) as a frame of text, or None when the file is not there."""
+    path = load.results_dir(RQ) / "aging_recovery.csv"
+    if not path.is_file():
+        return None
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    missing = [c for c in ("role", "quantity", "passed", "bin") if c not in frame.columns]
+    if missing:
+        raise ValueError(f"{path} has no column {missing}")
+    return frame
 
 
 def read_pooled(version):
@@ -366,8 +401,9 @@ def read_pooled(version):
     return rows["value"].to_numpy(float)
 
 
-def groups_figure(frame, versions):
-    """Two rows (families, bases) by one column per version: the joint age curve of every group beside the pooled headline curve."""
+def groups_figure(frame, versions, recovery=None):
+    """Two rows (families, bases) by one column per version: the joint age curve of every group beside the pooled headline curve.
+    recovery: the aging_recovery.csv frame (read_recovery) that the caption reads, or None."""
     load.use_style()
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
@@ -425,7 +461,7 @@ def groups_figure(frame, versions):
         handles.append(Line2D([0], [0], color=colour[group], linestyle="--" if dashed else "-", linewidth=1.5,
                               label=f"{group.replace('base:', '')} ({text})"))
     fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, 0.062))
-    fig.text(0.01, 0.005, FIGURE_CAPTION, fontsize=5.8, ha="left", va="bottom", wrap=True)
+    fig.text(0.01, 0.005, caption(recovery), fontsize=5.8, ha="left", va="bottom", wrap=True)
     fig.tight_layout(rect=(0, 0.16, 1, 0.99))
     return fig
 
@@ -457,9 +493,11 @@ def main():
         supplement = stagekit.supplement_md5()
         net_full = load.load_net("full", families=params.FAMILIES)
         start, end = events.family_window(net_full)
+        recovery = None
         if drawn:
             for version in versions:
                 read_pooled(version)  # refuses a missing or malformed parameter file before any run time is spent
+            recovery = read_recovery()  # for the caption of the figure only; None when the table is not there
     except (FileNotFoundError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -506,7 +544,7 @@ def main():
         print(f"wrote {load.save_table(frame, 'aging_groups', RQ, float_format=params.FLOAT_FORMAT)}")
         print(f"wrote {load.save_table(numbers_df, 'numbers_aging_groups', RQ, float_format=params.FLOAT_FORMAT)}")
         if drawn:
-            print(f"wrote {load.save_fig(groups_figure(frame, versions), 'aging_groups', RQ)}")
+            print(f"wrote {load.save_fig(groups_figure(frame, versions, recovery), 'aging_groups', RQ)}")
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

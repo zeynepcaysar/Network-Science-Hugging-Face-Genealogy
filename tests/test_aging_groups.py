@@ -495,8 +495,8 @@ def test_recovery_is_read_once_or_none(tmp_path, monkeypatch):
     import aging_groups
     monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
     assert aging_groups.read_recovery() is None
-    (tmp_path / "rq2").mkdir()
+    (tmp_path / "rq2").mkdir(exist_ok=True)
     hand_recovery(failed=(1,)).to_csv(tmp_path / "rq2" / "aging_recovery.csv", index=False, lineterminator="\n")
     frame = aging_groups.read_recovery()
-    assert list(frame.columns) == ["role", "quantity", "bin", "passed"] and frame["passed"].dtype == object
+    assert list(frame.columns) == ["role", "quantity", "bin", "passed"] and set(frame["passed"]) == {"True", "False"}  # text, not booleans
     assert aging_groups.caption(frame) == aging_groups.caption(hand_recovery(failed=(1,)))
