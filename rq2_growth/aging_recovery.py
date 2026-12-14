@@ -2,15 +2,23 @@
 (DELIV-04 second half, AGE-01; D-02)
 
 Run:   python rq2_growth/aging_recovery.py [--versions full no_swarm quant_collapsed] [--settings exp_tau120 power_nu1 step_beta1 step_joint]
-                                           [--n-calib 10] [--assert-seeds 101 102 103] [--reps 200] [--max-workers 1] [--provisional]
-       A subset of versions or settings, another number of calibration seeds, other asserted seeds or fewer than 200 replicates need
-       --provisional: the run then marks every row provisional and exits 2 without it, writing nothing. The asserted seeds may not be
-       calibration seeds (exit 1).
+                                           [--n-calib 10] [--assert-seeds 101 102 103] [--reps 200] [--step-divisor 8] [--max-workers 1]
+                                           [--provisional]
+       A subset of versions or settings, another number of calibration seeds, other asserted seeds, fewer than 200 replicates or another
+       step divisor need --provisional: the run then marks every row provisional and exits 2 without it, writing nothing. The asserted
+       seeds may not be calibration seeds (exit 1).
 Input: the frozen network through load.py (HFG_DATA replaces data/): only its arrival schedule (load.arrivals_like of the pooled
        four-family net of each version); the primary kernel offset a of results/rq2/params_{version}.csv (settings 1 and 2); and the
-       committed step tables results/rq2/aging_params_{version}.csv of plan 07-01 through rq2lib.aging_params (settings 3 and 4).
+       committed step tables results/rq2/aging_params_{version}.csv of plan 07-01 through rq2lib.aging_params (settings 3 and 4); and
+       results/rq2/numbers_aging_month_bias.csv (aging_month_bias.py), read through the results helper before any network is grown, for
+       the month-factor bias on the real data that the note states (exit 1 when it is missing or provisional).
 Steps: per (version, setting, seed) load.simulate grows a network on the observed schedule of the version with a planted aging
-       curve; the window runs from the first simulated event to events.WINDOW_END; the same chain as the real aging stage reads it:
+       curve, at RECOVERY_STEP = load.SIM_STEP / RECOVERY_STEP_DIVISOR (8) through its own step argument (load.py and its default step
+       are unchanged). The simulator's in-batch lag is the reason: load.simulate reads a parent's age at the first second of a batch,
+       keeps the nodes that enter during a batch out of its pool and raises degrees only after the batch, so at the default step a network
+       grown from a step curve attaches less in the youngest bin and more in the next; the lag shrinks with the step and is measured here by
+       regrowing step_beta1, step_joint and power_nu1 at the default step on seeds 1 to 3 (role default_step, no bootstrap, no verdict).
+       The window runs from the first simulated event to events.WINDOW_END; the same chain as the real aging stage reads it:
        events.replay, rq2lib.agefit.age_context (12 age bins, edges AGE_EDGES_DAYS_FINE), the dated parents, the headline k_trunc.
        Two estimators are under test, each named in the estimator column:
          ageparam-1 (rq2lib.ageparam.profile): tau of an exponential or nu of a power law, the aging function integrated exactly over
@@ -56,17 +64,20 @@ Rule:  a quantity is asserted when it is the planted tau or nu, the joint beta o
        a reason the stage fails on (its quantity is flagged, or a miss when that count is over its bound), and stage_passed is the stage's
        verdict on every asserted row. A failed stage is written and reported (exit 3).
        Reported, not asserted: the joint fits of the smooth curves (a wide bin shifts a free beta a little), the bins of a fit that is not the
-       planted kernel, thin bins, and, once at half the simulator step (HALF_STEP rows: power_nu1 and step_beta1 on no_swarm, seeds 1 to 3),
-       the same quantities.
+       planted kernel, and thin bins. The chance figures of the rule (per-check miss chances, check counts, bounds, the chance of staying
+       within each, the guard's false-flag chance, the pass probability of an unbiased estimate, the first rule's tolerance part) and the
+       measured sharing between checks (mean_error_corr) are in numbers_aging_recovery.csv and the note, together with the same rule
+       applied to the weighted bin average as the target (n_bias_flags_bin_average, old_target_passes).
 Output (results/rq2/, HFG_RESULTS replaces results/): aging_recovery.csv (one row per version, setting, seed and checked quantity),
        aging_recovery_tolerances.csv (per quantity: asserted or reported with the reason, n_calib, mean_error, se_error, sd_error, TOL,
        and the guard's bias_t, bias_crit and bias_ok),
        numbers_aging_recovery.csv and aging_recovery.md (the note). Tables only through load.save_table, floats with 8 significant
        digits, no date or time of the run, so a rerun gives the same bytes. Matched base models: no row, a simulated network carries no
-       matched-base subtrees (the real base rows are in aging_groups.csv, plan 07-13).
-Coverage: three versions x four settings x (10 calibration + 3 asserted seeds) + 6 half-step networks.
-Time:  a simulation costs 5 to 10 s and a fit about 1 s; a bootstrap of the step fits about 1 minute and of tau or nu a few minutes
-       per asserted network, about 1.5 to 3 GB per worker.
+       matched-base subtrees (the real base rows are in aging_groups.csv).
+Coverage: three versions x four settings x (10 calibration + 3 asserted seeds) + 27 default-step networks (three settings, seeds 1 to 3).
+Time:  a simulation costs 5 to 10 s at the default step and about 6 to 8 times that at the recovery step, a fit about 1 s; a bootstrap of
+       the step fits about 1 minute and of tau or nu a few minutes per asserted network, about 1.5 to 3 GB per worker; the exact target of
+       a power-law network costs about as much as a simulation. The whole stage takes about 6 to 8 times the default-step run.
 Exit codes: 0 done; 1 an error (missing data, failed task, overlapping seeds); 2 a partial run without --provisional; 3 a run that wrote
        its tables and failed the count rule.
 """
@@ -90,7 +101,7 @@ from scipy import stats  # noqa: E402
 import load  # noqa: E402
 from kernel_recovery import round_up_2sf  # noqa: E402
 from rq2lib import agebias, agefit, ageparam, aging_params, bootstrap, events, exposure, note, params, stagekit  # noqa: E402
-from rq2lib.numbers import numbers_frame  # noqa: E402
+from rq2lib.numbers import as_bool, numbers_frame  # noqa: E402
 
 STAGE = "aging_recovery"
 RQ = "rq2"
@@ -105,9 +116,15 @@ BIAS_FAMILY_ALPHA = 0.05  # family level of the bias guard: Bonferroni over the 
 TOL_MISS_LEVEL = 0.975    # binomial level of the bound on the tolerance misses of the stage (fixed before any run)
 INTERVAL_MISS_LEVEL = 0.975  # binomial level of the bound on the interval misses of the stage (fixed before any run)
 INTERVAL_MISS_CHANCE = 0.05  # the nominal miss rate of a 95% interval
-HALF_STEP_VERSION = "no_swarm"
-HALF_STEP_SETTINGS = ("power_nu1", "step_beta1")
-HALF_STEP_SEEDS = (1, 2, 3)
+RECOVERY_STEP_DIVISOR = 8  # the networks are grown at load.SIM_STEP / this: the simulator's in-batch lag shrinks with the step (load.py unchanged)
+RECOVERY_STEP = load.SIM_STEP / RECOVERY_STEP_DIVISOR  # passed to load.simulate's own step argument
+DEFAULT_STEP_SETTINGS = ("step_beta1", "step_joint", "power_nu1")  # settings regrown at load.SIM_STEP, to measure the in-batch lag beside the recovery step
+DEFAULT_STEP_SEEDS = (1, 2, 3)  # their seeds; the comparison is against the calibration networks of the same seeds at the recovery step
+EARLIER_RUNS = ()         # full runs of this check committed before the current one and replaced after they failed, as dicts of divisor, commit,
+#                           n_bias_flags, n_tol_misses, n_interval_misses; filled only when a failed full run is followed by another, never to hide one
+MONTH_BIAS_FILE = "numbers_aging_month_bias.csv"  # the month-factor bias on the real data (aging_month_bias.py), quoted in the note
+MONTH_BIAS_FITS = ("joint", "beta1")
+FIT_OF = {"exp_tau120": "beta1", "power_nu1": "beta1", "step_beta1": "beta1", "step_joint": "joint"}  # the fit of the planted kernel of a setting
 SIM_LABEL = "aging_recovery"
 OUTPUTS = ("aging_recovery.csv", "aging_recovery_tolerances.csv", "numbers_aging_recovery.csv", "aging_recovery.md")
 FITS = ("beta1", "joint")  # the two step fits of agefit; "param" is the ageparam profile of a parametric setting
@@ -181,7 +198,7 @@ def percentile_limits(values):
 def network_rows(spec, schedule, planted):
     """The raw rows (dicts of RECOVERY_COLUMNS up to aging_point_id, plus bin_average) of one simulated network: every checked quantity.
 
-    spec: version, setting, seed, role ("calibration", "assert" or "half"), reps (bootstrap replicates, asserted seeds only), step (the
+    spec: version, setting, seed, role ("calibration", "assert" or "default_step"), reps (bootstrap replicates, asserted seeds only), step (the
     simulator step), end_sec (optional window end). planted: plant()'s dict. The network is grown with the planted aging on the
     schedule, read by the chain of the real aging stage, and every quantity of the setting is one row (NaN with a fit_note when the
     network gives no estimate). The planted value of tau, nu and the joint beta is the planted parameter. The planted value of a step
@@ -192,7 +209,7 @@ def network_rows(spec, schedule, planted):
     """
     version, setting, seed, role = spec["version"], spec["setting"], spec["seed"], spec["role"]
     step = spec.get("step", load.SIM_STEP)
-    suffix = ("half_step",) if role == "half" else ()
+    suffix = ("default_step",) if role == "default_step" else ()
     sim = load.simulate(schedule, None, a=planted["a"], beta=planted["beta"], aging=planted["aging"], step=step,
                         seed=(SIM_LABEL, version, setting, seed) + suffix)
     start, end = events.family_window(sim)
@@ -200,7 +217,7 @@ def network_rows(spec, schedule, planted):
         end = int(spec["end_sec"])
     months, bounds = exposure.month_bounds(start, end)
     rep = events.replay(sim, start, end)
-    net_key = f"{STAGE}:{setting}:{seed}" + (":half" if role == "half" else "")
+    net_key = f"{STAGE}:{setting}:{seed}" + (":default_step" if role == "default_step" else "")
     ctx, ages = agefit.age_context(sim, rep, bounds, months, version, net_key)
     node_mask = stagekit.all_true_to_none(agefit.dated_mask(rep))
     rd = agefit.age_row(ctx, ages, node_mask=node_mask)
@@ -413,7 +430,7 @@ def stage_verdict(rows, tolerances):
 def judge(rows, tolerances):
     """The rows with TOL, the interval and tolerance checks and the verdict of the stage on every asserted row (new dicts).
 
-    Calibration rows stay calibration; a half-step row becomes reported; an asserted-seed row becomes asserted when its quantity is
+    Calibration and default_step rows keep their role (the default-step rows carry no verdict); an asserted-seed row becomes asserted when its quantity is
     asserted (tolerance table) and reported otherwise. An asserted row gets tol, covered (the planted or target value in [lo, hi]) and
     within_tol (the estimate within tol; NaN anywhere is False): every single miss stays visible. Its passed is False only for a reason
     the stage fails on: its quantity is flagged by the guard (bias_ok False), or it is a tolerance miss while the tolerance misses of the
@@ -425,9 +442,7 @@ def judge(rows, tolerances):
     for r in rows:
         r = dict(r)
         r.update({"tol": NAN, "covered": None, "within_tol": None, "passed": None, "stage_passed": None})
-        if r["role"] == "half":
-            r["role"] = "reported"
-        elif r["role"] == "assert":
+        if r["role"] == "assert":
             t = lookup.get(_key(r))
             asserted = bool(t and t["asserted"])
             r["role"] = "asserted" if asserted else "reported"
@@ -464,43 +479,164 @@ def typed_frame(rows, columns, provisional=None):
     return frame
 
 
-# ---------------------------------------------------------------- the note
-def half_step_rows(table, tolerances):
-    """Per half-step setting and quantity group: mean |error| and mean error at the default and at half the step, seeds 1 to 3."""
-    half = table[table["sim_step"] < load.SIM_STEP]
+# ---------------------------------------------------------------- numbers: the step comparison and the rule and chance figures
+def _records(frame):
+    """The rows of a typed frame as dicts, a missing integer (pd.NA) as None."""
+    return [{k: (None if v is pd.NA else v) for k, v in r.items()} for r in frame.to_dict("records")]
+
+
+def _bins_with_hits(tolerances, version, setting, fit):
+    """The bins (sorted) of a (version, setting, fit) with at least MIN_BIN_HITS hits on every calibration seed."""
+    mine = tolerances[(tolerances["version"] == version) & (tolerances["setting"] == setting) & (tolerances["fit"] == fit)
+                      & (tolerances["quantity"] == "bin") & (tolerances["min_hits"].astype(float) >= MIN_BIN_HITS)]
+    return sorted(int(b) for b in mine["bin"].dropna())
+
+
+def step_rows(table, tolerances):
+    """(version, "pooled", setting, name, value) tuples of the step comparison and of the target against the weighted bin average.
+
+    Per version and setting, over the bins with at least MIN_BIN_HITS hits of the setting's fit (the joint fit for step_joint, the
+    beta = 1 fit for the others): bin{b}_target_vs_average, the mean over the asserted seeds of target / bin_average - 1 (the month-factor
+    bias and the wide-bin shape of the curve in the exact target); for the settings of DEFAULT_STEP_SETTINGS, bin{b}_default_rel_error and
+    bin{b}_recovery_rel_error, the mean of (estimate - target) / target over the seeds DEFAULT_STEP_SEEDS of the networks grown at the
+    default step (role default_step) and at the recovery step (calibration rows of the same seeds), and bin_default_abs_error and
+    bin_recovery_abs_error, the mean absolute error over those bins and seeds; for power_nu1 also nu_default_error and nu_recovery_error,
+    the mean error of nu at the two steps. A value that cannot be formed (no rows, NaN) is left out.
+    """
     out = []
-    for setting in HALF_STEP_SETTINGS:
-        for fit, quantity in (("param", "tau"), ("param", "nu"), ("beta1", "bin")):
-            mine = half[(half["setting"] == setting) & (half["fit"] == fit) & (half["quantity"] == quantity)]
+    versions = [v for v in load.VERSIONS if v in set(table["version"])]
+
+    def mean(x):
+        x = np.asarray(x, np.float64)
+        return float(np.nanmean(x)) if len(x) and np.isfinite(x).any() else NAN
+
+    def add(version, setting, name, value):
+        if np.isfinite(value):
+            out.append((version, "pooled", setting, name, value))
+
+    for version in versions:
+        for setting in SETTING_NAMES:
+            fit = FIT_OF[setting]
+            mine = table[(table["version"] == version) & (table["setting"] == setting)]
             if mine.empty:
                 continue
-            seeds = sorted(mine["seed"].astype(int).unique())
-            default = table[(table["setting"] == setting) & (table["fit"] == fit) & (table["quantity"] == quantity)
-                            & (table["role"] == "calibration") & (table["seed"].isin(seeds)) & (table["sim_step"] >= load.SIM_STEP)]
-            if quantity == "bin":  # only the bins with hits enough to be read: those asserted or thin-free in the tolerance table
-                ok = tolerances[(tolerances["setting"] == setting) & (tolerances["fit"] == fit) & (tolerances["quantity"] == "bin")
-                                & (tolerances["min_hits"] >= MIN_BIN_HITS)]
-                keep = set(ok["bin"].dropna().astype(int))
-                mine, default = (f[f["bin"].isin(keep)] for f in (mine, default))
-            err = lambda f: (f["estimate"] - f["planted"]).to_numpy(np.float64)
-            if mine.empty or default.empty or not np.isfinite(err(mine)).any() or not np.isfinite(err(default)).any():
+            bins = _bins_with_hits(tolerances, version, setting, fit)
+            of_fit = mine[(mine["fit"] == fit) & (mine["quantity"] == "bin") & mine["bin"].isin(bins)]
+            asserted = of_fit[of_fit["role"] == "asserted"]
+            for b in bins:
+                a = asserted[asserted["bin"] == b]
+                add(version, setting, f"bin{b}_target_vs_average", mean((a["planted"] / a["bin_average"] - 1).to_numpy(np.float64)))
+            if setting not in DEFAULT_STEP_SETTINGS:
                 continue
-            out.append({"setting": setting, "quantity": quantity, "n_seeds": len(seeds), "n_rows": int(len(mine)),
-                        "default_mean_error": float(np.nanmean(err(default))), "half_mean_error": float(np.nanmean(err(mine))),
-                        "default_abs_error": float(np.nanmean(np.abs(err(default)))), "half_abs_error": float(np.nanmean(np.abs(err(mine))))})
+            default = of_fit[of_fit["role"] == "default_step"]
+            recovery = of_fit[(of_fit["role"] == "calibration") & of_fit["seed"].isin(DEFAULT_STEP_SEEDS)]
+            if default.empty or recovery.empty:
+                continue
+            for name, frame in (("default", default), ("recovery", recovery)):
+                for b in bins:
+                    f = frame[frame["bin"] == b]
+                    add(version, setting, f"bin{b}_{name}_rel_error", mean(((f["estimate"] - f["planted"]) / f["planted"]).to_numpy(np.float64)))
+                add(version, setting, f"bin_{name}_abs_error", mean((frame["estimate"] - frame["planted"]).abs().to_numpy(np.float64)))
+            if setting == "power_nu1":
+                nu = mine[(mine["quantity"] == "nu") & mine["seed"].isin(DEFAULT_STEP_SEEDS)]
+                for name, role in (("default", "default_step"), ("recovery", "calibration")):
+                    f = nu[nu["role"] == role]
+                    add(version, setting, f"nu_{name}_error", mean((f["estimate"] - f["planted"]).to_numpy(np.float64)))
     return out
 
 
-def beyond_two_se(tolerances):
-    """(asserted rows of the tolerance table with |mean_error| beyond two standard errors, expected number by chance, 2 / sqrt(n_calib))."""
-    asserted = tolerances[tolerances["asserted"].eq(True)]
-    se = asserted["se_error"].astype(float)
-    beyond = asserted[(asserted["mean_error"].astype(float).abs() > 2 * se) & se.notna() & (se > 0)]
-    n_calib = int(asserted["n_calib"].max()) if len(asserted) else N_CALIB
-    p = 2 * stats.t.sf(2.0, max(n_calib - 1, 1))
-    return beyond, float(p) * len(asserted), 2.0 / math.sqrt(max(n_calib, 1))
+def mean_error_correlation(rows, quantities):
+    """The mean pairwise correlation of the standardized calibration errors of the asserted quantities of one version and setting.
+
+    rows are the raw or judged rows, quantities the asserted rows of the tolerance table. For every (version, setting) with at least two
+    quantities, the errors of each quantity over the calibration seeds (estimate minus planted value, divided by the quantity's sd) are
+    correlated pairwise over the seeds where every quantity has a finite error (at least three); the mean of the off-diagonal
+    correlations is taken per group, then the mean over the groups. NaN when no group qualifies. It measures how far the checks of one
+    network are from independent (the binomial figures of the rule assume they are).
+    """
+    errors = {}
+    for r in rows:
+        if r["role"] == "calibration":
+            errors.setdefault(_key(r), {})[int(r["seed"])] = r["estimate"] - r["planted"]
+    groups = {}
+    for t in quantities:
+        groups.setdefault((t["version"], t["setting"]), []).append(t)
+    means = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        keys = [(t["version"], t["setting"], t["fit"], t["quantity"], -1 if t["bin"] is None or pd.isna(t["bin"]) else int(t["bin"])) for t in members]
+        seeds = sorted(set.intersection(*(set(errors.get(k, {})) for k in keys)))
+        matrix = np.array([[errors[k][s] for s in seeds] for k in keys], np.float64)
+        matrix = matrix[:, np.isfinite(matrix).all(axis=0)] if matrix.size else matrix
+        if matrix.shape[1] < 3:
+            continue
+        sd = np.array([float(t["sd_error"]) for t in members], np.float64)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            corr = np.corrcoef(matrix / sd[:, None])
+        off = corr[~np.eye(len(corr), dtype=bool)]
+        if np.isfinite(off).any():
+            means.append(float(np.nanmean(off)))
+    return float(np.mean(means)) if means else NAN
 
 
+def old_target_verdict(rows):
+    """stage_verdict of the same rows judged against the weighted bin average (bin_average) instead of the exact target.
+
+    The calibration errors, the tolerances, the guard, the intervals and the counts are all recomputed with the average as the planted value
+    of every bin; the asserted quantities are those of the exact-target run (same hits). This is the negative control: the target the first
+    recovery run used.
+    """
+    raw = []
+    for r in rows:
+        if r["role"] == "default_step":
+            continue
+        r = dict(r)
+        if r["role"] in ("asserted", "reported"):
+            r["role"] = "assert"
+        if r["quantity"] == "bin" and r.get("bin_average") is not None and np.isfinite(r["bin_average"]):
+            r["planted"] = r["bin_average"]
+        raw.append(r)
+    tolerances = tolerance_rows(raw)
+    return stage_verdict(judge(raw, tolerances), tolerances)
+
+
+def chance_rows(table, tolerances):
+    """(name, value) pairs of the rule and the chance figures of a run, recomputed from the two tables.
+
+    recovery_step and default_step (the simulator steps of the calibration and of the comparison networks); the guard (bias_family_alpha,
+    n_asserted, bias_crit at the calibration size of the run, n_bias_flags, p_guard_false_flag = 1 - (1 - alpha / K)^K, the independence
+    figure of a false flag, of which the family level is the bound); the tolerance count (n_tol_checks, tol_chance_per_check,
+    tol_miss_level, tol_miss_bound, p_tol_within_bound = P(Binomial(n, p) <= bound), n_tol_misses); the interval count (the same five
+    names with interval); p_pass_unbiased = (1 - p_guard_false_flag) x p_tol_within_bound x p_interval_within_bound, the chance that an
+    unbiased estimate passes (an independence approximation); p_old_rule_tol_part = (1 - tol_chance_per_check)^n_tol_checks, the chance
+    that an unbiased estimate passes the first rule's tolerance part alone; mean_error_corr, the measured sharing between checks;
+    stage_passes; and, for the weighted bin average as the target, n_bias_flags_bin_average and old_target_passes.
+    """
+    rows, quantities = _records(table), [t for t in _records(tolerances) if t["asserted"] is True]
+    verdict = stage_verdict(rows, quantities)
+    k, n_calib = verdict["n_asserted"], _calibration_size(quantities)
+    p_tol, n_checks = tol_miss_chance(n_calib), verdict["n_tol_checks"]
+    p_guard = 1 - (1 - BIAS_FAMILY_ALPHA / k) ** k if k else 0.0
+    p_in_tol = float(stats.binom.cdf(verdict["tol_miss_bound"], n_checks, p_tol))
+    p_in_interval = float(stats.binom.cdf(verdict["interval_miss_bound"], verdict["n_interval_checks"], INTERVAL_MISS_CHANCE))
+    crit = [t["bias_crit"] for t in quantities if t["bias_crit"] is not None and np.isfinite(t["bias_crit"])]
+    calibration = table[table["role"] == "calibration"]["sim_step"]
+    old = old_target_verdict(rows)
+    return [("recovery_step", float(calibration.iloc[0]) if len(calibration) else NAN), ("default_step", load.SIM_STEP),
+            ("bias_family_alpha", BIAS_FAMILY_ALPHA), ("n_asserted", k), ("bias_crit", max(crit) if crit else NAN),
+            ("n_bias_flags", verdict["n_bias_flags"]), ("p_guard_false_flag", p_guard),
+            ("n_tol_checks", n_checks), ("tol_chance_per_check", p_tol), ("tol_miss_level", TOL_MISS_LEVEL),
+            ("tol_miss_bound", verdict["tol_miss_bound"]), ("p_tol_within_bound", p_in_tol), ("n_tol_misses", verdict["n_tol_misses"]),
+            ("n_interval_checks", verdict["n_interval_checks"]), ("interval_chance_per_check", INTERVAL_MISS_CHANCE),
+            ("interval_miss_level", INTERVAL_MISS_LEVEL), ("interval_miss_bound", verdict["interval_miss_bound"]),
+            ("p_interval_within_bound", p_in_interval), ("n_interval_misses", verdict["n_interval_misses"]),
+            ("p_pass_unbiased", (1 - p_guard) * p_in_tol * p_in_interval), ("p_old_rule_tol_part", (1 - p_tol) ** n_checks),
+            ("mean_error_corr", mean_error_correlation(rows, quantities)), ("stage_passes", int(verdict["passes"])),
+            ("n_bias_flags_bin_average", old["n_bias_flags"]), ("old_target_passes", int(old["passes"]))]
+
+
+# ---------------------------------------------------------------- the note
 def qname(row):
     """A short name of a quantity row of the tolerance table: tau, nu, beta (joint) or bin 3 (beta1)."""
     return f"{row['setting']} {row['quantity']}" + ("" if pd.isna(row["bin"]) else f" {int(row['bin'])}") + ("" if row["fit"] == "param" else f" ({row['fit']})")
@@ -511,26 +647,69 @@ def seed_verdicts(asserted):
     return asserted.groupby(["version", "setting", "seed"], sort=False)["passed"].apply(lambda s: bool(s.eq(True).all()))
 
 
-def render_note(table, tolerances, args):
-    """The text of aging_recovery.md, built only from the two tables and the run's arguments (no time, no machine)."""
+def read_month_bias(versions):
+    """The numbers of results/rq2/numbers_aging_month_bias.csv (the month-factor bias on the real data) as a text frame.
+
+    Read from the results root of this run (load.results_dir: HFG_RESULTS at call time, else the repo's results/), never from a path built
+    here. ValueError naming the file and the stage that writes it (aging_month_bias.py) when it is missing, provisional, or has no
+    max_abs_shift_young or max_shift_over_half_width for a version and fit of this run.
+    """
+    path = load.results_dir(RQ) / MONTH_BIAS_FILE
+    where = f"{MONTH_BIAS_FILE} (written by rq2_growth/aging_month_bias.py)"
+    if not path.is_file():
+        raise ValueError(f"{where} not found in {path.parent} - run aging_month_bias.py first")
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    try:
+        provisional = as_bool(stagekit.number_of(frame, "", "", "provisional"))
+        for version in versions:
+            for fit in MONTH_BIAS_FITS:
+                for name in ("max_abs_shift_young", "max_shift_over_half_width"):
+                    float(stagekit.number_of(frame, version, fit, name, "headline"))
+    except (KeyError, ValueError) as e:
+        raise ValueError(f"{where} has no usable value for a version and fit of this run: {e}") from e
+    if provisional:
+        raise ValueError(f"{where} is provisional - run aging_month_bias.py in full first")
+    return frame
+
+
+def render_note(table, tolerances, args, month_bias):
+    """The text of aging_recovery.md, built only from the two tables, the run's arguments and the month-bias numbers (no time, no machine).
+
+    month_bias is read_month_bias's frame. The rule and chance figures come from chance_rows and the step comparison from step_rows, so
+    the note and numbers_aging_recovery.csv state the same values. EARLIER_RUNS entries are stated as earlier full runs.
+    """
     asserted = table[table["role"] == "asserted"]
     groups = seed_verdicts(asserted)
     n_groups, n_passed = int(len(groups)), int(groups.eq(True).sum())
+    rules = dict(chance_rows(table, tolerances))
+    steps = {(v, s, n): x for v, _, s, n, x in step_rows(table, tolerances)}
     versions = [v for v in load.VERSIONS if v in set(table["version"])]
     settings = [s for s in SETTING_NAMES if s in set(table["setting"])]
     seeds = ", ".join(str(s) for s in sorted(set(int(x) for x in asserted["seed"]))) or "none"
+    pct = lambda p: f"{100 * p:.0f}%"
+    divisor = getattr(args, "step_divisor", RECOVERY_STEP_DIVISOR)
+    passes = bool(rules["stage_passes"])
     lines = ["# Recovery of a known aging curve (DELIV-04, D-02)", ""]
-    if n_groups > n_passed:
-        failed = [f"{v} {s} seed {k}" for (v, s, k), ok in groups.items() if ok is not True]
-        lines += [f"**Failed.** {n_groups - n_passed} of {n_groups} (version, setting, seed) checks on the asserted seeds contain a failed row: "
-                  f"{'; '.join(failed)}. The rows are in aging_recovery.csv (passed False) and the failed rows are listed below the "
-                  "table. No tolerance, planted value, bin edge or reference bin was changed after the failure; a failure is a result.", ""]
+    counts = (f"{rules['n_bias_flags']} of {rules['n_asserted']} asserted quantities flagged by the guard, {rules['n_tol_misses']} of "
+              f"{rules['n_tol_checks']} tolerance checks missed (bound {rules['tol_miss_bound']}), {rules['n_interval_misses']} of "
+              f"{rules['n_interval_checks']} interval checks missed (bound {rules['interval_miss_bound']})")
+    if not passes:
+        lines += [f"**Failed.** The stage failed its count rule: {counts}. The rows are in aging_recovery.csv (passed False on the rows "
+                  "that fail the stage) and the rows outside their tolerance or interval are listed below the table. No tolerance, planted value, "
+                  "bin edge, reference bin, seed, level or bound was changed after the failure; a failure is a result.", ""]
     if args.provisional:
-        lines += ["Provisional run: a subset of versions or settings, another seed split or fewer than 200 replicates; the counts below "
-                  "are not the committed result.", ""]
+        lines += ["Provisional run: a subset of versions or settings, another seed split, fewer than 200 replicates or another step; the "
+                  "counts below are not the committed result.", ""]
+    for entry in EARLIER_RUNS:
+        word = "smaller" if divisor > entry["divisor"] else "different"
+        lines += [f"An earlier full run of this check, at 1/{entry['divisor']:g} of the default step (commit {entry['commit']}), failed with "
+                  f"{entry['n_bias_flags']} flagged quantities, {entry['n_tol_misses']} tolerance misses and {entry['n_interval_misses']} "
+                  f"interval misses; the step was made {word} after it (this run is at 1/{divisor:g} of the default step), so this run is not "
+                  "the first attempt.", ""]
     lines += [
         f"Known-tau half of DELIV-04 (handed over by fitness_recovery.md): on networks that load.simulate grows on the observed arrival "
-        f"schedule of each version with a planted aging curve, {n_passed} of {n_groups} setting checks on the asserted seeds pass.", "",
+        f"schedule of each version with a planted aging curve, the stage {'passes' if passes else 'fails'} its count rule ({n_passed} of "
+        f"{n_groups} setting checks on the asserted seeds have every row passed).", "",
         f"What was planted. exp_tau120: an exponential aging with tau {PLANTED_TAU_DAYS:g} days, the version's primary kernel offset a and "
         f"beta 1. power_nu1: a power-law aging with nu {PLANTED_NU:g}, same a and beta. step_beta1 and step_joint: the 12-step tables of "
         "the committed aging parameter files (the beta1 row with its a and beta 1, the joint row with its a and beta), the interface "
@@ -539,19 +718,50 @@ def render_note(table, tolerances, args):
         "Which estimator gave what. Tau and nu come from rq2lib.ageparam.profile (ageparam-1): the kernel fitted on the (calendar month, k) "
         "table with the exposure of a piece replaced by the exact integral of the aging function over it, so the value does not depend on "
         "the bin edges. The step values and the joint beta come from rq2lib.agefit.fit (agefit-1), the step curve of the real data with "
-        "the same edges, reference bin (30-60 days), dated-parent mask and truncation rule. A step value is compared with what the "
-        "estimator returns on the planted model without noise (the expected hits of every age piece on the network's own arrivals, fitted by "
-        "the same estimator), never with the curve at a bin midpoint; the weighted bin average of the planted curve stays in the column "
-        "bin_average.", "",
+        "the same edges, reference bin (30-60 days), dated-parent mask and truncation rule.", ""]
+    lines += target_paragraphs(versions, settings, steps, month_bias)
+    lines += [
         f"Seeds and tolerance. TOL = {TOL_SD_MULTIPLE} x the sample standard deviation (ddof 1) of the error over the calibration seeds 1 to "
         f"{args.n_calib} of the same version, setting and quantity, rounded up to two significant digits; it is in "
         f"aging_recovery_tolerances.csv. The asserted seeds are {seeds}, with a two-way Poisson(1) bootstrap of {args.reps} replicates; "
-        "they are disjoint from the calibration seeds, so a seed that sets a tolerance never tests it. A parameter passes when the planted "
-        "value lies inside its percentile interval and the estimate is within TOL; the stage passes on counts (see the pass rule below). "
-        "A bin is asserted when every calibration seed has at least "
-        f"{MIN_BIN_HITS} hits in it, otherwise it is reported (an exponential with tau {PLANTED_TAU_DAYS:g} days leaves almost no hits after "
-        "two years). The bootstrap of a simulated network is conservative, as in Phase 5, so the tolerance carries the sharpness.", "",
-        "| version | setting | seeds | seeds with every row passed | parameter | planted | max abs error | TOL | asserted bins | bins outside interval (max per seed) |",
+        "they are disjoint from the calibration seeds, so a seed that sets a tolerance never tests it. A parameter row checks the planted "
+        "value against its percentile interval and the estimate against TOL; a bin row checks the exact target the same way. A bin is "
+        f"asserted when every calibration seed has at least {MIN_BIN_HITS} hits in it, otherwise it is reported (an exponential with tau "
+        f"{PLANTED_TAU_DAYS:g} days leaves almost no hits after two years). The bootstrap of a simulated network is conservative, as in "
+        "Phase 5, so the tolerance carries the sharpness.", ""]
+    quantities = tolerances[tolerances["asserted"].eq(True)]
+    flagged = quantities[quantities["bias_ok"].eq(False)]
+    lines += [f"Bias guard. For every asserted quantity the mean error over the {args.n_calib} calibration networks (estimate minus the planted "
+              "value, for a bin minus the exact target of that network) and its standard error are in aging_recovery_tolerances.csv. A "
+              f"quantity is flagged when its mean error is more than c standard errors from zero, c = t(n - 1).isf({BIAS_FAMILY_ALPHA:g} / "
+              f"(2 K)): K = {rules['n_asserted']} asserted quantities in this run, so c = {rules['bias_crit']:.2f} at n = "
+              f"{_calibration_size(_records(quantities))}. The family level is {BIAS_FAMILY_ALPHA:g}: if every target were unbiased, any flag "
+              f"would have probability at most {BIAS_FAMILY_ALPHA:g} (Bonferroni, whatever the dependence between the quantities). "
+              f"{len(flagged)} of {len(quantities)} asserted quantities are flagged.", ""]
+    if len(flagged):
+        lines += ["Flagged: " + "; ".join(
+            f"{r['version']} {qname(r)} (mean error {r['mean_error']:.3g}, se {r['se_error']:.3g}, {abs(r['bias_t']):.1f} standard errors)"
+            for _, r in flagged.iterrows()) + ".", ""]
+    lines += [
+        f"Pass rule. The first recovery run of this check, committed before this one, asked every tolerance check and every interval to hold. "
+        f"An unbiased estimate passes the {rules['n_tol_checks']} tolerance checks alone with probability about {pct(rules['p_old_rule_tol_part'])}, "
+        f"so that rule failed a correct estimator by chance in about {pct(1 - rules['p_old_rule_tol_part'])} of runs, and after that run failed the "
+        "rule was changed after the first recovery run failed: it now counts misses (the owner's choice, fixed in code before this run). The "
+        f"stage passes when no quantity is flagged by the guard, when at most {rules['tol_miss_bound']} of the {rules['n_tol_checks']} checks "
+        f"miss their {TOL_SD_MULTIPLE}-sd tolerance and when at most {rules['interval_miss_bound']} of the {rules['n_interval_checks']} "
+        f"intervals miss the planted or target value. Each bound is the 97.5% point of a binomial count with the per-check miss chance: "
+        f"{rules['tol_chance_per_check']:.5f} for a tolerance (twice the upper tail of t at {TOL_SD_MULTIPLE} with {args.n_calib - 1} "
+        f"degrees of freedom) and {INTERVAL_MISS_CHANCE:.0%} for a 95% interval. An unbiased estimate passes with probability about "
+        f"{pct(rules['p_pass_unbiased'])}: the guard's false-flag chance (at most the family level {BIAS_FAMILY_ALPHA:g}) leaves "
+        f"{pct(1 - rules['p_guard_false_flag'])}, the tolerance count stays within its bound with probability {rules['p_tol_within_bound']:.3f} "
+        f"and the interval count within its bound with {rules['p_interval_within_bound']:.3f}. The owner accepted before this run this "
+        "pass probability, with the family level and both bound levels kept as they were; it is not a target the rule was tuned to. These "
+        "binomial figures treat the checks as independent, while the checks of one fit on one network share that network and its bootstrap "
+        "draws, so a large miss count is somewhat more likely than they say; the standardized calibration errors of the asserted quantities of "
+        f"one version and setting had a mean correlation of {rules['mean_error_corr']:.2f}. This run: {counts}, so the stage "
+        f"{'passed' if passes else 'failed'}. With the planted bin average as the target the same rule gives {rules['n_bias_flags_bin_average']} "
+        f"flags and {'passes' if rules['old_target_passes'] else 'fails'}.", "",
+        "| version | setting | seeds | seeds with every row passed | parameter | planted | max abs error | TOL | asserted bins | bins outside interval |",
         "|---|---|---|---|---|---|---|---|---|---|"]
     for version in versions:
         for setting in settings:
@@ -565,57 +775,115 @@ def render_note(table, tolerances, args):
             error = f"{(parameter['estimate'] - parameter['planted']).abs().max():.3g}" if len(parameter) else "n/a"
             tol = f"{float(parameter['tol'].iloc[0]):.2g}" if len(parameter) else "n/a"
             bins_ = mine[mine["quantity"] == "bin"]
-            misses = int(bins_.groupby("seed")["covered"].apply(lambda s: int((~s.astype(bool)).sum())).max()) if len(bins_) else 0
-            n_bins = int(bins_.groupby("seed").size().max()) if len(bins_) else 0
+            misses = int((~bins_["covered"].astype(bool)).sum()) if len(bins_) else 0
+            n_bins = int(len(bins_))
             lines.append(f"| {version} | {setting} | {len(verdict)} | {int(verdict.eq(True).sum())} | {name} | {planted} | {error} | {tol} | "
                          f"{n_bins} | {misses} |")
-    bad = asserted[asserted["passed"].eq(False)]
+    bad = asserted[asserted["within_tol"].eq(False) | asserted["covered"].eq(False)]
     if len(bad):
-        lines += ["", "Failed rows (asserted quantity outside its tolerance or interval):", "",
-                  "| version | setting | seed | quantity | fit | bin | planted | estimate | lower | upper | TOL |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+        lines += ["", "Rows outside their tolerance or interval (a miss that the counts allow does not fail the stage; passed says which rows fail it):", "",
+                  "| version | setting | seed | quantity | fit | bin | planted or target | estimate | lower | upper | TOL | passed |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for _, r in bad.iterrows():
             lines.append(f"| {r['version']} | {r['setting']} | {int(r['seed'])} | {r['quantity']} | {r['fit']} | "
                          f"{'' if pd.isna(r['bin']) else int(r['bin'])} | {r['planted']:.4g} | {r['estimate']:.4g} | {r['lo']:.4g} | {r['hi']:.4g} | "
-                         f"{r['tol']:.2g} |")
-    quantities = tolerances[tolerances["asserted"].eq(True)]
-    flagged = quantities[quantities["bias_ok"].eq(False)]
-    verdict = stage_verdict(table.to_dict("records"), quantities.to_dict("records"))
-    lines += ["", f"Bias guard. For every asserted quantity the mean error over the {args.n_calib} calibration networks (estimate minus the planted "
-              "value, for a bin minus the exact target of that network) and its standard error are in aging_recovery_tolerances.csv. A quantity "
-              f"is flagged when its mean error is more than c standard errors from zero, c = t(n - 1).isf({BIAS_FAMILY_ALPHA:g} / (2 K)), "
-              f"which is {quantities['bias_crit'].astype(float).max():.2f} for the K = {len(quantities)} asserted quantities of this run "
-              f"(Bonferroni: if every target were unbiased, any flag would have probability at most {BIAS_FAMILY_ALPHA:g}). "
-              f"{len(flagged)} of {len(quantities)} asserted quantities are flagged."]
-    if len(flagged):
-        lines += ["", "Flagged: " + "; ".join(
-            f"{r['version']} {qname(r)} (mean error {r['mean_error']:.3g}, se {r['se_error']:.3g}, {r['bias_t']:.1f} standard errors)"
-            for _, r in flagged.iterrows()) + "."]
-    lines += ["", f"Counts. Of {verdict['n_tol_checks']} tolerance checks {verdict['n_tol_misses']} miss their tolerance (bound {verdict['tol_miss_bound']}); "
-              f"of {verdict['n_interval_checks']} interval checks {verdict['n_interval_misses']} miss the planted or target value "
-              f"(bound {verdict['interval_miss_bound']}); the stage {'passes' if verdict['passes'] else 'fails'}."]
+                         f"{r['tol']:.2g} | {r['passed']} |")
     reported = tolerances[tolerances["asserted"].eq(False)]
     if len(reported):
         reasons = reported.groupby("reason", sort=True).size()
         lines += ["", "Reported and not asserted: " + "; ".join(f"{count} quantities ({reason.replace('reported: ', '')})" for reason, count in reasons.items()) + "."]
-    half = half_step_rows(table, tolerances)
-    if half:
-        lines += ["", f"Half step. The planted power law and step table are also grown at half the simulator step (load.SIM_STEP / 2) on {HALF_STEP_VERSION}, "
-                  "seeds 1 to 3, because the simulator reads the age of a power-law or step network at the first second of a batch; reported beside "
-                  "the default step on the same seeds, not asserted.", "",
-                  "| setting | quantity | seeds | mean error, default step | mean error, half step | mean abs error, default | mean abs error, half |",
-                  "|---|---|---|---|---|---|---|"]
-        for h in half:
-            lines.append(f"| {h['setting']} | {h['quantity']} | {h['n_seeds']} | {h['default_mean_error']:.3g} | {h['half_mean_error']:.3g} | "
-                         f"{h['default_abs_error']:.3g} | {h['half_abs_error']:.3g} |")
+    lines += [""] + step_paragraphs(versions, steps, rules, divisor)
     lines += ["", f"Matched base models. This block reports no real-network quantity: every row is a simulated network, and a simulated network "
-              f"carries no matched-base subtrees, so a row for {', '.join(BASES)} is undefined here; their real rows are in aging_groups.csv "
-              "(plan 07-13).", "",
+              f"carries no matched-base subtrees, so a row for {', '.join(BASES)} is undefined here; their real rows are in aging_groups.csv.", "",
               "Scope. This is recovery under the observed arrivals, not under real dependence; no turnover, top share or young share is computed on "
               "these networks (they are grown with aging, D-15)."]
     return "\n".join(lines) + "\n"
 
 
+def target_paragraphs(versions, settings, steps, month_bias):
+    """The paragraphs on the target: what it is, the month-factor bias and the wide-bin shape of the curve on the simulated networks and the
+    month-factor bias on the real data (read from month_bias)."""
+    pct = note.percent
+    lines = [
+        "Target. A step value is compared with what the estimator returns on the planted model without noise: the expected hits of every age "
+        "piece on the network's own arrivals and degrees, fitted by the same estimator (exact for the step tables, the exponential and the power "
+        "law, so the bins of power_nu1 are judged too). The weighted bin average of the planted curve, which the first recovery run used, is kept "
+        "in the column bin_average. The target differs from it for two reasons. The month-factor bias: the estimator holds one factor per "
+        "calendar month and the arrivals come in bursts within a month, so it reads the youngest bins too high on a bursty schedule. The "
+        "wide-bin shape of the curve: a step model in wide bins does not reproduce a smooth curve's bin average. On these simulated networks "
+        "the target relative to the bin average (target / bin average - 1, mean over the asserted seeds) is:", "",
+        "| version | setting | bin 0 | bin 1 | bin 2 | largest elsewhere |", "|---|---|---|---|---|---|"]
+    for version in versions:
+        for setting in settings:
+            values = {int(n[3:].split("_")[0]): x for (v, s, n), x in steps.items() if v == version and s == setting and n.endswith("_target_vs_average")}
+            if not values:
+                continue
+            rest = {b: x for b, x in values.items() if b > 2}
+            top = max(rest, key=lambda b: abs(rest[b])) if rest else None
+            largest = "n/a" if top is None else f"{pct(rest[top])} (bin {top})"
+            lines.append(f"| {version} | {setting} | " + " | ".join(pct(values[b]) if b in values else "n/a" for b in (0, 1, 2)) + f" | {largest} |")
+    lines += ["", "On the real data the committed aging curve is not refitted. numbers_aging_month_bias.csv holds what a refit with one factor per "
+              "UTC day instead of one per calendar month changes in the headline curve: "
+              + "; ".join(f"{version}, {fit} fit: the largest shift in the youngest three bins is "
+                          f"{pct(float(stagekit.number_of(month_bias, version, fit, 'max_abs_shift_young', 'headline')))}, at most "
+                          f"{pct(float(stagekit.number_of(month_bias, version, fit, 'max_shift_over_half_width', 'headline')))} of the half-width "
+                          "of its real 95% interval" for version in versions for fit in MONTH_BIAS_FITS) + ".", ""]
+    return lines
+
+
+def step_paragraphs(versions, steps, rules, divisor):
+    """The paragraphs on the simulator step: the recovery and default steps, the in-batch lag, the comparison table and, per setting, the
+    direction of the change (smaller or larger, read from the numbers), and the finding for load.py and Phase 8."""
+    pct = note.percent
+    lines = [
+        f"Simulator step. The recovery networks are grown at a step of {rules['recovery_step']:.6g}, the default step {rules['default_step']:.6g} "
+        f"divided by {divisor:g}, through load.simulate's own step argument; load.py and its default step are unchanged. The comparison "
+        f"networks (seeds {', '.join(map(str, DEFAULT_STEP_SEEDS))}; {', '.join(DEFAULT_STEP_SETTINGS)}) are grown at the default step and are in "
+        "aging_recovery.csv with the role default_step. The simulator's in-batch lag is the reason for the smaller step: load.simulate reads a "
+        "parent's age at the first second of a batch, keeps the nodes that enter during a batch out of the pool and raises degrees only after "
+        "the batch, so a network grown from a step curve at the default step attaches less in the youngest bin and more in the next. "
+        "Mean relative error of the step value against the target (bins with enough hits):", "",
+        "| version | setting | bin | default step | recovery step |", "|---|---|---|---|---|"]
+    for version in versions:
+        for setting in DEFAULT_STEP_SETTINGS:
+            for b in (0, 1, 2):
+                d, r = steps.get((version, setting, f"bin{b}_default_rel_error")), steps.get((version, setting, f"bin{b}_recovery_rel_error"))
+                if d is not None and r is not None:
+                    lines.append(f"| {version} | {setting} | {b} | {pct(d)} | {pct(r)} |")
+    for setting in DEFAULT_STEP_SETTINGS:
+        for kind, quantity, name in (("bins", "the mean absolute error of the bins", "bin_{}_abs_error"), ("nu", "the error of nu, in absolute value,", "nu_{}_error")):
+            pairs = [(steps.get((v, setting, name.format("default"))), steps.get((v, setting, name.format("recovery")))) for v in versions]
+            pairs = [(d, r) for d, r in pairs if d is not None and r is not None]
+            if not pairs:
+                continue
+            default, recovery = (float(np.mean([abs(p[i]) for p in pairs])) for i in (0, 1))
+            word = "smaller" if recovery < default else "larger"
+            lines += ["", f"Step comparison, {setting}, {kind}: {quantity} is {word} at the recovery step ({recovery:.3g}) than at the "
+                          f"default step ({default:.3g}) (mean over {', '.join(versions)})."]
+    lines += ["", "## Simulator finding for load.py and Phase 8", "",
+              "load.simulate reads a parent's age at the first second of a batch, keeps the candidates of a batch to the pool before it, and raises "
+              "degrees only after the batch, so a network grown from a step curve at the default step attaches less in the youngest bin and "
+              "more in the next; the size is the default-step column of the table above. It is gone with exact in-batch draws: thin each draw by "
+              "the aging curve's value at the draw's own time over its value at the batch start (both at the parent's age), make the nodes "
+              "that enter within the batch candidates, and raise degrees within the batch. load.py is owned by Person A and is not changed in "
+              "this phase; Phase 8 grows its M3 networks at the default step unless that changes, and the Phase 7 notes whose networks are "
+              "grown at the default step say so."]
+    return lines
+
+
 # ---------------------------------------------------------------- main
+def build_specs(versions, settings, args):
+    """The networks of a run, one dict per (version, setting, seed): calibration seeds 1..n_calib and the asserted seeds at the recovery
+    step (load.SIM_STEP / args.step_divisor), then the comparison networks of DEFAULT_STEP_SETTINGS at load.SIM_STEP (seeds
+    DEFAULT_STEP_SEEDS, no bootstrap, role default_step)."""
+    step = load.SIM_STEP / args.step_divisor
+    specs = [{"version": version, "setting": setting, "seed": seed, "role": role, "reps": args.reps, "step": step}
+             for version in versions for setting in settings
+             for role, seeds in (("calibration", range(1, args.n_calib + 1)), ("assert", args.assert_seeds)) for seed in seeds]
+    return specs + [{"version": version, "setting": setting, "seed": seed, "role": "default_step", "reps": 0, "step": load.SIM_STEP}
+                    for version in versions for setting in settings if setting in DEFAULT_STEP_SETTINGS for seed in DEFAULT_STEP_SEEDS]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
@@ -625,11 +893,13 @@ def main():
                     help=f"asserted seeds, disjoint from the calibration seeds (default {' '.join(map(str, ASSERT_SEEDS))})")
     ap.add_argument("--reps", type=int, default=bootstrap.N_BOOT_SENS,
                     help=f"bootstrap replicates per asserted network (default {bootstrap.N_BOOT_SENS}; fewer need --provisional)")
+    ap.add_argument("--step-divisor", type=float, default=RECOVERY_STEP_DIVISOR,
+                    help=f"the networks are grown at load.SIM_STEP / this (default {RECOVERY_STEP_DIVISOR}; another value needs --provisional)")
     ap.add_argument("--max-workers", type=int, default=1, help="networks run at a time, each worker in its own process")
     ap.add_argument("--provisional", action="store_true",
-                    help="mark every row provisional; required for a subset, another seed split or fewer replicates than the default")
+                    help="mark every row provisional; required for a subset, another seed split, fewer replicates or another step than the default")
     args = ap.parse_args()
-    for name, least in (("n_calib", 2), ("reps", 1), ("max_workers", 1)):  # a standard deviation needs two calibration seeds
+    for name, least in (("n_calib", 2), ("reps", 1), ("max_workers", 1), ("step_divisor", 1)):  # a standard deviation needs two calibration seeds
         if getattr(args, name) < least:
             ap.error(f"--{name.replace('_', '-')} must be at least {least}")
     args.assert_seeds = sorted(set(args.assert_seeds))
@@ -639,24 +909,25 @@ def main():
               "(a seed that sets a tolerance may not test it)", file=sys.stderr)
         return 1
     partial = (set(args.versions) != set(load.VERSIONS) or set(args.settings) != set(SETTING_NAMES) or args.n_calib != N_CALIB
-               or tuple(args.assert_seeds) != ASSERT_SEEDS or args.reps < bootstrap.N_BOOT_SENS)
+               or tuple(args.assert_seeds) != ASSERT_SEEDS or args.reps < bootstrap.N_BOOT_SENS or args.step_divisor != RECOVERY_STEP_DIVISOR)
     if partial and not args.provisional:
-        print("error: a subset of versions or settings, another seed split or fewer than "
+        print("error: a subset of versions or settings, another seed split, another step or fewer than "
               f"{bootstrap.N_BOOT_SENS} replicates would overwrite the committed recovery results; pass --provisional", file=sys.stderr)
         return 2
     versions = [v for v in load.VERSIONS if v in args.versions]
     settings = [s for s in SETTING_NAMES if s in args.settings]
+    try:  # the month-factor bias on the real data is part of the note: read before any network is grown
+        month_bias = read_month_bias(versions)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
 
-    # (a) one task per (version, setting, seed): calibration seeds, asserted seeds, then the half-step networks; results collected by key
-    specs = [{"version": version, "setting": setting, "seed": seed, "role": role, "reps": args.reps, "step": load.SIM_STEP}
-             for version in versions for setting in settings
-             for role, seeds in (("calibration", range(1, args.n_calib + 1)), ("assert", args.assert_seeds)) for seed in seeds]
-    if HALF_STEP_VERSION in versions:
-        specs += [{"version": HALF_STEP_VERSION, "setting": setting, "seed": seed, "role": "half", "reps": 0, "step": load.SIM_STEP / 2}
-                  for setting in settings if setting in HALF_STEP_SETTINGS for seed in HALF_STEP_SEEDS]
+    # (a) one task per (version, setting, seed): calibration seeds, asserted seeds, then the default-step networks; results collected by key
+    specs = build_specs(versions, settings, args)
+    n_default = sum(s["role"] == "default_step" for s in specs)
     print(f"note: {len(specs)} networks ({len(versions)} versions x {len(settings)} settings x {args.n_calib} calibration and "
-          f"{len(args.assert_seeds)} asserted seeds, and the half-step rows), {args.reps} replicates per asserted network"
-          f"{' (provisional)' if args.provisional else ''}", flush=True)
+          f"{len(args.assert_seeds)} asserted seeds at 1/{args.step_divisor:g} of the default step, and {n_default} default-step networks), "
+          f"{args.reps} replicates per asserted network{' (provisional)' if args.provisional else ''}", flush=True)
     rows, spec = [], specs[0]
     pool = ProcessPoolExecutor(max_workers=args.max_workers)
     try:
@@ -680,19 +951,13 @@ def main():
     asserted = table[table["role"] == "asserted"]
     groups = seed_verdicts(asserted)
     n_groups, n_passed = int(len(groups)), int(groups.eq(True).sum())
-    beyond, expected, blind = beyond_two_se(tolerance_frame)
 
-    # (c) numbers: counts and the run's settings
+    # (c) numbers: the run's settings, counts, the rule and chance figures, the step comparison
     numbers = [("", "", "", name, value) for name, value in (
         ("n_calib", args.n_calib), ("assert_seeds", ";".join(map(str, args.assert_seeds))), ("n_boot", args.reps),
-        ("tol_sd_multiple", TOL_SD_MULTIPLE), ("min_bin_hits", MIN_BIN_HITS), ("bias_family_alpha", BIAS_FAMILY_ALPHA),
-        ("n_bias_flags", verdict["n_bias_flags"]), ("n_tol_checks", verdict["n_tol_checks"]), ("n_tol_misses", verdict["n_tol_misses"]),
-        ("tol_miss_bound", verdict["tol_miss_bound"]), ("n_interval_checks", verdict["n_interval_checks"]),
-        ("n_interval_misses", verdict["n_interval_misses"]), ("interval_miss_bound", verdict["interval_miss_bound"]),
-        ("stage_passes", int(verdict["passes"])),
-        ("planted_tau_days", PLANTED_TAU_DAYS), ("planted_nu", PLANTED_NU), ("n_checks", n_groups), ("n_checks_passed", n_passed),
-        ("n_asserted_quantities", int(tolerance_frame["asserted"].eq(True).sum())), ("n_beyond_two_se", int(len(beyond))),
-        ("expected_beyond_two_se", expected), ("blind_bias_in_sd", blind), ("provisional", bool(args.provisional)))]
+        ("tol_sd_multiple", TOL_SD_MULTIPLE), ("min_bin_hits", MIN_BIN_HITS), ("planted_tau_days", PLANTED_TAU_DAYS),
+        ("planted_nu", PLANTED_NU), ("n_checks", n_groups), ("n_checks_passed", n_passed), ("provisional", bool(args.provisional)))]
+    numbers += [("", "", "", name, value) for name, value in chance_rows(table, tolerance_frame)]
     for version in versions:
         for setting in settings:
             mine = asserted[(asserted["version"] == version) & (asserted["setting"] == setting)]
@@ -703,16 +968,14 @@ def main():
                 if len(sub):
                     numbers += [(version, "pooled", setting, f"max_abs_error_{name}", float((sub["estimate"] - sub["planted"]).abs().max())),
                                 (version, "pooled", setting, f"tol_{name}", float(sub["tol"].iloc[0]))]
-    for h in half_step_rows(table, tolerance_frame):
-        for name in ("default_mean_error", "half_mean_error", "default_abs_error", "half_abs_error"):
-            numbers.append((HALF_STEP_VERSION, "pooled", h["setting"], f"{h['quantity']}_{name}", h[name]))
+    numbers += step_rows(table, tolerance_frame)
     numbers_df = numbers_frame([(STAGE, *row) for row in numbers])
 
     # (d) write: tables through load.save_table, the note from the tables
     print(f"wrote {load.save_table(table, 'aging_recovery', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(tolerance_frame, 'aging_recovery_tolerances', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(numbers_df, 'numbers_aging_recovery', RQ, float_format=params.FLOAT_FORMAT)}")
-    print(f"wrote {note.write_note(render_note(table, tolerance_frame, args), load.results_dir(RQ) / 'aging_recovery.md')}")
+    print(f"wrote {note.write_note(render_note(table, tolerance_frame, args, month_bias), load.results_dir(RQ) / 'aging_recovery.md')}")
     print(f"result: {n_passed} of {n_groups} setting checks on the asserted seeds have every row passed; {verdict['n_bias_flags']} of "
           f"{verdict['n_asserted']} quantities flagged by the guard, {verdict['n_tol_misses']} of {verdict['n_tol_checks']} tolerance misses "
           f"(bound {verdict['tol_miss_bound']}), {verdict['n_interval_misses']} of {verdict['n_interval_checks']} interval misses "

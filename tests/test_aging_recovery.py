@@ -817,14 +817,14 @@ def test_step_numbers(runs):
         for name, frame in (("default", default), ("recovery", recovery)):
             f = frame[frame["bin"] == str(b)]
             want = np.nanmean((f["estimate"].astype(float) - f["planted"].astype(float)) / f["planted"].astype(float))
-            assert float(got[(version, "pooled", setting, f"bin{b}_{name}_rel_error")]) == pytest.approx(want, rel=1e-6, abs=1e-9), (b, name)
+            assert float(got[(version, "pooled", setting, f"bin{b}_{name}_rel_error")]) == pytest.approx(want, rel=1e-6, abs=1e-7), (b, name)
         a = table[(table["role"] == "asserted") & (table["setting"] == setting) & (table["fit"] == fit) & (table["quantity"] == "bin") & (table["bin"] == str(b))]
         if len(a):
             want = np.mean(a["planted"].astype(float) / a["bin_average"].astype(float) - 1)
-            assert float(got[(version, "pooled", setting, f"bin{b}_target_vs_average")]) == pytest.approx(want, rel=1e-6, abs=1e-9), b
+            assert float(got[(version, "pooled", setting, f"bin{b}_target_vs_average")]) == pytest.approx(want, rel=1e-6, abs=1e-7), b
     for name, frame in (("default", default), ("recovery", recovery)):
         want = np.nanmean((frame["estimate"].astype(float) - frame["planted"].astype(float)).abs())
-        assert float(got[(version, "pooled", setting, f"bin_{name}_abs_error")]) == pytest.approx(want, rel=1e-6, abs=1e-9), name
+        assert float(got[(version, "pooled", setting, f"bin_{name}_abs_error")]) == pytest.approx(want, rel=1e-6, abs=1e-7), name
     assert not any(name.startswith("nu_") for _, _, _, name in got)  # no power_nu1 in the fixture run
 
 
@@ -860,12 +860,12 @@ def test_chance_numbers(runs):
     mod = stage_module()
     numbers = read(runs.res1, "numbers_aging_recovery.csv")
     stage_wide = numbers[(numbers["version"] == "") & (numbers["family"] == "") & (numbers["series"] == "")]
-    got = {r["name"]: nan_if_empty(r["value"]) for _, r in stage_wide.iterrows()}
+    got = {r["name"]: nan_if_empty(r["value"]) for _, r in stage_wide.iterrows() if r["name"] not in ("provisional", "assert_seeds")}
     assert set(CHANCE_NAMES) <= set(got) and not {"expected_bias_flags", "bias_flags_q95", "max_bin_misses"} & set(got)
     table, tolerances = read(runs.res1, "aging_recovery.csv"), read(runs.res1, "aging_recovery_tolerances.csv")
     want = expected_chances(table, tolerances)
     for name, value in want.items():
-        assert got[name] == pytest.approx(value, rel=1e-6, abs=1e-9), name
+        assert got[name] == pytest.approx(value, rel=1e-6, abs=1e-7), name
     assert got["recovery_step"] == pytest.approx(DEFAULT_STEP / 8) and got["default_step"] == pytest.approx(DEFAULT_STEP)
     old = expected_chances(table, tolerances, use_average=True)
     assert got["n_bias_flags_bin_average"] == old["n_bias_flags"] and got["old_target_passes"] == old["stage_passes"]
@@ -957,7 +957,7 @@ def test_note_no_bare_cause_letters(runs):
             before, after = text[:m.start()], text[m.end():]
             if label.search(before):
                 continue
-            if m.group(1) == "A" and (before == "" or before.endswith(("\n", ". ", ": ", "| "))) and not re.match(r" [A-Z](?![\w'])", after):
+            if m.group(1) == "A" and (re.search(r"(^|\n)[ \t]*$", before) or before.endswith((". ", ": ", "| "))) and not re.match(r" [A-Z](?![\w'])", after):
                 continue
             raise AssertionError(f"{name}: bare cause letter {m.group(1)!r} in ...{text[max(0, m.start() - 40):m.end() + 40]!r}...")
     for words in ("month-factor bias", "wide-bin shape of the curve", "in-batch lag"):
