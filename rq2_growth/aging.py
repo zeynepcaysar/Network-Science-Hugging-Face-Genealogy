@@ -6,8 +6,9 @@ no note.
 
 Run:   python rq2_growth/aging.py [--versions full no_swarm quant_collapsed] [--reps 1000] [--seeds 20] [--max-workers 1] [--provisional]
        python rq2_growth/aging.py --note
-       --note (last, after aging_recovery, aging_spread, aging_rule, aging_beta, aging_groups and aging_checks if it was run) renders
-       results/rq2/aging.md from the committed tables of those stages (rq2lib.aging_note), computes nothing, takes no other argument and
+       --note (last, after aging_month_bias, aging_recovery, aging_spread, aging_rule, aging_beta, aging_groups and aging_checks if it
+       was run) renders results/rq2/aging.md from the committed tables of those stages (rq2lib.aging_note; among them
+       numbers_aging_month_bias.csv, the size of the month-factor bias on the real curve), computes nothing, takes no other argument and
        exits 1 naming the first missing or provisional input; with results/rq2/aging_checks.csv present the claim is stated on five
        controls.
        A subset of versions, fewer than 1000 replicates or fewer than 20 seeds need --provisional: the run then marks every row of
@@ -43,8 +44,9 @@ Steps: per version one pooled four-family net, its age pieces cut at the 11 edge
        Smooth shapes beside the step curve (D-02, description only: Phase 8 reads the step curve whichever shape is closest):
        exponential (tau), power law (nu) and lognormal on the same pieces, dated-parent mask and truncation, by
        rq2lib.ageparam.profile (estimator ageparam-1, the function tested on planted networks in plan 07-04), with the deviance
-       against the step model. The recovery of the youngest step bins failed in plan 07-04 (aging_recovery.md); a claim is made
-       only for bins older than the reference bin.
+       against the step model. The recovery of the youngest step bins failed in the first recovery run; the step-curve recovery was
+       redone against the value the estimator returns without noise, at a smaller simulator step, and aging_recovery.md has its outcome.
+       A claim is made only for bins older than the reference bin.
 Output (results/rq2/, HFG_RESULTS replaces results/): aging_params_{version}.csv for each version run (2 fits x 12 bins, through
        rq2lib.aging_params), aging_curve.csv (version, row, fit, bin, age_bin, value, lo, hi, the 2.5 and 97.5 percentiles of each
        control per bin, claim: "True", "False" or empty; rows headline, all_parents, k_ge_1, first_bin_reference), aging_controls.csv

@@ -32,12 +32,18 @@ CONTROL_WORDS = {"M0": "M0", "M1": "M1", "M2_measured": "M2 at the measured stre
 SETTING_OF = {"joint": "step_joint", "beta1": "step_beta1"}  # the recovery setting that plants the curve of each fit
 CHECK_ROWS = ("headline", "all_parents", "k_ge_1", "first_bin_reference")
 SHOWN_BINS = (0, 4, 6, 8, 11)  # the bins of the short curve per version
-YOUNG_BINS = 3  # the bins younger than 7 days, where the recovery of the step curve failed
+YOUNG_BINS = 3  # the bins younger than 7 days, where the planted step curve is hardest to recover and the month-factor bias is largest
 NEAR_ONE = (0.8, 1.25)  # the range in which the seeds of M0 and M1 "stay near one"
 NOT_CLOSE_RATIO = 2  # "not close on phi": the phi of the real network is below half of both simulated means, on every version
-INPUTS = ("numbers_aging.csv", "aging_curve.csv", "aging_parametric.csv", "numbers_aging_recovery.csv", "aging_recovery.csv",
-          "numbers_aging_rule.csv", "aging_rule.csv", "aging_fitness.csv", "numbers_aging_spread.csv", "numbers_aging_beta.csv",
-          "aging_groups.csv", "numbers_aging_groups.csv") + tuple(f"params_{v}.csv" for v in VERSIONS)
+RECOVERY_FILE = "numbers_aging_recovery.csv"
+MONTH_BIAS_FILE = "numbers_aging_month_bias.csv"  # what a refit with one factor per UTC day moves in the headline curve (aging_month_bias.py)
+STEP_SETTINGS = ("step_beta1", "step_joint")
+FIT_WORDS = {"joint": "joint fit", "beta1": "beta = 1 fit"}
+PASS_RULE_DECISION = "13 Dec 2026"  # the day the owner decided to change the pass rule of the recovery check
+TABLE_INPUTS = ("numbers_aging.csv", "aging_curve.csv", "aging_parametric.csv", RECOVERY_FILE, "aging_recovery.csv",
+                "numbers_aging_rule.csv", "aging_rule.csv", "aging_fitness.csv", "numbers_aging_spread.csv", "numbers_aging_beta.csv",
+                "aging_groups.csv", "numbers_aging_groups.csv", MONTH_BIAS_FILE)
+INPUTS = TABLE_INPUTS + tuple(f"params_{v}.csv" for v in VERSIONS)
 CHECK_INPUTS = ("aging_checks.csv", "numbers_aging_checks.csv")  # read only when aging_checks.csv exists
 
 FOUR_CONTROLS = ("The claim rests on four networks grown without aging. The fifth, with stronger fitness than we measured, is "
@@ -227,13 +233,15 @@ def step_failures(rec):
 
 
 def recovery_error(inputs, version, fit, bin_number):
-    """Mean error (estimate minus planted) of the step value of one bin over the asserted seeds of the recovery setting of the fit."""
+    """Mean error of the step value of one bin over the asserted seeds of the recovery setting of the fit, against the weighted bin
+    average of the planted curve (estimate minus bin_average): the planted curve a claimed bin is compared with, as before the recovery
+    check judged a bin against what the estimator returns without noise (the column planted)."""
     rec = inputs.frames["aging_recovery.csv"]
     rows = rec[(rec["role"] == "asserted") & (rec["setting"] == SETTING_OF[fit]) & (rec["quantity"] == "bin") & (rec["version"] == version)]
     rows = rows[rows["bin"].astype(float) == bin_number]
     if not len(rows):
         return None
-    return float((pd.to_numeric(rows["estimate"]) - pd.to_numeric(rows["planted"])).mean())
+    return float((pd.to_numeric(rows["estimate"]) - pd.to_numeric(rows["bin_average"])).mean())
 
 
 def point_not_interval(inputs, state):
@@ -291,11 +299,12 @@ def point_paragraphs(inputs, found):
             if f["error"] is not None:
                 err = inputs.derived("aging_recovery.csv", "mean recovery error", f["error"])
                 if f["error"] < 0 and -f["error"] >= f["margin"]:
-                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
-                             "planted), which is more than the margin, so a bias of that size and sign would remove it")
+                    text += (f"; on planted step curves, at the recovery step, the estimate in this bin came back {err} from the planted bin "
+                             "average (estimate minus bin average), which is more than the margin, so a bias of that size and sign would "
+                             "remove it")
                 else:
-                    text += (f"; on planted step curves the estimate in this bin came back {err} from the planted value (estimate minus "
-                             "planted), which does not remove the margin")
+                    text += (f"; on planted step curves, at the recovery step, the estimate in this bin came back {err} from the planted bin "
+                             "average (estimate minus bin average), which does not remove the margin")
             lines.append(text)
         out += ["The rule compares the real point value with the controls, not its interval. In these claimed bins the real upper "
                 "limit is not below every control:", ""] + [f"- {line}" for line in lines] + ["",
@@ -502,7 +511,11 @@ def fitness_section(inputs):
 
 
 def recovery_sentence(rec):
-    """What came back on the planted curves, from the counts of recovery_facts: the shape parameters, then the bins of the step curve."""
+    """What came back on the planted curves, from the counts of recovery_facts: the shape parameters, then the bins of the step curve.
+
+    A pass is read under the count rule of the recovery stage: no more misses than chance allows, not every check."""
+    if rec["n_shape"] and rec["n_shape_ok"] == rec["n_shape"] and rec["n_bins"] and not rec["n_bins_failed"]:
+        return "The shape parameters and the step curve passed with no more misses than chance allows. The counts are in aging_recovery.md."
     if not rec["n_shape"]:
         shapes = "No planted shape parameter was checked"
     elif rec["n_shape_ok"] == rec["n_shape"]:
@@ -512,12 +525,80 @@ def recovery_sentence(rec):
     if not rec["n_bins"]:
         step = "no bin of the step curve was checked"
     elif not rec["n_bins_failed"]:
-        step = "the step curve came back in every bin"
+        step = "the step curve passed with no more misses than chance allows"
     elif rec["n_young_failed"] * 2 > rec["n_bins_failed"]:
         step = "the step curve did not, mostly in the youngest bins"
     else:
         step = "the step curve did not, and not mostly in the youngest bins"
     return f"{shapes}; {step}. The details are in aging_recovery.md."
+
+
+def target_range(inputs, version):
+    """(lowest, highest) of target over bin average minus one, over the YOUNG_BINS youngest bins and both step settings, on the planted networks."""
+    values = []
+    for setting in STEP_SETTINGS:
+        for b in range(YOUNG_BINS):
+            rows = inputs.rows(RECOVERY_FILE, version=version, family="pooled", series=setting, name=f"bin{b}_target_vs_average")
+            values += [float(x) for x in rows["value"]]
+    if not values:
+        raise NoteInputError(f"{RECOVERY_FILE}: no bin{{b}}_target_vs_average row of the {YOUNG_BINS} youngest bins for {version}")
+    return min(values), max(values)
+
+
+def month_bias_paragraph(inputs):
+    """The month-factor bias of the step estimator: its size on the planted networks (target against the planted bin average) and on the
+    real data (a refit with one factor per UTC day, from numbers_aging_month_bias.csv)."""
+    n_young = int(inputs.number("", "n_young_bins", file=MONTH_BIAS_FILE))
+    if n_young != YOUNG_BINS:
+        raise NoteInputError(f"{MONTH_BIAS_FILE}: n_young_bins is {n_young}, the note reads the {YOUNG_BINS} youngest bins")
+    ranges = []
+    for version in VERSIONS:
+        low, high = target_range(inputs, version)
+        ranges.append(f"{version} {inputs.derived(RECOVERY_FILE, f'target over bin average, lowest {version}', low, percent)} to "
+                      f"{inputs.derived(RECOVERY_FILE, f'target over bin average, highest {version}', high, percent)}")
+    parts = []
+    for version in VERSIONS:
+        for fit in FITS:
+            young, anywhere, share = (inputs.figure(MONTH_BIAS_FILE, name, version, fit, "headline", fmt=percent)
+                                      for name in ("max_abs_shift_young", "max_abs_shift", "max_shift_over_half_width"))
+            parts.append(f"{version}, {FIT_WORDS[fit]}: the three youngest bins by at most {young}, any bin by at most {anywhere}, at most "
+                         f"{share} of the half-width of the 95% interval")
+    return ("The step estimator holds one factor per calendar month, and the arrivals come in bursts within a month: the month-factor bias. "
+            "On the planted networks the value the estimator returns without noise therefore differs from the planted bin average in the "
+            "three youngest bins (target over bin average minus one, over both step settings; in wide bins the shape of the curve, which a "
+            f"step model does not reproduce, contributes too): {'; '.join(ranges)}. A step bin is judged against that value, not against "
+            "the bin average. On the real data, a refit with one factor per UTC day moves the headline curve by: " + "; ".join(parts)
+            + ". The committed curve is the month-factor fit and is not refitted.")
+
+
+def stage_figure(inputs, name, fmt):
+    """A stage-wide figure of numbers_aging_recovery.csv; n/a when the stage could not form it (an empty or NaN cell)."""
+    raw = inputs.raw(RECOVERY_FILE, "value", version="", family="", series="", name=name)
+    if raw == "" or not math.isfinite(float(raw)):
+        return inputs.put(RECOVERY_FILE, name, "n/a")
+    return inputs.figure(RECOVERY_FILE, name, fmt=fmt)
+
+
+def pass_rule_paragraph(inputs):
+    """The pass rule of the recovery check: it was changed after the first run failed, why, what it asks of this run, the pass probability of
+    an unbiased estimate as an accepted independence figure, and how the planted bin average fares under the same rule."""
+    figure = lambda name, fmt=count: stage_figure(inputs, name, fmt)
+    passed = inputs.number("", "stage_passes", file=RECOVERY_FILE) in ("1", "True")
+    old_passes = inputs.number("", "old_target_passes", file=RECOVERY_FILE) in ("1", "True")
+    return (f"The pass rule of this check was changed after the first recovery run failed (the owner's decision of {PASS_RULE_DECISION}). That run "
+            "asked every tolerance check and every interval to hold, and an unbiased estimate passes the tolerance checks alone with "
+            f"probability about {figure('p_old_rule_tol_part', percent)}, which is why the rule was changed. The check now asks for no quantity "
+            f"flagged by the guard (a test of the mean error of each quantity at a family-wise level), at most {figure('tol_miss_bound')} of "
+            f"the {figure('n_tol_checks')} tolerance checks missed and at most {figure('interval_miss_bound')} of the "
+            f"{figure('n_interval_checks')} interval checks missed; the bounds were fixed before the run. An unbiased estimate passes this "
+            f"rule with probability about {figure('p_pass_unbiased', percent)}, a figure the owner accepted before this run and not a target "
+            "the rule was tuned to. The figure is an independence approximation: we treat the checks as independent, while the checks of one "
+            "fit on one network share that network, so a large miss count is somewhat more likely than it says; the calibration errors of "
+            f"one version and setting had a mean correlation of {figure('mean_error_corr', g3)}. In this run {figure('n_bias_flags')} of "
+            f"{figure('n_asserted')} asserted quantities were flagged by the guard, {figure('n_tol_misses')} tolerance misses and "
+            f"{figure('n_interval_misses')} interval misses were counted, so the stage {'passed' if passed else 'failed'}. With the planted "
+            f"bin average as the target, the same rule gives {figure('n_bias_flags_bin_average')} flags and "
+            f"{'passes' if old_passes else 'fails'}.")
 
 
 def recovery_section(inputs, rec):
@@ -537,6 +618,7 @@ def recovery_section(inputs, rec):
         out.append(f"| {setting} | " + " | ".join(cells) + " |")
     out += ["", f"In all, {inputs.figure('numbers_aging_recovery.csv', 'n_checks_passed', fmt=count)} of "
                 f"{inputs.figure('numbers_aging_recovery.csv', 'n_checks', fmt=count)} checks passed. " + recovery_sentence(rec), ""]
+    out += [month_bias_paragraph(inputs), "", pass_rule_paragraph(inputs), ""]
     return out
 
 
@@ -686,5 +768,5 @@ def render(results, declaration):
     lines += ["## Held-out data", "", declaration, ""]
     lines += phase8_section(inputs)
     lines += ["Generated by `rq2_growth/aging.py --note` from the committed files of results/rq2/: " + ", ".join(
-        list(INPUTS[:12]) + [f"params_{{version}}.csv"] + (list(CHECK_INPUTS) if inputs.with_checks else [])) + ".", ""]
+        list(TABLE_INPUTS) + [f"params_{{version}}.csv"] + (list(CHECK_INPUTS) if inputs.with_checks else [])) + ".", ""]
     return "\n".join(lines), inputs.ledger

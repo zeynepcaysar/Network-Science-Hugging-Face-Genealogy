@@ -673,7 +673,7 @@ def test_recovery_sentence_count_rule():
     from rq2lib import aging_note
     rec = {"n_checks": 36, "n_passed": 36, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 0, "n_young_failed": 0}
     sentence = aging_note.recovery_sentence(rec)
-    assert sentence == ("The shape parameters and the step curve passed, with no more misses than chance allows. The counts are in "
+    assert sentence == ("The shape parameters and the step curve passed with no more misses than chance allows. The counts are in "
                         "aging_recovery.md.")
     assert "every check" not in sentence and "every bin" not in sentence
     failed = aging_note.recovery_sentence({**rec, "n_bins_failed": 44, "n_young_failed": 28})
