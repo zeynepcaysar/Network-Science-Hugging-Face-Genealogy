@@ -149,6 +149,7 @@ import pandas as pd
 import fitness_fixture
 import hubs_fixture
 from sim_helpers import bursty_schedule
+from test_aging_caveats import write_recovery
 from test_aging_fitness import make_row
 from test_aging_params import make_rows
 from test_fitness_params import make_row as make_fitness_row
@@ -236,14 +237,18 @@ def runs(tmp_path_factory):
     write_rule_table(results)
     write_real_fitness(results)
     write_spread(results, 0.2)
-    folders = {name: base / name for name in ("res1", "res_small", "res_refused", "res_norule")}
+    write_recovery(Path(results) / "rq2")   # the numbers file the note reads for its step sentence (the names of plan 07-19)
+    folders = {name: base / name for name in ("res1", "res_small", "res_refused", "res_norule", "res_other", "res_nostep")}
     for folder in folders.values():
         shutil.copytree(results, folder)
+    write_recovery(folders["res_other"] / "rq2", bins={"no_swarm": (0.2, 0.3)})   # other numbers behind the sentence
+    write_recovery(folders["res_nostep"] / "rq2", drop="default_step")            # the file as the first recovery run wrote it
     write_spread(folders["res_small"], 0.001)  # sigma 0.032: below SIGMA_PLANT_MIN, so the Phase 6 sigma is planted
     (folders["res_norule"] / "rq2" / "fitness_rule.csv").unlink()
     out = {}
     for key, folder, extra in (("first", "res1", STAGE_ARGS), ("small", "res_small", STAGE_ARGS),
-                               ("refused", "res_refused", STAGE_ARGS[:-1]), ("norule", "res_norule", STAGE_ARGS)):
+                               ("refused", "res_refused", STAGE_ARGS[:-1]), ("norule", "res_norule", STAGE_ARGS),
+                               ("other", "res_other", STAGE_ARGS), ("nostep", "res_nostep", STAGE_ARGS)):
         out[key] = fitness_fixture.run(STAGE, *extra, data=data, results=folders[folder], cwd=elsewhere)
     return SimpleNamespace(base=base, data=data, expected=expected, before=before, after=listing(REPO_RESULTS), **folders, **out)
 
@@ -352,10 +357,10 @@ def hand_table(no_fitness, with_fitness, sigma_source="aging_fitness"):
     return aging_rule.table_frame(rows, provisional=False)
 
 
-def render(table, real=None):
+def render(table, real=None, **kwargs):
     import aging_rule
     real = real or {v: "M2" for v in VERSIONS}
-    return aging_rule.render_note(table, real, {v: (0.4, "aging_fitness") for v in VERSIONS}, 10, False)
+    return aging_rule.render_note(table, real, {v: (0.4, "aging_fitness") for v in VERSIONS}, 10, False, **kwargs)
 
 
 def test_note_both_ways():
@@ -384,11 +389,65 @@ def test_note_both_ways():
 
 def test_note_says_what_the_networks_are():
     """The note names both limitations of the aging networks (separable curve on the estimator's own bins; the first-second reading of a step)."""
-    text = render(hand_table({v: ten("M1") for v in VERSIONS}, {v: ten("M2") for v in VERSIONS}))
+    text = render(hand_table({v: ten("M1") for v in VERSIONS}, {v: ten("M2") for v in VERSIONS}), caveats={"step_lag": STEP_SENTENCE})
     assert "one curve for every degree" in text
     assert "same 12 age bins" in text
-    assert "first second of a batch" in text and "aging_recovery.md" in text
+    assert STEP_SENTENCE in text and "first second of a batch" not in text
     assert "undetermined" in text
+
+
+# ---------------------------------------------------------------- the simulator step in the note (plan 07-22)
+STEP_LAG_NO_SWARM = ("4.5% to 5.4% in age bin 0", "0.8% to 1.0% in age bin 1")       # 0.045 and 0.008, joint setting x 1.2
+STEP_SENTENCE = "Networks grown for a hand note carry the shift of the youngest age bins that the recovery check measures at the default step."
+SEPARABLE = "Their aging is separable (one curve for every degree)"
+KEPT = "These are limits of the test, not reasons to read the labels differently."
+
+
+def test_rule_note_step_sentence(runs):
+    """aging_rule.md holds the step-lag sentence, with numbers of numbers_aging_recovery.csv, in place of the fixed sentence on the first second
+    of a batch; the separable-aging sentence before it and the sentence 'These are limits of the test' stay."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    text = (runs.res1 / "rq2" / "aging_rule.md").read_text(encoding="utf-8")
+    step = next(p for p in text.split("\n\n") if p.startswith(SEPARABLE))
+    assert "Networks grown for " in step and all(part in step for part in STEP_LAG_NO_SWARM), step[-700:]
+    assert "the 12-step curve at the simulator's default step" in step and "exact in-batch draws" in step
+    assert step.index("same 12 age bins") < step.index("Networks grown for ") < step.index(KEPT) and step.rstrip().endswith(KEPT)
+    for gone in ("first second of a batch", "the simulator reads the age of a step curve", "does not come back exactly"):
+        assert gone not in text, gone
+    assert text.count("Networks grown for ") == 1
+
+
+def test_rule_render_note_caveats_keyword():
+    """render_note takes the step sentence through a keyword caveats (default none): without it the text is the one of the code before without
+    the fixed sentence on the first second of a batch, with it the sentence stands in that place and nothing else moves."""
+    import inspect
+    import aging_rule
+    assert "caveats" in inspect.signature(aging_rule.render_note).parameters
+    table = hand_table({v: ten("M1") for v in VERSIONS}, {v: ten("M2") for v in VERSIONS})
+    plain = render(table)
+    given = render(table, caveats={"step_lag": STEP_SENTENCE})
+    assert STEP_SENTENCE not in plain and KEPT in plain and SEPARABLE in plain and "first second of a batch" not in plain
+    assert given.count(STEP_SENTENCE) == 1 and given.replace(" " + STEP_SENTENCE, "") == plain
+
+
+def test_rule_tables_unchanged(runs):
+    """Other numbers behind the step sentence change the note and no byte of the two tables (the sentence enters render_note only)."""
+    for done in (runs.first, runs.other):
+        assert done.returncode == 0, done.stderr
+    for name in OUTPUTS[:2]:
+        assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res_other / "rq2" / name).read_bytes(), name
+    mine = (runs.res1 / "rq2" / "aging_rule.md").read_text(encoding="utf-8").split("\n\n")
+    other = (runs.res_other / "rq2" / "aging_rule.md").read_text(encoding="utf-8").split("\n\n")
+    assert mine != other and "20.0% to 24.0% in age bin 0" in "\n\n".join(other)
+    assert [p for p in mine if "Networks grown for" not in p] == [p for p in other if "Networks grown for" not in p]
+
+
+def test_rule_needs_step_inputs(runs):
+    """A numbers_aging_recovery.csv without the default-step names stops the stage with exit 1 before any task, names the file and writes nothing."""
+    assert runs.nostep.returncode == 1, runs.nostep.stderr
+    assert "numbers_aging_recovery.csv" in runs.nostep.stderr and "default_step" in runs.nostep.stderr
+    assert "done in" not in runs.nostep.stdout  # no network was grown
+    assert not [p for p in runs.res_nostep.rglob("*") if p.name in OUTPUTS]
 
 
 def test_note_quotes_the_real_label_unchanged():

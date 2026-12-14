@@ -22,6 +22,7 @@ import fitness_fixture
 import hubs_fixture
 import test_params
 from sim_helpers import bursty_schedule
+from test_aging_caveats import write_aging, write_recovery
 from test_aging_fitness import make_row
 from test_aging_params import make_rows
 
@@ -249,6 +250,77 @@ def test_base_rows(small_results):
     assert len(rows) == 4 and all(line.count("n/a") >= 1 for line in rows)
 
 
+# ---------------------------------------------------------------- the two caveat sentences (plan 07-22: the degree cut and the simulator step)
+CUT_NO_SWARM = "2,051 children on `no_swarm`, holding 86.7% of the edges of the dated parents"      # k_trunc 2051, hit share 0.86650844
+STEP_LAG_NO_SWARM = ("4.5% to 5.4% in age bin 0", "0.8% to 1.0% in age bin 1")       # 0.045 and 0.008, joint setting x 1.2
+CUT_SENTENCE = "The aging curve behind a hand note is fitted only at or below a cut and extrapolated above it."
+STEP_SENTENCE = "Networks grown for a hand note carry the shift of the youngest age bins that the recovery check measures at the default step."
+KEPT = "This changes no outcome above: hit or miss stays as the rule gives it."
+
+
+def paragraphs_of(folder):
+    return (folder / "rq2" / "aging_beta.md").read_text(encoding="utf-8").split("\n\n")
+
+
+def test_beta_note_sentences(runs):
+    """aging_beta.md holds the degree-cut sentence right after the description of the joint fit and the step-lag sentence where the fixed
+    sentence on the first second of a batch was; the sentence 'This changes no outcome above' and the unplantable-spread sentence stay."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    paragraphs = paragraphs_of(runs.res1)
+    where = next(i for i, p in enumerate(paragraphs) if "- beta of the joint fit:" in p)
+    cut = paragraphs[where + 1]
+    assert cut.startswith("The aging curve behind ") and CUT_NO_SWARM in cut, cut[:300]
+    assert "applied above the cut, where it was not fitted" in cut and "extrapolated for the largest hubs" in cut
+    assert sum(p.startswith("The aging curve behind ") for p in paragraphs) == 1
+    step = next(p for p in paragraphs if p.startswith("Each network is grown by load.simulate"))
+    assert "Networks grown for " in step and all(part in step for part in STEP_LAG_NO_SWARM), step[-700:]
+    assert "the 12-step curve at the simulator's default step" in step and "exact in-batch draws" in step
+    assert step.index("Their aging is separable") < step.index("Networks grown for ") < step.index(KEPT)
+    assert step.rstrip().endswith(KEPT)
+    text = "\n\n".join(paragraphs)
+    for gone in ("first second of a batch", "the simulator reads the age of a step curve", "does not come back exactly"):
+        assert gone not in text, gone
+    assert text.count("Networks grown for ") == 1
+
+
+def test_beta_render_note_caveats_keyword():
+    """render_note takes the two sentences through a keyword caveats (default none): without it the text is the one of the code before without
+    the fixed sentence on the first second of a batch, with it the cut sentence is its own paragraph and the step sentence takes that place."""
+    import inspect
+    import aging_beta
+    assert "caveats" in inspect.signature(aging_beta.render_note).parameters
+    table, real = hand_table(), hand_real()
+    plain = aging_beta.render_note(table, real, 10, False)
+    both = aging_beta.render_note(table, real, 10, False, caveats={"cut": CUT_SENTENCE, "step_lag": STEP_SENTENCE})
+    assert CUT_SENTENCE not in plain and STEP_SENTENCE not in plain and KEPT in plain and "first second of a batch" not in plain
+    assert both.count(CUT_SENTENCE) == 1 and both.count(STEP_SENTENCE) == 1
+    assert both.replace("\n\n" + CUT_SENTENCE, "").replace(" " + STEP_SENTENCE, "") == plain
+    only_cut = aging_beta.render_note(table, real, 10, False, caveats={"cut": CUT_SENTENCE})
+    assert only_cut.replace("\n\n" + CUT_SENTENCE, "") == plain
+
+
+def test_beta_tables_unchanged(runs):
+    """Other numbers behind the two sentences change the note and no byte of the two tables (the sentences enter render_note only)."""
+    for done in (runs.first, runs.other):
+        assert done.returncode == 0, done.stderr
+    for name in OUTPUTS[:2]:
+        assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res_other / "rq2" / name).read_bytes(), name
+    mine, other = paragraphs_of(runs.res1), paragraphs_of(runs.res_other)
+    assert mine != other and "20.0% to 24.0% in age bin 0" in "\n\n".join(other)
+    assert [p for p in mine if "Networks grown for" not in p] == [p for p in other if "Networks grown for" not in p]
+
+
+def test_beta_needs_caveat_inputs(runs):
+    """A numbers_aging_recovery.csv without the default-step names, or no numbers_aging.csv, stops the stage with exit 1 before any task, names
+    the file and writes nothing."""
+    for done, folder, name in ((runs.nostep, runs.res_nostep, "numbers_aging_recovery.csv"), (runs.nocut, runs.res_nocut, "numbers_aging.csv")):
+        assert done.returncode == 1, (name, done.stderr)
+        assert name in done.stderr, done.stderr
+        assert "done in" not in done.stdout, name  # no network was grown
+        assert not [p for p in folder.rglob("*") if p.name in OUTPUTS], name
+    assert "default_step" in runs.nostep.stderr
+
+
 # ---------------------------------------------------------------- the note
 def hand_rows(versions=VERSIONS, flagged=(), candidates=CANDIDATES):
     """Hand rows of the stage: ten seeds per version and candidate; beta with age 1.0 to 1.10 (median 1.04), without age 0.2 less, joint 0.25 more."""
@@ -324,10 +396,10 @@ def test_note_says_what_it_is():
     """The note names the three measures, the limit of the simulated aging, the held-out declaration and quotes no scratch figure of the discussion."""
     import aging_beta
     from rq2lib import heldout
-    text = aging_beta.render_note(hand_table(), hand_real(), 10, False)
+    text = aging_beta.render_note(hand_table(), hand_real(), 10, False, caveats={"step_lag": STEP_SENTENCE})
     for measure_words in ("without age", "with age", "joint fit"):
         assert measure_words in text
-    assert "first second of a batch" in text and "aging_recovery.md" in text
+    assert STEP_SENTENCE in text and "first second of a batch" not in text and "aging_recovery.md" in text
     assert heldout.HELD_OUT_DECLARATION in text
     assert "only beta" in text.lower()
     assert "0.5 and 0.75" not in text.replace(heldout.HELD_OUT_DECLARATION, "")  # D-16: no figure of the discussion outside the declaration
@@ -407,9 +479,14 @@ def runs(tmp_path_factory):
         params.write_params(params.params_frame([{**r, "version": VERSION} for r in rows]), VERSION)
         ages = hand_age_fits(pooled=(far["beta_with_age"], 3.0, 3.4)).assign(version=VERSION)
         ages.to_csv(Path(results) / "rq2" / f"kernel_age_fits_{VERSION}.csv", index=False, lineterminator="\n")
-        folders = {name: base / name for name in ("res1", "res_twin", "res_small", "res_refused")}
+        write_aging(Path(results) / "rq2")      # the numbers files the note reads for its two caveat sentences (the names of plan 07-19)
+        write_recovery(Path(results) / "rq2")
+        folders = {name: base / name for name in ("res1", "res_twin", "res_small", "res_refused", "res_other", "res_nostep", "res_nocut")}
         for folder in folders.values():
             shutil.copytree(results, folder)
+        write_recovery(folders["res_other"] / "rq2", bins={"no_swarm": (0.2, 0.3)})   # other numbers behind the sentences
+        write_recovery(folders["res_nostep"] / "rq2", drop="default_step")            # the file as the first recovery run wrote it
+        (folders["res_nocut"] / "rq2" / "numbers_aging.csv").unlink()
         os.environ["HFG_RESULTS"] = str(folders["res_small"])
         aging_fitness.write_spread(aging_fitness.spread_frame([make_row(VERSION, "pooled", "beta1", phi=0.001),
                                                                 make_row(VERSION, "pooled", "joint", phi=0.001)]))
@@ -420,7 +497,8 @@ def runs(tmp_path_factory):
             os.environ["HFG_RESULTS"] = saved
     out = {}
     for key, folder, extra in (("first", "res1", STAGE_ARGS + ("--max-workers", 1)), ("twin", "res_twin", STAGE_ARGS + ("--max-workers", 2)),
-                               ("small", "res_small", STAGE_ARGS), ("refused", "res_refused", STAGE_ARGS[:-1])):
+                               ("small", "res_small", STAGE_ARGS), ("refused", "res_refused", STAGE_ARGS[:-1]),
+                               ("other", "res_other", STAGE_ARGS), ("nostep", "res_nostep", STAGE_ARGS), ("nocut", "res_nocut", STAGE_ARGS)):
         out[key] = fitness_fixture.run(STAGE, *extra, data=data, results=folders[folder], cwd=elsewhere)
     return SimpleNamespace(base=base, data=data, expected=expected, before=before, after=listing(REPO_RESULTS), **folders, **out)
 
