@@ -22,7 +22,7 @@ import aging_note_fixture as fx
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "rq2_growth" / "aging.py"
 NUMBER = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
-ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1)")  # names of the project written with digits
+ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1|95% interval|13 Dec 2026)")  # names, a level and a date of the project written with digits
 
 
 def render(folder):
@@ -190,13 +190,13 @@ def test_recovery_sentence_follows_the_counts():
     rec = {"n_checks": 36, "n_passed": 17, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 44, "n_young_failed": 28}
     assert aging_note.recovery_sentence(rec) == RECOVERY_COMMITTED
     came_back = aging_note.recovery_sentence({**rec, "n_bins_failed": 0, "n_young_failed": 0})
-    assert "the step curve did not" not in came_back and "the step curve came back in every bin" in came_back
+    assert "the step curve did not" not in came_back and "the step curve passed with no more misses than chance allows" in came_back
     spread = aging_note.recovery_sentence({**rec, "n_young_failed": 10})
     assert "the step curve did not, mostly in the youngest bins" not in spread and "and not mostly in the youngest bins" in spread
     shapes = aging_note.recovery_sentence({**rec, "n_shape_ok": 26})
     assert shapes.startswith("Not every shape parameter came back; the step curve did not, mostly in the youngest bins.")
     both = aging_note.recovery_sentence({**rec, "n_shape_ok": 26, "n_bins_failed": 0, "n_young_failed": 0})
-    assert both.startswith("Not every shape parameter came back; the step curve came back in every bin.")
+    assert both.startswith("Not every shape parameter came back; the step curve passed with no more misses than chance allows.")
     assert "came back on every check" not in aging_note.recovery_sentence({**rec, "n_shape": 0, "n_shape_ok": 0})
 
 
@@ -206,7 +206,7 @@ def test_note_recovery_paragraph_is_chosen_by_the_step_bins(tmp_path):
     failed = text_of(fx.make_results(tmp_path / "failed"))
     assert RECOVERY_COMMITTED in section(failed, "Proof on synthetic data")
     passed = section(text_of(fx.make_results(tmp_path / "passed", recovery_failed=False)), "Proof on synthetic data")
-    assert "the step curve came back in every bin" in passed and "mostly in the youngest bins" not in passed
+    assert "the step curve passed with no more misses than chance allows" in passed and "mostly in the youngest bins" not in passed
     old = fx.make_results(tmp_path / "old")
     edit_recovery(old, lambda r: "False" if r["quantity"] == "bin" and int(float(r["bin"])) in (6, 7, 9) else None)
     spread = section(text_of(old), "Proof on synthetic data")
@@ -430,6 +430,7 @@ def table_numbers(folder):
                 if cell in ("True", "False") or x != x:
                     continue
                 forms = {cell, format(x, "g"), format(x, ".2g"), format(x, ".3g"), format(x, ".1f"), f"{x:,.0f}", f"{100 * x:.1f}", f"{100 * x:.0f}"}
+                forms |= {f.lstrip("-") for f in forms}  # a sign is printed with the number and is not part of it
                 found |= {f for f in forms if "." in cell or not re.fullmatch(r"\d{1,2}", f)}
     return found
 
@@ -467,6 +468,10 @@ def derived_counts(folder):
         "setting checks passed": named_number(folder, "numbers_aging_recovery.csv", version="full", series="exp_tau120", name="n_passed"),
         "setting checks": named_number(folder, "numbers_aging_recovery.csv", version="full", series="exp_tau120", name="n_assert_seeds"),
     }
+    for name in ("n_bias_flags", "n_tol_misses", "tol_miss_bound", "n_interval_misses", "interval_miss_bound", "n_bias_flags_bin_average"):
+        out[name] = named_number(folder, "numbers_aging_recovery.csv", name=name)
+    out["step divisor"] = str(round(float(named_number(folder, "numbers_aging_recovery.csv", name="default_step"))
+                                    / float(named_number(folder, "numbers_aging_recovery.csv", name="recovery_step"))))
     return out
 
 
@@ -481,8 +486,8 @@ def claimed_bins_close_to_a_control(folder, fit):
 def margins_and_errors(folder):
     """[(version, fit, label, margin, error)] of the claimed bins whose upper limit is not below the lowest control, from the tables.
 
-    margin = lowest control 2.5 percentile - real value; error = mean (estimate - planted) of the asserted rows of that bin in the step
-    recovery setting of the fit (None when there is none).
+    margin = lowest control 2.5 percentile - real value; error = mean (estimate - bin_average) of the asserted rows of that bin in the step
+    recovery setting of the fit, the weighted bin average of the planted curve (None when there is none).
     """
     curve = read_table(folder, "aging_curve.csv")
     rec = read_table(folder, "aging_recovery.csv")
@@ -494,7 +499,7 @@ def margins_and_errors(folder):
             continue
         rows = rec[(rec["role"] == "asserted") & (rec["quantity"] == "bin") & (rec["version"] == r["version"]) & (rec["bin"] == r["bin"])
                    & (rec["setting"] == ("step_joint" if r["fit"] == "joint" else "step_beta1"))]
-        error = (rows["estimate"].astype(float) - rows["planted"].astype(float)).mean() if len(rows) else None
+        error = (rows["estimate"].astype(float) - rows["bin_average"].astype(float)).mean() if len(rows) else None
         found.append((r["version"], r["fit"], r["age_bin"], lowest - float(r["value"]), error))
     return found
 
@@ -549,9 +554,127 @@ def test_note_numbers_are_sourced(tmp_path):
         for version, fit, label, margin, error in close_bins:  # each close bin: its margin and its recovery error, from the tables
             assert f"{version}, {'joint fit' if fit == 'joint' else 'beta = 1 fit'}, {label}: point " in decided
             assert f"the point lies {margin:.2g} below it" in decided, (name, label, margin)
-            assert f"came back {error:.2g} from the planted value" in decided, (name, label, error)
+            assert f"came back {error:.2g} from the planted bin average" in decided, (name, label, error)
         close = claimed_bins_close_to_a_control(folder, "joint") + claimed_bins_close_to_a_control(folder, "beta1")
         if close:
             assert f"In {close} claimed bin{'s' if close > 1 else ''} the real upper limit is not below the closest control" in found, name
         else:
             assert "In every claimed bin the real upper limit is also below every control" in found, name
+
+
+# ---------------------------------------------------------------- the month-factor bias and the pass rule (plan 07-21)
+def paragraph(part, word):
+    """The one paragraph of a section that holds the word (an AssertionError when there are none or several)."""
+    found = [p for p in part.split("\n\n") if word in p]
+    assert len(found) == 1, (word, len(found))
+    return found[0]
+
+
+def proof(folder, **kwargs):
+    return section(text_of(fx.make_results(folder, **kwargs)), "Proof on synthetic data")
+
+
+def test_note_states_month_factor_bias(tmp_path):
+    """The recovery section holds one paragraph on the month-factor bias: per version the youngest-bin range of target over bin average on
+    the planted networks and the shift of a refit with one factor per UTC day on the real data, each a ledger entry of its file."""
+    from rq2lib import aging_note, heldout
+    folder = fx.make_results(tmp_path / "plain")
+    text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
+    para = paragraph(section(text, "Proof on synthetic data"), "month-factor bias")
+    assert "one factor per calendar month" in para and "come in bursts" in para
+    for version, low, high in (("full", "-3.0%", "12.0%"), ("no_swarm", "-5.0%", "15.0%"), ("quant_collapsed", "1.0%", "9.0%")):
+        assert f"{version} {low} to {high}" in para, version  # both step settings, the three youngest bins
+    for version, fit, young, anywhere, share in (("full", "joint fit", "3.4%", "3.4%", "18.0%"), ("full", "beta = 1 fit", "2.7%", "4.1%", "11.0%"),
+                                                  ("quant_collapsed", "joint fit", "6.6%", "6.6%", "22.0%")):
+        assert (f"{version}, {fit}: the three youngest bins by at most {young}, any bin by at most {anywhere}, at most {share} of the "
+                "half-width of the 95% interval") in para, (version, fit)
+    assert "one factor per UTC day" in para and "not refitted" in para and "judged against that value" in para
+    sourced = {(f, t) for f, _, t in ledger}
+    for value in ("3.4%", "4.1%", "18.0%"):
+        assert ("numbers_aging_month_bias.csv", value) in sourced, value
+    assert ("numbers_aging_recovery.csv", "12.0%") in sourced  # a range end of the planted networks
+
+
+def test_note_requires_month_bias(tmp_path):
+    """numbers_aging_month_bias.csv is a required input: a missing file names it, a provisional one is refused like the other inputs."""
+    from rq2lib import aging_note
+    gone = fx.make_results(tmp_path / "gone")
+    (gone / "numbers_aging_month_bias.csv").unlink()
+    with pytest.raises(aging_note.NoteInputError, match="numbers_aging_month_bias.csv is not in"):
+        aging_note.render(gone, "x")
+    provisional = fx.make_results(tmp_path / "prov", provisional_month_bias=True)
+    with pytest.raises(aging_note.NoteInputError, match="numbers_aging_month_bias.csv is marked provisional"):
+        aging_note.render(provisional, "x")
+    assert "numbers_aging_month_bias.csv" in text_of(fx.make_results(tmp_path / "ok")).split("Generated by", 1)[1]
+
+
+def test_recovery_error_against_bin_average():
+    """recovery_error is the mean of estimate minus bin_average over the asserted rows of the setting of the fit and the bin, not the
+    estimate minus the planted (target) value."""
+    from types import SimpleNamespace
+    from rq2lib import aging_note
+    rows = [("full", "step_joint", 1, "asserted", "bin", 4, 0.9, 1.0, 0.8), ("full", "step_joint", 2, "asserted", "bin", 4, 1.1, 1.0, 0.8),
+            ("full", "step_joint", 1, "calibration", "bin", 4, 5.0, 1.0, 0.8), ("full", "step_joint", 1, "asserted", "bin", 5, 5.0, 1.0, 0.8),
+            ("full", "step_beta1", 1, "asserted", "bin", 4, 5.0, 1.0, 0.8), ("no_swarm", "step_joint", 1, "asserted", "bin", 4, 5.0, 1.0, 0.8)]
+    frame = pd.DataFrame(rows, columns=["version", "setting", "seed", "role", "quantity", "bin", "estimate", "planted", "bin_average"]).astype(str)
+    inputs = SimpleNamespace(frames={"aging_recovery.csv": frame})
+    assert aging_note.recovery_error(inputs, "full", "joint", 4) == pytest.approx(0.2)  # (0.9 - 0.8 + 1.1 - 0.8) / 2; against the target it would be 0
+    assert aging_note.recovery_error(inputs, "full", "joint", 7) is None
+
+
+def pass_rule_paragraph(folder, **kwargs):
+    return paragraph(proof(folder, **kwargs), "pass rule")
+
+
+def test_note_states_pass_rule(tmp_path):
+    """The pass rule was changed after the first recovery run failed: why, what it asks with this run's counts, the pass probability as an
+    accepted independence figure, and how the weighted bin average fares under it; every number a ledger entry, each word from the numbers."""
+    from rq2lib import aging_note, heldout
+    folder = fx.make_results(tmp_path / "failed")
+    text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
+    para = paragraph(section(text, "Proof on synthetic data"), "pass rule")
+    assert "was changed after" in para and "first recovery run failed" in para
+    assert "27.0%" in para  # p_old_rule_tol_part: an unbiased estimate passed the old tolerance part alone with this probability
+    assert "no quantity flagged by the guard" in para and "at most 4 of the 423 tolerance checks" in para and "at most 30 of the 423 interval checks" in para
+    assert "93.0%" in para and "accepted before this run" in para and "treat the checks as independent" in para and "0.21" in para
+    assert "0.95" not in para and not re.search(r"\b(?:A2|B2|C2)\b|decision B", para)
+    assert "3 of 108" in para and "9 tolerance misses" in para and "41 interval misses" in para and "the stage failed" in para
+    assert "12 flags and fails" in para
+    sourced = {t for f, _, t in ledger if f.startswith("numbers_aging_recovery.csv")}
+    for value in ("27.0%", "93.0%", "0.21", "4", "30", "423", "108", "3", "9", "41", "12"):
+        assert value in sourced, value
+    passed = pass_rule_paragraph(tmp_path / "passed", recovery_failed=False, overrides={("", "", "", "old_target_passes"): 1})
+    assert "the stage passed" in passed and "2 tolerance misses" in passed and "11 interval misses" in passed and "0 of 108" in passed
+    assert "12 flags and passes" in passed
+
+
+def test_aging_note_no_bare_cause_letters(tmp_path):
+    """The note of a fixture render (every section) and aging.py's module docstring name the causes in words, never by a bare letter."""
+    import ast
+    texts = {"note": text_of(fx.make_results(tmp_path / "plain")),
+             "note with checks": text_of(fx.make_results(tmp_path / "five", checks={"span": "from 90 days on"}, interval_gap=True)),
+             "docstring": ast.get_docstring(ast.parse(STAGE.read_text(encoding="utf-8")))}
+    label = re.compile(r"(Table|Panel|Figure|Group|Person) $")
+    for name, text in texts.items():
+        assert not re.search(r"\((A|B|C)\)", text), name
+        for m in re.finditer(r"(?<![\w'])([ABC])(?![\w'])", text):
+            before, after = text[:m.start()], text[m.end():]
+            if label.search(before):
+                continue
+            if m.group(1) == "A" and (re.search(r"(^|\n)[ \t]*$", before) or before.endswith((". ", ": ", "| "))) and not re.match(r" [A-Z](?![\w'])", after):
+                continue
+            raise AssertionError(f"{name}: bare cause letter {m.group(1)!r} in ...{text[max(0, m.start() - 40):m.end() + 40]!r}...")
+    assert "month-factor bias" in section(texts["note"], "Proof on synthetic data")
+
+
+def test_recovery_sentence_count_rule():
+    """With nothing failed the sentence says the shape parameters and the step curve passed with no more misses than chance allows
+    (aging_recovery.md has the counts); the branches that failed keep their text."""
+    from rq2lib import aging_note
+    rec = {"n_checks": 36, "n_passed": 36, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 0, "n_young_failed": 0}
+    sentence = aging_note.recovery_sentence(rec)
+    assert sentence == ("The shape parameters and the step curve passed, with no more misses than chance allows. The counts are in "
+                        "aging_recovery.md.")
+    assert "every check" not in sentence and "every bin" not in sentence
+    failed = aging_note.recovery_sentence({**rec, "n_bins_failed": 44, "n_young_failed": 28})
+    assert failed == RECOVERY_COMMITTED

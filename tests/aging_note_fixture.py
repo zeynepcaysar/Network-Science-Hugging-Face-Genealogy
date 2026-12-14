@@ -2,13 +2,17 @@
 reads and a few rows of round numbers, so a test can say what the note must contain without the real results.
 
     make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False, triggered=True, phi_real=0.04)
+                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False)
 
 triggered: False writes a rule verdict that was not triggered (no no-fitness network called fitness); phi_real is the plain phi of the
 real network in aging_fitness.csv (0.04 is far below the simulated means 0.5 and 0.2; 0.15 is not). changed: {(version, fit): [bins]}
 for claim_changed_bins; checks: None (no aging_checks.csv) or a dict with the claimed span, the bins the fifth control removed and
 the provisional flag. interval_gap puts the real upper limit of the claimed bin 8 of quant_collapsed
-above the lowest control, so the note has a bin that is claimed by its point value only.
+above the lowest control, so the note has a bin that is claimed by its point value only. overrides: {(version, family, series, name): value}
+replaces a row of numbers_aging_recovery.csv or numbers_aging_month_bias.csv (the stage-wide rows have version, family and series ""); a
+failed recovery writes a stage that failed the count rule (stage_passes 0), a passed one a stage that passed it. provisional_month_bias
+marks numbers_aging_month_bias.csv provisional. The target rows of the recovery table are one step apart from the bin average of the
+planted curve in bin 8 (planted 0.31, bin_average 0.29), so a test can tell the two apart.
 """
 from pathlib import Path
 
@@ -28,6 +32,16 @@ def write(folder, name, rows, columns):
 
 def numbers(folder, name, rows, stage):
     write(folder, name, [(stage, *row) for row in rows], ("stage", "version", "family", "series", "name", "value"))
+
+
+# target / bin average - 1 of the three youngest bins, per version and step setting (the month-factor bias and the wide-bin shape)
+TARGET_VS_AVERAGE = {"full": {"step_beta1": (0.12, 0.07, -0.03), "step_joint": (0.10, 0.06, -0.02)},
+                     "no_swarm": {"step_beta1": (0.15, 0.08, -0.04), "step_joint": (0.13, 0.07, -0.05)},
+                     "quant_collapsed": {"step_beta1": (0.09, 0.05, 0.01), "step_joint": (0.08, 0.04, 0.02)}}
+# what a refit with one factor per UTC day moves in the headline curve: (max_abs_shift_young, max_abs_shift, max_shift_over_half_width)
+MONTH_BIAS = {("full", "joint"): (0.034, 0.034, 0.18), ("full", "beta1"): (0.027, 0.041, 0.11),
+              ("no_swarm", "joint"): (0.022, 0.022, 0.09), ("no_swarm", "beta1"): (0.019, 0.019, 0.04),
+              ("quant_collapsed", "joint"): (0.066, 0.066, 0.22), ("quant_collapsed", "beta1"): (0.058, 0.058, 0.2)}
 
 
 def curve_rows(interval_gap):
@@ -54,8 +68,9 @@ CURVE_COLUMNS = ("version", "row", "fit", "bin", "age_bin", "value", "lo", "hi",
 
 
 def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False, triggered=True, phi_real=0.04):
+                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False):
     folder = Path(folder)
+    overrides = overrides or {}
     folder.mkdir(parents=True, exist_ok=True)
     changed = changed or {}
     rows = [("", "", "", "claim_low_percentile", 2.5), ("", "", "", "n_seeds", 20), ("", "", "", "ref_bin", 5), ("", "", "", "provisional", False)]
@@ -82,7 +97,27 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
         rows += [(v, "pooled", s, "n_assert_seeds", 3) for s in ("exp_tau120", "power_nu1", "step_beta1", "step_joint")]
     rows += [("no_swarm", "pooled", "power_nu1", "bin_default_abs_error", 0.25), ("no_swarm", "pooled", "power_nu1", "bin_half_abs_error", 0.065),
              ("no_swarm", "pooled", "step_beta1", "bin_default_abs_error", 0.9), ("no_swarm", "pooled", "step_beta1", "bin_half_abs_error", 0.6)]
+    rows += [("no_swarm", "pooled", "power_nu1", "bin_recovery_abs_error", 0.065), ("no_swarm", "pooled", "step_beta1", "bin_recovery_abs_error", 0.6),
+             ("no_swarm", "pooled", "power_nu1", "nu_default_error", 0.006), ("no_swarm", "pooled", "power_nu1", "nu_recovery_error", -0.011)]
+    for v in VERSIONS:
+        for setting, values in TARGET_VS_AVERAGE[v].items():
+            rows += [(v, "pooled", setting, f"bin{b}_target_vs_average", x) for b, x in enumerate(values)]
+    passes = 0 if recovery_failed else 1
+    rows += [("", "", "", "recovery_step", 0.01), ("", "", "", "default_step", 0.08), ("", "", "", "bias_family_alpha", 0.05), ("", "", "", "n_asserted", 108),
+             ("", "", "", "n_bias_flags", 3 if recovery_failed else 0), ("", "", "", "n_tol_checks", 423), ("", "", "", "tol_miss_bound", 4),
+             ("", "", "", "n_tol_misses", 9 if recovery_failed else 2), ("", "", "", "n_interval_checks", 423), ("", "", "", "interval_miss_bound", 30),
+             ("", "", "", "n_interval_misses", 41 if recovery_failed else 11), ("", "", "", "p_pass_unbiased", 0.93), ("", "", "", "p_old_rule_tol_part", 0.27),
+             ("", "", "", "mean_error_corr", 0.21), ("", "", "", "stage_passes", passes), ("", "", "", "n_bias_flags_bin_average", 12),
+             ("", "", "", "old_target_passes", 0)]
+    rows = [(v, f, s, n, overrides.get((v, f, s, n), x)) for v, f, s, n, x in rows]
     numbers(folder, "numbers_aging_recovery.csv", rows, "aging_recovery")
+    rows = [("", "", "", "estimator", "monthbias-1"), ("", "", "", "n_bins", 12), ("", "", "", "n_young_bins", 3), ("", "", "", "provisional", provisional_month_bias),
+            ("", "", "", "ref_bin", 5)]
+    for (v, fit), (young, anywhere, share) in MONTH_BIAS.items():
+        rows += [(v, fit, "headline", "max_abs_shift_young", young), (v, fit, "headline", "max_abs_shift", anywhere),
+                 (v, fit, "headline", "max_shift_over_half_width", share), (v, fit, "headline", "a_rel_shift", -0.01), (v, fit, "headline", "beta_shift", 0.002)]
+    rows = [(v, f, s, n, overrides.get((v, f, s, n), x)) for v, f, s, n, x in rows]
+    numbers(folder, "numbers_aging_month_bias.csv", rows, "aging_month_bias")
     rec = []
     for v in VERSIONS:
         for seed in (101, 102):
@@ -90,8 +125,9 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
                     (v, "step_joint", seed, "asserted", "beta", "", 1.3, 1.3, True)]
             for b in range(12):
                 failed = recovery_failed and b in (0, 1, 9)
-                rec.append((v, "step_joint", seed, "asserted", "bin", b, 0.30 if b == 8 else 1.0, 0.31 if b == 8 else 1.0, not failed))
-    write(folder, "aging_recovery.csv", rec, ("version", "setting", "seed", "role", "quantity", "bin", "estimate", "planted", "passed"))
+                rec.append((v, "step_joint", seed, "asserted", "bin", b, 0.30 if b == 8 else 1.0, 0.31 if b == 8 else 1.0, 0.29 if b == 8 else 1.0, not failed))
+    rec = [row if len(row) == 10 else (*row[:8], "", row[8]) for row in rec]
+    write(folder, "aging_recovery.csv", rec, ("version", "setting", "seed", "role", "quantity", "bin", "estimate", "planted", "bin_average", "passed"))
     rows = [("", "", "", "n_nofitness_called", 4 if triggered else 0), ("", "", "", "n_nofitness_networks", 6),
             ("", "", "", "n_nofitness_undetermined", 2), ("", "", "", "verdict_triggered", int(triggered)),
             ("", "", "", "provisional", provisional_rule)]
