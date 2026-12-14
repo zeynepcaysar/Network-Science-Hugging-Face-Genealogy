@@ -15,7 +15,8 @@ What each group proves:
 - stage tests: the stage on the generated four-family dataset of tests/kernel_fixture.py (subprocess, HFG_DATA and HFG_RESULTS, run
   from a folder that is not the repo root): the four outputs, their layout, byte identity for one and two workers, the refusals
   (partial run without --provisional, asserted seed that is a calibration seed) and exit 3 when a tolerance is forced to zero.
-- a slow recovery on a synthetic schedule of 20,000 arrivals with a planted tau and nu.
+- a slow recovery on a synthetic schedule of 20,000 arrivals with a planted tau and nu, grown with exact draws and judged by the stage's own
+  count rule (TWR-01), with the old target as the negative control.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_aging_recovery.py
 """
@@ -915,7 +916,7 @@ def test_note_sections():
     assert f"{rules['mean_error_corr']:.2f}" in text
     assert str(rules["tol_miss_bound"]) in text and str(rules["interval_miss_bound"]) in text and "97.5%" in text
     assert "0.95" not in text and "0.951" not in text
-    assert re.search(r"\bplan 07|07-\d\d|\.planning|\bA2\b|\bB2\b|\bC2\b|\bW1\b|\bW4\b|decision B", text) is None, "a planning id or label in the note"
+    assert re.search(r"\bplan 07|07-\d\d|\.planning|\b[ABC]2\b|\bW[14]\b|decision [B]\b", text) is None, "a planning id or label in the note"
     assert "\r" not in text and text.endswith("\n")
     # the same rule with the weighted bin average as target: fails here (the average is 5% off), and the note says so
     assert rules["n_bias_flags_bin_average"] > 0 and rules["old_target_passes"] == 0
@@ -1015,31 +1016,70 @@ def test_note_direction_from_data():
 
 # ---------------------------------------------------------------- recovery on a synthetic schedule
 SYN_ARRIVALS, SYN_ROOTS, SYN_STRETCH = 20000, 20, 4000  # 20,000 slots one per 4,000 s span about 2.5 years
-SYN_CALIB, SYN_ASSERT = (1, 2, 3, 4, 5, 6), (101,)
+SYN_CALIB, SYN_ASSERT, SYN_REPS = tuple(range(1, 11)), (101,), 100  # the stage's ten calibration seeds, one asserted seed, 100 replicates
+# The asserted quantities of the synthetic recovery test, derived before the run from the design and not from any result of it: agefit
+# fixes the reference bin (30-60 days, bin 5) at 1, so each setting has 11 free bins (0 to 4 and 6 to 11); a bin is asserted when every
+# calibration seed has at least MIN_BIN_HITS = 30 hits in it. In an exact-draw replay of this schedule (six seeds) exp_tau120 had mean hits
+# 184, 342, 626, 1021, 2095 in bins 0 to 4 and 2725, 5176, 2404, 1090, 693 in bins 6 to 10 (the smallest seed 178) but 11 in bin 11, and
+# power_nu1 had at least 146 in every free bin. So exp_tau120 asserts tau and 10 bins (bin 11 is below the threshold) and power_nu1 asserts
+# nu and 11 bins: 11 + 12 = 23. The margins (the smallest asserted bin about six times the threshold, the excluded bin below half of it)
+# leave the count unchanged by four more calibration seeds. A run that finds another count stops the test: the number is not adjusted.
+TWR_ASSERTED = 23
+TWR_REF_BIN = 5  # the reference bin of the step curve (30-60 days), written here and not read from agefit
 
 
 @pytest.mark.slow
 def test_small_recovery():
-    """A planted tau and nu come back within the tolerance of six calibration networks on an asserted seed; all but one of the asserted bins too."""
-    import load
-    from rq2lib import events
+    """TWR-01: a planted tau and nu on a synthetic schedule come back under the stage's own count rule, on exact draws.
+
+    The networks are grown with step 0 (one arrival per batch, the reference mode of load.simulate: no in-batch lag), so the test checks
+    the estimator and its target only. Calibration seeds 1 to 10 and asserted seed 101 with 100 bootstrap replicates, for exp_tau120 and
+    power_nu1; the tolerance rows come from the stage's own tolerance_rows, so the guard's K is the test's asserted count and the verdict is
+    the stage's own stage_verdict.
+
+    The test's own figures (named apart from the stage's, which has 141 quantities and 423 checks of each kind; all of them independence
+    approximations, because checks of one fit on one network share that network and its bootstrap draws): TWR_ASSERTED = 23 asserted
+    quantities on one asserted seed, so 23 tolerance checks and 23 interval checks. The guard has family level 0.05 (at most that chance of
+    any false flag) and c = t(9).isf(0.05 / 46), about 4.24. The tolerance bound is count_bound(23, 0.00311, 0.975) = 1, which an unbiased
+    estimate stays within with probability 0.998; the interval bound is count_bound(23, 0.05, 0.975) = 4, within it with probability 0.995.
+    An unbiased estimate passes with probability about 0.94, the level the owner accepted before the run (it is not 0.95). The old target,
+    the weighted bin average of the planted curve, fails the same rule (negative control below).
+    """
+    from scipy import stats
     mod = stage_module()
-    base = load.synthetic_arrivals(SYN_ARRIVALS, n_roots=SYN_ROOTS, m=1)
-    schedule = load.Schedule(base.root_sec, base.slot_sec * SYN_STRETCH + 1_700_000_000, base.slot_m, meta=base.meta)
-    last = int(schedule.slot_sec.max())
-    end = int(load.month_start_sec(load.month_of(last) + 1))
+    schedule, end = syn_schedule(SYN_ARRIVALS)
+    rows = []
     for setting in ("exp_tau120", "power_nu1"):
         planted = {"a": 1.0, "beta": 1.0, "aging": ("exp", 120.0) if setting == "exp_tau120" else ("power", 1.0), "point_id": ""}
-        rows = []
         for role, seeds in (("calibration", SYN_CALIB), ("assert", SYN_ASSERT)):
             for seed in seeds:
-                spec = {"version": "synthetic", "setting": setting, "seed": seed, "role": role, "reps": 20, "step": load.SIM_STEP, "end_sec": end}
+                spec = {"version": "synthetic", "setting": setting, "seed": seed, "role": role, "reps": SYN_REPS, "step": 0, "end_sec": end}
                 rows += mod.network_rows(spec, schedule, planted)
-        out, tolerances = judged(rows)
-        asserted = [r for r in out if r["role"] == "asserted"]
-        assert asserted, setting
-        for r in asserted:  # the parameter is within its tolerance; the bins (tolerances from six networks are rough) all but one
-            if r["quantity"] != "bin":
-                assert r["within_tol"] is True, (setting, r["quantity"], r["fit"], r["bin"], r["estimate"], r["planted"], r["tol"])
-        outside = [r for r in asserted if r["quantity"] == "bin" and r["within_tol"] is not True]
-        assert len(outside) <= 1, [(r["bin"], r["estimate"], r["planted"], r["tol"]) for r in outside]
+    # the count, derived from the calibration hit counts without the stage's verdict code
+    smallest = {}
+    for setting in ("exp_tau120", "power_nu1"):
+        hits = [r for r in rows if r["setting"] == setting and r["role"] == "calibration" and r["quantity"] == "bin" and r["fit"] == "beta1"]
+        for b in range(12):
+            if b != TWR_REF_BIN:
+                smallest[(setting, b)] = min(r["hits"] for r in hits if r["bin"] == b)
+    counted = 2 + sum(h >= 30 for h in smallest.values())  # one parameter per setting, plus the free bins with enough hits
+    assert counted == TWR_ASSERTED, f"the free bins with at least 30 hits on every calibration seed number {counted - 2}, not {TWR_ASSERTED - 2}: {smallest}"
+    tolerances = mod.tolerance_rows(rows)
+    out = mod.judge(rows, tolerances)
+    verdict = mod.stage_verdict(out, tolerances)
+    assert verdict["n_asserted"] == verdict["n_tol_checks"] == verdict["n_interval_checks"] == TWR_ASSERTED, verdict
+    assert (verdict["tol_miss_bound"], verdict["interval_miss_bound"]) == (1, 4) == (mod.count_bound(TWR_ASSERTED, mod.tol_miss_chance()),
+                                                                                    mod.count_bound(TWR_ASSERTED, 0.05)), verdict
+    crit = {round(t["bias_crit"], 6) for t in tolerances if t["asserted"]}
+    assert crit == {round(stats.t(9).isf(0.05 / (2 * TWR_ASSERTED)), 6)} and round(crit.pop(), 2) == 4.24
+    missed = [(r["setting"], r["quantity"], r["fit"], r["bin"], r["seed"], r["estimate"], r["planted"], r["tol"], r["lo"], r["hi"], r["within_tol"], r["covered"])
+              for r in out if r["role"] == "asserted" and (r["within_tol"] is not True or r["covered"] is not True)]
+    flagged = [(t["setting"], t["quantity"], t["bin"], t["mean_error"], t["se_error"], t["bias_t"], t["bias_crit"], verdict["n_asserted"])
+               for t in tolerances if t["asserted"] and t["bias_ok"] is False]
+    assert verdict["passes"], f"the count rule fails: {verdict}; flagged (setting, quantity, bin, mean error, se, t, crit, K): {flagged}; missed rows: {missed}"
+    # negative control: the weighted bin average as the target fails the same rule; the exponential's youngest bins carry the month-factor bias
+    old = mod.old_target_verdict(rows)
+    assert old["n_bias_flags"] >= 1 and old["passes"] is False, old
+    average = [{**r, "planted": r["bin_average"] if r["quantity"] == "bin" else r["planted"]} for r in rows if r["setting"] == "exp_tau120"]
+    old_tolerances = {(t["quantity"], t["bin"]): t for t in mod.tolerance_rows(average) if t["asserted"]}
+    assert ("bin", 0) in old_tolerances and abs(old_tolerances[("bin", 0)]["bias_t"]) > old_tolerances[("bin", 0)]["bias_crit"], old_tolerances.get(("bin", 0))
