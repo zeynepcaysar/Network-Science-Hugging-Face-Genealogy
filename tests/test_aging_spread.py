@@ -23,6 +23,7 @@ import pandas as pd
 import pytest
 
 import hubs_fixture
+from test_aging_caveats import write_aging, write_recovery
 from test_aging_fitness import make_row
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,14 +81,21 @@ def runs(tmp_path_factory):
     made = run(AGING, "--versions", "no_swarm", "--reps", 0, "--seeds", 0, "--provisional", data=data, results=results, cwd=elsewhere)
     assert made.returncode == 0, made.stderr
     write_plain_fitness(results)
+    write_aging(results / "rq2")      # the numbers files the note reads for its two caveat sentences (the names of plan 07-19)
+    write_recovery(results / "rq2")
     folders = {}
-    for name in ("res1", "res2", "res3", "res4"):
+    for name in ("res1", "res2", "res3", "res4", "res5", "res6", "res7"):
         folders[name] = base / name
         shutil.copytree(results, folders[name])
     (folders["res4"] / "rq2" / "aging_params_no_swarm.csv").unlink()
+    write_recovery(folders["res5"] / "rq2", bins={"no_swarm": (0.2, 0.3)})   # other numbers behind the two sentences
+    write_recovery(folders["res6"] / "rq2", drop="default_step")             # the file as the first recovery run wrote it: no default-step name
+    (folders["res7"] / "rq2" / "numbers_aging.csv").unlink()
     out = {}
     for key, res, workers, extra in (("first", "res1", 1, ("--provisional",)), ("second", "res2", 2, ("--provisional",)),
-                                     ("refused", "res3", 1, ()), ("missing", "res4", 1, ("--provisional",))):
+                                     ("refused", "res3", 1, ()), ("missing", "res4", 1, ("--provisional",)),
+                                     ("other", "res5", 1, ("--provisional",)), ("no_step", "res6", 1, ("--provisional",)),
+                                     ("no_cut", "res7", 1, ("--provisional",))):
         out[key] = run(STAGE, *ARGS, "--max-workers", workers, *extra, data=data, results=folders[res], cwd=elsewhere)
     return SimpleNamespace(base=base, before=before, after=listing(REPO_RESULTS), **folders, **out)
 
@@ -165,8 +173,69 @@ def test_byte_identical(runs):
         assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res2 / "rq2" / name).read_bytes(), name
 
 
+# ---------------------------------------------------------------- the two caveat sentences (plan 07-22: the degree cut and the simulator step)
+# the values of the numbers files that write_aging and write_recovery of tests/test_aging_caveats.py put into the fixture folders
+CUT_NO_SWARM = "2,051 children on `no_swarm`, holding 86.7% of the edges of the dated parents"      # k_trunc 2051, hit share 0.86650844
+STEP_LAG_NO_SWARM = ("4.5% to 5.4% in age bin 0", "0.8% to 1.0% in age bin 1")       # 0.045 and 0.008, joint setting x 1.2
+STEP_STEPS = ("default step (0.01)", "a step of 0.00125")
+
+
+def note_paragraphs(folder):
+    return (folder / "rq2" / "aging_spread.md").read_text(encoding="utf-8").split("\n\n")
+
+
+def test_spread_note_has_both_sentences(runs):
+    """aging_spread.md holds the degree-cut sentence and the step-lag sentence once each, as one paragraph right after the paragraph on how
+    the networks without fitness are grown; both read their numbers from the numbers files of the folder."""
+    assert runs.first.returncode == 0, runs.first.stderr
+    paragraphs = note_paragraphs(runs.res1)
+    where = next(i for i, p in enumerate(paragraphs) if p.startswith("Phi (the overdispersion"))
+    caveat = paragraphs[where + 1]
+    assert caveat.startswith("The aging curve behind ") and CUT_NO_SWARM in caveat, caveat[:300]
+    for phrase in ("applied above the cut, where it was not fitted", "extrapolated for the largest hubs", "Networks grown for ",
+                   "the 12-step curve at the simulator's default step", *STEP_LAG_NO_SWARM, *STEP_STEPS, "exact in-batch draws"):
+        assert phrase in caveat, phrase
+        assert "\n\n".join(paragraphs).count(phrase) == 1, phrase
+    assert paragraphs[where + 2].startswith("This is a secondary reading")
+
+
+def test_spread_render_note_caveats_keyword():
+    """render_note takes the sentences through a keyword caveats (default empty): without it the text is the one of the code before, with it
+    the sentences are one paragraph and nothing else moves."""
+    import inspect
+    import aging_spread
+    assert "caveats" in inspect.signature(aging_spread.render_note).parameters
+    plain = hand_frames(phi=0.09, gain=0.05, null_phi=0.001, null_gain=0.002)
+    both = hand_frames(phi=0.09, gain=0.05, null_phi=0.001, null_gain=0.002, caveats=["First sentence.", "Second sentence."])
+    assert "First sentence. Second sentence." in both and "First sentence" not in plain
+    assert both.replace("\n\nFirst sentence. Second sentence.", "") == plain
+    assert both.count("\n\n") == plain.count("\n\n") + 1
+
+
+def test_spread_tables_unchanged(runs):
+    """Other numbers behind the two sentences change the note and no byte of the three tables (the note sentences enter render_note only)."""
+    for done in (runs.first, runs.other):
+        assert done.returncode == 0, done.stderr
+    for name in OUTPUTS[:3]:
+        assert (runs.res1 / "rq2" / name).read_bytes() == (runs.res5 / "rq2" / name).read_bytes(), name
+    mine, other = note_paragraphs(runs.res1), note_paragraphs(runs.res5)
+    assert mine != other and "20.0% to 24.0% in age bin 0" in "\n\n".join(other)
+    assert [p for p in mine if "Networks grown for" not in p] == [p for p in other if "Networks grown for" not in p]
+
+
+def test_spread_needs_caveat_inputs(runs):
+    """A numbers_aging_recovery.csv without the default-step names, or no numbers_aging.csv, stops the stage with exit 1 before any task, names
+    the file and writes nothing."""
+    for done, folder, name in ((runs.no_step, runs.res6, "numbers_aging_recovery.csv"), (runs.no_cut, runs.res7, "numbers_aging.csv")):
+        assert done.returncode == 1, (name, done.stderr)
+        assert name in done.stderr, done.stderr
+        assert "done in" not in done.stdout, name  # no task was started
+        assert not [p for p in folder.rglob("*") if p.name in OUTPUTS], name
+    assert "default_step" in runs.no_step.stderr
+
+
 # ---------------------------------------------------------------- the note
-def hand_frames(phi, gain, null_phi, null_gain):
+def hand_frames(phi, gain, null_phi, null_gain, **kwargs):
     """A spread frame (both kernel rows of no_swarm, pooled only) and a null frame whose values are given, for the wording test."""
     import aging_spread
     from rq2lib import aging_fitness
@@ -179,7 +248,7 @@ def hand_frames(phi, gain, null_phi, null_gain):
                          "beta": 1.0, "pre_a": 0.1, "pre_beta": 1.0, "phi": null_phi * (0.5 + 0.5 * (seed - 501)), "phi_converged": True,
                          "lognormal_sigma": 0.01, "n_pool": 1000, "n_hits": 900, "n_selected": 10, "hit_coverage": 0.5,
                          "sd_log_eta_selected": 0.1, "gain": null_gain * (0.5 + 0.5 * (seed - 501))})
-    return aging_spread.render_note(aging_fitness.spread_frame(rows), aging_spread.null_frame(null, False), ["no_swarm"], 2, False)
+    return aging_spread.render_note(aging_fitness.spread_frame(rows), aging_spread.null_frame(null, False), ["no_swarm"], 2, False, **kwargs)
 
 
 def test_note_wording_both_ways():
