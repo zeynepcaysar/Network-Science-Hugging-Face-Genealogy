@@ -95,9 +95,8 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
     for v in VERSIONS:
         rows += [(v, "pooled", s, "n_passed", 2) for s in ("exp_tau120", "power_nu1", "step_beta1", "step_joint")]
         rows += [(v, "pooled", s, "n_assert_seeds", 3) for s in ("exp_tau120", "power_nu1", "step_beta1", "step_joint")]
-    rows += [("no_swarm", "pooled", "power_nu1", "bin_default_abs_error", 0.25), ("no_swarm", "pooled", "power_nu1", "bin_half_abs_error", 0.065),
-             ("no_swarm", "pooled", "step_beta1", "bin_default_abs_error", 0.9), ("no_swarm", "pooled", "step_beta1", "bin_half_abs_error", 0.6)]
-    rows += [("no_swarm", "pooled", "power_nu1", "bin_recovery_abs_error", 0.065), ("no_swarm", "pooled", "step_beta1", "bin_recovery_abs_error", 0.6),
+    rows += [("no_swarm", "pooled", "power_nu1", "bin_default_abs_error", 0.25), ("no_swarm", "pooled", "step_beta1", "bin_default_abs_error", 0.9),
+             ("no_swarm", "pooled", "power_nu1", "bin_recovery_abs_error", 0.065), ("no_swarm", "pooled", "step_beta1", "bin_recovery_abs_error", 0.6),
              ("no_swarm", "pooled", "power_nu1", "nu_default_error", 0.006), ("no_swarm", "pooled", "power_nu1", "nu_recovery_error", -0.011)]
     for v in VERSIONS:
         for setting, values in TARGET_VS_AVERAGE[v].items():

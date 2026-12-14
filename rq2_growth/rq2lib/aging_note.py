@@ -20,6 +20,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from rq2lib import aging_verdict
@@ -734,19 +735,52 @@ def coverage_section(inputs):
             "with parents that already have a child, and relative to the youngest bin.", ""]
 
 
+def direction(default, recovery):
+    """'smaller', 'larger' or 'about the same' (equal to three significant digits) for the size of the error at the recovery step against
+    the error at the default step; both are taken in absolute value."""
+    d, r = abs(float(default)), abs(float(recovery))
+    if format(d, ".3g") == format(r, ".3g"):
+        return "about the same"
+    return "smaller" if r < d else "larger"
+
+
+def absolute(value):
+    return g3(abs(float(value)))
+
+
+def step_text(value):
+    """A simulator step in plain decimals with three significant digits (0.0000781, not 7.81e-05)."""
+    return np.format_float_positional(float(value), precision=3, unique=False, fractional=False, trim="-")
+
+
 def phase8_section(inputs):
-    n = "numbers_aging_recovery.csv"
-    step = [inputs.figure(n, name, "no_swarm", "pooled", "step_beta1") for name in ("bin_default_abs_error", "bin_half_abs_error")]
-    power = [inputs.figure(n, name, "no_swarm", "pooled", "power_nu1") for name in ("bin_default_abs_error", "bin_half_abs_error")]
+    n = RECOVERY_FILE
+    pairs = []
+    for setting, names in (("step_beta1", ("bin_default_abs_error", "bin_recovery_abs_error")),
+                           ("power_nu1", ("bin_default_abs_error", "bin_recovery_abs_error")),
+                           ("power_nu1", ("nu_default_error", "nu_recovery_error"))):
+        raw = [inputs.number("no_swarm", name, "pooled", setting, n) for name in names]
+        shown = [inputs.figure(n, name, "no_swarm", "pooled", setting, fmt=absolute) for name in names]
+        pairs.append((shown, direction(*raw)))
+    default = inputs.figure(n, "default_step", fmt=step_text)
+    recovery = inputs.figure(n, "recovery_step", fmt=step_text)
+    divisor = inputs.derived(n, "default step over recovery step", float(inputs.number("", "default_step", file=n))
+                             / float(inputs.number("", "recovery_step", file=n)), lambda x: str(round(x)))
+    (step, step_word), (power, power_word), (nu, nu_word) = pairs
     return ["## What Phase 8 reads", "",
             "The pooled parameter files aging_params_{version}.csv: for each version the twelve-step curve of the joint fit and of the "
             "fit with beta fixed at 1, with the kernel offset a and beta. Model M3 reads the beta = 1 row. The claim, the "
             "group rows of the matched bases and families, and this note are not read.", "",
             "A network grown from the step curve ages slightly differently from the curve, mostly in the youngest bins: the "
-            "simulator reads a model's age at the first second of a batch. On no_swarm, with three seeds, the mean absolute error of "
-            f"the step values was {step[0]} at the default step and {step[1]} at half the step; for the power law it was {power[0]} and "
-            f"{power[1]}. Halving the step reduces the error and does not remove it. load.py and its simulator step are not changed "
-            "by this phase.", ""]
+            "simulator reads a model's age at the first second of a batch. The recovery check grows its networks at a step of "
+            f"{recovery} (the default step {default} divided by {divisor}) and a comparison at the default step. On no_swarm, with three "
+            f"seeds, the mean absolute error of the step values was {step[0]} at the default step and {step[1]} at the recovery step, which "
+            f"is {step_word}. For the power-law bins it was {power[0]} and {power[1]}, which is {power_word}. For nu (absolute value) it was "
+            f"{nu[0]} and {nu[1]}, which is {nu_word}.", "",
+            "All networks grown with the step curve at the default step carry the youngest-bin shift that the recovery check measures: among them "
+            "the networks of the Phase 7 second fitness reading, the rule test (D-06), the beta check and the M3 networks of Phase 8. "
+            "load.py is owned by Person A and is not changed in this phase. aging_recovery.md gives the exact in-batch draws that remove "
+            "the shift.", ""]
 
 
 def render(results, declaration):
