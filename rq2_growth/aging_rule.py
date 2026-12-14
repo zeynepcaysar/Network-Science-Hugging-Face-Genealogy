@@ -10,7 +10,9 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        rq2lib.aging_sim); results/rq2/aging_fitness.csv of plan 07-05 (the spread of the second reading: the sigma planted in the networks
        with fitness, rq2lib.aging_sim.rule_test_sigma); results/rq2/fitness_{version}.csv (the committed label of the real pooled network,
        quoted and never recomputed, D-05); results/rq2/fitness_params_{version}.csv (the Phase 6 sigma, used when a spread is too small
-       to plant).
+       to plant); results/rq2/numbers_aging_recovery.csv (the default step of the simulator and the shift of the youngest age bins that the
+       recovery check measures there), read for one sentence of the note only (rq2lib.aging_caveats): a table and the verdict do not
+       depend on it, and a missing file or name stops the run with exit 1 before any network is grown.
 Steps: per version, 10 networks of each of two cells grown by load.simulate on the observed arrival schedule of the version's four-family net:
        pop_aging (popularity and aging, no fitness: the joint row of the aging parameter file, its a, beta and 12-step curve) and
        pop_fitness_aging (popularity, fitness and aging: the beta = 1 row with a lognormal fitness of the sigma that rule_test_sigma gives,
@@ -49,7 +51,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import aging_sim, aging_verdict, bootstrap, fitness_rule, fitness_sim, heldout, holdout, note, params  # noqa: E402
+from rq2lib import aging_caveats, aging_sim, aging_verdict, bootstrap, fitness_rule, fitness_sim, heldout, holdout, note, params  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 from rq2lib.stagekit import peak_memory_mb  # noqa: E402
 
@@ -57,6 +59,7 @@ STAGE = "aging_rule"
 RQ = "rq2"
 SEEDS = aging_sim.RULE_SEEDS                 # 401 to 410
 CELLS = aging_verdict.CELLS                  # pop_aging, pop_fitness_aging
+STEP_SUBJECT = "the decision rule test of this note"   # what the step-lag sentence says networks were grown for
 FIT_OF_CELL = {"pop_aging": "joint", "pop_fitness_aging": "beta1"}  # the kernel row each cell is grown from (D-06, 07-CONTEXT discretion)
 OUTPUTS = ("aging_rule.csv", "numbers_aging_rule.csv", "aging_rule.md")
 BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
@@ -183,9 +186,11 @@ def label_table(table, real):
     return lines
 
 
-def render_note(table, real, sigmas, n_seeds, provisional):
+def render_note(table, real, sigmas, n_seeds, provisional, caveats=None):
     """The text of aging_rule.md from the typed table, the committed labels of the real pooled networks ({version: label}), the sigmas
-    ({version: (sigma, source)}) and the run's settings. A complete run starts with the finding; nothing in it depends on when it was made."""
+    ({version: (sigma, source)}) and the run's settings. A complete run starts with the finding; nothing in it depends on when it was made.
+    caveats: {"step_lag": sentence} of rq2lib.aging_caveats, which stands in the paragraph on the limits of the networks; left out when not given."""
+    caveats = caveats or {}
     rows = table.to_dict("records")
     result = aging_verdict.verdict(rows)
     versions = sorted(set(table["version"]), key=load.VERSIONS.index)
@@ -218,10 +223,8 @@ def render_note(table, real, sigmas, n_seeds, provisional):
               "and no fitness. pop_fitness_aging uses the beta = 1 row (the rule M3: popularity, fitness and aging) with a lognormal fitness "
               "of the sigma below. Seeds 401 to 410; the stream of a network is its label, so a rerun gives the same network.", "",
               "Their aging is separable (one curve for every degree) and uses the same 12 age bins as the estimator, so these networks cannot show "
-              "whether an aging curve that differs by degree would read as fitness. results/rq2/aging_recovery.md records that a planted step "
-              "curve does not come back exactly, mostly in the youngest age bins (the simulator reads the age of a step curve at the first second "
-              "of a batch), so the networks age slightly differently from the curve they were given at young ages. These are limits of the "
-              "test, not reasons to read the labels differently.", "",
+              "whether an aging curve that differs by degree would read as fitness. " + (caveats["step_lag"] + " " if caveats.get("step_lag") else "")
+              + "These are limits of the test, not reasons to read the labels differently.", "",
               "| version | sigma planted in pop_fitness_aging | source |", "|---|---:|---|"]
     for version in versions:
         sigma, source = sigmas[version]
@@ -275,6 +278,7 @@ def main():
             aging_sim.aging_point(version, "joint")
             aging_sim.aging_point(version, "beta1")
         real = {v: real_label(v) for v in versions}
+        caveats = {"step_lag": aging_caveats.step_lag_sentence(STEP_SUBJECT, versions)}  # for the note only: a missing name stops the run
     except FileNotFoundError as e:
         print(f"error: {e} (the stages that write the inputs: rq2_growth/aging.py, aging_spread.py and fitness_recovery.py)", file=sys.stderr)
         return 1
@@ -313,7 +317,7 @@ def main():
         bad = [name for name in numbers["name"] if any(part in name.lower() for part in heldout.FORBIDDEN_NAMES)]
         if bad:
             raise ValueError(f"a number name holds a held-out name (D-15): {sorted(set(bad))}")
-        text = render_note(table, real, sigmas, args.seeds, bool(args.provisional))
+        text = render_note(table, real, sigmas, args.seeds, bool(args.provisional), caveats=caveats)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

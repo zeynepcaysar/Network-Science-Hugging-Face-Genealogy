@@ -399,7 +399,7 @@ def test_note_says_what_it_is():
     text = aging_beta.render_note(hand_table(), hand_real(), 10, False, caveats={"step_lag": STEP_SENTENCE})
     for measure_words in ("without age", "with age", "joint fit"):
         assert measure_words in text
-    assert STEP_SENTENCE in text and "first second of a batch" not in text and "aging_recovery.md" in text
+    assert STEP_SENTENCE in text and "first second of a batch" not in text
     assert heldout.HELD_OUT_DECLARATION in text
     assert "only beta" in text.lower()
     assert "0.5 and 0.75" not in text.replace(heldout.HELD_OUT_DECLARATION, "")  # D-16: no figure of the discussion outside the declaration

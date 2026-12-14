@@ -10,7 +10,10 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        reading: the sigma planted in the candidates that have fitness, rq2lib.aging_sim.spread_sigma). The real values are quoted
        from committed files and never refitted: params_{version}.csv (beta without age), kernel_age_fits_{version}.csv (beta with
        age) and aging_params_{version}.csv (beta of the joint fit), each by a row selector (REAL_ROWS) that raises unless it finds
-       exactly one row.
+       exactly one row. results/rq2/numbers_aging.csv (the degree cut of the aging curve) and results/rq2/numbers_aging_recovery.csv (the
+       default step of the simulator and the shift of the youngest age bins that the recovery check measures there) are read for the two
+       caveat sentences of the note only (rq2lib.aging_caveats): a table does not depend on them, and a missing file or name stops the run
+       with exit 1 before any network is grown.
 Steps: per version three candidates are grown ten times (seeds 601 to 610, streams ("aging_beta", version, candidate, seed)) by
        load.simulate on the observed arrival schedule of the pooled four-family net: M3 (the beta = 1 row with a lognormal fitness
        of the sigma of the beta = 1 spread; without fitness, flagged, when that spread is too small to plant), joint (the joint row,
@@ -50,7 +53,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import agefit, agekernel, aging_sim, bootstrap, events, exposure, heldout, kernel, note, params, stagekit  # noqa: E402
+from rq2lib import (agefit, agekernel, aging_caveats, aging_sim, bootstrap, events, exposure, heldout, kernel, note, params,  # noqa: E402
+                    stagekit)
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "aging_beta"
@@ -64,6 +68,8 @@ MEASURE_LABELS = {"beta_no_age": "beta without age", "beta_with_age": "beta with
 OUTPUTS = ("aging_beta.csv", "numbers_aging_beta.csv", "aging_beta.md")
 BASES = params.BASE_LABELS
 OUTCOME_CODES = {"hit": 0, "miss_high": 1, "miss_low": -1, "no_estimate": 2}
+CUT_SUBJECT = "the candidate networks and the joint fit of this note"   # what the degree-cut sentence says the curve is behind
+STEP_SUBJECT = "the beta check of this note"                            # what the step-lag sentence says networks were grown for
 M3_WITHOUT_FITNESS = ("On {versions} the fitness spread measured with aging is too small to plant, so the network called M3 here is "
                       "popularity with aging; it is not the M3 of Phase 8, which needs a fitness spread.")
 COLUMNS = ("version", "candidate", "seed", "a", "beta", "sigma", "sigma_source", "m3_without_fitness", "beta_no_age", "beta_with_age",
@@ -426,11 +432,14 @@ def base_table(real, versions):
     return lines
 
 
-def render_note(table, real, n_seeds, provisional):
+def render_note(table, real, n_seeds, provisional, caveats=None):
     """The text of aging_beta.md from the typed table, the real values ({version: real_values}) and the run's settings.
 
     The first paragraph says which candidates hit and which miss, with the numbers; nothing in it depends on when the run was made.
+    caveats: {"cut": sentence, "step_lag": sentence} of rq2lib.aging_caveats; the cut sentence is its own paragraph after the description of
+    the joint fit, the step sentence stands in the paragraph on what the networks are. A sentence that is not given is left out.
     """
+    caveats = caveats or {}
     comps = comparisons(table, real)
     versions = [v for v in load.VERSIONS if v in set(table["version"])]
     flagged = [v for v in versions if bool(table[(table["version"] == v) & (table["candidate"] == "M3")]["m3_without_fitness"].any())]
@@ -469,15 +478,15 @@ def render_note(table, real, n_seeds, provisional):
               "calendar month and age bin, bins 0-30, 30-90, 90-180, 180-365 and 365+ days), the row group pooled, series all, window family, "
               "fit conditioned of kernel_age_fits_{version}.csv.",
               "- beta of the joint fit: the kernel and a 12-step aging curve fitted together on the dated parents (rq2lib.agefit, as "
-              "rq2_growth/aging.py reads the real network).", "",
-              "## What the networks are", "",
+              "rq2_growth/aging.py reads the real network).", ""]
+    if caveats.get("cut"):
+        lines += [caveats["cut"], ""]
+    lines += ["## What the networks are", "",
               "Each network is grown by load.simulate on the observed arrival schedule of the version, the attachment weight being "
               "(k + a)^beta times the measured aging factor of the age of the parent, a 12-step curve, with a lognormal fitness where the "
               "candidate has one. Seeds 601 to 610; the stream of a network is its label, so a rerun gives the same network. Their aging is "
-              "separable (one curve for every degree). A planted step curve does not come back exactly in the youngest age bins "
-              "(results/rq2/aging_recovery.md), because the simulator reads the age of a step curve at the first second of a batch, so these "
-              "networks age slightly differently from the curve at young ages. This changes no outcome above: hit or miss stays as the rule "
-              "gives it.", "",
+              "separable (one curve for every degree). " + (caveats["step_lag"] + " " if caveats.get("step_lag") else "")
+              + "This changes no outcome above: hit or miss stays as the rule gives it.", "",
               "## The matched base models", "",
               f"The four matched base models, {', '.join(BASES[:-1])} and {BASES[-1]}, have real rows only. Their simulated cells read n/a "
               "because a simulated network carries no matched-base subtrees, so there is nothing to grow and measure for them. The real "
@@ -521,6 +530,8 @@ def main():
     try:
         plans = {v: plan_candidates(v) for v in versions}
         real = {v: real_values(v) for v in versions}
+        caveats = {"cut": aging_caveats.cut_sentence(CUT_SUBJECT, aging_caveats.read_cut(versions), versions),
+                   "step_lag": aging_caveats.step_lag_sentence(STEP_SUBJECT, versions)}  # for the note only: a missing name stops the run
     except FileNotFoundError as e:
         print(f"error: {e} (the stages that write the inputs: rq2_growth/aging.py, aging_spread.py, kernel_families.py and kernel_age.py)", file=sys.stderr)
         return 1
@@ -560,7 +571,7 @@ def main():
         bad = [name for name in numbers["name"] if any(part in name.lower() for part in heldout.FORBIDDEN_NAMES)]
         if bad:
             raise ValueError(f"a number name holds a held-out name (D-15): {sorted(set(bad))}")
-        text = render_note(table, real, args.seeds, bool(args.provisional))
+        text = render_note(table, real, args.seeds, bool(args.provisional), caveats=caveats)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
