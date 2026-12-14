@@ -678,3 +678,53 @@ def test_recovery_sentence_count_rule():
     assert "every check" not in sentence and "every bin" not in sentence
     failed = aging_note.recovery_sentence({**rec, "n_bins_failed": 44, "n_young_failed": 28})
     assert failed == RECOVERY_COMMITTED
+
+
+# ---------------------------------------------------------------- the step comparison (plan 07-21, IN-07)
+def phase8(folder, **kwargs):
+    return section(text_of(fx.make_results(folder, **kwargs)), "What Phase 8 reads")
+
+
+def directions(part):
+    return re.findall(r"which is (smaller|larger|about the same)", part)
+
+
+NO_SWARM = ("no_swarm", "pooled")
+
+
+def test_phase8_direction_follows_numbers(tmp_path):
+    """The words smaller, larger and about the same come from the numbers of the recovery table, one for the step bins, one for the power-law
+    bins and one for nu (absolute values); no sentence claims a direction that the numbers do not show."""
+    from rq2lib import aging_note
+    lowered = phase8(tmp_path / "lowered")  # the recovery step lowers both bin errors and raises the error of nu
+    assert directions(lowered) == ["smaller", "smaller", "larger"]
+    assert "was 0.9 at the default step and 0.6 at the recovery step, which is smaller" in lowered
+    assert "it was 0.25 and 0.065, which is smaller" in lowered and "it was 0.006 and 0.011, which is larger" in lowered
+    swapped = phase8(tmp_path / "swapped", overrides={(*NO_SWARM, "step_beta1", "bin_default_abs_error"): 0.6,
+                                                      (*NO_SWARM, "step_beta1", "bin_recovery_abs_error"): 0.9,
+                                                      (*NO_SWARM, "power_nu1", "bin_default_abs_error"): 0.065,
+                                                      (*NO_SWARM, "power_nu1", "bin_recovery_abs_error"): 0.25,
+                                                      (*NO_SWARM, "power_nu1", "nu_default_error"): -0.011,
+                                                      (*NO_SWARM, "power_nu1", "nu_recovery_error"): 0.006})
+    assert directions(swapped) == ["larger", "larger", "smaller"]
+    same = phase8(tmp_path / "same", overrides={(*NO_SWARM, "step_beta1", "bin_recovery_abs_error"): 0.9004,
+                                                (*NO_SWARM, "power_nu1", "bin_recovery_abs_error"): 0.2504,
+                                                (*NO_SWARM, "power_nu1", "nu_recovery_error"): -0.0060004})
+    assert directions(same) == ["about the same"] * 3
+    for part in (lowered, swapped, same):
+        assert "Halving the step" not in part and "reduces the error" not in part and "does not remove it" not in part
+    assert aging_note.direction(0.9, 0.6) == "smaller" and aging_note.direction("0.6", "0.9") == "larger"
+    assert aging_note.direction(0.0123, 0.01234) == "about the same" and aging_note.direction(-0.011, 0.006) == "smaller"
+
+
+def test_phase8_names_default_step_networks(tmp_path):
+    """Phase 8 is told which networks carry the youngest-bin shift, that load.py is not changed in this phase and where the exact draws are;
+    the two steps are quoted from the recovery table and the note does not read the half-step rows any more."""
+    part = phase8(tmp_path / "plain")
+    assert "networks grown with the step curve at the default step" in part and "M3" in part and "youngest-bin shift" in part
+    assert "load.py is owned by Person A and is not changed in this phase" in part
+    assert "aging_recovery.md" in part and "exact in-batch draws" in part
+    assert "a step of 0.01 (the default step 0.08 divided by 8)" in part
+    folder = fx.make_results(tmp_path / "nohalf")
+    frame = read_table(folder, "numbers_aging_recovery.csv")
+    assert not frame["name"].str.contains("half").any()  # the fixture has no half-step row, and the renderer asks for none
