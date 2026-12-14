@@ -431,3 +431,72 @@ def test_base_rows_do_not_move(runs, family_runs):
     fam = pd.read_csv(family_runs.res_families / "rq2" / "aging_groups.csv", dtype=str, keep_default_na=False)
     assert set(fam["group"]) == set(FAMILIES)
     assert fam.equals(default[default["group"].isin(FAMILIES)].reset_index(drop=True))
+
+
+# ================================================================ plan 07-22: the caption of aging_groups.png follows the recovery table
+CAPTION_START = ("Attachment against a model's age since its pool entry, joint fit (kernel and curve together), dated parents only. Top row: the four "
+                 "families on the whole window; bottom row: the four matched base models on their first 25 calendar months. Grey: the pooled four "
+                 "families (twelve bins, reference 30-60 days). Solid: a group on the twelve bins; dashed: a group on the five bins (reference "
+                 "30-90 days, flagged wide), chosen for each family by a rule on its hits (at least 100 hits and 30 parents in every one of the twelve "
+                 "bins). Each curve is relative to its own reference bin and its own month factors, so groups are comparable in shape only; the "
+                 "shaded bands are 95% two-way bootstrap limits (200 replicates), wide for a small group, and overlapping bands are not a difference. "
+                 "No row claims that models age: a group is described, not tested. Bins younger than the reference bin carry the uploader's own "
+                 "launch children; ")
+CAPTION_END = " The beta = 1 rows are in aging_groups.csv."
+
+
+def hand_recovery(failed=(), n_bins=12):
+    """An aging_recovery.csv frame read as text: one asserted step-bin row per bin, those in failed with passed False, and rows that are not
+    step bins (a shape parameter that failed, a calibration bin) that the count must not take."""
+    rows = [("asserted", "bin", str(b), "False" if b in failed else "True") for b in range(n_bins)]
+    rows += [("asserted", "tau", "", "False"), ("calibration", "bin", "0", "False")]
+    return pd.DataFrame(rows, columns=["role", "quantity", "bin", "passed"])
+
+
+def test_caption_follows_recovery():
+    """The recovery clause of the caption is read from the recovery table: failed young bins, a pass under the count rule (no more misses than
+    chance allows, not every bin back), failures that are not young, or a table that was not read; every other sentence is the committed text."""
+    import aging_groups
+    assert hasattr(aging_groups, "caption") and not hasattr(aging_groups, "FIGURE_CAPTION")
+    young = aging_groups.caption(hand_recovery(failed=(0, 1)))
+    passed = aging_groups.caption(hand_recovery())
+    older = aging_groups.caption(hand_recovery(failed=(7, 9)))
+    unread = aging_groups.caption(None)
+    empty = aging_groups.caption(hand_recovery(n_bins=0))
+    assert "the step-curve recovery failed in the youngest bins" in young and "aging_recovery.md" in young
+    assert "the step curve passed the recovery check with no more misses than chance allows" in passed
+    assert "every bin" not in passed and "failed" not in passed
+    assert "failed in part, but not in the youngest bins" in older and "failed in the youngest bins" not in older
+    assert "was not read" in unread and "does not say how well" in unread and "passed" not in unread and "failed" not in unread
+    assert "records no bin of the step curve" in empty
+    texts = {"young": young, "passed": passed, "older": older, "unread": unread, "empty": empty}
+    assert len(set(texts.values())) == len(texts)
+    for name, text in texts.items():
+        assert text.startswith(CAPTION_START) and text.endswith(CAPTION_END), name
+        assert "recovery failed there" not in text, name
+
+
+def test_figure_draws_the_caption(monkeypatch):
+    """groups_figure takes the recovery table and draws caption(recovery) as the text of the figure; without one it says it was not read."""
+    import aging_groups
+    import matplotlib.pyplot as plt
+    monkeypatch.setattr(aging_groups, "read_pooled", lambda version: np.ones(12))
+    frame = pd.DataFrame({"version": [], "group": [], "fit": [], "grid": [], "bin": [], "value": [], "lo": [], "hi": []})
+    for recovery in (hand_recovery(failed=(0,)), hand_recovery(), None):
+        fig = aging_groups.groups_figure(frame, ["no_swarm"], recovery)
+        try:
+            assert aging_groups.caption(recovery) in [t.get_text() for t in fig.texts]
+        finally:
+            plt.close(fig)
+
+
+def test_recovery_is_read_once_or_none(tmp_path, monkeypatch):
+    """read_recovery gives the aging_recovery.csv of the results folder as text, and None when the file is not there."""
+    import aging_groups
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    assert aging_groups.read_recovery() is None
+    (tmp_path / "rq2").mkdir()
+    hand_recovery(failed=(1,)).to_csv(tmp_path / "rq2" / "aging_recovery.csv", index=False, lineterminator="\n")
+    frame = aging_groups.read_recovery()
+    assert list(frame.columns) == ["role", "quantity", "bin", "passed"] and frame["passed"].dtype == object
+    assert aging_groups.caption(frame) == aging_groups.caption(hand_recovery(failed=(1,)))
