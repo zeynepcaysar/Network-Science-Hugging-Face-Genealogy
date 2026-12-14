@@ -113,7 +113,7 @@ No. After conditioning on age the fitted beta on no_swarm is 1.26 [1.19, 1.33] (
 
 **Q: Do official releases behave differently?**
 
-Official parents attach more weakly than linear. On no_swarm the official beta is 0.754 [0.688, 0.84] against 1 [0.84, 1.14] for community parents, and the adjusted joint test says they differ (adjusted p 0.00646) ([checkpoint2.md](checkpoint2.md)). In the group fitness reading the official uploader is the one class called different from the average model: 1.61 [1.57, 1.66], with a bootstrap interval of [1.08, 1.26] ([fitness_groups.md](fitness_groups.md)).
+Official parents attach more weakly than linear. On no_swarm the official beta is 0.754 [0.688, 0.84] against 1 [0.84, 1.14] for community parents, and the adjusted joint test says they differ (adjusted p 0.00646) ([checkpoint2.md](checkpoint2.md)). In the group fitness reading on no_swarm the official uploader (646 nodes) is the one class called different from the average model: 1.61 [1.57, 1.66], with a bootstrap interval of [1.08, 1.26]. The robustness reading keeps none of these calls, so this one is fragile ([fitness_groups.md](fitness_groups.md)).
 
 **Q: Does fitness line up with outside measures?**
 
