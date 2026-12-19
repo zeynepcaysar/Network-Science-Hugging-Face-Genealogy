@@ -64,13 +64,15 @@ Rule:  a quantity is asserted when it is the planted tau or nu, the joint beta o
        asserted row keeps within_tol, covered and the quantity's bias_ok, so each single miss stays visible; its passed is False only for
        a reason the stage fails on (its quantity is flagged, a miss when that count is over its bound, or its own network gave no usable
        estimate), and stage_passed is the stage's verdict on every asserted row. A failed stage is written and reported (exit 3).
-       Failed networks: a calibration or asserted-seed network of an asserted kind that gave no usable estimate (a fit_note, or a NaN
-       estimate or planted value) is not a miss that the counts may absorb: it fails the stage whatever the counts are, and it neither shrinks the asserted set nor lowers n_calib
-       unseen. The tables and the note are still written (a long run keeps its evidence), stderr names the number of rows without a usable
-       estimate and the first of them, the note's Failed paragraph states how many there were, and the exit code is 3. The asserted set of the run is also compared with
-       the design (design_keys: 47 quantities per version, 141 for a full run): a quantity with no row in the tolerance table fails the
-       stage the same way. No column of the tables and no row of the numbers file records these counts: a stage that failed on them says
-       stage_passes 0 there and gives the counts in the note and on stderr.
+       Failed networks: a calibration or asserted-seed network of an asserted kind that gave no usable estimate (a fit_note, a NaN
+       estimate or planted value, a fit that did not converge, or a no-noise target that could not be fitted or did not converge) is not
+       a miss that the counts may absorb: it fails the stage whatever the counts are, and it neither shrinks the asserted set nor lowers
+       n_calib unseen. The tables and the note are still written (a long run keeps its evidence), stderr names the number of rows without
+       a usable estimate and the first of them, the note's Failed paragraph states how many there were, and the exit code is 3. A target
+       that did not converge is written in the fit_note of its bin rows ("target: not converged") with a NaN planted value. The
+       asserted set of the run is also compared with the design (design_keys: 47 quantities per version, 141 for a full run): a quantity
+       with no row in the tolerance table fails the stage the same way. No column of the tables and no row of the numbers file records
+       these counts: a stage that failed on them says stage_passes 0 there and gives the counts in the note and on stderr.
        Reported, not asserted: the joint fits of the smooth curves (a wide bin shifts a free beta a little), the bins of a fit that is not the
        planted kernel, and thin bins. The chance figures of the rule (per-check miss chances, check counts, bounds, the chance of staying
        within each, the guard's false-flag chance, the pass probability of an unbiased estimate, the first rule's tolerance part) and the
@@ -214,7 +216,8 @@ def network_rows(spec, schedule, planted):
     bin, of every setting and both fits, is the exact no-noise target: what agefit.fit returns on the expected hits of the planted model
     on this network (agebias.no_noise_fit, with the fit's beta and the window start), which carries the month-factor bias and the wide-bin
     shape of the curve; the weighted bin average of the planted curve that the first version of this check used is kept in bin_average
-    (NaN on a row that is not a bin). A target that cannot be fitted leaves the planted value of the bins NaN and puts its note in fit_note.
+    (NaN on a row that is not a bin). A target that cannot be fitted, or did not converge, leaves the planted value of the bins NaN and puts
+    its note ("target: ...", "target: not converged") in fit_note.
     """
     version, setting, seed, role = spec["version"], spec["setting"], spec["seed"], spec["role"]
     step = spec.get("step", load.SIM_STEP)
@@ -287,7 +290,7 @@ def network_rows(spec, schedule, planted):
         weights = ageparam.piece_weights(ages["k"], ages["seconds"], ages["calendar_month"], factor, planted["a"], planted["beta"]) * keep
         average = ageparam.bin_average(kind, curve, ages, weights, ctx["entry_sec"])
         target = agebias.no_noise_fit(ctx, ages, rd, table, planted, beta, t0=start, node_mask=node_mask)
-        target_note = f"target: {target['fit_note']}" if target["fit_note"] else ""
+        target_note = f"target: {target['fit_note']}" if target["fit_note"] else ("" if target["converged"] else "target: not converged")
         n_boot = limits["n_boot"] if limits else 0
         n_failed = limits["n_boot_failed"] if limits else 0
         flag = bool(point["converged"])
@@ -327,14 +330,18 @@ def has_estimate(row):
     """True when a row of a network carries an estimate to compare: no fit_note, and a finite estimate and planted value.
 
     A network that could not be fitted writes its rows with NaN estimate and planted value, no hits and a fit_note; a target that could not
-    be fitted leaves the planted value of its bins NaN with a fit_note that starts with "target:".
+    be fitted, or did not converge, leaves the planted value of its bins NaN with a fit_note that starts with "target:".
     """
     note = row.get("fit_note")
     return not (isinstance(note, str) and note) and _finite(row.get("estimate")) and _finite(row.get("planted"))
 
 
 def is_usable(row):
-    """True when a row can be judged: it has_estimate."""
+    """True when a row can be judged: it has_estimate and its fit converged (converged False, which agefit.fit and ageparam.profile set with
+    an empty fit_note, is not a usable row; a row that does not record convergence is not held to it)."""
+    converged = row.get("converged")
+    if converged is not None and not pd.isna(converged) and not bool(converged):
+        return False
     return has_estimate(row)
 
 

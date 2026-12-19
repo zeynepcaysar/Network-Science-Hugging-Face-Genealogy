@@ -602,7 +602,8 @@ def test_target_that_did_not_converge_is_written_in_fit_note(monkeypatch):
     bins_ = [r for r in rows if r["quantity"] == "bin"]
     assert bins_ and all(np.isnan(r["planted"]) and r["fit_note"] == "target: not converged" for r in bins_)
     assert set(rows[0]) == {c for c in RECOVERY_COLUMNS if c not in ("tol", "covered", "within_tol", "passed", "stage_passed", "provisional")}
-    assert not any(mod.is_usable(r) for r in bins_) and mod.unusable_rows(bins_) == bins_
+    assert not any(mod.is_usable(r) for r in bins_)
+    assert mod.unusable_rows(bins_) == [r for r in bins_ if r["fit"] == "beta1"]  # step_beta1 asserts the beta = 1 fit only
 
 
 def test_a_fit_that_did_not_converge_fails_the_stage():
