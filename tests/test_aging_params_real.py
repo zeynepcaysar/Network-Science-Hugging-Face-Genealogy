@@ -13,6 +13,7 @@ Run from the repo root after activating the venv and copying the data (see data/
     python -m pytest tests/test_aging_params_real.py -m data -q -rs
 """
 import functools
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -25,7 +26,10 @@ from rq2lib import agefit, aging_params, events, exposure, params, stagekit
 pytestmark = pytest.mark.data
 
 ROOT = Path(__file__).resolve().parents[1]
-PHASE5_BASE = "0f7032a"  # the commit this phase started from: its params files are the headline kernel (D-01)
+# md5 of the headline kernel files of Phase 5 as they were when this phase started (D-01): the files are frozen, so the test holds their bytes and
+# does not need that commit in the history
+PHASE5_KERNEL_MD5 = {"full": "2be8331f4e5734ef634d98562cc417b1", "no_swarm": "40fbf0421f2b28f7025333a4c708bdbf",
+                     "quant_collapsed": "01799974442c47d3ef623ed04f39da28"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -108,7 +112,7 @@ def test_headline_row_matches_refit(committed):
 
 
 def test_phase5_kernel_untouched():
-    """The headline kernel files of Phase 5 (params_{version}.csv) are the same bytes at HEAD as at the commit this phase started from (D-01)."""
+    """The headline kernel files of Phase 5 (params_{version}.csv) at HEAD have the md5 they had when this phase started (D-01)."""
     for version in load.VERSIONS:
         name = f"results/rq2/params_{version}.csv"
-        assert blob(name) == blob(name, PHASE5_BASE), name
+        assert hashlib.md5(blob(name)).hexdigest() == PHASE5_KERNEL_MD5[version], name

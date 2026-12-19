@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import git_history
 import load
 from rq2lib import aging_params, events, groups, official, params, release
 
@@ -282,6 +283,9 @@ def test_plan_07_11_keeps_the_committed_files_of_07_03_and_07_06():
     out = subprocess.run(["git", "log", "--format=", "--name-only", "--grep=(07-11)"], capture_output=True, cwd=ROOT, text=True, encoding="utf-8")
     assert out.returncode == 0, out.stderr
     touched = {line.strip() for line in out.stdout.splitlines() if line.strip()}
+    if not touched:
+        pytest.skip("no commit of plan 07-11 is in the history of HEAD (a shallow clone, a squash merge or a rebase takes them away): "
+                    "what they touched cannot be checked here")
     kept = {f"results/rq2/{n}" for n in ("unsloth_top20.csv", "numbers_unsloth.csv", "unsloth_top20.png", "unsloth.md", "release_generations.csv",
                                           "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")}
     assert touched & {"results/rq2/unsloth_mirrors.csv", "results/rq2/release_small.md"}   # the log does list this plan's commits
@@ -289,7 +293,7 @@ def test_plan_07_11_keeps_the_committed_files_of_07_03_and_07_06():
 
 
 # ---------------------------------------------------------------- the uploader-only check and the degree cut (added after the results were seen)
-BEFORE = "e3d5cab"   # the commit of the release files before the uploader-only check; its two-way columns and numbers must be unchanged
+UPLOADER_COMMIT = "feat(07-16): release notes with the uploader-only check and the degree cut"  # the commit that added the check to the release files
 UPLOADER_HEADING = "## Uploader-only check (added after the results were seen)"
 MARK = "(at most three uploaders)"
 
@@ -300,14 +304,18 @@ def text_frame(name, ref="HEAD"):
 
 @pytest.mark.parametrize("shares, numbers", [("release_shares.csv", "numbers_releases.csv"), ("release_small_shares.csv", "numbers_release_small.csv")])
 def test_two_way_columns_kept(shares, numbers):
-    """Every column of the share table of the commit before the check equals the same column now, row for row, the new columns come after them,
-    and every (version, family, series, name, value) row of the numbers file of that commit is in the committed file unchanged."""
-    before, now = text_frame(shares, BEFORE), text_frame(shares)
+    """In the commit that added the uploader-only check, every column of the share table of its parent equals the same column of the commit,
+    row for row, the new columns come after them, and every (version, family, series, name, value) row of the parent's numbers file is in the
+    commit's unchanged. The commit is compared with its own parent, never with HEAD, so a later rerun of a stage cannot break the test; it
+    skips with a reason when the history does not have the commit."""
+    commit = git_history.require_commit(UPLOADER_COMMIT)
+    parent = git_history.parent_of(commit)
+    before, now = text_frame(shares, parent), text_frame(shares, commit)
     assert list(now.columns) == list(before.columns) + ["lo_uploader", "hi_uploader"]
     assert len(now) == len(before)
     for column in before.columns:
         assert now[column].tolist() == before[column].tolist(), column
-    old, new = text_frame(numbers, BEFORE), text_frame(numbers)
+    old, new = text_frame(numbers, parent), text_frame(numbers, commit)
     assert list(old.columns) == list(new.columns)
     keep = set(map(tuple, old.itertuples(index=False)))
     have = set(map(tuple, new.itertuples(index=False)))
@@ -339,7 +347,9 @@ def test_uploader_limits_every_side(numbers, note, small):
     pairs.update({release.pair_name(p): p for _, p in release.BASE_RELEASE})
     wide = frame[frame["series"] != ""].pivot_table(index=["version", "series"], columns="name", values="value", aggfunc="first")
     table = note_rows(blob(f"results/rq2/{note}").decode("utf-8"))
-    flagged = marked = checked = 0
+    sides = wide[(wide["effect_mean_after"] != "") & (wide["n_uploaders_after"].astype(float) <= 3)]
+    few_count = len(sides)  # the sides of at most three uploaders that the numbers file holds, counted here and not in the loop below
+    flagged = checked = 0
     for (version, series), row in wide.iterrows():
         pair_text = next(p for p in sorted(pairs, key=len, reverse=True) if series.startswith(p + " "))
         side = series[len(pair_text) + 1:]
@@ -354,7 +364,6 @@ def test_uploader_limits_every_side(numbers, note, small):
         assert np.isfinite(lo) and np.isfinite(hi) and lo <= hi, (version, series)
         few = int(float(row["n_uploaders_after"])) <= 3
         assert (MARK in up) == few, (version, series, up)
-        marked += few
         checked += 1
         by_construction = "(0 by construction)" in two
         if small:   # the small numbers file holds the models with a weight of every side, so the mark can be checked against it
@@ -362,7 +371,9 @@ def test_uploader_limits_every_side(numbers, note, small):
         if by_construction:
             flagged += 1
             assert (lo, hi) != (0.0, 0.0) or few, (version, series)
-    assert checked >= 20 and len(table) >= checked and flagged >= 12 and marked >= 0
+    marked = sum(MARK in up for _, up, _ in table.values())
+    assert marked == few_count, (marked, few_count)  # the mark is on the sides of at most three uploaders and on no other side
+    assert checked >= 20 and len(table) >= checked and flagged >= 12
 
 
 def test_cut_sentence_real():
@@ -382,42 +393,42 @@ def test_cut_sentence_real():
 
 
 # ---------------------------------------------------------------- plan 07-23: the release notes after the recovery rerun
-FIRST_RERUN_COMMIT = "docs(07-23): releases.md quotes the rerun of the recovery check"
-RERUN_NUMBERS = ("release_generations.csv", "release_shares.csv", "numbers_releases.csv", "releases.png",
-                 "release_small_shares.csv", "numbers_release_small.csv", "release_small.png")
+RERUN_COMMITS = (("docs(07-23): releases.md quotes the rerun of the recovery check", "releases.md"),
+                 ("docs(07-23): release_small.md quotes the rerun of the recovery check", "release_small.md"))
+# the sentence of the committed recovery run (stage_passes 1, no asserted step bin failed), written out here
+RECOVERY_PASSED = ("`results/rq2/aging_recovery.md` records that the recovery check of the step curve passed, with no more misses than chance "
+                   "allows (the note has the counts).")
+STATUS_LEAD = "The aging parameter file is final. "
 
 
-def before_the_rerun():
-    """The commit before the first commit that reran a release note for the recovery sentence: the results of the release notes that carry
-    the uploader-only check and the degree cut, with the sentence of the failed recovery run."""
-    out = subprocess.run(["git", "log", "--format=%H", "--fixed-strings", f"--grep={FIRST_RERUN_COMMIT}"], capture_output=True, cwd=ROOT)
-    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
-    found = out.stdout.decode("utf-8").split()
-    assert found, "the commit of the first release rerun for the recovery sentence is not in the history"
-    parent = subprocess.run(["git", "rev-parse", f"{found[-1]}^"], capture_output=True, cwd=ROOT)
-    assert parent.returncode == 0, parent.stderr.decode("utf-8", "replace")
-    return parent.stdout.decode("utf-8").strip()
-
-
-def test_only_recovery_sentence_changed():
-    """Against the commit before the rerun, every csv and figure of both release sets is byte-identical, and each note differs in exactly
-    one paragraph, the status paragraph that holds the recovery sentence, which is now the sentence of the committed recovery table."""
-    import releases
-    base = before_the_rerun()
-    for name in RERUN_NUMBERS:
-        assert blob(f"results/rq2/{name}") == blob(f"results/rq2/{name}", base), name
+def test_recovery_sentence_is_the_committed_run():
+    """The sentence the release notes carry is the one for the committed recovery run: its numbers file says the stage passed and no asserted
+    step bin is marked failed, so the passed sentence (written out above) is the right one."""
     numbers = committed_table("numbers_aging_recovery.csv")
     wide = (numbers["version"] == "") & (numbers["family"] == "") & (numbers["series"] == "")
-    passes = numbers.loc[wide & (numbers["name"] == "stage_passes"), "value"].iloc[0] == "1"
-    sentence = releases.recovery_sentence(releases.recovery_of(committed_table("aging_recovery.csv"), passes))
-    for name in ("releases.md", "release_small.md"):
-        old = blob(f"results/rq2/{name}", base).decode("utf-8").split("\n\n")
-        new = blob(f"results/rq2/{name}").decode("utf-8").split("\n\n")
-        assert len(old) == len(new), name
-        changed = [i for i, (a, b) in enumerate(zip(old, new)) if a != b]
-        assert len(changed) == 1, (name, changed)
-        before, after = old[changed[0]], new[changed[0]]
-        lead = "The aging parameter file is final. "
-        tail = before[before.index(" The replicate limits"):] if " The replicate limits" in before else ""   # what follows the sentence
-        assert before.startswith(lead) and before.endswith(tail) and sentence not in before, name
-        assert after == lead + sentence + tail, name
+    assert numbers.loc[wide & (numbers["name"] == "stage_passes"), "value"].tolist() == ["1"]
+    table = committed_table("aging_recovery.csv")
+    bins = table[(table["role"] == "asserted") & (table["quantity"] == "bin")]
+    assert len(bins) > 0 and (bins["passed"] == "True").all()
+    for _, name in RERUN_COMMITS:
+        text = blob(f"results/rq2/{name}").decode("utf-8")
+        assert text.count(RECOVERY_PASSED) == 1 and STATUS_LEAD + RECOVERY_PASSED in text, name
+
+
+@pytest.mark.parametrize("subject, name", RERUN_COMMITS)
+def test_only_recovery_sentence_changed(subject, name):
+    """The rerun commit of a release note changed only that note, in exactly one paragraph, the status paragraph that holds the recovery
+    sentence, which is the passed sentence written out above. The commit is compared with its own parent, never with HEAD; the test skips
+    with a reason when the history does not have the commit."""
+    commit = git_history.require_commit(subject)
+    parent = git_history.parent_of(commit)
+    assert git_history.files_changed(commit) == [f"results/rq2/{name}"]
+    old = git_history.blob_at(parent, f"results/rq2/{name}").decode("utf-8").split("\n\n")
+    new = git_history.blob_at(commit, f"results/rq2/{name}").decode("utf-8").split("\n\n")
+    assert len(old) == len(new), name
+    changed = [i for i, (a, b) in enumerate(zip(old, new)) if a != b]
+    assert len(changed) == 1, (name, changed)
+    before, after = old[changed[0]], new[changed[0]]
+    tail = before[before.index(" The replicate limits"):] if " The replicate limits" in before else ""   # what follows the sentence
+    assert before.startswith(STATUS_LEAD) and before.endswith(tail) and RECOVERY_PASSED not in before, name
+    assert after == STATUS_LEAD + RECOVERY_PASSED + tail, name

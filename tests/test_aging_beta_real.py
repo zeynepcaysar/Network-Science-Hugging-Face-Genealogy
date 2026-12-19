@@ -19,6 +19,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import git_history
+
 pytestmark = pytest.mark.data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -224,15 +226,13 @@ def test_beta_note_caveats_real():
 
 
 def test_beta_tables_unchanged_by_note_rerun():
-    """aging_beta.csv and numbers_aging_beta.csv are byte-identical at HEAD to their blobs in the parent of the commit that regenerated the note,
-    and that commit changed only the note."""
-    out = subprocess.run(["git", "log", "-1", "--format=%H", "--fixed-strings", f"--grep={NOTE_COMMIT_SUBJECT}", "HEAD"],
-                         capture_output=True, cwd=ROOT, text=True)
-    commit = out.stdout.strip()
-    assert out.returncode == 0 and commit, "the commit that regenerated aging_beta.md is not in the history"
-    files = subprocess.run(["git", "show", "--name-only", "--format=", commit], capture_output=True, cwd=ROOT, text=True).stdout.split()
-    assert files == ["results/rq2/aging_beta.md"], files
+    """aging_beta.csv and numbers_aging_beta.csv are byte-identical in the commit that regenerated the note and in its parent, and that commit
+    changed only the note. The fact is the commit's own (it is compared with its parent, never with HEAD), so a later rerun of the stage
+    cannot break it; the test skips with a reason when the history does not have the commit."""
+    commit = git_history.require_commit(NOTE_COMMIT_SUBJECT)
+    parent = git_history.parent_of(commit)
+    assert git_history.files_changed(commit) == ["results/rq2/aging_beta.md"]
     for name in TABLES:
-        before = blob(name, ref=f"{commit}^")
+        before = git_history.blob_at(parent, f"results/rq2/{name}")
         assert len(before) > 0, name
-        assert blob(name) == before, name
+        assert git_history.blob_at(commit, f"results/rq2/{name}") == before, name

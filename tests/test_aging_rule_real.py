@@ -9,6 +9,7 @@ the pre-registered rule table is the bytes it had before this plan, and that not
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_aging_rule_real.py -m data -q -rs
 """
+import hashlib
 import subprocess
 from functools import lru_cache
 from io import StringIO
@@ -17,6 +18,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+import git_history
+
 pytestmark = pytest.mark.data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +27,7 @@ VERSIONS = ("full", "no_swarm", "quant_collapsed")
 CELLS = ("pop_aging", "pop_fitness_aging")
 SEEDS = tuple(range(401, 411))
 LABELS = ("M0", "M1", "fitness_only", "M2", "undetermined")
-RULE_COMMIT = "0f7032a"  # the commit of the plan 07 planning: fitness_rule.csv was committed before it and never changed
+RULE_MD5 = "ca7d420c2f226c3592f18f7863d37dd4"  # md5 of fitness_rule.csv as committed before this phase: the rule is pre-registered and never changed
 # written here, independently of rq2lib.aging_verdict (D-06, user, 2026-12-10)
 AGREED = "popularity, plus fitness or aging that we cannot separate"
 CALLED = ("M2", "fitness_only")
@@ -110,8 +113,8 @@ def test_note_matches_verdict(table):
 
 
 def test_rule_and_thresholds_unchanged(table):
-    """fitness_rule.csv at HEAD has the bytes it had at the planning commit, and the thresholds in aging_rule.csv are the ones of that table."""
-    assert blob("fitness_rule.csv") == blob("fitness_rule.csv", RULE_COMMIT)
+    """fitness_rule.csv at HEAD has the md5 it had before this phase, and the thresholds in aging_rule.csv are the ones of that table."""
+    assert hashlib.md5(blob("fitness_rule.csv")).hexdigest() == RULE_MD5
     rule = frame("fitness_rule.csv")
     assert set(rule["rule_version"]) == {"fitness-rule-3"}
     for version in VERSIONS:
@@ -174,15 +177,13 @@ def test_rule_note_step_sentence_real():
 
 
 def test_rule_tables_unchanged_by_note_rerun():
-    """aging_rule.csv and numbers_aging_rule.csv are byte-identical at HEAD to their blobs in the parent of the commit that regenerated the note,
-    and that commit changed only the note."""
-    out = subprocess.run(["git", "log", "-1", "--format=%H", "--fixed-strings", f"--grep={NOTE_COMMIT_SUBJECT}", "HEAD"],
-                         capture_output=True, cwd=ROOT, text=True)
-    commit = out.stdout.strip()
-    assert out.returncode == 0 and commit, "the commit that regenerated aging_rule.md is not in the history"
-    files = subprocess.run(["git", "show", "--name-only", "--format=", commit], capture_output=True, cwd=ROOT, text=True).stdout.split()
-    assert files == ["results/rq2/aging_rule.md"], files
+    """aging_rule.csv and numbers_aging_rule.csv are byte-identical in the commit that regenerated the note and in its parent, and that commit
+    changed only the note. The fact is the commit's own (it is compared with its parent, never with HEAD), so a later rerun of the stage
+    cannot break it; the test skips with a reason when the history does not have the commit."""
+    commit = git_history.require_commit(NOTE_COMMIT_SUBJECT)
+    parent = git_history.parent_of(commit)
+    assert git_history.files_changed(commit) == ["results/rq2/aging_rule.md"]
     for name in TABLES:
-        before = blob(name, ref=f"{commit}^")
+        before = git_history.blob_at(parent, f"results/rq2/{name}")
         assert len(before) > 0, name
-        assert blob(name) == before, name
+        assert git_history.blob_at(commit, f"results/rq2/{name}") == before, name

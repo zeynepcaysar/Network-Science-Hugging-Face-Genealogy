@@ -695,22 +695,21 @@ def test_asserted_kinds():
         assert not mod.is_asserted_kind(*kind), kind
 
 
-def committed_at(commit, path):
-    """The text of a committed file at a commit (git show), a test failure when the commit is not in the repository."""
-    done = subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
-    assert done.returncode == 0, f"git show {commit}:{path} failed: {done.stderr}"
-    return done.stdout
+FIRST_RUN_FILES = ROOT / "tests" / "fixtures"  # the tolerance table and the asserted rows of the first recovery run, stored with a line on their source
 
 
-@pytest.mark.data
+def first_run(name):
+    """A stored table of the first recovery run (tests/fixtures/first_recovery_<name>.csv) as text columns; its first lines are comments."""
+    return pd.read_csv(FIRST_RUN_FILES / f"first_recovery_{name}.csv", comment="#", dtype=str, keep_default_na=False)
+
+
 def test_old_target_fails_count_rule():
-    """The guard and the count rule applied to the committed run of plan 07-04 (target: the weighted bin average) fail: the guard flags 40
-    of its 108 asserted quantities, at least one in each of exp_tau120, step_beta1 and step_joint (the old target is the negative control)."""
-    import io
+    """The guard and the count rule applied to the first recovery run (target: the weighted bin average) fail: the guard flags 40 of its 108
+    asserted quantities, at least one in each of exp_tau120, step_beta1 and step_joint (the old target is the negative control).
+
+    The run's tables are stored under tests/fixtures (the two files say where they come from), so the test does not need the commit."""
     mod = stage_module()
-    commit = "46dacde"
-    tolerances = pd.read_csv(io.StringIO(committed_at(commit, "results/rq2/aging_recovery_tolerances.csv")), dtype=str, keep_default_na=False)
-    table = pd.read_csv(io.StringIO(committed_at(commit, "results/rq2/aging_recovery.csv")), dtype=str, keep_default_na=False)
+    tolerances, table = first_run("tolerances"), first_run("asserted")
     number = lambda text: float(text) if text != "" else float("nan")
     rows = [{"version": t["version"], "setting": t["setting"], "quantity": t["quantity"], "fit": t["fit"], "bin": int(t["bin"]) if t["bin"] else None,
              "asserted": t["asserted"] == "True", "n_calib": int(t["n_calib"]), "mean_error": number(t["mean_error"]),
@@ -720,8 +719,7 @@ def test_old_target_fails_count_rule():
     assert sum(t["asserted"] for t in guarded) == 108
     assert {t["setting"] for t in flagged} >= {"exp_tau120", "step_beta1", "step_joint"}
     assert len(flagged) == 40, len(flagged)
-    asserted = table[table["role"] == "asserted"]
-    judged_rows = [{"role": "asserted", "within_tol": w == "True", "covered": c == "True"} for w, c in zip(asserted["within_tol"], asserted["covered"])]
+    judged_rows = [{"role": "asserted", "within_tol": w == "True", "covered": c == "True"} for w, c in zip(table["within_tol"], table["covered"])]
     verdict = mod.stage_verdict(judged_rows, guarded)
     assert verdict["passes"] is False and verdict["n_bias_flags"] == 40 and verdict["n_asserted"] == 108 and verdict["n_tol_checks"] == 324
 
