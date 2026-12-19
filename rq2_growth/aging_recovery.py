@@ -2,7 +2,7 @@
 (DELIV-04 second half, AGE-01; D-02)
 
 Run:   python rq2_growth/aging_recovery.py [--versions full no_swarm quant_collapsed] [--settings exp_tau120 power_nu1 step_beta1 step_joint]
-                                           [--n-calib 10] [--assert-seeds 101 102 103] [--reps 200] [--step-divisor 8] [--max-workers 1]
+                                           [--n-calib 10] [--assert-seeds 101 102 103] [--reps 200] [--step-divisor 32] [--max-workers 1]
                                            [--provisional]
        A subset of versions or settings, another number of calibration seeds, other asserted seeds, fewer than 200 replicates or another
        step divisor need --provisional: the run then marks every row provisional and exits 2 without it, writing nothing. The asserted
@@ -13,7 +13,7 @@ Input: the frozen network through load.py (HFG_DATA replaces data/): only its ar
        results/rq2/numbers_aging_month_bias.csv (aging_month_bias.py), read through the results helper before any network is grown, for
        the month-factor bias on the real data that the note states (exit 1 when it is missing or provisional).
 Steps: per (version, setting, seed) load.simulate grows a network on the observed schedule of the version with a planted aging
-       curve, at RECOVERY_STEP = load.SIM_STEP / RECOVERY_STEP_DIVISOR (8) through its own step argument (load.py and its default step
+       curve, at RECOVERY_STEP = load.SIM_STEP / RECOVERY_STEP_DIVISOR (32) through its own step argument (load.py and its default step
        are unchanged). The simulator's in-batch lag is the reason: load.simulate reads a parent's age at the first second of a batch,
        keeps the nodes that enter during a batch out of its pool and raises degrees only after the batch, so at the default step a network
        grown from a step curve attaches less in the youngest bin and more in the next; the lag shrinks with the step and is measured here by
@@ -75,9 +75,9 @@ Output (results/rq2/, HFG_RESULTS replaces results/): aging_recovery.csv (one ro
        digits, no date or time of the run, so a rerun gives the same bytes. Matched base models: no row, a simulated network carries no
        matched-base subtrees (the real base rows are in aging_groups.csv).
 Coverage: three versions x four settings x (10 calibration + 3 asserted seeds) + 27 default-step networks (three settings, seeds 1 to 3).
-Time:  a simulation costs 5 to 10 s at the default step and about 6 to 8 times that at the recovery step, a fit about 1 s; a bootstrap of
+Time:  a simulation costs 5 to 10 s at the default step and about 25 to 35 times that at the recovery step (the batches grow with the divisor), a fit about 1 s; a bootstrap of
        the step fits about 1 minute and of tau or nu a few minutes per asserted network, about 1.5 to 3 GB per worker; the exact target of
-       a power-law network costs about as much as a simulation. The whole stage takes about 6 to 8 times the default-step run.
+       a power-law network costs about as much as a simulation. The whole stage takes several hours at --max-workers 10 (about 4 to 7 hours).
 Exit codes: 0 done; 1 an error (missing data, failed task, overlapping seeds); 2 a partial run without --provisional; 3 a run that wrote
        its tables and failed the count rule.
 """
@@ -116,7 +116,7 @@ BIAS_FAMILY_ALPHA = 0.05  # family level of the bias guard: Bonferroni over the 
 TOL_MISS_LEVEL = 0.975    # binomial level of the bound on the tolerance misses of the stage (fixed before any run)
 INTERVAL_MISS_LEVEL = 0.975  # binomial level of the bound on the interval misses of the stage (fixed before any run)
 INTERVAL_MISS_CHANCE = 0.05  # the nominal miss rate of a 95% interval
-RECOVERY_STEP_DIVISOR = 8  # the networks are grown at load.SIM_STEP / this: the simulator's in-batch lag shrinks with the step (load.py unchanged)
+RECOVERY_STEP_DIVISOR = 32  # the networks are grown at load.SIM_STEP / this: the simulator's in-batch lag shrinks with the step (load.py unchanged)
 RECOVERY_STEP = load.SIM_STEP / RECOVERY_STEP_DIVISOR  # passed to load.simulate's own step argument
 DEFAULT_STEP_SETTINGS = ("step_beta1", "step_joint", "power_nu1")  # settings regrown at load.SIM_STEP, to measure the in-batch lag beside the recovery step
 DEFAULT_STEP_SEEDS = (1, 2, 3)  # their seeds; the comparison is against the calibration networks of the same seeds at the recovery step

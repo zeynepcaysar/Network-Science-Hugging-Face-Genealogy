@@ -659,7 +659,7 @@ def hand_run(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE):
     biased); the default step is 10% too high; nu errors are 0.002 at the recovery step (0.05 when nu_recovery_worse) and 0.01 at the default.
     """
     mod = stage_module()
-    recovery_step = DEFAULT_STEP / 8
+    recovery_step = DEFAULT_STEP / 32
     rows = []
     for setting in ("step_beta1", "power_nu1"):
         for seed in range(1, 11):
@@ -690,7 +690,7 @@ def hand_run(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE):
     out, tolerances = judged(rows)
     table = mod.typed_frame(out, mod.RECOVERY_COLUMNS, provisional=False)
     frame = mod.typed_frame(tolerances, mod.TOLERANCE_COLUMNS)
-    args = SimpleNamespace(provisional=False, reps=200, n_calib=10, assert_seeds=[101, 102, 103], step_divisor=8)
+    args = SimpleNamespace(provisional=False, reps=200, n_calib=10, assert_seeds=[101, 102, 103], step_divisor=32)
     return table, frame, args
 
 
@@ -761,12 +761,12 @@ def expected_error_corr(table, tolerances):
 
 
 def test_recovery_step_constant(runs):
-    """The recovery step is the default step over 8, passed to load.simulate's step argument for the calibration and asserted networks; the
+    """The recovery step is the default step over 32, passed to load.simulate's step argument for the calibration and asserted networks; the
     comparison networks use the default step; another divisor needs --provisional (exit 2, nothing written)."""
     import load
     mod = stage_module()
-    assert mod.RECOVERY_STEP_DIVISOR == 8 and mod.RECOVERY_STEP == load.SIM_STEP / 8 and load.SIM_STEP == DEFAULT_STEP
-    args = SimpleNamespace(n_calib=2, assert_seeds=[101], reps=5, step_divisor=8)
+    assert mod.RECOVERY_STEP_DIVISOR == 32 and mod.RECOVERY_STEP == load.SIM_STEP / 32 and load.SIM_STEP == DEFAULT_STEP
+    args = SimpleNamespace(n_calib=2, assert_seeds=[101], reps=5, step_divisor=32)
     specs = mod.build_specs(["no_swarm"], ["step_beta1", "power_nu1", "exp_tau120"], args)
     assert {s["step"] for s in specs if s["role"] in ("calibration", "assert")} == {mod.RECOVERY_STEP}
     default = [s for s in specs if s["role"] == "default_step"]
@@ -794,7 +794,7 @@ def test_default_step_rows(runs):
         assert (default[column] == "").all(), column
     steps = {round(x, 12) for x in table["sim_step"].astype(float)}
     recovery = {round(x, 12) for x in table.loc[table["role"] != "default_step", "sim_step"].astype(float)}
-    assert recovery == {round(DEFAULT_STEP / 8, 12)} and steps == recovery | {round(DEFAULT_STEP, 12)}
+    assert recovery == {round(DEFAULT_STEP / 32, 12)} and steps == recovery | {round(DEFAULT_STEP, 12)}
     assert set(table["role"]) <= {"calibration", "asserted", "reported", "default_step"}
 
 
@@ -867,7 +867,7 @@ def test_chance_numbers(runs):
     want = expected_chances(table, tolerances)
     for name, value in want.items():
         assert got[name] == pytest.approx(value, rel=1e-6, abs=1e-7), name
-    assert got["recovery_step"] == pytest.approx(DEFAULT_STEP / 8) and got["default_step"] == pytest.approx(DEFAULT_STEP)
+    assert got["recovery_step"] == pytest.approx(DEFAULT_STEP / 32) and got["default_step"] == pytest.approx(DEFAULT_STEP)
     old = expected_chances(table, tolerances, use_average=True)
     assert got["n_bias_flags_bin_average"] == old["n_bias_flags"] and got["old_target_passes"] == old["stage_passes"]
     corr = expected_error_corr(table, tolerances)
