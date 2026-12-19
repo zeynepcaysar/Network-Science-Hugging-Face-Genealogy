@@ -40,7 +40,8 @@ Target: a step value is compared with what the month-factor estimator returns on
        exponential and the power law, so the beta = 1 bins of power_nu1 are asserted too. Tau, nu and the joint beta are checked against their
        planted values.
 Rule:  a quantity is asserted when it is the planted tau or nu, the joint beta of step_joint, or a free bin of an asserted kind with at least
-       MIN_BIN_HITS hits on every calibration seed (else it is reported). TOL = TOL_SD_MULTIPLE (4) x the sample standard deviation (ddof 1) of
+       MIN_BIN_HITS hits on every calibration seed that has an estimate (else it is reported); a network without an estimate has no hits to
+       count and never demotes a quantity. TOL = TOL_SD_MULTIPLE (4) x the sample standard deviation (ddof 1) of
        the error over the calibration seeds of the same version, setting and quantity, rounded up to two significant digits; the seeds that
        set a tolerance never test it. The stage is judged on counts, by the owner's choice:
          guard   no asserted quantity is flagged. With K asserted quantities in the run and n calibration errors each, a quantity is flagged
@@ -61,8 +62,15 @@ Rule:  a quantity is asserted when it is the planted tau or nu, the joint beta o
        failed it: that rule asked every tolerance check and every interval to hold, and an unbiased estimate passes the 423 tolerance checks
        alone only about 27% of the time. The bounds and levels are fixed in code before any run and are not changed after one. Every
        asserted row keeps within_tol, covered and the quantity's bias_ok, so each single miss stays visible; its passed is False only for
-       a reason the stage fails on (its quantity is flagged, or a miss when that count is over its bound), and stage_passed is the stage's
-       verdict on every asserted row. A failed stage is written and reported (exit 3).
+       a reason the stage fails on (its quantity is flagged, a miss when that count is over its bound, or its own network gave no usable
+       estimate), and stage_passed is the stage's verdict on every asserted row. A failed stage is written and reported (exit 3).
+       Failed networks: a calibration or asserted-seed network of an asserted kind that gave no usable estimate (a fit_note, or a NaN
+       estimate or planted value) is not a miss that the counts may absorb: it fails the stage whatever the counts are, and it neither shrinks the asserted set nor lowers n_calib
+       unseen. The tables and the note are still written (a long run keeps its evidence), stderr names the number of rows without a usable
+       estimate and the first of them, the note's Failed paragraph states how many there were, and the exit code is 3. The asserted set of the run is also compared with
+       the design (design_keys: 47 quantities per version, 141 for a full run): a quantity with no row in the tolerance table fails the
+       stage the same way. No column of the tables and no row of the numbers file records these counts: a stage that failed on them says
+       stage_passes 0 there and gives the counts in the note and on stderr.
        Reported, not asserted: the joint fits of the smooth curves (a wide bin shifts a free beta a little), the bins of a fit that is not the
        planted kernel, and thin bins. The chance figures of the rule (per-check miss chances, check counts, bounds, the chance of staying
        within each, the guard's false-flag chance, the pass probability of an unbiased estimate, the first rule's tolerance part) and the
@@ -79,7 +87,7 @@ Time:  a simulation costs 5 to 10 s at the default step and about 25 to 35 times
        the step fits about 1 minute and of tau or nu a few minutes per asserted network, about 1.5 to 3 GB per worker; the exact target of
        a power-law network costs about as much as a simulation. The whole stage takes several hours at --max-workers 10 (about 4 to 7 hours).
 Exit codes: 0 done; 1 an error (missing data, failed task, overlapping seeds); 2 a partial run without --provisional; 3 a run that wrote
-       its tables and failed the count rule.
+       its tables and failed: the count rule, a network without a usable estimate, or a quantity of the design without a row.
 """
 import argparse
 import gc
@@ -129,6 +137,7 @@ SIM_LABEL = "aging_recovery"
 OUTPUTS = ("aging_recovery.csv", "aging_recovery_tolerances.csv", "numbers_aging_recovery.csv", "aging_recovery.md")
 FITS = ("beta1", "joint")  # the two step fits of agefit; "param" is the ageparam profile of a parametric setting
 FIT_BETA = {"beta1": 1.0, "joint": None}
+N_AGE_BINS = len(agefit.AGE_EDGES_DAYS_FINE) + 1  # the 12 age bins of the fine edges; the reference bin is fixed at 1 and is no quantity
 # the quantities that are asserted (setting, fit, quantity); every other checked quantity is reported
 ASSERTED_KINDS = frozenset({("exp_tau120", "param", "tau"), ("power_nu1", "param", "nu"), ("exp_tau120", "beta1", "bin"),
                             ("power_nu1", "beta1", "bin"), ("step_beta1", "beta1", "bin"), ("step_joint", "joint", "beta"),
@@ -306,6 +315,62 @@ def _key(r):
     return (r["version"], r["setting"], r["fit"], r["quantity"], -1 if r["bin"] is None or pd.isna(r["bin"]) else int(r["bin"]))
 
 
+def _finite(value):
+    """True for a finite number (None, NaN and text give False)."""
+    try:
+        return bool(np.isfinite(float(value)))
+    except (TypeError, ValueError):
+        return False
+
+
+def has_estimate(row):
+    """True when a row of a network carries an estimate to compare: no fit_note, and a finite estimate and planted value.
+
+    A network that could not be fitted writes its rows with NaN estimate and planted value, no hits and a fit_note; a target that could not
+    be fitted leaves the planted value of its bins NaN with a fit_note that starts with "target:".
+    """
+    note = row.get("fit_note")
+    return not (isinstance(note, str) and note) and _finite(row.get("estimate")) and _finite(row.get("planted"))
+
+
+def is_usable(row):
+    """True when a row can be judged: it has_estimate."""
+    return has_estimate(row)
+
+
+def unusable_rows(rows):
+    """The calibration and asserted-seed rows of an asserted kind that cannot be judged (is_usable False), in order.
+
+    rows are raw rows (role calibration or assert) or judged rows (asserted or reported): every role but default_step, the comparison
+    networks that carry no verdict. A kind that is only reported (the joint fit of a network planted with beta 1) does not count; a thin bin
+    of an asserted kind does, because its network failed, not its quantity.
+    """
+    return [r for r in rows if r.get("role") != "default_step" and is_asserted_kind(r.get("setting"), r.get("fit"), r.get("quantity"))
+            and not is_usable(r)]
+
+
+def design_keys(versions, settings):
+    """The quantities a run must have, as the keys of the tolerance table (version, setting, fit, quantity, bin or -1) in tolerance order:
+    every asserted kind of each setting, and every free bin (not the reference bin) of the kinds that are bins.
+
+    A full run has 47 per version: tau and 11 bins, nu and 11 bins, 11 bins, the joint beta and 11 bins; 141 for three versions.
+    """
+    free = [b for b in range(N_AGE_BINS) if b != agefit.REF_BIN]
+    out = []
+    for version in versions:
+        for setting in settings:
+            for fit, quantity in (("param", "tau"), ("param", "nu"), ("beta1", "bin"), ("joint", "beta"), ("joint", "bin")):
+                if is_asserted_kind(setting, fit, quantity):
+                    out += [(version, setting, fit, quantity, b) for b in (free if quantity == "bin" else [-1])]
+    return out
+
+
+def missing_quantities(tolerances, design):
+    """The keys of design (design_keys) that have no row in the tolerance table, whether asserted or reported."""
+    have = {_key(t) for t in tolerances}
+    return [k for k in design if k not in have]
+
+
 def _reason(setting, fit, quantity, asserted):
     """Why a quantity is only reported (empty for an asserted one): too few hits in the bin, the joint fit of a network planted with beta 1,
     or a beta = 1 fit of a network planted with the joint beta. A power-law bin is asserted like any other, its target being exact."""
@@ -324,8 +389,9 @@ def tolerance_rows(rows):
     The error of a seed is the estimate minus the planted value (for a bin, minus the exact target of that network); mean_error is their
     mean, sd_error their sample sd (ddof 1), se_error = sd_error / sqrt(n); TOL = TOL_SD_MULTIPLE x sd_error rounded up to two significant
     digits, only for an asserted quantity (empty otherwise). A bin is asserted when its setting, fit and quantity are asserted kinds and
-    every calibration seed has at least MIN_BIN_HITS hits in it. The list ends with bias_guard over the asserted quantities, which adds
-    bias_t, bias_crit and bias_ok.
+    every calibration seed that has an estimate has at least MIN_BIN_HITS hits in it (min_hits is over those seeds); a network without an
+    estimate never demotes a quantity, and a bin whose every calibration network failed stays asserted by its kind (its n_calib is then 0
+    and the guard flags it). The list ends with bias_guard over the asserted quantities, which adds bias_t, bias_crit and bias_ok.
     """
     mine = [r for r in rows if r["role"] == "calibration"]
     order = {}
@@ -340,9 +406,9 @@ def tolerance_rows(rows):
         errors = np.array([r["estimate"] - r["planted"] for r in group], np.float64)
         errors = errors[np.isfinite(errors)]
         sd = float(np.std(errors, ddof=1)) if len(errors) >= 2 else NAN
-        hits = [int(r["hits"] or 0) for r in group]
+        hits = [int(r["hits"] or 0) for r in group if has_estimate(r)]  # a network without an estimate has no hits to count, and says nothing of the bin
         min_hits = int(min(hits)) if hits else 0
-        asserted = is_asserted_kind(setting, fit, quantity) and (quantity != "bin" or min_hits >= MIN_BIN_HITS)
+        asserted = is_asserted_kind(setting, fit, quantity) and (quantity != "bin" or not hits or min_hits >= MIN_BIN_HITS)
         out.append({"version": version, "setting": setting, "quantity": quantity, "fit": fit, "bin": None if bin_ < 0 else bin_,
                     "estimator": group[0]["estimator"], "asserted": bool(asserted), "reason": _reason(setting, fit, quantity, asserted),
                     "n_calib": int(len(errors)), "min_hits": min_hits, "mean_error": float(errors.mean()) if len(errors) else NAN,
@@ -404,15 +470,19 @@ def _calibration_size(tolerances):
     return max(sizes) if sizes else N_CALIB
 
 
-def stage_verdict(rows, tolerances):
-    """The count rule of the stage on the judged rows (role, within_tol, covered) and the tolerance rows (asserted, bias_ok, n_calib).
+def stage_verdict(rows, tolerances, design=None):
+    """The verdict of the stage on the judged rows (role, within_tol, covered) and the tolerance rows (asserted, bias_ok, n_calib).
 
     Over the asserted rows (the asserted quantities on the asserted seeds, one tolerance check and one interval check each): the
     tolerance misses (within_tol not True) and the interval misses (covered not True), each against count_bound of its number of checks
     (tol_miss_bound with tol_miss_chance and TOL_MISS_LEVEL, interval_miss_bound with INTERVAL_MISS_CHANCE and INTERVAL_MISS_LEVEL), and
-    n_bias_flags, the asserted quantities that the guard flagged (bias_ok False). The stage passes when nothing is flagged and both counts
-    are within their bounds. Returns n_tol_checks, n_tol_misses, tol_miss_bound, n_interval_checks, n_interval_misses,
-    interval_miss_bound, n_asserted, n_bias_flags and passes. A reported row counts in nothing.
+    n_bias_flags, the asserted quantities that the guard flagged (bias_ok False). The count rule holds (count_rule_holds) when nothing is
+    flagged and both counts are within their bounds. The stage passes only when, besides, no network failed: n_unusable, the calibration
+    and asserted-seed rows of an asserted kind without a usable estimate (unusable_rows: no estimate, a fit or target that did not
+    converge), is 0, and n_missing, the quantities of design (design_keys, None: not checked) that have no row in the tolerance table, is
+    0. A failed network is not a miss to be counted away: it shrinks nothing and passes nothing. Returns n_tol_checks, n_tol_misses,
+    tol_miss_bound, n_interval_checks, n_interval_misses, interval_miss_bound, n_asserted, n_bias_flags, count_rule_holds, n_unusable,
+    n_missing and passes. A reported row counts in no count.
     """
     asserted = [r for r in rows if r["role"] == "asserted"]
     n_checks = len(asserted)
@@ -421,21 +491,26 @@ def stage_verdict(rows, tolerances):
     tol_bound = count_bound(n_checks, tol_miss_chance(_calibration_size(tolerances)), TOL_MISS_LEVEL)
     interval_bound = count_bound(n_checks, INTERVAL_MISS_CHANCE, INTERVAL_MISS_LEVEL)
     n_flags = sum(1 for t in tolerances if t["asserted"] and t.get("bias_ok") is False)
+    count_rule_holds = bool(n_flags == 0 and n_tol_misses <= tol_bound and n_interval_misses <= interval_bound)
+    n_unusable = len(unusable_rows(rows))
+    n_missing = 0 if design is None else len(missing_quantities(tolerances, design))
     return {"n_tol_checks": n_checks, "n_tol_misses": int(n_tol_misses), "tol_miss_bound": tol_bound, "n_interval_checks": n_checks,
             "n_interval_misses": int(n_interval_misses), "interval_miss_bound": interval_bound,
-            "n_asserted": sum(1 for t in tolerances if t["asserted"]), "n_bias_flags": int(n_flags),
-            "passes": bool(n_flags == 0 and n_tol_misses <= tol_bound and n_interval_misses <= interval_bound)}
+            "n_asserted": sum(1 for t in tolerances if t["asserted"]), "n_bias_flags": int(n_flags), "count_rule_holds": count_rule_holds,
+            "n_unusable": int(n_unusable), "n_missing": int(n_missing), "passes": bool(count_rule_holds and n_unusable == 0 and n_missing == 0)}
 
 
-def judge(rows, tolerances):
+def judge(rows, tolerances, design=None):
     """The rows with TOL, the interval and tolerance checks and the verdict of the stage on every asserted row (new dicts).
 
     Calibration and default_step rows keep their role (the default-step rows carry no verdict); an asserted-seed row becomes asserted when its quantity is
     asserted (tolerance table) and reported otherwise. An asserted row gets tol, covered (the planted or target value in [lo, hi]) and
     within_tol (the estimate within tol; NaN anywhere is False): every single miss stays visible. Its passed is False only for a reason
     the stage fails on: its quantity is flagged by the guard (bias_ok False), or it is a tolerance miss while the tolerance misses of the
-    stage are over their bound, or an interval miss while the interval misses are over theirs (stage_verdict). stage_passed is the
-    verdict of the stage on every asserted row. A reported asserted-seed row gets covered only.
+    stage are over their bound, or an interval miss while the interval misses are over theirs, or its own network gave no usable estimate
+    (is_usable False) (stage_verdict). stage_passed is the verdict of the stage on every asserted row; a network without a usable
+    estimate anywhere, calibration or asserted seed, or a quantity of design (design_keys, None: not checked) without a row in the
+    tolerance table makes it False. A reported asserted-seed row gets covered only.
     """
     lookup = {_key(t): t for t in ({**t, "bin": -1 if t["bin"] is None else t["bin"]} for t in tolerances)}
     out = []
@@ -452,12 +527,13 @@ def judge(rows, tolerances):
                 r["within_tol"] = bool(np.isfinite(r["estimate"]) and np.isfinite(r["planted"]) and np.isfinite(t["tol"])
                                        and abs(r["estimate"] - r["planted"]) <= t["tol"])
         out.append(r)
-    verdict = stage_verdict(out, tolerances)
+    verdict = stage_verdict(out, tolerances, design)
     tol_ok = verdict["n_tol_misses"] <= verdict["tol_miss_bound"]
     interval_ok = verdict["n_interval_misses"] <= verdict["interval_miss_bound"]
     for r in out:
         if r["role"] == "asserted":
-            r["passed"] = bool(lookup[_key(r)].get("bias_ok") is not False and (r["within_tol"] or tol_ok) and (r["covered"] or interval_ok))
+            r["passed"] = bool(lookup[_key(r)].get("bias_ok") is not False and is_usable(r) and (r["within_tol"] or tol_ok)
+                               and (r["covered"] or interval_ok))
             r["stage_passed"] = verdict["passes"]
     return out
 
@@ -601,7 +677,7 @@ def old_target_verdict(rows):
     return stage_verdict(judge(raw, tolerances), tolerances)
 
 
-def chance_rows(table, tolerances):
+def chance_rows(table, tolerances, design=None):
     """(name, value) pairs of the rule and the chance figures of a run, recomputed from the two tables.
 
     recovery_step and default_step (the simulator steps of the calibration and of the comparison networks); the guard (bias_family_alpha,
@@ -611,10 +687,13 @@ def chance_rows(table, tolerances):
     names with interval); p_pass_unbiased = (1 - p_guard_false_flag) x p_tol_within_bound x p_interval_within_bound, the chance that an
     unbiased estimate passes (an independence approximation); p_old_rule_tol_part = (1 - tol_chance_per_check)^n_tol_checks, the chance
     that an unbiased estimate passes the first rule's tolerance part alone; mean_error_corr, the measured sharing between checks;
-    stage_passes; and, for the weighted bin average as the target, n_bias_flags_bin_average and old_target_passes.
+    stage_passes (the stage's verdict: the count rule, no network without a usable estimate, no quantity of design missing); and, for the
+    weighted bin average as the target, n_bias_flags_bin_average and old_target_passes (the count rule alone). design: design_keys of the run,
+    or None.
     """
-    rows, quantities = _records(table), [t for t in _records(tolerances) if t["asserted"] is True]
-    verdict = stage_verdict(rows, quantities)
+    rows, records = _records(table), _records(tolerances)
+    quantities = [t for t in records if t["asserted"] is True]
+    verdict = stage_verdict(rows, records, design)
     k, n_calib = verdict["n_asserted"], _calibration_size(quantities)
     p_tol, n_checks = tol_miss_chance(n_calib), verdict["n_tol_checks"]
     p_guard = 1 - (1 - BIAS_FAMILY_ALPHA / k) ** k if k else 0.0
@@ -633,7 +712,7 @@ def chance_rows(table, tolerances):
             ("p_interval_within_bound", p_in_interval), ("n_interval_misses", verdict["n_interval_misses"]),
             ("p_pass_unbiased", (1 - p_guard) * p_in_tol * p_in_interval), ("p_old_rule_tol_part", (1 - p_tol) ** n_checks),
             ("mean_error_corr", mean_error_correlation(rows, quantities)), ("stage_passes", int(verdict["passes"])),
-            ("n_bias_flags_bin_average", old["n_bias_flags"]), ("old_target_passes", int(old["passes"]))]
+            ("n_bias_flags_bin_average", old["n_bias_flags"]), ("old_target_passes", int(old["count_rule_holds"]))]
 
 
 # ---------------------------------------------------------------- the note
@@ -672,16 +751,42 @@ def read_month_bias(versions):
     return frame
 
 
-def render_note(table, tolerances, args, month_bias):
+def row_text(row):
+    """A row of a network in a sentence: 'no_swarm step_beta1 seed 4 (calibration), bin 1 (beta1): no estimate'."""
+    where = "" if row.get("bin") is None or pd.isna(row.get("bin")) else f" {int(row['bin'])}"
+    note_text = row.get("fit_note")
+    reason = note_text if isinstance(note_text, str) and note_text else "no usable estimate" if not has_estimate(row) else "the fit did not converge"
+    return f"{row['version']} {row['setting']} seed {int(row['seed'])} ({row['role']}), {row['quantity']}{where} ({row['fit']}): {reason}"
+
+
+def failure_text(verdict, unusable, design):
+    """The sentences on a stage that failed for a reason other than its counts: the rows without a usable estimate (how many, in how many
+    networks, the first three) and the quantities of the design without a row; a list, empty when there is none."""
+    parts = []
+    if verdict["n_unusable"]:
+        n, networks = verdict["n_unusable"], len({(r["version"], r["setting"], r["seed"], r["role"] == "calibration") for r in unusable})
+        parts.append(f"{n} {'row' if n == 1 else 'rows'} had no usable estimate, in {networks} {'network' if networks == 1 else 'networks'} "
+                     "of the calibration and asserted seeds (no estimate, a fit that did not converge, or a no-noise target that could not be "
+                     "fitted or did not converge); the first: " + "; ".join(row_text(r) for r in unusable[:3]))
+    if verdict["n_missing"]:
+        m = verdict["n_missing"]
+        parts.append(f"{m} of the {len(design)} quantities of the design {'has' if m == 1 else 'have'} no row in aging_recovery_tolerances.csv")
+    return parts
+
+
+def render_note(table, tolerances, args, month_bias, design=None):
     """The text of aging_recovery.md, built only from the two tables, the run's arguments and the month-bias numbers (no time, no machine).
 
-    month_bias is read_month_bias's frame. The rule and chance figures come from chance_rows and the step comparison from step_rows, so
-    the note and numbers_aging_recovery.csv state the same values. EARLIER_RUNS entries are stated as earlier full runs.
+    month_bias is read_month_bias's frame; design is design_keys of the run (None: the quantities are not compared with the design). The
+    rule and chance figures come from chance_rows and the step comparison from step_rows, so the note and numbers_aging_recovery.csv state
+    the same values. EARLIER_RUNS entries are stated as earlier full runs. A stage that failed with a network without a usable estimate
+    says how many rows had none.
     """
     asserted = table[table["role"] == "asserted"]
     groups = seed_verdicts(asserted)
     n_groups, n_passed = int(len(groups)), int(groups.eq(True).sum())
-    rules = dict(chance_rows(table, tolerances))
+    rules = dict(chance_rows(table, tolerances, design))
+    verdict = stage_verdict(_records(table), _records(tolerances), design)
     steps = {(v, s, n): x for v, _, s, n, x in step_rows(table, tolerances)}
     versions = [v for v in load.VERSIONS if v in set(table["version"])]
     settings = [s for s in SETTING_NAMES if s in set(table["setting"])]
@@ -694,7 +799,10 @@ def render_note(table, tolerances, args, month_bias):
               f"{rules['n_tol_checks']} tolerance checks missed (bound {rules['tol_miss_bound']}), {rules['n_interval_misses']} of "
               f"{rules['n_interval_checks']} interval checks missed (bound {rules['interval_miss_bound']})")
     if not passes:
-        lines += [f"**Failed.** The stage failed its count rule: {counts}. The rows are in aging_recovery.csv (passed False on the rows "
+        other = failure_text(verdict, unusable_rows(_records(table)), design)
+        reason = f"The stage failed its count rule: {counts}." if not other else (
+            f"The stage failed: {counts}; " + "; ".join(other) + ".")
+        lines += [f"**Failed.** {reason} The rows are in aging_recovery.csv (passed False on the rows "
                   "that fail the stage) and the rows outside their tolerance or interval are listed below the table. No tolerance, planted value, "
                   "bin edge, reference bin, seed, level or bound was changed after the failure; a failure is a result.", ""]
     if args.provisional:
@@ -943,9 +1051,10 @@ def main():
     pool.shutdown(wait=True)
 
     # (b) tolerances from the calibration seeds, then the verdict of every asserted row
+    design = design_keys(versions, settings)
     tolerances = tolerance_rows(rows)
-    judged = judge(rows, tolerances)
-    verdict = stage_verdict(judged, tolerances)
+    judged = judge(rows, tolerances, design)
+    verdict = stage_verdict(judged, tolerances, design)
     table = typed_frame(judged, RECOVERY_COLUMNS, provisional=bool(args.provisional))
     tolerance_frame = typed_frame(tolerances, TOLERANCE_COLUMNS)
     asserted = table[table["role"] == "asserted"]
@@ -957,7 +1066,7 @@ def main():
         ("n_calib", args.n_calib), ("assert_seeds", ";".join(map(str, args.assert_seeds))), ("n_boot", args.reps),
         ("tol_sd_multiple", TOL_SD_MULTIPLE), ("min_bin_hits", MIN_BIN_HITS), ("planted_tau_days", PLANTED_TAU_DAYS),
         ("planted_nu", PLANTED_NU), ("n_checks", n_groups), ("n_checks_passed", n_passed), ("provisional", bool(args.provisional)))]
-    numbers += [("", "", "", name, value) for name, value in chance_rows(table, tolerance_frame)]
+    numbers += [("", "", "", name, value) for name, value in chance_rows(table, tolerance_frame, design)]
     for version in versions:
         for setting in settings:
             mine = asserted[(asserted["version"] == version) & (asserted["setting"] == setting)]
@@ -975,7 +1084,7 @@ def main():
     print(f"wrote {load.save_table(table, 'aging_recovery', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(tolerance_frame, 'aging_recovery_tolerances', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(numbers_df, 'numbers_aging_recovery', RQ, float_format=params.FLOAT_FORMAT)}")
-    print(f"wrote {note.write_note(render_note(table, tolerance_frame, args, month_bias), load.results_dir(RQ) / 'aging_recovery.md')}")
+    print(f"wrote {note.write_note(render_note(table, tolerance_frame, args, month_bias, design), load.results_dir(RQ) / 'aging_recovery.md')}")
     print(f"result: {n_passed} of {n_groups} setting checks on the asserted seeds have every row passed; {verdict['n_bias_flags']} of "
           f"{verdict['n_asserted']} quantities flagged by the guard, {verdict['n_tol_misses']} of {verdict['n_tol_checks']} tolerance misses "
           f"(bound {verdict['tol_miss_bound']}), {verdict['n_interval_misses']} of {verdict['n_interval_checks']} interval misses "
@@ -983,7 +1092,10 @@ def main():
     if not verdict["passes"]:
         failed = asserted[asserted["within_tol"].eq(False) | asserted["covered"].eq(False) | asserted["passed"].eq(False)]
         shown = failed[["version", "setting", "seed", "quantity", "fit", "bin", "planted", "estimate", "lo", "hi", "tol", "within_tol", "covered", "passed"]]
-        print(f"FAIL: the count rule fails; rows outside tolerance or interval:\n{shown.to_string(index=False)}")
+        print(f"FAIL: the stage fails{'' if verdict['count_rule_holds'] else ' its count rule'}; rows outside tolerance or interval:\n"
+              f"{shown.to_string(index=False)}")
+        for line in failure_text(verdict, unusable_rows(judged), design):  # a failed network or a missing quantity is named where it is seen
+            print(f"error: {line}", file=sys.stderr)
         return 3
     return 0
 

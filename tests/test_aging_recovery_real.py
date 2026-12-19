@@ -531,4 +531,9 @@ def test_rule_functions_give_the_committed_verdict_and_rows(committed):
                  "n_asserted", "n_bias_flags"):
         assert verdict[name] == int(float(numbers[name])), name
     assert verdict["passes"] is True and int(float(numbers["stage_passes"])) == 1
+    design = mod.design_keys(load.VERSIONS, mod.SETTING_NAMES)  # no network failed and no quantity of the design is missing in the committed run
+    assert len(design) == 141
+    full = mod.stage_verdict(judged_rows, computed, design)
+    assert (full["n_unusable"], full["n_missing"], full["passes"]) == (0, 0, True)
+    assert {k for k in design if (k[0], k[1], k[2], k[3], k[4]) in {mod._key(t) for t in computed if t["asserted"]}} == set(design)
     assert (verdict["n_asserted"], verdict["n_tol_checks"], verdict["n_tol_misses"], verdict["n_interval_misses"], verdict["n_bias_flags"]) == (141, 423, 0, 0, 0)
