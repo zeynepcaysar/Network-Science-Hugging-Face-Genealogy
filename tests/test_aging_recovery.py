@@ -427,6 +427,169 @@ def test_thin_bin_is_reported():
     assert tol[("bin", 1)]["bias_ok"] is None and np.isnan(tol[("bin", 1)]["bias_crit"])
 
 
+# ---------------------------------------------------------------- a network without a usable estimate (CR-01)
+def dead(row, note="no estimate: too few hits"):
+    """The row of a network that gave no estimate, as network_rows writes it: planted and estimate NaN, no hits, not converged, a fit_note."""
+    return {**row, "planted": float("nan"), "estimate": float("nan"), "hits": 0, "converged": False, "fit_note": note}
+
+
+def exp_bin_rows(seeds, role, dead_at=(), bins=(0, 1)):
+    """Raw rows of exp_tau120 bins of the beta = 1 fit (an asserted kind), one per seed and bin; the (bin, seed) in dead_at gave no estimate."""
+    rows = []
+    for seed in seeds:
+        for b in bins:
+            row = hand_row(seed, role, "bin", "beta1", bin=b, planted=1.0, estimate=1.0 + 0.01 * (-1) ** seed, lo=0.9, hi=1.1, hits=100,
+                           setting="exp_tau120", estimator="agefit-1")
+            rows.append(dead(row) if (b, seed) in dead_at else row)
+    return rows
+
+
+def test_failed_calibration_network_keeps_its_quantity_asserted():
+    """A calibration network without an estimate writes bin rows with no hits and no estimate. The hits of the quantity are those of the
+    rows that have an estimate: the bin stays asserted (n_calib 9, the hits of the other seeds), not reported for too few hits. A bin whose
+    every calibration row failed is asserted by its kind too (its n_calib 0 is flagged by the guard), not demoted."""
+    mod = stage_module()
+    rows = exp_bin_rows(range(1, 11), "calibration", dead_at={(1, 4)})
+    tolerances = {t["bin"]: t for t in mod.tolerance_rows(rows)}
+    assert tolerances[0]["asserted"] is True and tolerances[0]["n_calib"] == 10
+    assert tolerances[1]["asserted"] is True and tolerances[1]["reason"] == "" and tolerances[1]["n_calib"] == 9
+    assert tolerances[1]["min_hits"] == 100 and tolerances[1]["bias_ok"] is True
+    rows = exp_bin_rows(range(1, 11), "calibration", dead_at={(1, s) for s in range(1, 11)})
+    bin1 = {t["bin"]: t for t in mod.tolerance_rows(rows)}[1]
+    assert bin1["asserted"] is True and bin1["n_calib"] == 0 and bin1["bias_ok"] is False
+    thin = exp_bin_rows(range(1, 11), "calibration")  # a thin bin among rows that have estimates is still reported
+    thin[3]["hits"] = 29
+    assert {t["bin"]: t for t in mod.tolerance_rows(thin)}[1]["asserted"] is False
+
+
+def failing_run(role_dead="calibration", dead_at=None, n_assert=3):
+    """(judged rows, tolerances) of the eleven free bins of exp_tau120 with ten calibration seeds and asserted seeds 101 to 103 (n_assert of
+    them; 33 checks, so the count rule allows one tolerance miss), the (bin, seed) in dead_at without an estimate, and one reported-kind row (the joint fit of the exponential) and one default-step row,
+    both without an estimate."""
+    free = tuple(b for b in range(12) if b != 5)
+    if dead_at is None:
+        dead_at = ((1, 4),) if role_dead == "calibration" else ((1, 101),)
+    rows = exp_bin_rows(range(1, 11), "calibration", dead_at if role_dead == "calibration" else (), free)
+    rows += exp_bin_rows(range(101, 101 + n_assert), "assert", dead_at if role_dead == "assert" else (), free)
+    rows += [dead(hand_row(1, "calibration", "bin", "joint", bin=0, setting="exp_tau120", estimator="agefit-1", hits=100)),
+             dead(hand_row(1, "default_step", "bin", "beta1", bin=0, setting="exp_tau120", estimator="agefit-1", hits=100))]
+    return judged(rows)
+
+
+def test_a_failed_network_fails_the_stage():
+    """A calibration or an asserted network without an estimate fails the stage whatever the counts say: n_unusable counts the rows of an
+    asserted kind (calibration or asserted seeds, raw role assert or judged asserted and reported), passes is False, stage_passed is False
+    on every asserted row and the failed asserted row itself has passed False. A reported kind and a default-step row do not count."""
+    mod = stage_module()
+    for role_dead in ("calibration", "assert"):
+        out, tolerances = failing_run(role_dead)
+        verdict = mod.stage_verdict(out, tolerances)
+        assert verdict["passes"] is False, (role_dead, verdict)
+        assert verdict["n_unusable"] == 1, (role_dead, verdict)
+        assert (verdict["n_bias_flags"], verdict["n_tol_misses"]) == (0, 1 if role_dead == "assert" else 0), verdict
+        assert {r["stage_passed"] for r in out if r["role"] == "asserted"} == {False}
+        if role_dead == "assert":
+            (failed,) = [r for r in out if r["role"] == "asserted" and r["seed"] == 101 and r["bin"] == 1]
+            assert failed["passed"] is False
+            assert all(r["passed"] is True for r in out if r["role"] == "asserted" and (r["bin"], r["seed"]) != (1, 101))
+        raw = [{**r, "role": "assert" if r["role"] in ("asserted", "reported") else r["role"]} for r in out]  # the filter must match raw roles too
+        assert mod.stage_verdict(raw, tolerances)["n_unusable"] == 1
+    clean, tolerances = failing_run(dead_at=())
+    ok = mod.stage_verdict(clean, tolerances)
+    assert ok["passes"] is True and ok["n_unusable"] == 0 and ok["n_missing"] == 0
+
+
+def test_a_failed_network_among_many_checks_still_fails():
+    """With 141 quantities and 3 seeds a count rule that allows 4 tolerance misses and 30 interval misses must not let a failed asserted
+    network through: its rows are not misses to be counted away."""
+    mod = stage_module()
+    rows, tolerances = verdict_inputs(141)
+    for r in rows[:2]:
+        r.update({"setting": "step_beta1", "fit": "beta1", "quantity": "bin", "estimate": float("nan"), "fit_note": "no estimate", "within_tol": False,
+                  "covered": False, "converged": False})
+    verdict = mod.stage_verdict(rows, tolerances)
+    assert verdict["n_tol_misses"] == 2 <= verdict["tol_miss_bound"] and verdict["n_interval_misses"] == 2 <= verdict["interval_miss_bound"]
+    assert verdict["passes"] is False and verdict["n_unusable"] == 2
+
+
+def test_the_design_has_every_quantity():
+    """design_keys is the asserted-kind quantities a run must have: 47 per version (tau and 11 bins, nu and 11 bins, 11 bins, the joint beta
+    and 11 bins), 141 for three versions; a quantity missing from the tolerance table is counted in n_missing and fails the stage."""
+    mod = stage_module()
+    design = mod.design_keys(("full", "no_swarm", "quant_collapsed"), mod.SETTING_NAMES)
+    assert len(design) == 141 and len({k[0] for k in design}) == 3
+    assert len(mod.design_keys(("no_swarm",), ("exp_tau120",))) == 12 and len(mod.design_keys(("no_swarm",), ("step_beta1",))) == 11
+    assert all(k[3] != "bin" or k[4] != 5 for k in design)  # the reference bin (30-60 days) is not a quantity
+    one = mod.design_keys(("no_swarm",), ("exp_tau120",))
+    tolerances = [hand_tolerance(b, setting="exp_tau120") for b in range(12) if b != 5]
+    tolerances = [{**t, "quantity": "bin", "fit": "beta1"} for t in tolerances][:-1]  # eleven bins is the design minus tau; one bin less
+    rows = [{"role": "asserted", "within_tol": True, "covered": True}] * 3
+    verdict = mod.stage_verdict(rows, tolerances, one)
+    assert verdict["n_missing"] == len(one) - len(tolerances) and verdict["passes"] is False
+    full = [{"version": k[0], "setting": k[1], "fit": k[2], "quantity": k[3], "bin": None if k[4] < 0 else k[4], "asserted": True, "n_calib": 10,
+             "bias_ok": True} for k in one]
+    assert mod.stage_verdict(rows, full, one)["n_missing"] == 0 and mod.stage_verdict(rows, full, one)["passes"] is True
+
+
+def test_note_states_the_rows_without_an_estimate():
+    """The note of a run with a calibration network that gave no estimate fails the stage in its first paragraph and says how many rows had no
+    usable estimate; a clean run has no such sentence."""
+    mod = stage_module()
+    table, tolerances, args = hand_run()
+    clean = mod.render_note(table, tolerances, args, month_bias_frame())
+    assert "no usable estimate" not in clean and "**Failed.**" not in clean
+    table = table.copy()
+    mine = table.index[(table["role"] == "calibration") & (table["setting"] == "step_beta1") & (table["seed"] == 4)]
+    for name, value in (("estimate", float("nan")), ("planted", float("nan")), ("hits", 0), ("converged", False), ("fit_note", "no estimate")):
+        table.loc[mine, name] = value
+    text = mod.render_note(table, tolerances, args, month_bias_frame())
+    assert "**Failed.**" in text and "the stage fails" in text
+    assert f"{len(mine)} rows had no usable estimate" in text and "no_swarm step_beta1 seed 4" in text
+
+
+def test_main_writes_the_tables_and_exits_3_for_a_network_without_an_estimate(tmp_path, monkeypatch, capsys):
+    """A run in which one calibration network gave no estimate writes the four outputs (the evidence of a long run is kept), exits 3, and says
+    on stderr how many rows had no usable estimate and which were the first; the note and numbers_aging_recovery.csv say the stage failed."""
+    mod = stage_module()
+    free = [b for b in range(12) if b != 5]
+    errors = {1: 0.01, 3: -0.01}  # the two live calibration seeds: a mean error of zero, so nothing is flagged
+
+    def fake_task(spec):
+        rows = []
+        for b in free:
+            row = hand_row(spec["seed"], spec["role"], "bin", "beta1", bin=b, planted=1.0, estimate=1.0 + errors.get(spec["seed"], 0.0),
+                           lo=0.9, hi=1.1, hits=100, setting=spec["setting"], estimator="agefit-1")
+            row["version"], row["sim_step"] = spec["version"], spec["step"]
+            rows.append(dead(row) if (spec["role"], spec["seed"]) == ("calibration", 2) else row)
+        return rows, 0.0
+
+    class Inline:
+        """A process pool that runs the task in this process."""
+        def __init__(self, max_workers=1):
+            pass
+
+        def submit(self, fn, spec):
+            return SimpleNamespace(result=lambda: fake_task(spec))
+
+        def shutdown(self, wait=True, cancel_futures=False):
+            pass
+
+    monkeypatch.setattr(mod, "ProcessPoolExecutor", Inline)
+    monkeypatch.setattr(mod, "read_month_bias", lambda versions: month_bias_frame())
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["aging_recovery.py", "--versions", "no_swarm", "--settings", "step_beta1", "--n-calib", "3",
+                                      "--assert-seeds", "101", "--reps", "5", "--provisional"])
+    assert mod.main() == 3
+    for name in OUTPUTS:
+        assert (tmp_path / "rq2" / name).is_file(), name
+    err = capsys.readouterr().err
+    assert f"{len(free)} rows" in err and "no usable estimate" in err and "step_beta1 seed 2" in err
+    numbers = read(tmp_path, "numbers_aging_recovery.csv")
+    assert numbers.loc[numbers["name"] == "stage_passes", "value"].iloc[0] == "0"
+    note = (tmp_path / "rq2" / "aging_recovery.md").read_text(encoding="utf-8")
+    assert "**Failed.**" in note and f"{len(free)} rows had no usable estimate" in note
+
+
 def test_mean_error():
     """mean_error and se_error are the hand values; a bias below the tolerance is caught by the guard, which leaves the tolerance unchanged
     and fails the row; a bias inside the guard's limit leaves the row passed."""
