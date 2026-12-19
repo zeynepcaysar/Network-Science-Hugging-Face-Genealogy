@@ -162,3 +162,77 @@ def test_point_id_matches_params(table, tmp_path):
                 assert (part["sigma"] == "").all() and set(part["sigma_source"]) == {"none"}
             else:
                 assert np.allclose(part["sigma"].astype(float), sigma, rtol=1e-7) and set(part["sigma_source"]) == {"aging_fitness"}
+
+
+# ================================================================ plan 07-24: the note says where the curve is cut and which step shift the networks carry
+NOTE_COMMIT_SUBJECT = "docs(07-24): aging_beta.md states the degree cut and the simulator step"
+TABLES = ("aging_beta.csv", "numbers_aging_beta.csv")
+STEP_SETTINGS = ("step_beta1", "step_joint")  # the settings of the recovery check that grow networks from the step curve
+OLD_STEP_SENTENCE = "first second of a batch"
+
+
+def committed_numbers(name):
+    """A committed numbers file of results/rq2 as text (stage, version, family, series, name, value), read from git HEAD."""
+    return frame(name)
+
+
+def one_value(numbers_frame, version, family, name, series=""):
+    """The one value of a numbers row; the assert says which row is missing or doubled."""
+    part = numbers_frame[(numbers_frame["version"] == version) & (numbers_frame["family"] == family) & (numbers_frame["name"] == name)
+                         & (numbers_frame["series"] == series)]
+    assert len(part) == 1, (version, family, name, series, len(part))
+    return float(part["value"].iloc[0])
+
+
+def percent_range(values):
+    """'low to high' of the printed percents ('low' alone when they print equal)."""
+    low, high = f"{min(values):.1%}", f"{max(values):.1%}"
+    return low if low == high else f"{low} to {high}"
+
+
+def test_beta_note_caveats_real():
+    """The committed note holds the cut sentence (k_trunc and hit share per version of the committed numbers_aging.csv) and the step sentence (the
+    default step, the recovery step and the youngest-bin errors of the committed numbers_aging_recovery.csv), each once, the cut sentence as its
+    own paragraph and the step sentence inside the paragraph on the networks, and not the fixed batch-start sentence they replaced."""
+    note = blob("aging_beta.md").decode("utf-8")
+    aging, recovery = committed_numbers("numbers_aging.csv"), committed_numbers("numbers_aging_recovery.csv")
+    # the rows the sentences are built from exist before anything is compared
+    assert len(aging) > 0 and len(recovery) > 0
+    parts = []
+    for version in VERSIONS:
+        k_trunc = one_value(aging, version, "joint", "k_trunc", "headline")
+        share = one_value(aging, version, "joint", "hit_share", "headline")
+        assert k_trunc == int(k_trunc) and 0 < share < 1, version
+        parts.append(f"{int(k_trunc):,} children on `{version}`, holding {share:.1%} of the edges of the dated parents")
+    cut = ("is fitted only on parent-moments with at most k_trunc children (the cut of its fit: " + "; ".join(parts)
+           + ") and is applied above the cut, where it was not fitted, so it is extrapolated for the largest hubs")
+    assert note.count(cut) == 1
+    default = one_value(recovery, "", "", "default_step")
+    recovery_step = one_value(recovery, "", "", "recovery_step")
+    assert recovery_step < default
+    errors = {b: [one_value(recovery, v, "pooled", f"bin{b}_default_rel_error", s) for v in VERSIONS for s in STEP_SETTINGS] for b in (0, 1)}
+    assert all(len(values) == 6 for values in errors.values())
+    step = (f"with the 12-step curve at the simulator's default step ({default:g}) carry the shift of the youngest age bins that the recovery "
+            f"check measures there: the mean relative error of the step value against the no-noise target is {percent_range(errors[0])} in age bin 0 "
+            f"and {percent_range(errors[1])} in age bin 1 over {', '.join(VERSIONS)} and the settings {' and '.join(STEP_SETTINGS)}. The "
+            f"recovery check grows its networks at a step of {recovery_step:g}, and `results/rq2/aging_recovery.md` gives the exact in-batch draws.")
+    assert note.count(step) == 1
+    paragraphs = note.split("\n\n")
+    assert [p for p in paragraphs if cut in p and step not in p]  # the cut sentence has its own paragraph, apart from the step sentence
+    assert len([p for p in paragraphs if step in p]) == 1 and "Each network is grown by load.simulate" in [p for p in paragraphs if step in p][0]
+    assert OLD_STEP_SENTENCE not in note
+
+
+def test_beta_tables_unchanged_by_note_rerun():
+    """aging_beta.csv and numbers_aging_beta.csv are byte-identical at HEAD to their blobs in the parent of the commit that regenerated the note,
+    and that commit changed only the note."""
+    out = subprocess.run(["git", "log", "-1", "--format=%H", "--fixed-strings", f"--grep={NOTE_COMMIT_SUBJECT}", "HEAD"],
+                         capture_output=True, cwd=ROOT, text=True)
+    commit = out.stdout.strip()
+    assert out.returncode == 0 and commit, "the commit that regenerated aging_beta.md is not in the history"
+    files = subprocess.run(["git", "show", "--name-only", "--format=", commit], capture_output=True, cwd=ROOT, text=True).stdout.split()
+    assert files == ["results/rq2/aging_beta.md"], files
+    for name in TABLES:
+        before = blob(name, ref=f"{commit}^")
+        assert len(before) > 0, name
+        assert blob(name) == before, name
