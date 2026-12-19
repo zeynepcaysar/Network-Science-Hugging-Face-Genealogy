@@ -445,12 +445,19 @@ CAPTION_START = ("Attachment against a model's age since its pool entry, joint f
 CAPTION_END = " The beta = 1 rows are in aging_groups.csv."
 
 
-def hand_recovery(failed=(), n_bins=12):
+def hand_recovery_frame(failed=(), n_bins=12):
     """An aging_recovery.csv frame read as text: one asserted step-bin row per bin, those in failed with passed False, and rows that are not
     step bins (a shape parameter that failed, a calibration bin) that the count must not take."""
     rows = [("asserted", "bin", str(b), "False" if b in failed else "True") for b in range(n_bins)]
     rows += [("asserted", "tau", "", "False"), ("calibration", "bin", "0", "False")]
     return pd.DataFrame(rows, columns=["role", "quantity", "bin", "passed"])
+
+
+def hand_recovery(failed=(), n_bins=12, passes=None):
+    """What the caption reads (aging_caveats.read_recovery's dict): the counts of the step bins of hand_recovery_frame and stage_passes, which
+    is False when a bin failed unless passes says otherwise."""
+    from rq2lib import aging_caveats
+    return aging_caveats.recovery_facts(hand_recovery_frame(failed, n_bins), (not failed) if passes is None else passes)
 
 
 def test_caption_follows_recovery():
@@ -469,7 +476,9 @@ def test_caption_follows_recovery():
     assert "failed in part, but not in the youngest bins" in older and "failed in the youngest bins" not in older
     assert "was not read" in unread and "does not say how well" in unread and "passed" not in unread and "failed" not in unread
     assert "records no bin of the step curve" in empty
-    texts = {"young": young, "passed": passed, "older": older, "unread": unread, "empty": empty}
+    shape = aging_groups.caption(hand_recovery(passes=False))   # failed on tau, nu, beta or a flag, with no failed bin: never described as passed
+    assert "did not pass the recovery check" in shape and "aging_recovery.md" in shape and "passed" not in shape.split(CAPTION_START)[1]
+    texts = {"young": young, "passed": passed, "older": older, "unread": unread, "empty": empty, "shape": shape}
     assert len(set(texts.values())) == len(texts)
     for name, text in texts.items():
         assert text.startswith(CAPTION_START) and text.endswith(CAPTION_END), name
@@ -491,12 +500,31 @@ def test_figure_draws_the_caption(monkeypatch):
 
 
 def test_recovery_is_read_once_or_none(tmp_path, monkeypatch):
-    """read_recovery gives the aging_recovery.csv of the results folder as text, and None when the file is not there."""
+    """read_recovery gives the counts of the aging_recovery.csv of the results folder with stage_passes of numbers_aging_recovery.csv, None when
+    the table is not there, and refuses a provisional table, a provisional numbers file and a missing stage_passes (a ValueError naming the file)."""
     import aging_groups
     monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
     assert aging_groups.read_recovery() is None
-    (tmp_path / "rq2").mkdir(exist_ok=True)
-    hand_recovery(failed=(1,)).to_csv(tmp_path / "rq2" / "aging_recovery.csv", index=False, lineterminator="\n")
-    frame = aging_groups.read_recovery()
-    assert list(frame.columns) == ["role", "quantity", "bin", "passed"] and set(frame["passed"]) == {"True", "False"}  # text, not booleans
-    assert aging_groups.caption(frame) == aging_groups.caption(hand_recovery(failed=(1,)))
+    folder = tmp_path / "rq2"
+    folder.mkdir(exist_ok=True)
+    table = hand_recovery_frame(failed=(1,))
+    table["provisional"] = "False"
+    table.to_csv(folder / "aging_recovery.csv", index=False, lineterminator="\n")
+    numbers = "stage,version,family,series,name,value\naging_recovery,,,,provisional,False\n"
+    (folder / "numbers_aging_recovery.csv").write_text(numbers, encoding="utf-8")
+    with pytest.raises(ValueError, match="stage_passes"):
+        aging_groups.read_recovery()
+    (folder / "numbers_aging_recovery.csv").write_text(numbers + "aging_recovery,,,,stage_passes,0\n", encoding="utf-8")
+    got = aging_groups.read_recovery()
+    assert got == {"n_bins": 12, "n_failed": 1, "n_young": 1, "stage_passes": False}
+    assert aging_groups.caption(got) == aging_groups.caption(hand_recovery(failed=(1,)))
+    table["provisional"] = "True"
+    table.to_csv(folder / "aging_recovery.csv", index=False, lineterminator="\n")
+    with pytest.raises(ValueError, match="aging_recovery.csv.*provisional|provisional.*aging_recovery.csv"):
+        aging_groups.read_recovery()
+    table["provisional"] = "False"
+    table.to_csv(folder / "aging_recovery.csv", index=False, lineterminator="\n")
+    (folder / "numbers_aging_recovery.csv").write_text(numbers.replace("provisional,False", "provisional,True") + "aging_recovery,,,,stage_passes,0\n",
+                                                       encoding="utf-8")
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv.*provisional|provisional.*numbers_aging_recovery.csv"):
+        aging_groups.read_recovery()

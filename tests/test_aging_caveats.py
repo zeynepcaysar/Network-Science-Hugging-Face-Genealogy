@@ -74,9 +74,11 @@ def test_cut_sentence_builder():
     assert "behind the networks of this note" in other and "no_swarm" not in other
 
 
-def write_recovery(folder, drop=None, bins=None):
-    """A numbers_aging_recovery.csv with the stage-wide steps and the default-step errors of bins 0 and 1 of both settings on three versions."""
+def write_recovery(folder, drop=None, bins=None, provisional="False", passes="1"):
+    """A numbers_aging_recovery.csv with the stage-wide steps and the default-step errors of bins 0 and 1 of both settings on three versions,
+    and the two rows that say what the stage was: provisional (False or True) and stage_passes (1 or 0); None leaves a row out."""
     rows = list(LINES) + ["aging_recovery,,,,default_step,0.01", "aging_recovery,,,,recovery_step,0.00125"]
+    rows += [f"aging_recovery,,,,{name},{value}" for name, value in (("provisional", provisional), ("stage_passes", passes)) if value is not None]
     errors = bins or {"full": (0.031, 0.012), "no_swarm": (0.045, 0.008), "quant_collapsed": (0.052, 0.014)}
     for version, (b0, b1) in errors.items():
         for setting, scale in (("step_beta1", 1.0), ("step_joint", 1.2)):
@@ -105,3 +107,63 @@ def test_step_lag_sentence_builder(tmp_path):
         write_recovery(tmp_path, drop=drop)
         with pytest.raises(ValueError, match=f"numbers_aging_recovery.csv.*{drop.split(',')[-1]}|{drop.split(',')[-1]}.*numbers_aging_recovery.csv"):
             aging_caveats.step_lag_sentence("a note", VERSIONS, tmp_path)
+
+
+def test_provisional_recovery_numbers_are_refused(tmp_path):
+    """A numbers_aging_recovery.csv of a provisional run (a subset, fewer replicates, another step) is not the outcome of the check: the shared
+    reader refuses it with a ValueError that names the file and says provisional, and so does a file without the provisional row; a file
+    without stage_passes is refused too (a missing verdict is an error, not a pass)."""
+    write_recovery(tmp_path, provisional="True")
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv.*provisional|provisional.*numbers_aging_recovery.csv"):
+        aging_caveats.step_lag_sentence("a note", VERSIONS, tmp_path)
+    write_recovery(tmp_path, provisional=None)
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv.*provisional|provisional.*numbers_aging_recovery.csv"):
+        aging_caveats.step_lag_sentence("a note", VERSIONS, tmp_path)
+    write_recovery(tmp_path, passes=None)
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv.*stage_passes|stage_passes.*numbers_aging_recovery.csv"):
+        aging_caveats.step_lag_sentence("a note", VERSIONS, tmp_path)
+    write_recovery(tmp_path)
+    assert aging_caveats.step_lag_sentence("a note", VERSIONS, tmp_path).startswith("Networks grown for a note")
+
+
+def write_recovery_table(folder, failed=(), provisional="False", shape_failed=False):
+    """A hand aging_recovery.csv (the columns the readers use): twelve asserted step bins, those in failed with passed False, a shape
+    parameter (failed when shape_failed), and a calibration row that must not be counted."""
+    rows = [("asserted", "bin", str(b), "False" if b in failed else "True", provisional) for b in range(12)]
+    rows += [("asserted", "tau", "", "False" if shape_failed else "True", provisional), ("calibration", "bin", "0", "False", provisional)]
+    lines = ["role,quantity,bin,passed,provisional"] + [",".join(r) for r in rows]
+    (folder / "aging_recovery.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_read_recovery_is_one_reader_for_the_notes(tmp_path):
+    """read_recovery gives None when aging_recovery.csv is not there, and otherwise the counts of the step bins (n_bins, n_failed, n_young) with
+    stage_passes taken from numbers_aging_recovery.csv, so a stage that failed on a shape parameter and not on a bin is not a pass. It refuses a
+    provisional table, a provisional numbers file, a missing numbers file or stage_passes, and a pass that leaves failed bins."""
+    assert aging_caveats.read_recovery(tmp_path) is None
+    write_recovery(tmp_path)
+    assert aging_caveats.read_recovery(tmp_path) is None
+    write_recovery_table(tmp_path)
+    got = aging_caveats.read_recovery(tmp_path)
+    assert got == {"n_bins": 12, "n_failed": 0, "n_young": 0, "stage_passes": True}
+    write_recovery_table(tmp_path, shape_failed=True)
+    write_recovery(tmp_path, passes="0")
+    got = aging_caveats.read_recovery(tmp_path)
+    assert got == {"n_bins": 12, "n_failed": 0, "n_young": 0, "stage_passes": False}   # no bin failed, the stage did
+    write_recovery_table(tmp_path, failed=(0, 7))
+    assert aging_caveats.read_recovery(tmp_path) == {"n_bins": 12, "n_failed": 2, "n_young": 1, "stage_passes": False}
+    write_recovery(tmp_path, passes="1")   # the numbers say passed, the table has failed bins
+    with pytest.raises(ValueError, match="aging_recovery.csv.*stage_passes|stage_passes.*aging_recovery.csv"):
+        aging_caveats.read_recovery(tmp_path)
+    write_recovery_table(tmp_path, provisional="True")
+    with pytest.raises(ValueError, match="aging_recovery.csv.*provisional|provisional.*aging_recovery.csv"):
+        aging_caveats.read_recovery(tmp_path)
+    write_recovery_table(tmp_path)
+    write_recovery(tmp_path, provisional="True")
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv.*provisional|provisional.*numbers_aging_recovery.csv"):
+        aging_caveats.read_recovery(tmp_path)
+    write_recovery(tmp_path, passes=None)
+    with pytest.raises(ValueError, match="stage_passes"):
+        aging_caveats.read_recovery(tmp_path)
+    (tmp_path / "numbers_aging_recovery.csv").unlink()
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv"):
+        aging_caveats.read_recovery(tmp_path)

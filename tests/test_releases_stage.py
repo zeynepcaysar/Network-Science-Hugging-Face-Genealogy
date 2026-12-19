@@ -211,6 +211,15 @@ def committed_frame(name):
     return pd.read_csv(io.BytesIO(committed_bytes(name)), dtype=str, keep_default_na=False)
 
 
+def committed_recovery():
+    """releases.recovery_of the committed recovery table, with stage_passes taken from the committed numbers file."""
+    import releases
+    numbers = committed_frame("numbers_aging_recovery.csv")
+    wide = (numbers["version"] == "") & (numbers["family"] == "") & (numbers["series"] == "")
+    passes = numbers.loc[wide & (numbers["name"] == "stage_passes"), "value"].iloc[0] == "1"
+    return releases.recovery_of(committed_frame("aging_recovery.csv"), passes)
+
+
 def committed_generations():
     """release_generations.csv as committed, with the counts as integers (the columns the notes read)."""
     frame = committed_frame("release_generations.csv")
@@ -239,7 +248,7 @@ def test_release_note_sentences_follow_the_inputs_and_keep_the_committed_text():
     from rq2lib import release
     text = committed_bytes("releases.md").decode("utf-8")
     generations = committed_generations()
-    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    recovery = committed_recovery()
     rendered = releases.render_note(empty_stats(), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS, recovery=recovery)
     starts = ("For the Llama 3 to 3.1", "The limits of a matched base", "The gap describes", "The aging parameter file is")
     mine, theirs = note_paragraphs(rendered, *starts), note_paragraphs(text, *starts)
@@ -258,25 +267,64 @@ def test_recovery_sentence_of_the_release_notes_follows_the_recovery_table():
     passed or failed, and each branch (no failure, failure on the youngest bins, failure spread over the ages, no bin, table not read) is
     checked on a hand-made table, so no branch depends on what the committed table says."""
     import releases
-    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    recovery = committed_recovery()
     assert recovery["n_bins"] > 0
     sentence = releases.recovery_sentence(recovery)
     assert sentence in committed_bytes("releases.md").decode("utf-8")
     assert sentence in committed_bytes("release_small.md").decode("utf-8")
     assert "aging_recovery.md" in sentence
 
-    passed = releases.recovery_sentence({"n_bins": 100, "n_failed": 0, "n_young": 0})
+    passed = releases.recovery_sentence({"n_bins": 100, "n_failed": 0, "n_young": 0, "stage_passes": True})
     assert "failed" not in passed and "came back in every age bin" not in passed
     assert "recovery check of the step curve passed" in passed and "no more misses than chance allows" in passed and "aging_recovery.md" in passed
-    young = releases.recovery_sentence({"n_bins": 100, "n_failed": 3, "n_young": 2})
+    young = releases.recovery_sentence({"n_bins": 100, "n_failed": 3, "n_young": 2, "stage_passes": False})
     assert "failed in part, most clearly on the youngest age bins" in young and "least well recovered" in young and "passed" not in young
-    spread = releases.recovery_sentence({"n_bins": 100, "n_failed": 3, "n_young": 1})
+    spread = releases.recovery_sentence({"n_bins": 100, "n_failed": 3, "n_young": 1, "stage_passes": False})
     assert "failed in part" in spread and "most clearly on the youngest" not in spread and "not mostly on the youngest age bins" in spread
     assert "passed" not in spread
-    empty = releases.recovery_sentence({"n_bins": 0, "n_failed": 0, "n_young": 0})
+    empty = releases.recovery_sentence({"n_bins": 0, "n_failed": 0, "n_young": 0, "stage_passes": True})
     assert "records no bin of the step curve" in empty and "passed" not in empty and "failed" not in empty
     unread = releases.recovery_sentence(None)
     assert "aging_recovery.csv" in unread and "failed" not in unread and "was not read" in unread
+
+
+def test_a_stage_that_failed_without_a_failed_bin_is_not_described_as_passed():
+    """A recovery stage can fail on a shape parameter (tau, nu, the joint beta), on a flagged quantity or on a network without an estimate with
+    every step bin passed: the sentence takes the verdict from stage_passes, says the count rule was not passed and that no bin is marked failed,
+    and does not say passed."""
+    import releases
+    shape = releases.recovery_sentence({"n_bins": 100, "n_failed": 0, "n_young": 0, "stage_passes": False})
+    assert "did not pass its count rule" in shape and "no bin of the step curve is marked failed" in shape and "aging_recovery.md" in shape
+    assert "passed" not in shape and "no more misses than chance allows" not in shape
+    passed = releases.recovery_sentence({"n_bins": 100, "n_failed": 0, "n_young": 0, "stage_passes": True})
+    assert "passed" in passed and shape != passed
+
+
+def test_recovery_reader_refuses_a_provisional_table_and_follows_stage_passes(tmp_path, monkeypatch):
+    """releases.read_recovery is the shared reader: a provisional aging_recovery.csv or numbers file, or a numbers file without stage_passes, stops
+    it with a ValueError that names the file (the stage prints it and exits 1); a stage that failed on a shape parameter is not described as passed."""
+    import releases
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    folder = tmp_path / "rq2"
+    folder.mkdir()
+    assert releases.read_recovery() is None
+    table = "role,quantity,bin,passed,provisional\n" + "".join(f"asserted,bin,{b},True,{{}}\n" for b in range(12)) + "asserted,tau,,False,{}\n"
+    (folder / "aging_recovery.csv").write_text(table.format(*["False"] * 13), encoding="utf-8")
+    numbers = "stage,version,family,series,name,value\naging_recovery,,,,provisional,False\n"
+    (folder / "numbers_aging_recovery.csv").write_text(numbers, encoding="utf-8")
+    with pytest.raises(ValueError, match="stage_passes"):
+        releases.read_recovery()
+    (folder / "numbers_aging_recovery.csv").write_text(numbers + "aging_recovery,,,,stage_passes,0\n", encoding="utf-8")
+    got = releases.read_recovery()
+    assert got["stage_passes"] is False and got["n_failed"] == 0 and "did not pass" in releases.recovery_sentence(got)
+    (folder / "aging_recovery.csv").write_text(table.format(*["True"] * 13), encoding="utf-8")
+    with pytest.raises(ValueError, match="aging_recovery.csv.*provisional|provisional.*aging_recovery.csv"):
+        releases.read_recovery()
+    (folder / "aging_recovery.csv").write_text(table.format(*["False"] * 13), encoding="utf-8")
+    (folder / "numbers_aging_recovery.csv").write_text(numbers.replace("provisional,False", "provisional,True") + "aging_recovery,,,,stage_passes,1\n",
+                                                       encoding="utf-8")
+    with pytest.raises(ValueError, match="numbers_aging_recovery.csv.*provisional|provisional.*numbers_aging_recovery.csv"):
+        releases.read_recovery()
 
 
 def test_small_release_note_recovery_paragraph_keeps_the_committed_text():
@@ -285,7 +333,7 @@ def test_small_release_note_recovery_paragraph_keeps_the_committed_text():
     from rq2lib import release
     text = committed_bytes("release_small.md").decode("utf-8")
     generations = committed_generations()
-    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    recovery = committed_recovery()
     pairs = releases.SMALL_PAIRS
     base_release = releases.base_release_of(pairs)
     args = (empty_stats(), generations, pairs, list(VERSIONS), 1000, False, AGING_FACTS, base_release)
@@ -776,7 +824,7 @@ def test_uploader_section_labelled():
     import releases
     from rq2lib import release
     generations = committed_generations()
-    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    recovery = committed_recovery()
     detail = releases.render_note(stats_for(release.DETAIL_PAIRS, release.BASE_RELEASE), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False,
                                   AGING_FACTS, recovery=recovery)
     pairs = releases.SMALL_PAIRS
@@ -843,7 +891,7 @@ def test_release_note_has_cut_sentence():
     import releases
     from rq2lib import aging_caveats, release
     generations = committed_generations()
-    recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
+    recovery = committed_recovery()
     cut = committed_cut()
     sentence = aging_caveats.cut_sentence("the predicted shares", cut, list(VERSIONS))
     text = releases.render_note(empty_stats(), generations, release.DETAIL_PAIRS, list(VERSIONS), 1000, False, AGING_FACTS, recovery=recovery, cut=cut)

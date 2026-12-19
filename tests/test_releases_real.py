@@ -406,7 +406,10 @@ def test_only_recovery_sentence_changed():
     base = before_the_rerun()
     for name in RERUN_NUMBERS:
         assert blob(f"results/rq2/{name}") == blob(f"results/rq2/{name}", base), name
-    sentence = releases.recovery_sentence(releases.recovery_of(committed_table("aging_recovery.csv")))
+    numbers = committed_table("numbers_aging_recovery.csv")
+    wide = (numbers["version"] == "") & (numbers["family"] == "") & (numbers["series"] == "")
+    passes = numbers.loc[wide & (numbers["name"] == "stage_passes"), "value"].iloc[0] == "1"
+    sentence = releases.recovery_sentence(releases.recovery_of(committed_table("aging_recovery.csv"), passes))
     for name in ("releases.md", "release_small.md"):
         old = blob(f"results/rq2/{name}", base).decode("utf-8").split("\n\n")
         new = blob(f"results/rq2/{name}").decode("utf-8").split("\n\n")
