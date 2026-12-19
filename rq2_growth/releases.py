@@ -11,8 +11,9 @@ Run:   python rq2_growth/releases.py [--set detail|small] [--versions full no_sw
 Input: the frozen network through load.py (HFG_DATA replaces data/) and the date supplement (load.supplement_sec); the frozen official
        list rq2_growth/external/official_list.csv (md5-checked by rq2lib.official, and against the data's own md5 and official counts);
        results/rq2/aging_params_{version}.csv of plan 07-01 (the joint row: kernel point and 12-step curve, read through
-       rq2lib.aging_params); results/rq2/aging_recovery.csv when it exists, for the one sentence of the note on how well the step curve
-       was recovered (without it the note says it did not read the table). The release rule and the eleven pairs are fixed in
+       rq2lib.aging_params); results/rq2/aging_recovery.csv when it exists, with stage_passes of numbers_aging_recovery.csv, for the one
+       sentence of the note on how well the step curve was recovered (without the table the note says it did not read it; a provisional
+       table or numbers file, or a numbers file without stage_passes, stops the run with exit 1). The release rule and the eleven pairs are fixed in
        rq2lib.release before any share is computed.
 Steps: per version the pooled four-family net with the window of the headline stage, the age pieces at the 11 edges of the aging file
        and the counted hits; for every generation of the rule its models, children and event month (first dated child from another
@@ -57,7 +58,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import (agefit, aging_caveats, aging_note, aging_params, bootstrap, events, exposure, groups, note, official, params,  # noqa: E402
+from rq2lib import (agefit, aging_caveats, aging_params, bootstrap, events, exposure, groups, note, official, params,  # noqa: E402
                     release, stagekit)
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
@@ -403,34 +404,36 @@ def fewest_models_text(generations, pairs, shown):
     return f" ({label} has {number_word(counts[label])} official model{'' if counts[label] == 1 else 's'} in the list)"
 
 
-def recovery_of(frame):
-    """{'n_bins', 'n_failed', 'n_young'}: the asserted step-curve bins of an aging_recovery.csv frame read as text, those that failed and
-    those of them in the youngest bins (rq2lib.aging_note.step_failures, the count the aging note uses)."""
-    missing = [c for c in ("role", "quantity", "passed", "bin") if c not in frame.columns]
-    if missing:
-        raise ValueError(f"aging_recovery.csv has no column {missing}")
-    n_bins, n_failed, n_young = aging_note.step_failures(frame)
-    return {"n_bins": n_bins, "n_failed": n_failed, "n_young": n_young}
+def recovery_of(frame, stage_passes):
+    """{'n_bins', 'n_failed', 'n_young', 'stage_passes'}: the asserted step-curve bins of an aging_recovery.csv frame read as text, those that
+    failed and those of them in the youngest bins (rq2lib.aging_note.step_failures, the count the aging note uses), and the verdict of the
+    stage (stage_passes of numbers_aging_recovery.csv; aging_caveats.recovery_facts)."""
+    return aging_caveats.recovery_facts(frame, stage_passes)
 
 
 def read_recovery():
-    """recovery_of the committed results/rq2/aging_recovery.csv (HFG_RESULTS applies), or None when the file is not there."""
-    path = load.results_dir(RQ) / "aging_recovery.csv"
-    if not path.is_file():
-        return None
-    return recovery_of(pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8"))
+    """The recovery facts of the committed results/rq2/aging_recovery.csv and numbers_aging_recovery.csv (HFG_RESULTS applies), or None when the
+    table is not there; ValueError when either is provisional or the numbers file has no stage_passes (aging_caveats.read_recovery)."""
+    return aging_caveats.read_recovery()
 
 
 def recovery_sentence(recovery):
-    """The sentence of the status paragraph on the recovery check of the aging curve, from recovery_of (None: the table was not read)."""
+    """The sentence of the status paragraph on the recovery check of the aging curve, from recovery_of (None: the table was not read).
+
+    "Passed" is the stage's own verdict (stage_passes), not the absence of failed bins: a stage that failed on a shape parameter, a flagged
+    quantity or a network without an estimate, with every bin passed, is said to have not passed its count rule."""
     if recovery is None:
         return ("The recovery check of the curve (`results/rq2/aging_recovery.csv`) was not read for this note, so the note does not say "
                 "how well the curve was recovered.")
     if not recovery["n_bins"]:
         return "`results/rq2/aging_recovery.md` records no bin of the step curve, so the note does not say how well the curve was recovered."
-    if not recovery["n_failed"]:
+    if recovery["stage_passes"]:
         return ("`results/rq2/aging_recovery.md` records that the recovery check of the step curve passed, with no more misses than chance allows "
                 "(the note has the counts).")
+    if not recovery["n_failed"]:
+        return ("`results/rq2/aging_recovery.md` records that the recovery check of the curve did not pass its count rule, although no bin of the "
+                "step curve is marked failed (the failure is in a shape parameter, a flagged quantity or a network without an estimate), so the "
+                "curve is not shown to be recovered.")
     if recovery["n_young"] * 2 > recovery["n_failed"]:
         return ("`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest "
                 "age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.")

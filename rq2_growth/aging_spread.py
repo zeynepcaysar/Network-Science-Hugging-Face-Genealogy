@@ -12,7 +12,8 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) with the dat
        evaluated: this reading is not part of it, so no preflight is run. results/rq2/numbers_aging.csv (the degree cut of the aging curve)
        and results/rq2/numbers_aging_recovery.csv (the default step of the simulator and the shift of the youngest age bins that the
        recovery check measures there) are read for the two caveat sentences of the note only (rq2lib.aging_caveats): a table does not
-       depend on them, and a missing file or name stops the run with exit 1 before any task.
+       depend on them, and a missing file or name, a provisional recovery numbers file or one without stage_passes stops the run with exit 1
+       before any task.
 Steps: per version one pooled four-family net with all parents (delayed entry, as the Phase 6 reading), its age pieces at the 11
        edges of rq2lib.agefit.AGE_EDGES_DAYS_FINE, and for each of the two kernel rows (joint, beta = 1) the aged reading of
        rq2lib.aging_fitness: phi and the held-out gain per hit of eta fitted before fitness_rule.CUTOFF, with the kernel point of the

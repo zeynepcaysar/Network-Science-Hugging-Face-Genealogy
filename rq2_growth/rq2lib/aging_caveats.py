@@ -7,13 +7,20 @@ Two sentences that every note which grows or predicts from the 12-step aging cur
 - the step lag: networks grown with the step curve at the simulator's default step carry the shift of the youngest age bins that the recovery
   check measures there. step_lag_sentence reads the stage-wide default_step and recovery_step and the mean relative error of bins 0 and 1 at the
   default step (step_beta1 and step_joint, every version) from numbers_aging_recovery.csv.
+- the recovery verdict: read_recovery is the one reader of the recovery check for the notes that say how it came out (releases.py,
+  aging_groups.py): the counts of the asserted step bins of aging_recovery.csv and stage_passes of numbers_aging_recovery.csv, the stage's own
+  verdict. A stage can fail on a shape parameter, a flagged quantity or a network without an estimate with every step bin passed, so "passed"
+  is taken from stage_passes, never from the bins alone.
 
 Every number comes from the numbers file and none is fixed in code. A missing file, version, name or row raises a ValueError that names the
-file, so a stage that states the sentence stops before it writes anything.
+file, so a stage that states the sentence stops before it writes anything. The recovery readers refuse a provisional table or numbers file
+(a subset or a shortened run is not the outcome of the check) and a numbers file without stage_passes (an old file does not say whether the
+stage passed; a missing verdict is an error, not a pass).
 
     cut = read_cut(("full", "no_swarm", "quant_collapsed"))                               # {version: {"aging_k_trunc", "aging_hit_share"}}
     cut_sentence("the predicted shares", cut, ("full", "no_swarm", "quant_collapsed"))    # one sentence
     step_lag_sentence("the second fitness reading", ("full", "no_swarm", "quant_collapsed"))
+    read_recovery()          # None (no table), or {"n_bins", "n_failed", "n_young", "stage_passes"}
 """
 from pathlib import Path
 
@@ -21,11 +28,13 @@ import numpy as np
 import pandas as pd
 
 import load
-from rq2lib import note, stagekit
+from rq2lib import aging_note, note, stagekit
+from rq2lib.numbers import as_bool
 
 RQ = "rq2"
 AGING_NUMBERS = "numbers_aging.csv"
 RECOVERY_NUMBERS = "numbers_aging_recovery.csv"
+RECOVERY_TABLE = "aging_recovery.csv"
 CUT_FIT = "joint"       # the fit whose cut the notes state
 CUT_SERIES = "headline"
 STEP_SETTINGS = ("step_beta1", "step_joint")   # the settings of the recovery check that grow networks from the step curve
@@ -81,11 +90,73 @@ def range_text(values):
     return low if low == high else f"{low} to {high}"
 
 
+def read_recovery_numbers(results=None):
+    """numbers_aging_recovery.csv as a frame of text (results as in read_numbers), refused when it is not the outcome of a finished run.
+
+    ValueError naming the file when it is missing, has no provisional row, is marked provisional, or has no stage_passes row (the verdict of
+    the stage; an old file without it does not say whether the stage passed).
+    """
+    frame = read_numbers(RECOVERY_NUMBERS, results)
+    try:
+        provisional = as_bool(stagekit.number_of(frame, "", "", "provisional"))
+    except (KeyError, ValueError) as e:
+        raise ValueError(f"{RECOVERY_NUMBERS} has no usable provisional row: {e}") from e
+    if provisional:
+        raise ValueError(f"{RECOVERY_NUMBERS} is marked provisional - run aging_recovery.py in full first")
+    try:
+        stagekit.number_of(frame, "", "", "stage_passes")
+    except KeyError as e:
+        raise ValueError(f"{RECOVERY_NUMBERS} has no stage_passes row, so it does not say whether the check passed - run aging_recovery.py again: {e}") from e
+    return frame
+
+
+def recovery_passes(frame):
+    """The verdict of the stage as a bool, from stage_passes of a read_recovery_numbers frame (1 or 0 as the stage writes it, or True and False)."""
+    text = stagekit.number_of(frame, "", "", "stage_passes")
+    if text in ("1", "True"):
+        return True
+    if text in ("0", "False"):
+        return False
+    raise ValueError(f"{RECOVERY_NUMBERS}: stage_passes is {text!r}, not 1 or 0")
+
+
+def recovery_facts(frame, stage_passes):
+    """{'n_bins', 'n_failed', 'n_young', 'stage_passes'}: the asserted step-curve bins of an aging_recovery.csv frame read as text, those that
+    failed and those of them in the youngest bins (aging_note.step_failures, the count the aging note uses), and the verdict of the stage.
+
+    ValueError naming the file when a column is missing, or when the stage passed and a bin is marked failed (the two files are not of one run).
+    """
+    missing = [c for c in ("role", "quantity", "passed", "bin") if c not in frame.columns]
+    if missing:
+        raise ValueError(f"{RECOVERY_TABLE} has no column {missing}")
+    n_bins, n_failed, n_young = aging_note.step_failures(frame)
+    if stage_passes and n_failed:
+        raise ValueError(f"{RECOVERY_TABLE} has {n_failed} failed step bins, but stage_passes of {RECOVERY_NUMBERS} says the stage passed - the files are "
+                         "not of one run")
+    return {"n_bins": n_bins, "n_failed": n_failed, "n_young": n_young, "stage_passes": bool(stage_passes)}
+
+
+def read_recovery(results=None):
+    """recovery_facts of the aging_recovery.csv of the results folder (results as in read_numbers) and the stage_passes of its numbers file;
+    None when the table is not there (a note then says it did not read it).
+
+    ValueError naming the file when the table is marked provisional or the numbers file is refused (read_recovery_numbers).
+    """
+    folder = Path(results) if results is not None else load.results_dir(RQ)
+    path = folder / RECOVERY_TABLE
+    if not path.is_file():
+        return None
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    if "provisional" in frame.columns and (frame["provisional"] == "True").any():
+        raise ValueError(f"{RECOVERY_TABLE} is marked provisional - run aging_recovery.py in full first")
+    return recovery_facts(frame, recovery_passes(read_recovery_numbers(results)))
+
+
 def step_lag_sentence(subject, versions, results=None):
     """Two sentences on the step lag: networks grown for subject with the 12-step curve at the simulator's default step carry the youngest-bin
     shift of the recovery check, with the range over versions and settings of the mean relative error of the step value against the no-noise
     target in age bins 0 and 1, and a pointer to the exact in-batch draws in aging_recovery.md."""
-    frame = read_numbers(RECOVERY_NUMBERS, results)
+    frame = read_recovery_numbers(results)
     default = number(frame, RECOVERY_NUMBERS, "", "", "default_step")
     recovery = number(frame, RECOVERY_NUMBERS, "", "", "recovery_step")
     errors = {b: [number(frame, RECOVERY_NUMBERS, v, STEP_GROUP, f"bin{b}_default_rel_error", s) for v in versions for s in STEP_SETTINGS]

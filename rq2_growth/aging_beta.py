@@ -12,8 +12,8 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        age) and aging_params_{version}.csv (beta of the joint fit), each by a row selector (REAL_ROWS) that raises unless it finds
        exactly one row. results/rq2/numbers_aging.csv (the degree cut of the aging curve) and results/rq2/numbers_aging_recovery.csv (the
        default step of the simulator and the shift of the youngest age bins that the recovery check measures there) are read for the two
-       caveat sentences of the note only (rq2lib.aging_caveats): a table does not depend on them, and a missing file or name stops the run
-       with exit 1 before any network is grown.
+       caveat sentences of the note only (rq2lib.aging_caveats): a table does not depend on them, and a missing file or name, a provisional recovery
+       numbers file or one without stage_passes stops the run with exit 1 before any network is grown.
 Steps: per version three candidates are grown ten times (seeds 601 to 610, streams ("aging_beta", version, candidate, seed)) by
        load.simulate on the observed arrival schedule of the pooled four-family net: M3 (the beta = 1 row with a lognormal fitness
        of the sigma of the beta = 1 spread; without fitness, flagged, when that spread is too small to plant), joint (the joint row,

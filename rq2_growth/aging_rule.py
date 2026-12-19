@@ -12,7 +12,8 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        quoted and never recomputed, D-05); results/rq2/fitness_params_{version}.csv (the Phase 6 sigma, used when a spread is too small
        to plant); results/rq2/numbers_aging_recovery.csv (the default step of the simulator and the shift of the youngest age bins that the
        recovery check measures there), read for one sentence of the note only (rq2lib.aging_caveats): a table and the verdict do not
-       depend on it, and a missing file or name stops the run with exit 1 before any network is grown.
+       depend on it, and a missing file or name, a provisional recovery numbers file or one without stage_passes stops the run with exit 1
+       before any network is grown.
 Steps: per version, 10 networks of each of two cells grown by load.simulate on the observed arrival schedule of the version's four-family net:
        pop_aging (popularity and aging, no fitness: the joint row of the aging parameter file, its a, beta and 12-step curve) and
        pop_fitness_aging (popularity, fitness and aging: the beta = 1 row with a lognormal fitness of the sigma that rule_test_sigma gives,
