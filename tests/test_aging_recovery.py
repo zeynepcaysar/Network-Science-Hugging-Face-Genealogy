@@ -590,6 +590,51 @@ def test_main_writes_the_tables_and_exits_3_for_a_network_without_an_estimate(tm
     assert "**Failed.**" in note and f"{len(free)} rows had no usable estimate" in note
 
 
+# ---------------------------------------------------------------- a fit or a target that did not converge (WR-01)
+def test_target_that_did_not_converge_is_written_in_fit_note(monkeypatch):
+    """agebias.no_noise_fit can return converged False with an empty fit_note (agefit.fit does so): the bin rows of that network then have
+    no planted value and say "target: not converged" in fit_note, as a target that could not be fitted does. No column is added."""
+    mod = stage_module()
+    n_bins = 12
+    monkeypatch.setattr(mod.agebias, "no_noise_fit", lambda *a, **k: {"values": 1.5 + np.arange(n_bins, dtype=float), "fit_note": "", "converged": False})
+    schedule, end = syn_schedule(3000)
+    rows = mod.network_rows(calibration_spec("step_beta1", end), schedule, {"a": 1.0, "beta": 1.0, "aging": STEP_SPEC, "point_id": ""})
+    bins_ = [r for r in rows if r["quantity"] == "bin"]
+    assert bins_ and all(np.isnan(r["planted"]) and r["fit_note"] == "target: not converged" for r in bins_)
+    assert set(rows[0]) == {c for c in RECOVERY_COLUMNS if c not in ("tol", "covered", "within_tol", "passed", "stage_passed", "provisional")}
+    assert not any(mod.is_usable(r) for r in bins_) and mod.unusable_rows(bins_) == bins_
+
+
+def test_a_fit_that_did_not_converge_fails_the_stage():
+    """converged False is recorded and gates the row: a calibration or an asserted-seed row with an estimate on the target but a fit that
+    did not converge is not usable, so the stage fails (it passed before, with every asserted row on target), the asserted row has passed
+    False, and the note says the fit did not converge."""
+    mod = stage_module()
+    free = tuple(b for b in range(12) if b != 5)
+    for role, seeds, seed in (("calibration", range(1, 11), 4), ("assert", range(101, 104), 101)):
+        rows = exp_bin_rows(range(1, 11), "calibration", bins=free) + exp_bin_rows(range(101, 104), "assert", bins=free)
+        (target,) = [r for r in rows if r["role"] == role and r["seed"] == seed and r["bin"] == 1]
+        target["converged"] = False
+        out, tolerances = judged(rows)
+        verdict = mod.stage_verdict(out, tolerances)
+        assert verdict["count_rule_holds"] is True and verdict["n_tol_misses"] == 0 and verdict["n_interval_misses"] == 0
+        assert verdict["passes"] is False and verdict["n_unusable"] == 1, (role, verdict)
+        assert {r["stage_passed"] for r in out if r["role"] == "asserted"} == {False}
+        if role == "assert":
+            (failed,) = [r for r in out if r["role"] == "asserted" and r["seed"] == 101 and r["bin"] == 1]
+            assert failed["within_tol"] is True and failed["covered"] is True and failed["passed"] is False
+        (unusable,) = mod.unusable_rows(out)
+        assert "did not converge" in mod.row_text(unusable)
+    rows = exp_bin_rows(range(1, 11), "calibration", bins=free) + exp_bin_rows(range(101, 104), "assert", bins=free)
+    out, tolerances = judged(rows)
+    assert mod.stage_verdict(out, tolerances)["passes"] is True and mod.unusable_rows(out) == []
+    six = [{**r, "converged": False} for r in rows if r["role"] == "assert" and r["bin"] in (0, 1)]  # six asserted rows, all on target
+    assert len(six) == 6
+    rows = [r for r in rows if not (r["role"] == "assert" and r["bin"] in (0, 1))] + six
+    out, tolerances = judged(rows)
+    assert mod.stage_verdict(out, tolerances)["passes"] is False
+
+
 def test_mean_error():
     """mean_error and se_error are the hand values; a bias below the tolerance is caught by the guard, which leaves the tolerance unchanged
     and fails the row; a bias inside the guard's limit leaves the row passed."""
