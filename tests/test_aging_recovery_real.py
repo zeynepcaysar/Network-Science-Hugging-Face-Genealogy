@@ -226,7 +226,7 @@ def test_outcome_is_stated(committed, rule):
     readme_row = next(line for line in readme.splitlines() if line.startswith("| `aging_recovery.py`"))
     run_line = next(line for line in readme.splitlines() if line.startswith("python rq2_growth/aging_recovery.py"))
     assert f"1/{divisor:g} of the default simulator step" in readme_row
-    assert "no usable estimate" in readme_row and "network gave no usable estimate" in run_line  # exit 3 also covers a network without an estimate
+    assert "without a usable estimate" in readme_row and "a network gave no usable estimate" in run_line  # exit 3 also covers a network without an estimate
     if rule["stage_passes"]:
         assert "so the stage passed" in note and "**Failed.**" not in note
         assert "exits 0" in readme_row and "exits 0" in run_line
@@ -556,7 +556,7 @@ def test_nu_step_comparison_real(committed):
             f"is {min(spread):.3g} to {max(spread):.3g}.")
     assert line in note.split("\n")
     mean_abs = lambda name: np.mean([abs(float(numbers_by_version(committed, v, name))) for v in load.VERSIONS])
-    assert (mean_abs("nu_default_error"), mean_abs("nu_recovery_error")) == pytest.approx((default, recovery), rel=1e-6)  # the numbers file agrees
+    assert (mean_abs("nu_default_error"), mean_abs("nu_recovery_error")) == pytest.approx((default, recovery), rel=1e-4)  # the numbers file agrees (the table holds 8 digits)
 
 
 def numbers_by_version(committed, version, name):
