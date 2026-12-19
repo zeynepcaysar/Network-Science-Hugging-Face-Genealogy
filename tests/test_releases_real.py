@@ -379,3 +379,42 @@ def test_cut_sentence_real():
     assert "extrapolated for the largest hubs" in text and "where it was not fitted" in text
     small = blob("results/rq2/release_small.md").decode("utf-8")
     assert small.count("where it was not fitted") == 1 and "extrapolated for the largest hubs" not in small
+
+
+# ---------------------------------------------------------------- plan 07-23: the release notes after the recovery rerun
+FIRST_RERUN_COMMIT = "docs(07-23): releases.md quotes the rerun of the recovery check"
+RERUN_NUMBERS = ("release_generations.csv", "release_shares.csv", "numbers_releases.csv", "releases.png",
+                 "release_small_shares.csv", "numbers_release_small.csv", "release_small.png")
+
+
+def before_the_rerun():
+    """The commit before the first commit that reran a release note for the recovery sentence: the results of the release notes that carry
+    the uploader-only check and the degree cut, with the sentence of the failed recovery run."""
+    out = subprocess.run(["git", "log", "--format=%H", "--fixed-strings", f"--grep={FIRST_RERUN_COMMIT}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    found = out.stdout.decode("utf-8").split()
+    assert found, "the commit of the first release rerun for the recovery sentence is not in the history"
+    parent = subprocess.run(["git", "rev-parse", f"{found[-1]}^"], capture_output=True, cwd=ROOT)
+    assert parent.returncode == 0, parent.stderr.decode("utf-8", "replace")
+    return parent.stdout.decode("utf-8").strip()
+
+
+def test_only_recovery_sentence_changed():
+    """Against the commit before the rerun, every csv and figure of both release sets is byte-identical, and each note differs in exactly
+    one paragraph, the status paragraph that holds the recovery sentence, which is now the sentence of the committed recovery table."""
+    import releases
+    base = before_the_rerun()
+    for name in RERUN_NUMBERS:
+        assert blob(f"results/rq2/{name}") == blob(f"results/rq2/{name}", base), name
+    sentence = releases.recovery_sentence(releases.recovery_of(committed_table("aging_recovery.csv")))
+    for name in ("releases.md", "release_small.md"):
+        old = blob(f"results/rq2/{name}", base).decode("utf-8").split("\n\n")
+        new = blob(f"results/rq2/{name}").decode("utf-8").split("\n\n")
+        assert len(old) == len(new), name
+        changed = [i for i, (a, b) in enumerate(zip(old, new)) if a != b]
+        assert len(changed) == 1, (name, changed)
+        before, after = old[changed[0]], new[changed[0]]
+        lead = "The aging parameter file is final. "
+        tail = before[before.index(" The replicate limits"):] if " The replicate limits" in before else ""   # what follows the sentence
+        assert before.startswith(lead) and before.endswith(tail) and sentence not in before, name
+        assert after == lead + sentence + tail, name
