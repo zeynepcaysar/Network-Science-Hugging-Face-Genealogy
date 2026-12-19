@@ -4,6 +4,12 @@
 Run:   python rq2_growth/aging_recovery.py [--versions full no_swarm quant_collapsed] [--settings exp_tau120 power_nu1 step_beta1 step_joint]
                                            [--n-calib 10] [--assert-seeds 101 102 103] [--reps 200] [--step-divisor 32] [--max-workers 1]
                                            [--provisional]
+       python rq2_growth/aging_recovery.py --note
+       --note renders results/rq2/aging_recovery.md again from aging_recovery.csv, aging_recovery_tolerances.csv, numbers_aging_recovery.csv
+       and numbers_aging_month_bias.csv: it grows no network (no data folder is read), takes no other argument and writes only the note.
+       The run's settings (replicates, calibration seeds, asserted seeds, step divisor) are read from the numbers file, not from constants of
+       the stage. It exits 1 naming the file when a table is missing or provisional, or when stage_passes of the numbers file is not the
+       verdict the tables give, and 2 with another argument.
        A subset of versions or settings, another number of calibration seeds, other asserted seeds, fewer than 200 replicates or another
        step divisor need --provisional: the run then marks every row provisional and exits 2 without it, writing nothing. The asserted
        seeds may not be calibration seeds (exit 1).
@@ -98,6 +104,7 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 for folder in (HERE.parent, HERE):  # repo root (load.py) and this folder (rq2lib), whatever the working directory
@@ -986,6 +993,92 @@ def step_paragraphs(versions, steps, rules, divisor):
     return lines
 
 
+# ---------------------------------------------------------------- --note: the note from the written tables
+def typed_rows(text_frame, columns, name):
+    """The rows of a table read as text (dtype=str) as dicts of python values by column kind (typed_frame's kinds): an integer column as int or
+    None, a flag column as True, False or None, a text column as text, anything else as a float (NaN for an empty cell).
+
+    ValueError naming the file when a column is missing or a cell is not of its kind.
+    """
+    missing = [c for c in columns if c not in text_frame.columns]
+    if missing:
+        raise ValueError(f"{name} has no column {missing}")
+    flags = {"True": True, "False": False, "": None}
+    rows = []
+    try:
+        for record in text_frame.to_dict("records"):
+            row = {}
+            for c in columns:
+                v = record[c]
+                if c in INT_COLUMNS:
+                    row[c] = None if v == "" else int(v)
+                elif c in FLAG_COLUMNS:
+                    row[c] = flags[v]
+                elif c in TEXT_COLUMNS:
+                    row[c] = v
+                else:
+                    row[c] = NAN if v == "" else float(v)
+            rows.append(row)
+    except (KeyError, ValueError) as e:
+        raise ValueError(f"{name} has a cell that is not of its column's kind: {e!r}") from e
+    return rows
+
+
+def read_run(folder):
+    """(table, tolerances, args) of the finished run whose tables are in folder: typed frames of aging_recovery.csv and
+    aging_recovery_tolerances.csv, and the run's settings (provisional False, reps, n_calib, assert_seeds, step_divisor) read from
+    numbers_aging_recovery.csv, the file the run wrote them to, never from a constant of this module.
+
+    ValueError naming the file when one of the three files is missing or malformed, when the table or the numbers file is marked provisional
+    (a subset or a shortened run is not the outcome of the check), or when the numbers file lacks a setting.
+    """
+    folder = Path(folder)
+    text = {}
+    for name in OUTPUTS[:3]:
+        path = folder / name
+        if not path.is_file():
+            raise ValueError(f"{name} not found in {folder} - run aging_recovery.py first")
+        text[name] = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    table_text, tolerance_text, numbers = (text[n] for n in OUTPUTS[:3])
+    if "provisional" in table_text.columns and (table_text["provisional"] == "True").any():
+        raise ValueError(f"{OUTPUTS[0]} is marked provisional - run aging_recovery.py in full first")
+    try:
+        value = lambda name: stagekit.number_of(numbers, "", "", name)
+        numbers_provisional = as_bool(value("provisional"))
+        args = SimpleNamespace(provisional=False, reps=int(float(value("n_boot"))), n_calib=int(float(value("n_calib"))),
+                               assert_seeds=[int(x) for x in value("assert_seeds").split(";")],
+                               step_divisor=float(value("default_step")) / float(value("recovery_step")),
+                               stage_passes=int(float(value("stage_passes"))))
+    except (KeyError, ValueError) as e:
+        raise ValueError(f"{OUTPUTS[2]} has no usable run setting: {e}") from e
+    if numbers_provisional:
+        raise ValueError(f"{OUTPUTS[2]} is marked provisional - run aging_recovery.py in full first")
+    table = typed_frame(typed_rows(table_text, RECOVERY_COLUMNS, OUTPUTS[0]), RECOVERY_COLUMNS)
+    tolerances = typed_frame(typed_rows(tolerance_text, TOLERANCE_COLUMNS, OUTPUTS[1]), TOLERANCE_COLUMNS)
+    return table, tolerances, args
+
+
+def note_main():
+    """Render aging_recovery.md from the written tables of results/rq2/ (no network is grown, nothing else is written); 0 done, 1 a missing,
+    provisional or inconsistent input: the numbers file's stage_passes has to be the verdict the tables give."""
+    folder = load.results_dir(RQ)
+    try:
+        table, tolerances, args = read_run(folder)
+        versions = [v for v in load.VERSIONS if v in set(table["version"])]
+        settings = [s for s in SETTING_NAMES if s in set(table["setting"])]
+        month_bias = read_month_bias(versions)
+        design = design_keys(versions, settings)
+        verdict = stage_verdict(_records(table), _records(tolerances), design)
+        if args.stage_passes != int(verdict["passes"]):
+            raise ValueError(f"{OUTPUTS[2]}: stage_passes is {args.stage_passes}, the tables give {int(verdict['passes'])} - the files are not of one run")
+        text = render_note(table, tolerances, args, month_bias, design)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"wrote {note.write_note(text, folder / OUTPUTS[3])}")
+    return 0
+
+
 # ---------------------------------------------------------------- main
 def build_specs(versions, settings, args):
     """The networks of a run, one dict per (version, setting, seed): calibration seeds 1..n_calib and the asserted seeds at the recovery
@@ -1000,6 +1093,11 @@ def build_specs(versions, settings, args):
 
 
 def main():
+    if "--note" in sys.argv[1:]:
+        if len(sys.argv) != 2:
+            print("error: --note takes no other argument (it reads the written tables and grows no network)", file=sys.stderr)
+            return 2
+        return note_main()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
     ap.add_argument("--settings", nargs="+", choices=SETTING_NAMES, default=list(SETTING_NAMES), help="planted settings (default: all four)")
@@ -1013,6 +1111,7 @@ def main():
     ap.add_argument("--max-workers", type=int, default=1, help="networks run at a time, each worker in its own process")
     ap.add_argument("--provisional", action="store_true",
                     help="mark every row provisional; required for a subset, another seed split, fewer replicates or another step than the default")
+    ap.add_argument("--note", action="store_true", help="render results/rq2/aging_recovery.md from the written tables and exit (no other argument)")
     args = ap.parse_args()
     for name, least in (("n_calib", 2), ("reps", 1), ("max_workers", 1), ("step_divisor", 1)):  # a standard deviation needs two calibration seeds
         if getattr(args, name) < least:

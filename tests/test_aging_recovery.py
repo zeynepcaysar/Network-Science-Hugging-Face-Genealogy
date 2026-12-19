@@ -883,7 +883,7 @@ def test_note_mode_renders_the_note_of_the_tables(runs, tmp_path):
     done = run_note_mode(root)
     assert done.returncode == 0, done.stderr
     after = listing(root)
-    assert [name for name, _ in after if name not in dict(before)] == [] and [i for i in before if i not in after and "elsewhere" not in i[0]] == []
+    assert {name for name, _ in after} == {name for name, _ in before}  # no file was added or removed
     changed = [name for name, size in after if (name, size) not in before]
     assert changed == [str(Path("rq2") / "aging_recovery.md")], changed
     written = (root / "rq2" / "aging_recovery.md").read_bytes()
