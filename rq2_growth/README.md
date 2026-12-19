@@ -63,7 +63,7 @@ python rq2_growth/kernel_fe.py --max-workers 8
 python rq2_growth/kernel_sensitivity.py --max-workers 8
 python rq2_growth/aging.py --max-workers 8
 python rq2_growth/aging_month_bias.py --max-workers 3
-python rq2_growth/aging_recovery.py --max-workers 10   # exits 0 at 1/32 of the default step (exits 3 when its count rule fails); about 4 h 49 min; see aging_recovery.md
+python rq2_growth/aging_recovery.py --max-workers 10   # exits 0 at 1/32 of the default step (exits 3 when its count rule fails or a network gave no usable estimate); about 4 h 49 min; see aging_recovery.md
 python rq2_growth/aging_spread.py --max-workers 8
 python rq2_growth/aging_rule.py --max-workers 6
 python rq2_growth/aging_beta.py --max-workers 8

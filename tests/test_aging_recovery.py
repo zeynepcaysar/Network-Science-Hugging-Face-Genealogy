@@ -1282,7 +1282,7 @@ def test_note_says_whether_a_bin_was_reported_for_too_few_hits():
             "hits: the smallest hit count of an asserted bin on a calibration seed was 500). The bootstrap") in clean
     thin, (table, tolerances, args) = hand_note(thin_bin=True)
     assert tolerances["reason"].str.contains("fewer than 30 hits").sum() == 1  # bin 2 of step_beta1
-    assert ("otherwise it is reported (1 bin was reported for too few hits, listed at the end of the note; the smallest hit count of an asserted "
+    assert ("otherwise it is reported (1 bin was reported for too few hits, counted among the reported quantities below the table; the smallest hit count of an asserted "
             "bin on a calibration seed was 500). The bootstrap") in thin
     assert "almost no hits" not in thin
 

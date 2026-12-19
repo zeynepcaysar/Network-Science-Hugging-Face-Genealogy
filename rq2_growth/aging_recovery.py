@@ -65,8 +65,11 @@ Rule:  a quantity is asserted when it is the planted tau or nu, the joint beta o
        13 December 2026, before the run, with the family level 0.05 and both bound levels 0.975 kept; it does not reach 0.95. Every binomial
        figure treats the checks as independent, although the checks of one fit on one network share that network and its bootstrap draws,
        so a large miss count is somewhat more likely than the binomial says. The rule replaced the first one after the first recovery run
-       failed it: that rule asked every tolerance check and every interval to hold, and an unbiased estimate passes the 423 tolerance checks
-       alone only about 27% of the time. The bounds and levels are fixed in code before any run and are not changed after one. Every
+       (FIRST_RUN_COMMIT) failed it: that rule asked every tau, nu and beta to lie inside its interval and its tolerance, every bin inside its
+       tolerance, and at most one bin per setting and seed outside its interval. An unbiased estimate passes the tolerance part of it alone
+       with probability (1 - p)^n: about 36% over the first run's 324 tolerance checks (FIRST_RUN_TOL_CHECKS) and about 27% over the 423 of
+       this run; the note states each figure for its own count. The bounds and levels are fixed in code before any run and are not changed
+       after one. Every
        asserted row keeps within_tol, covered and the quantity's bias_ok, so each single miss stays visible; its passed is False only for
        a reason the stage fails on (its quantity is flagged, a miss when that count is over its bound, or its own network gave no usable
        estimate), and stage_passed is the stage's verdict on every asserted row. A failed stage is written and reported (exit 3).
@@ -137,6 +140,11 @@ RECOVERY_STEP_DIVISOR = 32  # the networks are grown at load.SIM_STEP / this: th
 RECOVERY_STEP = load.SIM_STEP / RECOVERY_STEP_DIVISOR  # passed to load.simulate's own step argument
 DEFAULT_STEP_SETTINGS = ("step_beta1", "step_joint", "power_nu1")  # settings regrown at load.SIM_STEP, to measure the in-batch lag beside the recovery step
 DEFAULT_STEP_SEEDS = (1, 2, 3)  # their seeds; the comparison is against the calibration networks of the same seeds at the recovery step
+FIRST_RUN_COMMIT = "46dacde"    # the first full run of this check: its rule failed it and the count rule replaced the rule
+FIRST_RUN_DATE = "10 Dec 2026"  # the day that run was committed
+FIRST_RUN_TOL_CHECKS = 324     # its tolerance checks: 108 asserted quantities on 3 asserted seeds; tests/fixtures/first_recovery_asserted.csv holds its rows
+PASS_RULE_DATE = "13 Dec 2026"   # the day the owner fixed the count rule, before the probe of coarser steps
+STEP_CHOICE_DATE = "19 Dec 2026"  # the day the owner chose RECOVERY_STEP_DIVISOR, after a probe of coarser steps
 EARLIER_RUNS = ()         # full runs of this check committed before the current one and replaced after they failed, as dicts of divisor, commit,
 #                           n_bias_flags, n_tol_misses, n_interval_misses; filled only when a failed full run is followed by another, never to hide one
 MONTH_BIAS_FILE = "numbers_aging_month_bias.csv"  # the month-factor bias on the real data (aging_month_bias.py), quoted in the note
@@ -808,6 +816,7 @@ def render_note(table, tolerances, args, month_bias, design=None):
     pct = lambda p: f"{100 * p:.0f}%"
     divisor = getattr(args, "step_divisor", RECOVERY_STEP_DIVISOR)
     passes = bool(rules["stage_passes"])
+    first_part = (1 - rules["tol_chance_per_check"]) ** FIRST_RUN_TOL_CHECKS  # the first rule's tolerance part over the first run's own checks
     lines = ["# Recovery of a known aging curve (DELIV-04, D-02)", ""]
     counts = (f"{rules['n_bias_flags']} of {rules['n_asserted']} asserted quantities flagged by the guard, {rules['n_tol_misses']} of "
               f"{rules['n_tol_checks']} tolerance checks missed (bound {rules['tol_miss_bound']}), {rules['n_interval_misses']} of "
@@ -831,7 +840,7 @@ def render_note(table, tolerances, args, month_bias, design=None):
     lines += [
         f"Known-tau half of DELIV-04 (handed over by fitness_recovery.md): on networks that load.simulate grows on the observed arrival "
         f"schedule of each version with a planted aging curve, the stage {'passes' if passes else 'fails'} its count rule ({n_passed} of "
-        f"{n_groups} setting checks on the asserted seeds have every row passed).", "",
+        f"{n_groups} setting-and-seed groups on the asserted seeds have every row passed).", "",
         f"What was planted. exp_tau120: an exponential aging with tau {PLANTED_TAU_DAYS:g} days, the version's primary kernel offset a and "
         f"beta 1. power_nu1: a power-law aging with nu {PLANTED_NU:g}, same a and beta. step_beta1 and step_joint: the 12-step tables of "
         "the committed aging parameter files (the beta1 row with its a and beta 1, the joint row with its a and beta), the interface "
@@ -848,9 +857,8 @@ def render_note(table, tolerances, args, month_bias, design=None):
         f"aging_recovery_tolerances.csv. The asserted seeds are {seeds}, with a two-way Poisson(1) bootstrap of {args.reps} replicates; "
         "they are disjoint from the calibration seeds, so a seed that sets a tolerance never tests it. A parameter row checks the planted "
         "value against its percentile interval and the estimate against TOL; a bin row checks the exact target the same way. A bin is "
-        f"asserted when every calibration seed has at least {MIN_BIN_HITS} hits in it, otherwise it is reported (an exponential with tau "
-        f"{PLANTED_TAU_DAYS:g} days leaves almost no hits after two years). The bootstrap of a simulated network is conservative, as in "
-        "Phase 5, so the tolerance carries the sharpness.", ""]
+        f"asserted when every calibration seed has at least {MIN_BIN_HITS} hits in it, otherwise it is reported ({thin_text(tolerances)}). "
+        "The bootstrap of a simulated network is conservative, as in Phase 5, so the tolerance carries the sharpness.", ""]
     quantities = tolerances[tolerances["asserted"].eq(True)]
     flagged = quantities[quantities["bias_ok"].eq(False)]
     lines += [f"Bias guard. For every asserted quantity the mean error over the {args.n_calib} calibration networks (estimate minus the planted "
@@ -865,10 +873,13 @@ def render_note(table, tolerances, args, month_bias, design=None):
             f"{r['version']} {qname(r)} (mean error {r['mean_error']:.3g}, se {r['se_error']:.3g}, {abs(r['bias_t']):.1f} standard errors)"
             for _, r in flagged.iterrows()) + ".", ""]
     lines += [
-        f"Pass rule. The first recovery run of this check, committed before this one, asked every tolerance check and every interval to hold. "
-        f"An unbiased estimate passes the {rules['n_tol_checks']} tolerance checks alone with probability about {pct(rules['p_old_rule_tol_part'])}, "
-        f"so that rule failed a correct estimator by chance in about {pct(1 - rules['p_old_rule_tol_part'])} of runs, and after that run failed the "
-        "rule was changed after the first recovery run failed: it now counts misses (the owner's choice, fixed in code before this run). The "
+        f"Pass rule. The first recovery run of this check (commit {FIRST_RUN_COMMIT}, {FIRST_RUN_DATE}) asked every tau, nu and beta to lie inside "
+        "its interval and its tolerance, every bin to lie inside its tolerance, and at most one bin per setting and seed to lie outside its "
+        f"interval. It had {FIRST_RUN_TOL_CHECKS} tolerance checks; this run has {rules['n_tol_checks']}. An unbiased estimate passes the tolerance "
+        f"part of that rule alone with probability about {pct(first_part)} over {FIRST_RUN_TOL_CHECKS} checks and about "
+        f"{pct(rules['p_old_rule_tol_part'])} over {rules['n_tol_checks']} checks, so that rule failed a correct estimator by chance in about "
+        f"{pct(1 - first_part)} of runs of {FIRST_RUN_TOL_CHECKS} checks. That run failed, and the rule was changed after it: it now counts misses "
+        f"(the owner's choice of {PASS_RULE_DATE}, fixed in code before this run). The "
         f"stage passes when no quantity is flagged by the guard, when at most {rules['tol_miss_bound']} of the {rules['n_tol_checks']} checks "
         f"miss their {TOL_SD_MULTIPLE}-sd tolerance and when at most {rules['interval_miss_bound']} of the {rules['n_interval_checks']} "
         f"intervals miss the planted or target value. Each bound is the 97.5% point of a binomial count with the per-check miss chance: "
@@ -914,7 +925,7 @@ def render_note(table, tolerances, args, month_bias, design=None):
     if len(reported):
         reasons = reported.groupby("reason", sort=True).size()
         lines += ["", "Reported and not asserted: " + "; ".join(f"{count} quantities ({reason.replace('reported: ', '')})" for reason, count in reasons.items()) + "."]
-    lines += [""] + step_paragraphs(versions, steps, rules, divisor)
+    lines += [""] + step_paragraphs(versions, steps, rules, divisor, tolerances)
     lines += ["", f"Matched base models. This block reports no real-network quantity: every row is a simulated network, and a simulated network "
               f"carries no matched-base subtrees, so a row for {', '.join(BASES)} is undefined here; their real rows are in aging_groups.csv.", "",
               "Scope. This is recovery under the observed arrivals, not under real dependence; no turnover, top share or young share is computed on "
@@ -947,15 +958,61 @@ def target_paragraphs(versions, settings, steps, month_bias):
     lines += ["", "On the real data the committed aging curve is not refitted. numbers_aging_month_bias.csv holds what a refit with one factor per "
               "UTC day instead of one per calendar month changes in the headline curve: "
               + "; ".join(f"{version}, {fit} fit: the largest shift in the youngest three bins is "
-                          f"{pct(float(stagekit.number_of(month_bias, version, fit, 'max_abs_shift_young', 'headline')))}, at most "
-                          f"{pct(float(stagekit.number_of(month_bias, version, fit, 'max_shift_over_half_width', 'headline')))} of the half-width "
-                          "of its real 95% interval" for version in versions for fit in MONTH_BIAS_FITS) + ".", ""]
+                          f"{pct(float(stagekit.number_of(month_bias, version, fit, 'max_abs_shift_young', 'headline')))} and the largest share "
+                          f"of the half-width of its real 95% interval, in any bin, is "
+                          f"{pct(float(stagekit.number_of(month_bias, version, fit, 'max_shift_over_half_width', 'headline')))}"
+                          for version in versions for fit in MONTH_BIAS_FITS) + ".", ""]
     return lines
 
 
-def step_paragraphs(versions, steps, rules, divisor):
-    """The paragraphs on the simulator step: the recovery and default steps, the in-batch lag, the comparison table and, per setting, the
-    direction of the change (smaller or larger, read from the numbers), and the finding for load.py and Phase 8."""
+def thin_text(tolerances):
+    """The clause on thin bins, from the tolerance table: whether any bin was reported for too few hits, and the smallest hit count of an asserted
+    bin on a calibration seed."""
+    thin = int(tolerances["reason"].astype(str).str.startswith(f"reported: fewer than {MIN_BIN_HITS} hits").sum())
+    bins = tolerances[tolerances["asserted"].eq(True) & (tolerances["quantity"] == "bin")]
+    smallest = f"the smallest hit count of an asserted bin on a calibration seed was {int(bins['min_hits'].min()):,}" if len(bins) else "no bin was asserted"
+    if not thin:
+        return f"no bin was reported for too few hits: {smallest}"
+    return (f"{thin} {'bin was' if thin == 1 else 'bins were'} reported for too few hits, counted among the reported quantities below the table; "
+            f"{smallest}")
+
+
+def nu_comparison(versions, steps, tolerances):
+    """The line that compares the error of nu at the two steps, or None when no version has both. The error of nu is the absolute value of the
+    mean error over seeds 1 to 3. When the difference of the two means over the versions is within the spread between seeds (the smallest
+    standard deviation of the error of nu over the calibration seeds, from the tolerance table) the line says that the error is about the same
+    at both steps, with each version's pair and the average; otherwise it says smaller or larger and that the difference is larger than the spread."""
+    per = {v: (abs(steps[(v, "power_nu1", "nu_default_error")]), abs(steps[(v, "power_nu1", "nu_recovery_error")])) for v in versions
+           if (v, "power_nu1", "nu_default_error") in steps and (v, "power_nu1", "nu_recovery_error") in steps}
+    if not per:
+        return None
+    default, recovery = (float(np.mean([p[i] for p in per.values()])) for i in (0, 1))
+    mine = tolerances[(tolerances["setting"] == "power_nu1") & (tolerances["quantity"] == "nu") & tolerances["version"].isin(list(per))]
+    spread = [float(x) for x in mine["sd_error"] if np.isfinite(float(x))]
+    difference = abs(recovery - default)
+    word = "smaller" if recovery < default else "larger"
+    where = ", ".join(per)
+    low, high = (f"{min(spread):.3g}", f"{max(spread):.3g}") if spread else ("", "")
+    spread_text = low if low == high else f"{low} to {high}"
+    head = "Step comparison, power_nu1, nu: the error of nu, in absolute value, is "
+    if spread and difference <= min(spread):
+        each = [f"{'larger' if r > d else 'smaller'} on {v} ({r:.3g} against {d:.3g})" for v, (d, r) in per.items()]
+        each = each[0] if len(each) == 1 else ", ".join(each[:-1]) + " and " + each[-1]
+        return (head + "about the same at the two steps, with no direction that three seeds can show. Per version, at the recovery step "
+                f"against the default step, it is {each}. Averaged over {where} it is {word} at the recovery step ({recovery:.3g} against "
+                f"{default:.3g}), and the difference of {difference:.3g} is within the spread between seeds: the standard deviation of the error "
+                f"of nu over the calibration seeds is {spread_text}.")
+    line = head + f"{word} at the recovery step ({recovery:.3g}) than at the default step ({default:.3g}) (mean over {where})"
+    if spread:
+        line += (f"; the difference of {difference:.3g} is larger than the spread between seeds (the standard deviation of the error of nu over "
+                 f"the calibration seeds is {spread_text})")
+    return line + "."
+
+
+def step_paragraphs(versions, steps, rules, divisor, tolerances):
+    """The paragraphs on the simulator step: the recovery and default steps, the in-batch lag, who chose the step and when, the comparison table
+    and, per setting, the comparison of the bins (smaller or larger, read from the numbers) and of nu (nu_comparison), and the finding for
+    load.py and Phase 8."""
     pct = note.percent
     lines = [
         f"Simulator step. The recovery networks are grown at a step of {rules['recovery_step']:.6g}, the default step {rules['default_step']:.6g} "
@@ -964,6 +1021,9 @@ def step_paragraphs(versions, steps, rules, divisor):
         "aging_recovery.csv with the role default_step. The simulator's in-batch lag is the reason for the smaller step: load.simulate reads a "
         "parent's age at the first second of a batch, keeps the nodes that enter during a batch out of the pool and raises degrees only after "
         "the batch, so a network grown from a step curve at the default step attaches less in the youngest bin and more in the next. "
+        f"The owner chose 1/{RECOVERY_STEP_DIVISOR} of the default step on {STEP_CHOICE_DATE}, after a probe of coarser steps suggested that "
+        "they would probably leave too much of the in-batch lag for the check to pass; the pass rule had been fixed on "
+        f"{PASS_RULE_DATE}, before the probe. "
         "Mean relative error of the step value against the target (bins with enough hits):", "",
         "| version | setting | bin | default step | recovery step |", "|---|---|---|---|---|"]
     for version in versions:
@@ -973,15 +1033,17 @@ def step_paragraphs(versions, steps, rules, divisor):
                 if d is not None and r is not None:
                     lines.append(f"| {version} | {setting} | {b} | {pct(d)} | {pct(r)} |")
     for setting in DEFAULT_STEP_SETTINGS:
-        for kind, quantity, name in (("bins", "the mean absolute error of the bins", "bin_{}_abs_error"), ("nu", "the error of nu, in absolute value,", "nu_{}_error")):
-            pairs = [(steps.get((v, setting, name.format("default"))), steps.get((v, setting, name.format("recovery")))) for v in versions]
-            pairs = [(d, r) for d, r in pairs if d is not None and r is not None]
-            if not pairs:
-                continue
+        pairs = [(steps.get((v, setting, "bin_default_abs_error")), steps.get((v, setting, "bin_recovery_abs_error"))) for v in versions]
+        pairs = [(d, r) for d, r in pairs if d is not None and r is not None]
+        if pairs:
             default, recovery = (float(np.mean([abs(p[i]) for p in pairs])) for i in (0, 1))
             word = "smaller" if recovery < default else "larger"
-            lines += ["", f"Step comparison, {setting}, {kind}: {quantity} is {word} at the recovery step ({recovery:.3g}) than at the "
+            lines += ["", f"Step comparison, {setting}, bins: the mean absolute error of the bins is {word} at the recovery step ({recovery:.3g}) than at the "
                           f"default step ({default:.3g}) (mean over {', '.join(versions)})."]
+        if setting == "power_nu1":
+            line = nu_comparison(versions, steps, tolerances)
+            if line:
+                lines += ["", line]
     lines += ["", "## Simulator finding for load.py and Phase 8", "",
               "load.simulate reads a parent's age at the first second of a batch, keeps the candidates of a batch to the pool before it, and raises "
               "degrees only after the batch, so a network grown from a step curve at the default step attaches less in the youngest bin and "
@@ -1191,7 +1253,7 @@ def main():
     print(f"wrote {load.save_table(tolerance_frame, 'aging_recovery_tolerances', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(numbers_df, 'numbers_aging_recovery', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {note.write_note(render_note(table, tolerance_frame, args, month_bias, design), load.results_dir(RQ) / 'aging_recovery.md')}")
-    print(f"result: {n_passed} of {n_groups} setting checks on the asserted seeds have every row passed; {verdict['n_bias_flags']} of "
+    print(f"result: {n_passed} of {n_groups} setting-and-seed groups on the asserted seeds have every row passed; {verdict['n_bias_flags']} of "
           f"{verdict['n_asserted']} quantities flagged by the guard, {verdict['n_tol_misses']} of {verdict['n_tol_checks']} tolerance misses "
           f"(bound {verdict['tol_miss_bound']}), {verdict['n_interval_misses']} of {verdict['n_interval_checks']} interval misses "
           f"(bound {verdict['interval_miss_bound']})")
