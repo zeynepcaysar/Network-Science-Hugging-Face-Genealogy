@@ -112,7 +112,7 @@ The aging curve behind the predicted shares is fitted only on parent-moments wit
 
 ## Inputs and status
 
-The aging parameter file is final. `results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.
+The aging parameter file is final. `results/rq2/aging_recovery.md` records that the recovery check of the step curve passed, with no more misses than chance allows (the note has the counts).
 
 ## Run
 
