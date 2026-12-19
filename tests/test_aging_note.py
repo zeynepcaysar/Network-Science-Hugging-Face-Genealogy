@@ -22,7 +22,8 @@ import aging_note_fixture as fx
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "rq2_growth" / "aging.py"
 NUMBER = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
-ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1|95% interval|13 Dec 2026)")  # names, a level and a date of the project written with digits
+ALLOWED = re.compile(r"\b(?:Phase \d+|beta = 1|95% interval|13 Dec 2026|19 Dec 2026|1/\d+)")  # names, a level, dates and the step fraction written with digits
+RECOVERY_HEADING = "Recovery of planted curves, judged against the estimator's value without noise"  # the section on the synthetic networks
 
 
 def render(folder):
@@ -102,10 +103,10 @@ def test_note_sections(results):
     assert "ageparam-1" in text and "| full | 250 |" in text
     for base in fx.BASES:
         assert base in text
-    for heading in ("What was found", "How it was decided", "What it means for the fitness finding", "Proof on synthetic data",
+    for heading in ("What was found", "How it was decided", "What it means for the fitness finding", RECOVERY_HEADING,
                     "Check rows and smooth shapes", "Matched base models", "Families", "Coverage", "Cut list", "Held-out data", "What Phase 8 reads"):
         assert f"## {heading}\n" in text, heading
-    order = [text.index(f"## {h}\n") for h in ("What was found", "How it was decided", "What it means for the fitness finding", "Proof on synthetic data",
+    order = [text.index(f"## {h}\n") for h in ("What was found", "How it was decided", "What it means for the fitness finding", RECOVERY_HEADING,
                                                 "Check rows and smooth shapes", "Matched base models", "Families", "Coverage", "Cut list",
                                                 "Held-out data", "What Phase 8 reads")]
     assert order == sorted(order)
@@ -168,6 +169,9 @@ def test_note_limit_sentences_follow_the_verdict(tmp_path):
     assert "The test shows that aging of this kind can be read as fitness by the rule" in near  # triggered, so this part stays
 
 
+PASSED_SENTENCE = ("The test on synthetic data passed in all 36 setting-and-seed groups, on networks grown at 1/8 of the simulator's default step and "
+                   "judged against the value the estimator returns on the planted curve without noise, not against the planted bin average. It does "
+                   "not show that the real curve is right or that the planted bin averages came back.")
 RECOVERY_COMMITTED = ("The decay time, the power and the joint beta each came back on every check; the step curve did not, mostly in the "
                       "youngest bins. The details are in aging_recovery.md.")
 
@@ -204,16 +208,16 @@ def test_note_recovery_paragraph_is_chosen_by_the_step_bins(tmp_path):
     """The note prints the committed sentence for the failure it describes (youngest bins), and says otherwise when the step curve recovered,
     when the failed bins are not the youngest, or when a shape parameter failed."""
     failed = text_of(fx.make_results(tmp_path / "failed"))
-    assert RECOVERY_COMMITTED in section(failed, "Proof on synthetic data")
-    passed = section(text_of(fx.make_results(tmp_path / "passed", recovery_failed=False)), "Proof on synthetic data")
+    assert RECOVERY_COMMITTED in section(failed, RECOVERY_HEADING)
+    passed = section(text_of(fx.make_results(tmp_path / "passed", recovery_failed=False)), RECOVERY_HEADING)
     assert "the step curve passed with no more misses than chance allows" in passed and "mostly in the youngest bins" not in passed
     old = fx.make_results(tmp_path / "old")
     edit_recovery(old, lambda r: "False" if r["quantity"] == "bin" and int(float(r["bin"])) in (6, 7, 9) else None)
-    spread = section(text_of(old), "Proof on synthetic data")
+    spread = section(text_of(old), RECOVERY_HEADING)
     assert "the step curve did not, and not mostly in the youngest bins" in spread
     shape = fx.make_results(tmp_path / "shape")
     edit_recovery(shape, lambda r: "False" if r["quantity"] == "tau" else None)
-    assert "Not every shape parameter came back; the step curve did not, mostly in the youngest bins." in section(text_of(shape), "Proof on synthetic data")
+    assert "Not every shape parameter came back; the step curve did not, mostly in the youngest bins." in section(text_of(shape), RECOVERY_HEADING)
 
 
 def test_note_failures_first(tmp_path):
@@ -221,13 +225,14 @@ def test_note_failures_first(tmp_path):
     import aging_beta
     bad = fx.make_results(tmp_path / "bad", recovery_failed=True, m3_flagged=("no_swarm",))
     para = first_paragraph(text_of(bad))
-    assert para.startswith("The test on synthetic data failed: 17 of 36 checks passed.")
+    assert para.startswith("The test on synthetic data failed: 17 of 36 setting-and-seed groups passed.")
     assert aging_beta.M3_WITHOUT_FITNESS.format(versions="no_swarm") in para
     assert para.index("failed") < para.index("is popularity with aging") < para.index("Keeping all parents")
     good = fx.make_results(tmp_path / "good", recovery_failed=False)
     para = first_paragraph(text_of(good))
     assert "failed" not in para and "is popularity with aging" not in para
-    assert para.startswith("The test on synthetic data passed: 36 of its checks.")
+    assert para.startswith(PASSED_SENTENCE)
+    assert para.index("not against the planted bin average") < para.index("does not show") and "1/8 of the simulator's default step" in para
 
 
 def test_note_first_paragraph(tmp_path):
@@ -528,7 +533,9 @@ def test_note_numbers_are_sourced(tmp_path):
         stripped = re.sub(r"[A-Za-z][\w.:/+-]*", " ", stripped)        # names with digits: Llama-3.1-8B, exp_tau120, aging_params_{version}.csv
         close_bins = margins_and_errors(folder)
         worked_out = {f"{abs(x):.{d}g}" for _, _, _, margin, error in close_bins for x in (margin, error) if x is not None for d in (2, 3)}
-        unsourced = sorted(set(NUMBER.findall(stripped)) - table_numbers(folder) - set(counts.values()) - worked_out)
+        nu_pairs, (nu_default, nu_recovery), nu_spread = nu_figures(folder)  # the step comparison of nu: no_swarm, the averages, the spread
+        worked_nu = {f"{x:.3g}" for x in (*nu_pairs["no_swarm"], nu_default, nu_recovery, abs(nu_recovery - nu_default), min(nu_spread), max(nu_spread))}
+        unsourced = sorted(set(NUMBER.findall(stripped)) - table_numbers(folder) - set(counts.values()) - worked_out - worked_nu)
         assert not unsourced, f"{name}: numbers in the note that no quoted table gave: {unsourced}"
 
         # the sentences with counts, each against what the tables give
@@ -536,8 +543,9 @@ def test_note_numbers_are_sourced(tmp_path):
         decided = section(text, "How it was decided")
         meaning = section(text, "What it means for the fitness finding")
         if name == "plain" or name == "five" or name == "gap":
-            assert (f"The test on synthetic data failed: {counts['checks passed']} of {counts['checks']} checks passed. The planted decay time, the "
-                    f"planted power and the joint beta came back in {counts['shape checks passed']} of {counts['shape checks']} checks. The planted "
+            assert (f"The test on synthetic data failed: {counts['checks passed']} of {counts['checks']} setting-and-seed groups passed. The planted "
+                    f"decay time, the planted power and the joint beta came back in {counts['shape checks passed']} of {counts['shape checks']} "
+                    f"parameter checks. The planted "
                     f"step curve did not come back in {counts['failed bins']} of {counts['bins']} age bins, and {counts['failed young bins']} of those "
                     "lie in the three youngest bins, so no claim is made for them.") in found
         assert (f"- joint fit: of {counts['claimed bins, joint fit']} claimed bins on all versions, the closest is gamma (fitness without attachment) "
@@ -571,7 +579,23 @@ def paragraph(part, word):
 
 
 def proof(folder, **kwargs):
-    return section(text_of(fx.make_results(folder, **kwargs)), "Proof on synthetic data")
+    return section(text_of(fx.make_results(folder, **kwargs)), RECOVERY_HEADING)
+
+
+def test_recovery_section_counts_groups_and_names_the_step_choice(tmp_path):
+    """The section counts setting-and-seed groups, not checks (the tolerance checks and the interval checks keep that word), and says who chose
+    the step and when: the sentence of the step choice stands once, in a paragraph of its own after the counts."""
+    folder = fx.make_results(tmp_path / "passed", recovery_failed=False)
+    part = section(text_of(folder), RECOVERY_HEADING)
+    assert "Groups passed (one group per asserted seed), by version and setting:" in part and "Checks passed" not in part
+    assert "In all, 36 of 36 groups passed. The shape parameters and the step curve passed with no more misses than chance allows." in part
+    sentence = ("The owner chose 1/8 of the default step on 19 Dec 2026, after a probe of coarser steps suggested that they would probably leave too "
+                "much of the in-batch lag for the check to pass; the pass rule had been fixed on 13 Dec 2026, before the probe.")
+    assert part.count(sentence) == 1 and part.count("probe") == 2 and sentence in part.split("\n\n")
+    assert part.index("In all, 36 of 36 groups") < part.index(sentence) < part.index("month-factor bias")
+    assert not re.search(r"probe[^.;]*(showed|found|measured|\d+(?:\.\d+)?%)", part)
+    failed = text_of(fx.make_results(tmp_path / "failed"))
+    assert "In all, 17 of 36 groups passed." in section(failed, RECOVERY_HEADING) and "checks passed" not in first_paragraph(failed)
 
 
 def test_note_states_month_factor_bias(tmp_path):
@@ -580,7 +604,7 @@ def test_note_states_month_factor_bias(tmp_path):
     from rq2lib import aging_note, heldout
     folder = fx.make_results(tmp_path / "plain")
     text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
-    para = paragraph(section(text, "Proof on synthetic data"), "month-factor bias")
+    para = paragraph(section(text, RECOVERY_HEADING), "month-factor bias")
     assert "one factor per calendar month" in para and "come in bursts" in para
     for version, low, high in (("full", "-3.0%", "12.0%"), ("no_swarm", "-5.0%", "15.0%"), ("quant_collapsed", "1.0%", "9.0%")):
         assert f"{version} {low} to {high}" in para, version  # both step settings, the three youngest bins
@@ -632,9 +656,13 @@ def test_note_states_pass_rule(tmp_path):
     from rq2lib import aging_note, heldout
     folder = fx.make_results(tmp_path / "failed")
     text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
-    para = paragraph(section(text, "Proof on synthetic data"), "pass rule")
-    assert "was changed after" in para and "first recovery run failed" in para
-    assert "27.0%" in para  # p_old_rule_tol_part: an unbiased estimate passed the old tolerance part alone with this probability
+    para = paragraph(section(text, RECOVERY_HEADING), "pass rule")
+    assert para.startswith(
+        "The pass rule of this check was changed after the first recovery run failed (the owner's decision of 13 Dec 2026). That run asked every "
+        "tau, nu and beta to lie inside its interval and its tolerance, every bin inside its tolerance, and at most one bin per setting and seed "
+        "outside its interval. For this run's 423 tolerance checks an unbiased estimate would pass the tolerance part of that rule alone with "
+        "probability about 27.0%; the first run had its own number of checks, and aging_recovery.md gives the figure for them. The check now asks for")
+    assert "which is why the rule was changed" not in para and "324" not in para  # the first run's own count is the recovery note's to give
     assert "no quantity flagged by the guard" in para and "at most 4 of the 423 tolerance checks" in para and "at most 30 of the 423 interval checks" in para
     assert "93.0%" in para and "accepted before this run" in para and "treat the checks as independent" in para and "0.21" in para
     assert "0.95" not in para and not re.search(r"\b(?:A2|B2|C2)\b|decision B", para)
@@ -664,7 +692,7 @@ def test_aging_note_no_bare_cause_letters(tmp_path):
             if m.group(1) == "A" and (re.search(r"(^|\n)[ \t]*$", before) or before.endswith((". ", ": ", "| "))) and not re.match(r" [A-Z](?![\w'])", after):
                 continue
             raise AssertionError(f"{name}: bare cause letter {m.group(1)!r} in ...{text[max(0, m.start() - 40):m.end() + 40]!r}...")
-    assert "month-factor bias" in section(texts["note"], "Proof on synthetic data")
+    assert "month-factor bias" in section(texts["note"], RECOVERY_HEADING)
 
 
 def test_recovery_sentence_count_rule():
@@ -694,27 +722,93 @@ NO_SWARM = ("no_swarm", "pooled")
 
 def test_phase8_direction_follows_numbers(tmp_path):
     """The words smaller, larger and about the same come from the numbers of the recovery table, one for the step bins, one for the power-law
-    bins and one for nu (absolute values); no sentence claims a direction that the numbers do not show."""
+    bins, and two for nu (no_swarm, and the average over the versions; absolute values); no sentence claims a direction that the numbers do
+    not show."""
     from rq2lib import aging_note
     lowered = phase8(tmp_path / "lowered")  # the recovery step lowers both bin errors and raises the error of nu
-    assert directions(lowered) == ["smaller", "smaller", "larger"]
+    assert directions(lowered) == ["smaller", "smaller", "larger", "larger"]
     assert "was 0.9 at the default step and 0.6 at the recovery step, which is smaller" in lowered
-    assert "it was 0.25 and 0.065, which is smaller" in lowered and "it was 0.006 and 0.011, which is larger" in lowered
+    assert "it was 0.25 and 0.065, which is smaller" in lowered and "on no_swarm it was 0.006 at the default step and 0.011 at the recovery step, which is larger" in lowered
     swapped = phase8(tmp_path / "swapped", overrides={(*NO_SWARM, "step_beta1", "bin_default_abs_error"): 0.6,
                                                       (*NO_SWARM, "step_beta1", "bin_recovery_abs_error"): 0.9,
                                                       (*NO_SWARM, "power_nu1", "bin_default_abs_error"): 0.065,
                                                       (*NO_SWARM, "power_nu1", "bin_recovery_abs_error"): 0.25,
                                                       (*NO_SWARM, "power_nu1", "nu_default_error"): -0.011,
                                                       (*NO_SWARM, "power_nu1", "nu_recovery_error"): 0.006})
-    assert directions(swapped) == ["larger", "larger", "smaller"]
+    assert directions(swapped) == ["larger", "larger", "smaller", "larger"]  # no_swarm alone turns, the average over the versions does not
     same = phase8(tmp_path / "same", overrides={(*NO_SWARM, "step_beta1", "bin_recovery_abs_error"): 0.9004,
                                                 (*NO_SWARM, "power_nu1", "bin_recovery_abs_error"): 0.2504,
                                                 (*NO_SWARM, "power_nu1", "nu_recovery_error"): -0.0060004})
-    assert directions(same) == ["about the same"] * 3
+    assert directions(same) == ["about the same"] * 3 + ["larger"]
     for part in (lowered, swapped, same):
         assert "Halving the step" not in part and "reduces the error" not in part and "does not remove it" not in part
     assert aging_note.direction(0.9, 0.6) == "smaller" and aging_note.direction("0.6", "0.9") == "larger"
     assert aging_note.direction(0.0123, 0.01234) == "about the same" and aging_note.direction(-0.011, 0.006) == "smaller"
+
+
+def nu_figures(folder):
+    """Worked out here from the tables of a fixture folder (pandas, not the note's code): the absolute errors of nu at the two steps per version,
+    their averages over the versions, and the standard deviation of the error of nu over the calibration seeds per version."""
+    numbers = read_table(folder, "numbers_aging_recovery.csv")
+    recovery = read_table(folder, "aging_recovery.csv")
+    pairs, spread = {}, []
+    for version in fx.VERSIONS:
+        value = lambda name: abs(float(numbers[(numbers["version"] == version) & (numbers["series"] == "power_nu1") & (numbers["name"] == name)]["value"].iloc[0]))
+        pairs[version] = (value("nu_default_error"), value("nu_recovery_error"))
+        rows = recovery[(recovery["version"] == version) & (recovery["quantity"] == "nu") & (recovery["role"] == "calibration")]
+        spread.append(float((rows["estimate"].astype(float) - rows["planted"].astype(float)).std(ddof=1)))
+    return pairs, tuple(sum(p[i] for p in pairs.values()) / len(pairs) for i in (0, 1)), spread
+
+
+def test_phase8_nu_has_no_direction_within_the_spread(tmp_path):
+    """With the difference of the two steps (0.004, averaged over the versions) inside the spread of the error of nu between calibration seeds
+    (0.0105) the sentence says that the error is about the same at both steps, smaller or larger on no_swarm and on average as the numbers
+    are, and gives the spread."""
+    folder = fx.make_results(tmp_path / "within")
+    part = section(text_of(folder), "What Phase 8 reads")
+    pairs, (default, recovery), spread = nu_figures(folder)
+    assert abs(recovery - default) < min(spread)
+    (d, r) = pairs["no_swarm"]
+    assert (f"For nu (absolute value) the error is about the same at the two steps, with no direction that three seeds can show: on no_swarm it was "
+            f"{d:.3g} at the default step and {r:.3g} at the recovery step, which is {'larger' if r > d else 'smaller'}; averaged over full, no_swarm "
+            f"and quant_collapsed it was {default:.3g} and {recovery:.3g}, which is {'larger' if recovery > default else 'smaller'}, and the difference "
+            f"of {abs(recovery - default):.3g} is within the spread between seeds (the standard deviation of the error of nu over the calibration "
+            f"seeds is {min(spread):.3g}).") in part
+    assert (default, recovery) == pytest.approx((0.004, 0.008))
+
+
+def test_phase8_nu_keeps_its_direction_outside_the_spread(tmp_path):
+    """With a spread between seeds smaller than the difference the sentence gives the pairs with their directions and says that the difference
+    is larger than the spread."""
+    folder = fx.make_results(tmp_path / "outside", nu_spread=0.001)
+    part = section(text_of(folder), "What Phase 8 reads")
+    pairs, (default, recovery), spread = nu_figures(folder)
+    assert abs(recovery - default) > max(spread)
+    (d, r) = pairs["no_swarm"]
+    assert (f"For nu (absolute value) it was {d:.3g} and {r:.3g} on no_swarm, which is {'larger' if r > d else 'smaller'}; averaged over full, "
+            f"no_swarm and quant_collapsed it was {default:.3g} and {recovery:.3g}, which is {'larger' if recovery > default else 'smaller'}, and "
+            f"the difference of {abs(recovery - default):.3g} is larger than the spread between seeds (the standard deviation of the error of nu "
+            f"over the calibration seeds is {min(spread):.3g}).") in part
+    assert "about the same at the two steps" not in part
+
+
+def test_phase8_names_the_size_of_the_shift_and_the_step(tmp_path):
+    """The note no longer says that a network 'ages slightly differently': it quotes the mean relative error of the step value against the
+    no-noise target at the default step in bins 0 and 1, as a range over the versions and the two step settings, from the recovery numbers;
+    and the sentence on the recovery step has its verb, in the format of the caveat sentences (0.01, not 0.0100)."""
+    folder = fx.make_results(tmp_path / "plain")
+    part = section(text_of(folder), "What Phase 8 reads")
+    numbers = read_table(folder, "numbers_aging_recovery.csv")
+    pick = lambda b: [float(x) for x in numbers[numbers["name"] == f"bin{b}_default_rel_error"]["value"]]
+    assert len(pick(0)) == len(pick(1)) == 6
+    ends = lambda values: f"{100 * min(values):.1f}% to {100 * max(values):.1f}%"
+    assert (ends(pick(0)), ends(pick(1))) == ("-16.0% to -10.2%", "5.1% to 13.6%")
+    assert ("A network grown from the step curve at the default step ages differently from the curve, mostly in the youngest bins: against the "
+            "value the estimator returns on the planted curve without noise, the mean relative error of the step value is "
+            f"{ends(pick(0))} in age bin 0 and {ends(pick(1))} in age bin 1, over full, no_swarm and quant_collapsed and the settings step_beta1 and "
+            "step_joint. The simulator reads a model's age at the first second of a batch. The recovery check grows its networks at a step of 0.01 "
+            "(the default step 0.08 divided by 8) and grows comparison networks at the default step.") in part
+    assert "slightly" not in part and "and a comparison at the default step" not in part
 
 
 def test_phase8_names_default_step_networks(tmp_path):

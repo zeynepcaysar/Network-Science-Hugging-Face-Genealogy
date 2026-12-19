@@ -2,7 +2,7 @@
 reads and a few rows of round numbers, so a test can say what the note must contain without the real results.
 
     make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False)
+                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False, nu_spread=0.01)
 
 triggered: False writes a rule verdict that was not triggered (no no-fitness network called fitness); phi_real is the plain phi of the
 real network in aging_fitness.csv (0.04 is far below the simulated means 0.5 and 0.2; 0.15 is not). changed: {(version, fit): [bins]}
@@ -12,7 +12,9 @@ above the lowest control, so the note has a bin that is claimed by its point val
 replaces a row of numbers_aging_recovery.csv or numbers_aging_month_bias.csv (the stage-wide rows have version, family and series ""); a
 failed recovery writes a stage that failed the count rule (stage_passes 0), a passed one a stage that passed it. provisional_month_bias
 marks numbers_aging_month_bias.csv provisional. The target rows of the recovery table are one step apart from the bin average of the
-planted curve in bin 8 (planted 0.31, bin_average 0.29), so a test can tell the two apart.
+planted curve in bin 8 (planted 0.31, bin_average 0.29), so a test can tell the two apart. nu_spread is the size of the error of nu on
+each of the ten calibration seeds of power_nu1 in aging_recovery.csv (plus and minus, so their standard deviation is nu_spread x 1.054): the
+spread between seeds that the note sets against the difference of the two steps.
 """
 from pathlib import Path
 
@@ -38,6 +40,13 @@ def numbers(folder, name, rows, stage):
 TARGET_VS_AVERAGE = {"full": {"step_beta1": (0.12, 0.07, -0.03), "step_joint": (0.10, 0.06, -0.02)},
                      "no_swarm": {"step_beta1": (0.15, 0.08, -0.04), "step_joint": (0.13, 0.07, -0.05)},
                      "quant_collapsed": {"step_beta1": (0.09, 0.05, 0.01), "step_joint": (0.08, 0.04, 0.02)}}
+# the mean error of nu at the default step and at the recovery step (seeds 1 to 3), per version: the difference of the averages of their absolute
+# values is 0.004, so a spread between seeds of 0.0105 contains it and one of 0.00105 does not
+NU_ERRORS = {"full": (0.004, -0.012), "no_swarm": (0.006, -0.011), "quant_collapsed": (0.002, 0.001)}
+# the mean relative error of the step value against the target at the default step, bins 0 and 1, per version and step setting
+DEFAULT_REL_ERROR = {"full": {"step_beta1": (-0.12, 0.074), "step_joint": (-0.114, 0.132)},
+                     "no_swarm": {"step_beta1": (-0.16, 0.136), "step_joint": (-0.157, 0.126)},
+                     "quant_collapsed": {"step_beta1": (-0.102, 0.051), "step_joint": (-0.157, 0.068)}}
 # what a refit with one factor per UTC day moves in the headline curve: (max_abs_shift_young, max_abs_shift, max_shift_over_half_width)
 MONTH_BIAS = {("full", "joint"): (0.034, 0.034, 0.18), ("full", "beta1"): (0.027, 0.041, 0.11),
               ("no_swarm", "joint"): (0.022, 0.022, 0.09), ("no_swarm", "beta1"): (0.019, 0.019, 0.04),
@@ -68,7 +77,7 @@ CURVE_COLUMNS = ("version", "row", "fit", "bin", "age_bin", "value", "lo", "hi",
 
 
 def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False):
+                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False, nu_spread=0.01):
     folder = Path(folder)
     overrides = overrides or {}
     folder.mkdir(parents=True, exist_ok=True)
@@ -96,8 +105,12 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
         rows += [(v, "pooled", s, "n_passed", 2) for s in ("exp_tau120", "power_nu1", "step_beta1", "step_joint")]
         rows += [(v, "pooled", s, "n_assert_seeds", 3) for s in ("exp_tau120", "power_nu1", "step_beta1", "step_joint")]
     rows += [("no_swarm", "pooled", "power_nu1", "bin_default_abs_error", 0.25), ("no_swarm", "pooled", "step_beta1", "bin_default_abs_error", 0.9),
-             ("no_swarm", "pooled", "power_nu1", "bin_recovery_abs_error", 0.065), ("no_swarm", "pooled", "step_beta1", "bin_recovery_abs_error", 0.6),
-             ("no_swarm", "pooled", "power_nu1", "nu_default_error", 0.006), ("no_swarm", "pooled", "power_nu1", "nu_recovery_error", -0.011)]
+             ("no_swarm", "pooled", "power_nu1", "bin_recovery_abs_error", 0.065), ("no_swarm", "pooled", "step_beta1", "bin_recovery_abs_error", 0.6)]
+    for v, (default, recovery) in NU_ERRORS.items():
+        rows += [(v, "pooled", "power_nu1", "nu_default_error", default), (v, "pooled", "power_nu1", "nu_recovery_error", recovery)]
+    for v, settings in DEFAULT_REL_ERROR.items():
+        for setting, (bin0, bin1) in settings.items():
+            rows += [(v, "pooled", setting, "bin0_default_rel_error", bin0), (v, "pooled", setting, "bin1_default_rel_error", bin1)]
     for v in VERSIONS:
         for setting, values in TARGET_VS_AVERAGE[v].items():
             rows += [(v, "pooled", setting, f"bin{b}_target_vs_average", x) for b, x in enumerate(values)]
@@ -126,6 +139,8 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
                 failed = recovery_failed and b in (0, 1, 9)
                 rec.append((v, "step_joint", seed, "asserted", "bin", b, 0.30 if b == 8 else 1.0, 0.31 if b == 8 else 1.0, 0.29 if b == 8 else 1.0, not failed))
     rec = [row if len(row) == 10 else (*row[:8], "", row[8]) for row in rec]
+    for v in VERSIONS:  # the ten calibration seeds of the planted power law: the spread of the error of nu between seeds
+        rec += [(v, "power_nu1", seed, "calibration", "nu", "", 1 + nu_spread * (-1) ** seed, 1, "", "") for seed in range(1, 11)]
     write(folder, "aging_recovery.csv", rec, ("version", "setting", "seed", "role", "quantity", "bin", "estimate", "planted", "bin_average", "passed"))
     rows = [("", "", "", "n_nofitness_called", 4 if triggered else 0), ("", "", "", "n_nofitness_networks", 6),
             ("", "", "", "n_nofitness_undetermined", 2), ("", "", "", "verdict_triggered", int(triggered)),
