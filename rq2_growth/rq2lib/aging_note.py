@@ -20,7 +20,6 @@ import math
 from collections import Counter
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from rq2lib import aging_verdict
@@ -41,6 +40,8 @@ MONTH_BIAS_FILE = "numbers_aging_month_bias.csv"  # what a refit with one factor
 STEP_SETTINGS = ("step_beta1", "step_joint")
 FIT_WORDS = {"joint": "joint fit", "beta1": "beta = 1 fit"}
 PASS_RULE_DECISION = "13 Dec 2026"  # the day the owner decided to change the pass rule of the recovery check
+STEP_CHOICE_DECISION = "19 Dec 2026"  # the day the owner chose the step of the recovery check, after a probe of coarser steps
+RECOVERY_HEADING = "Recovery of planted curves, judged against the estimator's value without noise"  # the section on the synthetic networks
 TABLE_INPUTS = ("numbers_aging.csv", "aging_curve.csv", "aging_parametric.csv", RECOVERY_FILE, "aging_recovery.csv",
                 "numbers_aging_rule.csv", "aging_rule.csv", "aging_fitness.csv", "numbers_aging_spread.csv", "numbers_aging_beta.csv",
                 "aging_groups.csv", "numbers_aging_groups.csv", MONTH_BIAS_FILE)
@@ -336,15 +337,18 @@ def first_section(inputs, state, rec, ref):
     if rec["n_passed"] < rec["n_checks"]:
         para.append(
             f"The test on synthetic data failed: {inputs.derived(ledger_file, 'checks passed', rec['n_passed'], count)} of "
-            f"{inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} checks passed. The planted decay time, the planted power "
-            f"and the joint beta came back in {inputs.derived(ledger_file, 'shape checks passed', rec['n_shape_ok'], count)} of "
-            f"{inputs.derived(ledger_file, 'shape checks', rec['n_shape'], count)} checks. The planted step curve did not come back in "
+            f"{inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} setting-and-seed groups passed. The planted decay time, the "
+            f"planted power and the joint beta came back in {inputs.derived(ledger_file, 'shape checks passed', rec['n_shape_ok'], count)} of "
+            f"{inputs.derived(ledger_file, 'shape checks', rec['n_shape'], count)} parameter checks. The planted step curve did not come back in "
             f"{inputs.derived(ledger_file, 'failed bins', rec['n_bins_failed'], count)} of "
             f"{inputs.derived(ledger_file, 'bins', rec['n_bins'], count)} age bins, and "
             f"{inputs.derived(ledger_file, 'failed young bins', rec['n_young_failed'], count)} of those lie in the three youngest bins, "
             "so no claim is made for them.")
     else:
-        para.append(f"The test on synthetic data passed: {inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} of its checks.")
+        para.append(f"The test on synthetic data passed in all {inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} setting-and-seed "
+                    f"groups, on networks grown at 1/{step_divisor(inputs)} of the simulator's default step and judged against the value the "
+                    "estimator returns on the planted curve without noise, not against the planted bin average. It does not show that the real "
+                    "curve is right or that the planted bin averages came back.")
     flagged = [v for v in VERSIONS if inputs.number(v, "m3_without_fitness", "M3", "", "numbers_aging_beta.csv") == "True"]
     if flagged:
         import aging_beta  # the fixed sentence of the stage that grew these networks
@@ -587,8 +591,10 @@ def pass_rule_paragraph(inputs):
     passed = inputs.number("", "stage_passes", file=RECOVERY_FILE) in ("1", "True")
     old_passes = inputs.number("", "old_target_passes", file=RECOVERY_FILE) in ("1", "True")
     return (f"The pass rule of this check was changed after the first recovery run failed (the owner's decision of {PASS_RULE_DECISION}). That run "
-            "asked every tolerance check and every interval to hold, and an unbiased estimate passes the tolerance checks alone with "
-            f"probability about {figure('p_old_rule_tol_part', percent)}, which is why the rule was changed. The check now asks for no quantity "
+            "asked every tau, nu and beta to lie inside its interval and its tolerance, every bin inside its tolerance, and at most one bin per "
+            f"setting and seed outside its interval. For this run's {figure('n_tol_checks')} tolerance checks an unbiased estimate would pass the "
+            f"tolerance part of that rule alone with probability about {figure('p_old_rule_tol_part', percent)}; the first run had its own "
+            "number of checks, and aging_recovery.md gives the figure for them. The check now asks for no quantity "
             f"flagged by the guard (a test of the mean error of each quantity at a family-wise level), at most {figure('tol_miss_bound')} of "
             f"the {figure('n_tol_checks')} tolerance checks missed and at most {figure('interval_miss_bound')} of the "
             f"{figure('n_interval_checks')} interval checks missed; the bounds were fixed before the run. An unbiased estimate passes this "
@@ -602,13 +608,27 @@ def pass_rule_paragraph(inputs):
             f"{'passes' if old_passes else 'fails'}.")
 
 
+def step_divisor(inputs):
+    """The default step over the recovery step as a whole number (32), recorded in the ledger."""
+    return inputs.derived(RECOVERY_FILE, "default step over recovery step", float(inputs.number("", "default_step", file=RECOVERY_FILE))
+                          / float(inputs.number("", "recovery_step", file=RECOVERY_FILE)), lambda x: str(round(x)))
+
+
+def step_choice_sentence(inputs):
+    """Who chose the step of the recovery check and when. The probe is named, not quoted: no number of it, and no claim that it showed the
+    chosen step would pass."""
+    return (f"The owner chose 1/{step_divisor(inputs)} of the default step on {STEP_CHOICE_DECISION}, after a probe of coarser steps suggested "
+            "that they would probably leave too much of the in-batch lag for the check to pass; the pass rule had been fixed on "
+            f"{PASS_RULE_DECISION}, before the probe.")
+
+
 def recovery_section(inputs, rec):
     n = inputs.frames["numbers_aging_recovery.csv"]
-    out = ["## Proof on synthetic data", "",
+    out = [f"## {RECOVERY_HEADING}", "",
            f"Networks were grown on the observed arrivals of each version with a known aging curve, and the estimators were asked to "
            f"return it. The planted decay time was {inputs.figure('numbers_aging_recovery.csv', 'planted_tau_days')} days and the planted "
-           f"power {inputs.figure('numbers_aging_recovery.csv', 'planted_nu')}. Checks passed, by version and setting "
-           f"(seeds asserted in brackets):", "",
+           f"power {inputs.figure('numbers_aging_recovery.csv', 'planted_nu')}. Groups passed (one group per asserted seed), by version "
+           "and setting:", "",
            "| setting | " + " | ".join(VERSIONS) + " |", "|---|" + "---|" * len(VERSIONS)]
     for setting in ("exp_tau120", "power_nu1", "step_beta1", "step_joint"):
         cells = []
@@ -618,7 +638,8 @@ def recovery_section(inputs, rec):
             cells.append(f"{passed} of {seeds}")
         out.append(f"| {setting} | " + " | ".join(cells) + " |")
     out += ["", f"In all, {inputs.figure('numbers_aging_recovery.csv', 'n_checks_passed', fmt=count)} of "
-                f"{inputs.figure('numbers_aging_recovery.csv', 'n_checks', fmt=count)} checks passed. " + recovery_sentence(rec), ""]
+                f"{inputs.figure('numbers_aging_recovery.csv', 'n_checks', fmt=count)} groups passed. " + recovery_sentence(rec), ""]
+    out += [step_choice_sentence(inputs), ""]
     out += [month_bias_paragraph(inputs), "", pass_rule_paragraph(inputs), ""]
     return out
 
@@ -749,34 +770,83 @@ def absolute(value):
 
 
 def step_text(value):
-    """A simulator step in plain decimals with three significant digits (0.0000781, not 7.81e-05)."""
-    return np.format_float_positional(float(value), precision=3, unique=False, fractional=False, trim="-")
+    """A simulator step in the format of the caveat sentences of the other notes (0.000625 and 1.95313e-05)."""
+    return format(float(value), "g")
+
+
+def shift_text(inputs, b):
+    """The range over the versions and the step settings of the mean relative error of the step value against the no-noise target at the default
+    step in age bin b, as percent ('-16.0% to -10.2%'), from numbers_aging_recovery.csv."""
+    values = [float(inputs.number(v, f"bin{b}_default_rel_error", "pooled", setting, RECOVERY_FILE)) for v in VERSIONS for setting in STEP_SETTINGS]
+    low = inputs.derived(RECOVERY_FILE, f"bin {b} shift at the default step, lowest", min(values), percent)
+    high = inputs.derived(RECOVERY_FILE, f"bin {b} shift at the default step, highest", max(values), percent)
+    return low if low == high else f"{low} to {high}"
+
+
+def nu_spread(inputs):
+    """The standard deviation (ddof 1) of the error of nu over the calibration seeds of power_nu1, per version, from aging_recovery.csv; versions
+    with fewer than two finite errors are left out."""
+    rec = inputs.frames["aging_recovery.csv"]
+    out = []
+    for version in VERSIONS:
+        rows = rec[(rec["version"] == version) & (rec["setting"] == "power_nu1") & (rec["quantity"] == "nu") & (rec["role"] == "calibration")]
+        errors = (pd.to_numeric(rows["estimate"], errors="coerce") - pd.to_numeric(rows["planted"], errors="coerce")).dropna()
+        if len(errors) >= 2:
+            out.append(float(errors.std(ddof=1)))
+    return out
+
+
+def nu_sentence(inputs):
+    """The sentence on the error of nu at the two steps. The error of nu is the absolute value of the mean error over seeds 1 to 3. When the
+    difference of the averages over the versions is within the spread between seeds (the smallest standard deviation of the error of nu over the
+    calibration seeds) the sentence says that the error is about the same at both steps, with no direction; else it gives the directions and
+    says that the difference is larger than the spread."""
+    n = RECOVERY_FILE
+    raw = {v: [float(inputs.number(v, name, "pooled", "power_nu1", n)) for name in ("nu_default_error", "nu_recovery_error")] for v in VERSIONS}
+    ns = [inputs.figure(n, name, "no_swarm", "pooled", "power_nu1", fmt=absolute) for name in ("nu_default_error", "nu_recovery_error")]
+    default, recovery = (sum(abs(raw[v][i]) for v in VERSIONS) / len(VERSIONS) for i in (0, 1))
+    files = (n, "aging_recovery.csv")
+    shown = [inputs.derived(n, f"mean error of nu over the versions, {name}", x) for name, x in (("default step", default), ("recovery step", recovery))]
+    difference = abs(recovery - default)
+    diff_text = inputs.derived(n, "difference of the mean errors of nu", difference)
+    spread = nu_spread(inputs)
+    where = f"averaged over {join(VERSIONS)} it was {shown[0]} and {shown[1]}, which is {direction(default, recovery)}"
+    spread_text = ""
+    if spread:
+        low, high = (inputs.derived(files, f"spread of the error of nu between calibration seeds, {name}", x) for name, x in (("lowest", min(spread)), ("highest", max(spread))))
+        spread_text = f" (the standard deviation of the error of nu over the calibration seeds is {low if low == high else f'{low} to {high}'})"
+    no_swarm = direction(*raw["no_swarm"])
+    if spread and difference <= min(spread):
+        return (f"For nu (absolute value) the error is about the same at the two steps, with no direction that three seeds can show: on no_swarm "
+                f"it was {ns[0]} at the default step and {ns[1]} at the recovery step, which is {no_swarm}; {where}, and the difference of "
+                f"{diff_text} is within the spread between seeds{spread_text}.")
+    return (f"For nu (absolute value) it was {ns[0]} and {ns[1]} on no_swarm, which is {no_swarm}; {where}, and the difference of {diff_text}"
+            + (f" is larger than the spread between seeds{spread_text}." if spread else "."))
 
 
 def phase8_section(inputs):
     n = RECOVERY_FILE
     pairs = []
-    for setting, names in (("step_beta1", ("bin_default_abs_error", "bin_recovery_abs_error")),
-                           ("power_nu1", ("bin_default_abs_error", "bin_recovery_abs_error")),
-                           ("power_nu1", ("nu_default_error", "nu_recovery_error"))):
+    for setting in ("step_beta1", "power_nu1"):
+        names = ("bin_default_abs_error", "bin_recovery_abs_error")
         raw = [inputs.number("no_swarm", name, "pooled", setting, n) for name in names]
         shown = [inputs.figure(n, name, "no_swarm", "pooled", setting, fmt=absolute) for name in names]
         pairs.append((shown, direction(*raw)))
     default = inputs.figure(n, "default_step", fmt=step_text)
     recovery = inputs.figure(n, "recovery_step", fmt=step_text)
-    divisor = inputs.derived(n, "default step over recovery step", float(inputs.number("", "default_step", file=n))
-                             / float(inputs.number("", "recovery_step", file=n)), lambda x: str(round(x)))
-    (step, step_word), (power, power_word), (nu, nu_word) = pairs
+    (step, step_word), (power, power_word) = pairs
     return ["## What Phase 8 reads", "",
             "The pooled parameter files aging_params_{version}.csv: for each version the twelve-step curve of the joint fit and of the "
             "fit with beta fixed at 1, with the kernel offset a and beta. Model M3 reads the beta = 1 row. The claim, the "
             "group rows of the matched bases and families, and this note are not read.", "",
-            "A network grown from the step curve ages slightly differently from the curve, mostly in the youngest bins: the "
-            "simulator reads a model's age at the first second of a batch. The recovery check grows its networks at a step of "
-            f"{recovery} (the default step {default} divided by {divisor}) and a comparison at the default step. On no_swarm, with three "
-            f"seeds, the mean absolute error of the step values was {step[0]} at the default step and {step[1]} at the recovery step, which "
-            f"is {step_word}. For the power-law bins it was {power[0]} and {power[1]}, which is {power_word}. For nu (absolute value) it was "
-            f"{nu[0]} and {nu[1]}, which is {nu_word}.", "",
+            "A network grown from the step curve at the default step ages differently from the curve, mostly in the youngest bins: against the "
+            "value the estimator returns on the planted curve without noise, the mean relative error of the step value is "
+            f"{shift_text(inputs, 0)} in age bin 0 and {shift_text(inputs, 1)} in age bin 1, over {join(VERSIONS)} and the settings "
+            f"{join(STEP_SETTINGS)}. The simulator reads a model's age at the first second of a batch. The recovery check grows its networks "
+            f"at a step of {recovery} (the default step {default} divided by {step_divisor(inputs)}) and grows comparison networks at the default "
+            f"step. On no_swarm, with three seeds, the mean absolute error of the step values was {step[0]} at the default step and {step[1]} "
+            f"at the recovery step, which is {step_word}. For the power-law bins it was {power[0]} and {power[1]}, which is {power_word}. "
+            f"{nu_sentence(inputs)}", "",
             "All networks grown with the step curve at the default step carry the youngest-bin shift that the recovery check measures: among them "
             "the networks of the Phase 7 second fitness reading, the rule test (D-06), the beta check and the M3 networks of Phase 8. "
             "load.py is owned by Person A and is not changed in this phase. aging_recovery.md gives the exact in-batch draws that remove "

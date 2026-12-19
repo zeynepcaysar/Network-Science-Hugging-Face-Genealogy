@@ -647,7 +647,7 @@ def test_recovery_error_against_bin_average():
 
 
 def pass_rule_paragraph(folder, **kwargs):
-    return paragraph(proof(folder, **kwargs), "pass rule")
+    return paragraph(proof(folder, **kwargs), "The pass rule of this check was changed")
 
 
 def test_note_states_pass_rule(tmp_path):
@@ -656,7 +656,7 @@ def test_note_states_pass_rule(tmp_path):
     from rq2lib import aging_note, heldout
     folder = fx.make_results(tmp_path / "failed")
     text, ledger = aging_note.render(folder, heldout.HELD_OUT_DECLARATION)
-    para = paragraph(section(text, RECOVERY_HEADING), "pass rule")
+    para = paragraph(section(text, RECOVERY_HEADING), "The pass rule of this check was changed")
     assert para.startswith(
         "The pass rule of this check was changed after the first recovery run failed (the owner's decision of 13 Dec 2026). That run asked every "
         "tau, nu and beta to lie inside its interval and its tolerance, every bin inside its tolerance, and at most one bin per setting and seed "
