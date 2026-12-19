@@ -469,3 +469,66 @@ def test_handoff_sentence(committed):
     for base in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
         assert base in note, base
     assert "carries no matched-base subtrees" in note and "aging_groups.csv" in note
+
+
+def committed_raw_rows(table):
+    """The committed recovery table as the raw rows of the stage (python values; an asserted or reported row back to its raw role assert)."""
+    def number(text):
+        return float("nan") if text == "" else float(text)
+
+    flags = {"True": True, "False": False, "": None}
+    rows = []
+    for r in table.to_dict("records"):
+        d = dict(r)
+        for name in ("sim_step", "planted", "estimate", "lo", "hi", "tol", "bin_average"):
+            d[name] = number(r[name])
+        d["bin"] = None if r["bin"] == "" else int(r["bin"])
+        for name in ("seed", "hits", "k_trunc", "n_boot", "n_boot_failed"):
+            d[name] = int(r[name])
+        for name in ("converged", "covered", "within_tol", "passed", "stage_passed", "provisional"):
+            d[name] = flags[r[name]]
+        if d["role"] in ("asserted", "reported"):
+            d["role"] = "assert"
+        rows.append(d)
+    return rows
+
+
+def test_rule_functions_give_the_committed_verdict_and_rows(committed):
+    """tolerance_rows, judge and stage_verdict over the committed calibration and asserted rows give back the committed tolerance table,
+    the committed role, tol, within_tol, covered, passed and stage_passed of every row, and the committed counts and verdict.
+
+    The rows are read from the committed csv text (8 significant digits), so the floats are compared to 1e-3 relative; the flags, the
+    roles, the asserted set, the reasons and the counts must be equal."""
+    mod = stage_module()
+    table, tolerances, numbers = committed["table"], committed["tolerances"], numbers_of(committed)
+    raw = committed_raw_rows(table)
+    computed = mod.tolerance_rows(raw)
+    assert len(computed) == len(tolerances) == 282
+    flags = {"True": True, "False": False, "": None}
+    for got, want in zip(computed, tolerances.to_dict("records")):
+        assert (got["version"], got["setting"], got["quantity"], got["fit"]) == (want["version"], want["setting"], want["quantity"], want["fit"])
+        assert (got["bin"] is None and want["bin"] == "") or got["bin"] == int(want["bin"]), (got, want)
+        assert got["asserted"] is flags[want["asserted"]] and got["reason"] == want["reason"], (got, want)
+        assert (got["n_calib"], got["min_hits"]) == (int(want["n_calib"]), int(want["min_hits"])), (got, want)
+        assert got["bias_ok"] is flags[want["bias_ok"]], (got, want)
+        for name in ("mean_error", "se_error", "sd_error", "tol", "bias_t", "bias_crit"):
+            if want[name] == "":
+                assert math.isnan(got[name]), (name, got, want)
+            else:
+                assert got[name] == pytest.approx(float(want[name]), rel=1e-3, abs=1e-6), (name, got, want)
+    judged_rows = mod.judge(raw, computed)
+    assert len(judged_rows) == len(table)
+    for got, want in zip(judged_rows, table.to_dict("records")):
+        assert got["role"] == want["role"], (got, want)
+        for name in ("covered", "within_tol", "passed", "stage_passed"):
+            assert got[name] is flags[want[name]], (name, got, want)
+        if want["tol"] == "":
+            assert math.isnan(got["tol"])
+        else:
+            assert got["tol"] == pytest.approx(float(want["tol"]), rel=1e-6)
+    verdict = mod.stage_verdict(judged_rows, computed)
+    for name in ("n_tol_checks", "n_tol_misses", "tol_miss_bound", "n_interval_checks", "n_interval_misses", "interval_miss_bound",
+                 "n_asserted", "n_bias_flags"):
+        assert verdict[name] == int(float(numbers[name])), name
+    assert verdict["passes"] is True and int(float(numbers["stage_passes"])) == 1
+    assert (verdict["n_asserted"], verdict["n_tol_checks"], verdict["n_tol_misses"], verdict["n_interval_misses"], verdict["n_bias_flags"]) == (141, 423, 0, 0, 0)
