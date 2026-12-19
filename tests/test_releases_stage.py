@@ -254,20 +254,27 @@ def test_release_note_sentences_follow_the_inputs_and_keep_the_committed_text():
 
 
 def test_recovery_sentence_of_the_release_notes_follows_the_recovery_table():
-    """The sentence on the recovery check says what the table says: the committed failure on the youngest bins, no failure, a failure that is
-    not on the youngest bins, or that the table was not read."""
+    """The sentence on the recovery check says what the table says: the committed notes carry the sentence of the committed table whether it
+    passed or failed, and each branch (no failure, failure on the youngest bins, failure spread over the ages, no bin, table not read) is
+    checked on a hand-made table, so no branch depends on what the committed table says."""
     import releases
     recovery = releases.recovery_of(committed_frame("aging_recovery.csv"))
-    assert recovery["n_failed"] > 0 and recovery["n_young"] * 2 > recovery["n_failed"]
-    committed = ("`results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest "
-                 "age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered.")
-    assert releases.recovery_sentence(recovery) == committed
-    assert committed in committed_bytes("release_small.md").decode("utf-8")
-    passed = releases.recovery_sentence({**recovery, "n_failed": 0, "n_young": 0})
+    assert recovery["n_bins"] > 0
+    sentence = releases.recovery_sentence(recovery)
+    assert sentence in committed_bytes("releases.md").decode("utf-8")
+    assert sentence in committed_bytes("release_small.md").decode("utf-8")
+    assert "aging_recovery.md" in sentence
+
+    passed = releases.recovery_sentence({"n_bins": 100, "n_failed": 0, "n_young": 0})
     assert "failed" not in passed and "came back in every age bin" not in passed
     assert "recovery check of the step curve passed" in passed and "no more misses than chance allows" in passed and "aging_recovery.md" in passed
-    spread = releases.recovery_sentence({**recovery, "n_young": 1})
+    young = releases.recovery_sentence({"n_bins": 100, "n_failed": 3, "n_young": 2})
+    assert "failed in part, most clearly on the youngest age bins" in young and "least well recovered" in young and "passed" not in young
+    spread = releases.recovery_sentence({"n_bins": 100, "n_failed": 3, "n_young": 1})
     assert "failed in part" in spread and "most clearly on the youngest" not in spread and "not mostly on the youngest age bins" in spread
+    assert "passed" not in spread
+    empty = releases.recovery_sentence({"n_bins": 0, "n_failed": 0, "n_young": 0})
+    assert "records no bin of the step curve" in empty and "passed" not in empty and "failed" not in empty
     unread = releases.recovery_sentence(None)
     assert "aging_recovery.csv" in unread and "failed" not in unread and "was not read" in unread
 
