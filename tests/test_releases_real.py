@@ -284,8 +284,8 @@ def test_plan_07_11_keeps_the_committed_files_of_07_03_and_07_06():
     assert out.returncode == 0, out.stderr
     touched = {line.strip() for line in out.stdout.splitlines() if line.strip()}
     if not touched:
-        pytest.skip("no commit of plan 07-11 is in the history of HEAD (a shallow clone, a squash merge or a rebase takes them away): "
-                    "what they touched cannot be checked here")
+        pytest.skip("no commit that this test inspects is in the history of HEAD (a shallow clone, a squash merge or a rebase takes them "
+                    "away): what they touched cannot be checked here")
     kept = {f"results/rq2/{n}" for n in ("unsloth_top20.csv", "numbers_unsloth.csv", "unsloth_top20.png", "unsloth.md", "release_generations.csv",
                                           "release_shares.csv", "numbers_releases.csv", "releases.png", "releases.md")}
     assert touched & {"results/rq2/unsloth_mirrors.csv", "results/rq2/release_small.md"}   # the log does list this plan's commits

@@ -5,7 +5,7 @@ left alone. A test of such a fact compares the commit with its own parent, never
 it. The commit is looked up by its exact subject and `require_commit` skips the test, with a reason, when the history does not have
 it (a shallow clone, a squash merge of the branch, a rebase or a reworded commit).
 
-    sha = git_history.require_commit("docs(07-23): releases.md quotes the rerun of the recovery check")
+    sha = git_history.require_commit("docs: the note says what the rerun gave")
     before = git_history.blob_at(f"{sha}^", "results/rq2/releases.md")
 """
 import subprocess
