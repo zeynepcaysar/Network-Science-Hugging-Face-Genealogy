@@ -844,6 +844,98 @@ def test_failed_row_exits_3(runs):
     assert "failed" in (runs.res5 / "rq2" / "aging_recovery.md").read_text(encoding="utf-8").lower()
 
 
+# ---------------------------------------------------------------- --note: the note from the written tables, nothing grown
+PROVISIONAL_PARAGRAPH = ("Provisional run: a subset of versions or settings, another seed split, fewer than 200 replicates or another step; the "
+                         "counts below are not the committed result.\n\n")
+
+
+def final_copy(runs, root, changes=None):
+    """A results root with the tables of the fixture run (runs.res1) as a full run would have written them: the provisional marks switched
+    to False in the table and in the numbers file; changes {numbers name: new value} edits stage-wide numbers. Returns the rq2 folder."""
+    folder = Path(root) / "rq2"
+    shutil.copytree(runs.res1 / "rq2", folder)
+    table = read(root, "aging_recovery.csv")
+    table["provisional"] = "False"
+    table.to_csv(folder / "aging_recovery.csv", index=False, lineterminator="\n")
+    numbers = read(root, "numbers_aging_recovery.csv")
+    numbers.loc[numbers["name"] == "provisional", "value"] = "False"
+    for name, value in (changes or {}).items():
+        numbers.loc[(numbers["name"] == name) & (numbers["version"] == ""), "value"] = value
+    numbers.to_csv(folder / "numbers_aging_recovery.csv", index=False, lineterminator="\n")
+    return folder
+
+
+def run_note_mode(results_root, *args):
+    """aging_recovery.py --note in a subprocess with no data folder (HFG_DATA does not exist), from a folder that is not the repo root."""
+    elsewhere = Path(results_root) / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    return run(STAGE, "--note", *args, data=Path(results_root) / "no-such-data", results=results_root, cwd=elsewhere)
+
+
+def test_note_mode_renders_the_note_of_the_tables(runs, tmp_path):
+    """--note writes aging_recovery.md from the three tables and the month-bias numbers, grows no network (no data folder) and writes nothing
+    else; for the tables of a run it gives the note that run wrote, minus the paragraph that says the run was provisional. The run's
+    settings are those of the numbers file: another n_boot or n_calib there is the one the note states."""
+    assert runs.first.returncode in (0, 3), runs.first.stderr
+    root = tmp_path / "root"
+    final_copy(runs, root)
+    before = listing(root)
+    done = run_note_mode(root)
+    assert done.returncode == 0, done.stderr
+    after = listing(root)
+    assert [name for name, _ in after if name not in dict(before)] == [] and [i for i in before if i not in after and "elsewhere" not in i[0]] == []
+    changed = [name for name, size in after if (name, size) not in before]
+    assert changed == [str(Path("rq2") / "aging_recovery.md")], changed
+    written = (root / "rq2" / "aging_recovery.md").read_bytes()
+    original = (runs.res1 / "rq2" / "aging_recovery.md").read_text(encoding="utf-8")
+    assert PROVISIONAL_PARAGRAPH in original
+    assert written == original.replace(PROVISIONAL_PARAGRAPH, "").encode("utf-8") and b"\r" not in written
+    other = tmp_path / "other"
+    final_copy(runs, other, {"n_boot": "777", "n_calib": "2"})
+    assert run_note_mode(other).returncode == 0
+    text = (other / "rq2" / "aging_recovery.md").read_text(encoding="utf-8")
+    assert "bootstrap of 777 replicates" in text and "calibration seeds 1 to 2" in text
+    assert "bootstrap of 5 replicates" in original
+
+
+def test_note_mode_refuses_what_it_cannot_render(runs, tmp_path):
+    """--note takes no other argument (exit 2); a missing table, a provisional table or numbers file, a missing month-bias file, or a numbers
+    file whose stage_passes is not the verdict of the tables stops it with exit 1, names the file and writes no note."""
+    root = tmp_path / "root"
+    final_copy(runs, root)
+    (root / "rq2" / "aging_recovery.md").unlink()
+    refused = run_note_mode(root, "--reps", "3")
+    assert refused.returncode == 2 and "--note" in refused.stderr and not (root / "rq2" / "aging_recovery.md").exists()
+    for name in ("aging_recovery.csv", "aging_recovery_tolerances.csv", "numbers_aging_recovery.csv", MONTH_BIAS_FILE):
+        folder = tmp_path / ("no_" + name)
+        final_copy(runs, folder)
+        (folder / "rq2" / name).unlink()
+        (folder / "rq2" / "aging_recovery.md").unlink()
+        done = run_note_mode(folder)
+        assert done.returncode == 1 and name in done.stderr, (name, done.stderr)
+        assert not (folder / "rq2" / "aging_recovery.md").exists()
+    for label, name in (("table", "aging_recovery.csv"), ("numbers", "numbers_aging_recovery.csv")):
+        folder = tmp_path / ("provisional_" + label)
+        final_copy(runs, folder)
+        (folder / "rq2" / "aging_recovery.md").unlink()
+        if label == "table":
+            table = read(folder, name)
+            table["provisional"] = "True"
+            table.to_csv(folder / "rq2" / name, index=False, lineterminator="\n")
+        else:
+            numbers = read(folder, name)
+            numbers.loc[numbers["name"] == "provisional", "value"] = "True"
+            numbers.to_csv(folder / "rq2" / name, index=False, lineterminator="\n")
+        done = run_note_mode(folder)
+        assert done.returncode == 1 and name in done.stderr and "provisional" in done.stderr, (label, done.stderr)
+        assert not (folder / "rq2" / "aging_recovery.md").exists()
+    folder = tmp_path / "disagree"
+    final_copy(runs, folder, {"stage_passes": "0" if runs.first.returncode == 0 else "1"})
+    (folder / "rq2" / "aging_recovery.md").unlink()
+    done = run_note_mode(folder)
+    assert done.returncode == 1 and "stage_passes" in done.stderr and not (folder / "rq2" / "aging_recovery.md").exists()
+
+
 # ---------------------------------------------------------------- the recovery step, the default-step rows, the numbers and the note
 DEFAULT_STEP = 0.000625   # written here, not read from load
 FIT_OF = {"exp_tau120": "beta1", "power_nu1": "beta1", "step_beta1": "beta1", "step_joint": "joint"}  # the fit of the planted kernel

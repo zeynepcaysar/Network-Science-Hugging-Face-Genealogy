@@ -537,3 +537,22 @@ def test_rule_functions_give_the_committed_verdict_and_rows(committed):
     assert (full["n_unusable"], full["n_missing"], full["passes"]) == (0, 0, True)
     assert {k for k in design if (k[0], k[1], k[2], k[3], k[4]) in {mod._key(t) for t in computed if t["asserted"]}} == set(design)
     assert (verdict["n_asserted"], verdict["n_tol_checks"], verdict["n_tol_misses"], verdict["n_interval_misses"], verdict["n_bias_flags"]) == (141, 423, 0, 0, 0)
+
+
+def test_note_mode_reproduces_the_committed_note(committed, tmp_path):
+    """aging_recovery.py --note on the committed tables (and the committed month-bias numbers) writes aging_recovery.md byte for byte as
+    committed: no run setting is a constant of the stage that could have drifted from the run, and no network is grown (no data folder)."""
+    import os
+    import sys
+
+    results = tmp_path / "results"
+    folder = results / "rq2"
+    folder.mkdir(parents=True)
+    for name in ("aging_recovery.csv", "aging_recovery_tolerances.csv", "numbers_aging_recovery.csv", "numbers_aging_month_bias.csv"):
+        (folder / name).write_bytes(blob(f"results/rq2/{name}"))
+    env = {k: v for k, v in os.environ.items() if k not in ("HFG_DATA", "HFG_RESULTS", "PYTHONPATH")}
+    env.update(HFG_DATA=str(tmp_path / "no-such-data"), HFG_RESULTS=str(results))
+    done = subprocess.run([sys.executable, str(ROOT / "rq2_growth" / "aging_recovery.py"), "--note"], capture_output=True, text=True,
+                          encoding="utf-8", cwd=tmp_path, env=env)
+    assert done.returncode == 0, done.stderr
+    assert (folder / "aging_recovery.md").read_bytes() == blob("results/rq2/aging_recovery.md")
