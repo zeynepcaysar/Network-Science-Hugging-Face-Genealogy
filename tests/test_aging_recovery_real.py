@@ -82,6 +82,11 @@ def smallest_count(n, p, level=LEVEL):
     return m
 
 
+def first_run_table(name):
+    """A stored table of the first recovery run (tests/fixtures/first_recovery_<name>.csv; its first lines say where it comes from)."""
+    return pd.read_csv(ROOT / "tests" / "fixtures" / f"first_recovery_{name}.csv", comment="#", dtype=str, keep_default_na=False)
+
+
 def floats(series):
     """A text column as floats (empty cell: NaN)."""
     return series.replace("", "nan").astype(float).to_numpy()
@@ -221,6 +226,7 @@ def test_outcome_is_stated(committed, rule):
     readme_row = next(line for line in readme.splitlines() if line.startswith("| `aging_recovery.py`"))
     run_line = next(line for line in readme.splitlines() if line.startswith("python rq2_growth/aging_recovery.py"))
     assert f"1/{divisor:g} of the default simulator step" in readme_row
+    assert "no usable estimate" in readme_row and "network gave no usable estimate" in run_line  # exit 3 also covers a network without an estimate
     if rule["stage_passes"]:
         assert "so the stage passed" in note and "**Failed.**" not in note
         assert "exits 0" in readme_row and "exits 0" in run_line
@@ -229,7 +235,7 @@ def test_outcome_is_stated(committed, rule):
         failed = rows[rows["passed"] == "False"]
         assert "**Failed.**" in note and len(failed) > 0
         groups = rows.groupby(["version", "setting", "seed"], sort=False)["passed"].apply(lambda s: bool((s == "True").all()))
-        assert f"{int((~groups).sum())} of {len(groups)} (version, setting, seed) checks" in note
+        assert f"{int(groups.sum())} of {len(groups)} setting-and-seed groups on the asserted seeds have every row passed" in note
         for _, r in failed.iterrows():
             cell = "" if r["bin"] == "" else str(int(r["bin"]))
             assert f"| {r['version']} | {r['setting']} | {r['seed']} | {r['quantity']} | {r['fit']} | {cell} |" in note, dict(r)
@@ -238,7 +244,8 @@ def test_outcome_is_stated(committed, rule):
     groups = rows.groupby(["version", "setting", "seed"], sort=False)["passed"].apply(lambda s: bool((s == "True").all()))
     assert int(float(numbers["n_checks"])) == len(groups) == 36
     assert int(float(numbers["n_checks_passed"])) == int(groups.sum())
-    assert f"({int(groups.sum())} of {len(groups)} setting checks on the asserted seeds have every row passed)" in note
+    assert f"({int(groups.sum())} of {len(groups)} setting-and-seed groups on the asserted seeds have every row passed)" in note
+    assert "setting checks" not in note
     # a parameter row passes on interval and tolerance, a bin row on tolerance, when the stage passed
     assert table[table["role"] == "asserted"]["setting"].nunique() == 4
 
@@ -321,9 +328,19 @@ def test_pass_rule_paragraph(committed, rule):
     note = committed["note"]
     numbers = numbers_of(committed)
     paragraph = next(p for p in note.split("\n\n") if p.startswith("Pass rule."))
-    assert "the rule was changed after the first recovery run failed" in paragraph
+    first_checks = len(first_run_table("asserted"))  # the first run's own asserted rows: one tolerance check each, read from the stored table
+    assert first_checks == 324
+    first_part = (1 - rule["tol_chance_per_check"]) ** first_checks
     old_part = round(100 * rule["p_old_rule_tol_part"])
-    assert f"passes the {rule['n_tol_checks']} tolerance checks alone with probability about {old_part}%" in paragraph
+    assert (f"Pass rule. The first recovery run of this check (commit 46dacde, 10 Dec 2026) asked every tau, nu and beta to lie inside its interval "
+            "and its tolerance, every bin to lie inside its tolerance, and at most one bin per setting and seed to lie outside its interval. "
+            f"It had {first_checks} tolerance checks; this run has {rule['n_tol_checks']}. An unbiased estimate passes the tolerance part of that "
+            f"rule alone with probability about {round(100 * first_part)}% over {first_checks} checks and about {old_part}% over "
+            f"{rule['n_tol_checks']} checks, so that rule failed a correct estimator by chance in about {round(100 * (1 - first_part))}% of runs of "
+            f"{first_checks} checks. That run failed, and the rule was changed after it: it now counts misses (the owner's choice of 13 Dec 2026, "
+            "fixed in code before this run). The stage passes when ") in paragraph
+    assert (round(100 * first_part), old_part, round(100 * (1 - first_part))) == (36, 27, 64)
+    assert note.count("changed after") == 1 and "after the first recovery run failed" not in note
     assert f"at most {rule['tol_miss_bound']} of the {rule['n_tol_checks']} checks miss their {TOL_SD_MULTIPLE}-sd tolerance" in paragraph
     assert f"at most {rule['interval_miss_bound']} of the {rule['n_interval_checks']} intervals miss" in paragraph
     assert "97.5% point of a binomial count" in paragraph
@@ -368,7 +385,9 @@ def test_earlier_runs_stated(committed):
         return
     for entry in mod.EARLIER_RUNS:
         done = subprocess.run(["git", "cat-file", "-e", f"{entry['commit']}^{{commit}}"], capture_output=True, cwd=ROOT)
-        assert done.returncode == 0, entry
+        if done.returncode != 0:
+            pytest.skip(f"the commit {entry['commit']} of an earlier run is not in the history of HEAD (a shallow clone, a squash merge or a rebase "
+                        "takes it away): its numbers cannot be checked here")
         old = frame("numbers_aging_recovery.csv", ref=entry["commit"])
         wide = old[(old["version"] == "") & (old["family"] == "") & (old["series"] == "")]
         values = dict(zip(wide["name"], wide["value"]))
@@ -469,6 +488,82 @@ def test_handoff_sentence(committed):
     for base in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
         assert base in note, base
     assert "carries no matched-base subtrees" in note and "aging_groups.csv" in note
+
+
+def test_thin_bins_stated_from_the_data(committed):
+    """No bin of the committed run was reported for too few hits and the smallest asserted bin has 192 hits on a calibration seed; the note says
+    so and no longer carries the parenthetical about an exponential that leaves almost no hits."""
+    tolerances, note = committed["tolerances"], committed["note"]
+    assert not tolerances["reason"].str.contains("fewer than").any()
+    bins = tolerances[(tolerances["asserted"] == "True") & (tolerances["quantity"] == "bin")]
+    smallest = int(bins["min_hits"].astype(int).min())
+    assert smallest == 192 and len(bins) > 100
+    assert (f"otherwise it is reported (no bin was reported for too few hits: the smallest hit count of an asserted bin on a calibration seed "
+            f"was {smallest:,}). The bootstrap") in note
+    assert "almost no hits" not in note
+    calibration = committed["table"]
+    calibration = calibration[(calibration["role"] == "calibration") & (calibration["quantity"] == "bin")]
+    hits = calibration.merge(bins[["version", "setting", "fit", "bin"]], on=["version", "setting", "fit", "bin"])["hits"].astype(int)
+    assert int(hits.min()) == smallest  # the same figure from the rows of the calibration seeds
+
+
+def test_month_bias_sentence_names_what_the_share_is_the_largest_of(committed):
+    """The note quotes, for each version and fit of numbers_aging_month_bias.csv, the largest shift in the youngest three bins and the
+    largest share of the half-width of the real interval in any bin, and does not say 'at most' of the quoted bins."""
+    note = committed["note"]
+    bias = frame("numbers_aging_month_bias.csv")
+    one = lambda version, fit, name: float(bias[(bias["version"] == version) & (bias["family"] == fit) & (bias["series"] == "headline")
+                                              & (bias["name"] == name)]["value"].iloc[0])
+    parts = [f"{version}, {fit} fit: the largest shift in the youngest three bins is {one(version, fit, 'max_abs_shift_young'):.1%} and the largest "
+             f"share of the half-width of its real 95% interval, in any bin, is {one(version, fit, 'max_shift_over_half_width'):.1%}"
+             for version in load.VERSIONS for fit in ("joint", "beta1")]
+    assert len(parts) == 6 and "; ".join(parts) + "." in note
+    assert "of the half-width of its real 95% interval;" not in note and ", at most " not in note.split("UTC day instead of one", 1)[1].split("\n\n", 1)[0]
+
+
+def test_step_choice_sentence_real(committed):
+    """The note says, once, who chose 1/32 and when, and that the pass rule was fixed before the probe, with no number of the probe."""
+    note = committed["note"]
+    sentence = ("The owner chose 1/32 of the default step on 19 Dec 2026, after a probe of coarser steps suggested that they would probably leave "
+                "too much of the in-batch lag for the check to pass; the pass rule had been fixed on 13 Dec 2026, before the probe.")
+    assert note.count(sentence) == 1 and note.count("probe") == 2
+    assert not re.search(r"probe[^.;]*(showed|found|measured|\d+(?:\.\d+)?%)", note)
+
+
+def test_nu_step_comparison_real(committed):
+    """The nu line of the step comparison is built here from aging_recovery.csv: the error of nu has no direction between the two steps (smaller
+    on no_swarm, larger on average over the versions: 0.00766 against 0.00599), and the difference of the averages is within the spread of
+    the error of nu between the calibration seeds."""
+    note, table, numbers = committed["note"], committed["table"], numbers_of(committed)
+    nu = table[(table["quantity"] == "nu") & (table["setting"] == "power_nu1")].copy()
+    nu["error"] = floats(nu["estimate"]) - floats(nu["planted"])
+    pair = {}
+    for version in load.VERSIONS:
+        part = nu[nu["version"] == version]
+        pick = lambda role: part[(part["role"] == role) & part["seed"].astype(int).isin(DEFAULT_SEEDS)]["error"].mean()
+        pair[version] = (abs(pick("default_step")), abs(pick("calibration")))
+    spread = [float(np.std(nu[(nu["version"] == v) & (nu["role"] == "calibration")]["error"], ddof=1)) for v in load.VERSIONS]
+    default, recovery = (float(np.mean([pair[v][i] for v in load.VERSIONS])) for i in (0, 1))
+    assert (round(default, 5), round(recovery, 5)) == (0.00599, 0.00766)
+    assert pair["no_swarm"][1] < pair["no_swarm"][0] and recovery > default and abs(recovery - default) < min(spread)
+    word = lambda v: "larger" if pair[v][1] > pair[v][0] else "smaller"
+    per_version = ", ".join(f"{word(v)} on {v} ({pair[v][1]:.3g} against {pair[v][0]:.3g})" for v in load.VERSIONS[:-1]) \
+        + f" and {word(load.VERSIONS[-1])} on {load.VERSIONS[-1]} ({pair[load.VERSIONS[-1]][1]:.3g} against {pair[load.VERSIONS[-1]][0]:.3g})"
+    line = ("Step comparison, power_nu1, nu: the error of nu, in absolute value, is about the same at the two steps, with no direction that three "
+            f"seeds can show. Per version, at the recovery step against the default step, it is {per_version}. Averaged over "
+            f"{', '.join(load.VERSIONS)} it is larger at the recovery step ({recovery:.3g} against {default:.3g}), and the difference of "
+            f"{recovery - default:.3g} is within the spread between seeds: the standard deviation of the error of nu over the calibration seeds "
+            f"is {min(spread):.3g} to {max(spread):.3g}.")
+    assert line in note.split("\n")
+    mean_abs = lambda name: np.mean([abs(float(numbers_by_version(committed, v, name))) for v in load.VERSIONS])
+    assert (mean_abs("nu_default_error"), mean_abs("nu_recovery_error")) == pytest.approx((default, recovery), rel=1e-6)  # the numbers file agrees
+
+
+def numbers_by_version(committed, version, name):
+    n = committed["numbers"]
+    part = n[(n["version"] == version) & (n["family"] == "pooled") & (n["series"] == "power_nu1") & (n["name"] == name)]
+    assert len(part) == 1, (version, name)
+    return part["value"].iloc[0]
 
 
 def committed_raw_rows(table):

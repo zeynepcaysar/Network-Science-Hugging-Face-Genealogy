@@ -724,6 +724,19 @@ def test_old_target_fails_count_rule():
     assert verdict["passes"] is False and verdict["n_bias_flags"] == 40 and verdict["n_asserted"] == 108 and verdict["n_tol_checks"] == 324
 
 
+def test_first_run_check_count():
+    """The note states the tolerance part of the first rule for the first run's own checks: FIRST_RUN_TOL_CHECKS is the number of asserted
+    rows of the stored first-run table (108 asserted quantities on 3 asserted seeds), one tolerance check each; the first run's commit and
+    date are the constants the note names."""
+    mod = stage_module()
+    table, tolerances = first_run("asserted"), first_run("tolerances")
+    assert len(table) == 324 == mod.FIRST_RUN_TOL_CHECKS
+    assert int((tolerances["asserted"] == "True").sum()) * len(set(table["seed"])) == 324 == len(table)
+    assert set(table["seed"]) == {"101", "102", "103"} and set(table["within_tol"]) <= {"True", "False"}
+    assert (mod.FIRST_RUN_COMMIT, mod.FIRST_RUN_DATE) == ("46dacde", "10 Dec 2026")
+    assert (1 - mod.tol_miss_chance()) ** mod.FIRST_RUN_TOL_CHECKS == pytest.approx(0.3645, abs=5e-5)  # 36%; over 423 checks it is 27%
+
+
 # ---------------------------------------------------------------- the stage on the generated dataset
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
@@ -950,12 +963,13 @@ def nan_if_empty(text):
     return float(text) if text != "" else float("nan")
 
 
-def hand_run(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE):
+def hand_run(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE, thin_bin=False):
     """(table, tolerances, args) of a hand-built run: step_beta1 (bins 0 to 2) and power_nu1 (nu and bins 0 to 2) on no_swarm, ten calibration
     seeds at the recovery step with errors of mean zero, asserted seeds 101 to 103 right on the target, three seeds at the default step.
 
     Calibration errors of the bins are plus and minus 0.02 (so against the weighted bin average, which is 5% below the target, they are
     biased); the default step is 10% too high; nu errors are 0.002 at the recovery step (0.05 when nu_recovery_worse) and 0.01 at the default.
+    With thin_bin, bin 2 of step_beta1 has 29 hits on calibration seed 3, so it is reported and not asserted.
     """
     mod = stage_module()
     recovery_step = DEFAULT_STEP / 32
@@ -965,7 +979,8 @@ def hand_run(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE):
             sign = (-1) ** seed
             for b in range(3):
                 target = 1.0 + 0.1 * b
-                rows.append(hand_row(seed, "calibration", "bin", "beta1", bin=b, planted=target, estimate=target + 0.02 * sign, hits=500,
+                thin = thin_bin and setting == "step_beta1" and b == 2 and seed == 3
+                rows.append(hand_row(seed, "calibration", "bin", "beta1", bin=b, planted=target, estimate=target + 0.02 * sign, hits=29 if thin else 500,
                                      setting=setting, estimator="agefit-1", sim_step=recovery_step, bin_average=target * average_scale))
             if setting == "power_nu1":
                 rows.append(hand_row(seed, "calibration", "nu", "param", planted=1.0, estimate=1.0 + (0.05 if nu_recovery_worse else 0.002) * sign,
@@ -1188,9 +1203,9 @@ def test_chance_numbers(runs):
     assert rows["n_bias_flags_bin_average"] == old["n_bias_flags"] and rows["old_target_passes"] == 0 and rows["stage_passes"] == 1
 
 
-def hand_note(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE, earlier=()):
+def hand_note(nu_recovery_worse=False, average_scale=BIN_AVERAGE_SCALE, earlier=(), thin_bin=False):
     mod = stage_module()
-    table, tolerances, args = hand_run(nu_recovery_worse, average_scale)
+    table, tolerances, args = hand_run(nu_recovery_worse, average_scale, thin_bin)
     saved = mod.EARLIER_RUNS
     mod.EARLIER_RUNS = tuple(earlier)
     try:
@@ -1210,7 +1225,7 @@ def test_note_sections():
         assert phrase in text, phrase
     rules = dict(mod.chance_rows(table, tolerances))
     assert "K = 7" in text and f"{rules['bias_crit']:.2f}" in text and "family level" in text and "flagged" in text
-    assert "changed after the first recovery run" in text and "accepted before this run" in text and "independent" in text
+    assert "accepted before this run" in text and "independent" in text
     assert f"{round(100 * rules['p_old_rule_tol_part'])}%" in text and f"{round(100 * rules['p_pass_unbiased'])}%" in text
     assert f"{rules['mean_error_corr']:.2f}" in text
     assert str(rules["tol_miss_bound"]) in text and str(rules["interval_miss_bound"]) in text and "97.5%" in text
@@ -1226,6 +1241,130 @@ def test_note_sections():
         assert notelib.percent(value) in text, value
     same, _ = hand_note(average_scale=1.0)  # a bin average equal to the target: nothing flagged, with either target
     assert "Flagged:" not in same
+
+
+def paragraph_starting(text, start):
+    found = [p for p in text.split("\n\n") if p.startswith(start)]
+    assert len(found) == 1, (start, len(found))
+    return found[0]
+
+
+def test_note_says_which_run_the_first_rule_belongs_to():
+    """The pass rule paragraph describes the first run's rule (every tau, nu and beta inside its interval and tolerance, every bin inside its
+    tolerance, at most one bin per setting and seed outside its interval), names its commit and date, and gives the chance of passing the
+    tolerance part of it for each count: about 36% over the first run's 324 tolerance checks and, for this hand run, 94% over its 21. The
+    clause that said the rule was changed twice is gone."""
+    from scipy import stats
+    text, (table, tolerances, args) = hand_note()
+    para = paragraph_starting(text, "Pass rule.")
+    p = 2 * stats.t(9).sf(4)  # written here: the chance that an unbiased estimate misses its 4-sd tolerance
+    first, here = (1 - p) ** 324, (1 - p) ** 21
+    assert (round(100 * first), round(100 * here), round(100 * (1 - first))) == (36, 94, 64)
+    assert para.startswith(
+        "Pass rule. The first recovery run of this check (commit 46dacde, 10 Dec 2026) asked every tau, nu and beta to lie inside its interval "
+        "and its tolerance, every bin to lie inside its tolerance, and at most one bin per setting and seed to lie outside its interval. It had "
+        "324 tolerance checks; this run has 21. An unbiased estimate passes the tolerance part of that rule alone with probability about 36% "
+        "over 324 checks and about 94% over 21 checks, so that rule failed a correct estimator by chance in about 64% of runs of 324 checks. "
+        "That run failed, and the rule was changed after it: it now counts misses (the owner's choice of 13 Dec 2026, fixed in code before "
+        "this run). The stage passes when ")
+    assert text.count("changed after") == 1 and "after the first recovery run failed" not in text
+    assert "failed, and after that run" not in text
+
+
+def test_note_says_whether_a_bin_was_reported_for_too_few_hits():
+    """The note says from the tolerance table whether any bin was reported for too few hits and the smallest hit count of an asserted bin;
+    the parenthetical about an exponential that leaves almost no hits after two years is gone."""
+    clean, (table, tolerances, args) = hand_note()
+    assert "almost no hits" not in clean
+    asserted_bins = tolerances[tolerances["asserted"].eq(True) & (tolerances["quantity"] == "bin")]
+    assert int(asserted_bins["min_hits"].min()) == 500 and not tolerances["reason"].str.contains("fewer than").any()
+    assert ("A bin is asserted when every calibration seed has at least 30 hits in it, otherwise it is reported (no bin was reported for too few "
+            "hits: the smallest hit count of an asserted bin on a calibration seed was 500). The bootstrap") in clean
+    thin, (table, tolerances, args) = hand_note(thin_bin=True)
+    assert tolerances["reason"].str.contains("fewer than 30 hits").sum() == 1  # bin 2 of step_beta1
+    assert ("otherwise it is reported (1 bin was reported for too few hits, listed at the end of the note; the smallest hit count of an asserted "
+            "bin on a calibration seed was 500). The bootstrap") in thin
+    assert "almost no hits" not in thin
+
+
+def test_note_says_what_the_share_of_the_half_width_is_the_largest_of():
+    """The month-bias sentence on the real data gives the largest shift in the youngest three bins and, apart from it, the largest share of
+    the half-width of the real interval in any bin (the numbers file takes the maximum over all bins); the sentinel values of the fixture
+    are 7.3% and 31.4% for no_swarm with the joint fit and 6.4% and 27.2% with the beta1 fit."""
+    text, _ = hand_note()
+    assert ("no_swarm, joint fit: the largest shift in the youngest three bins is 7.3% and the largest share of the half-width of its real "
+            "95% interval, in any bin, is 31.4%; no_swarm, beta1 fit: the largest shift in the youngest three bins is 6.4% and the largest "
+            "share of the half-width of its real 95% interval, in any bin, is 27.2%") in text
+    assert "at most 31.4%" not in text and ", at most " not in text.split("UTC day instead of one per calendar month", 1)[1].split("\n\n", 1)[0]
+
+
+def test_note_names_the_groups_it_counts():
+    """The first paragraph counts setting-and-seed groups (version, setting and asserted seed), the word the table above it uses for them,
+    and not checks, which stay the tolerance checks and the interval checks of the rule."""
+    text, (table, tolerances, args) = hand_note()
+    asserted = table[table["role"] == "asserted"]
+    groups = asserted.groupby(["version", "setting", "seed"], sort=False)["passed"].apply(lambda s: bool(s.eq(True).all()))
+    assert (len(groups), int(groups.sum())) == (6, 6)
+    assert (f"the stage passes its count rule ({int(groups.sum())} of {len(groups)} setting-and-seed groups on the asserted seeds have every "
+            "row passed).") in text
+    assert "setting checks" not in text
+
+
+def test_note_says_who_chose_the_step_and_when():
+    """One sentence says that the owner chose 1/32 of the default step on 19 Dec 2026 after a probe of coarser steps suggested they would
+    probably leave too much of the in-batch lag for the check to pass, and that the pass rule was fixed on 13 Dec 2026, before the probe.
+    It gives no number of the probe and does not say that the probe showed the chosen step would pass."""
+    text, _ = hand_note()
+    sentence = ("The owner chose 1/32 of the default step on 19 Dec 2026, after a probe of coarser steps suggested that they would probably "
+                "leave too much of the in-batch lag for the check to pass; the pass rule had been fixed on 13 Dec 2026, before the probe.")
+    assert text.count(sentence) == 1 and text.count("probe") == 2
+    paragraph = paragraph_starting(text, "Simulator step.")
+    assert sentence in paragraph and paragraph.index("in-batch lag is the reason") < paragraph.index(sentence) < paragraph.index("Mean relative error")
+    assert not re.search(r"probe[^.;]*(showed|found|measured|\d+(?:\.\d+)?%)", text)
+
+
+def nu_errors(table, tolerances):
+    """(per version (default, recovery) mean |error of nu| over seeds 1 to 3, the mean of those over the versions, the sd of the calibration
+    errors of nu per version), worked out from the tables here and not by the stage."""
+    out, sds = {}, []
+    for version in sorted(set(table["version"])):
+        nu = table[(table["version"] == version) & (table["quantity"] == "nu")]
+        error = lambda role: (nu[(nu["role"] == role) & nu["seed"].isin([1, 2, 3])]["estimate"] - nu[(nu["role"] == role) & nu["seed"].isin([1, 2, 3])]["planted"])
+        out[version] = (abs(error("default_step").mean()), abs(error("calibration").mean()))
+        every = nu[nu["role"] == "calibration"]
+        sds.append(float(np.std(every["estimate"] - every["planted"], ddof=1)))
+    mean = tuple(float(np.mean([v[i] for v in out.values()])) for i in (0, 1))
+    return out, mean, sds
+
+
+def test_note_nu_comparison_has_no_direction_within_the_spread():
+    """When the difference of the two steps, averaged over the versions, is smaller than the sd of the error of nu between calibration seeds,
+    the sentence says the error is about the same at both steps with no direction, gives each version's pair, the averages, the difference
+    and the spread; nothing else of the note changes (hand run with nu 0.05 off at the recovery step)."""
+    text, (table, tolerances, args) = hand_note(nu_recovery_worse=True)
+    per_version, (default, recovery), sds = nu_errors(table, tolerances)
+    assert abs(recovery - default) < min(sds)
+    (d, r), = per_version.values()
+    line = next(line for line in text.split("\n") if line.startswith("Step comparison, power_nu1, nu"))
+    assert line == ("Step comparison, power_nu1, nu: the error of nu, in absolute value, is about the same at the two steps, with no direction "
+                    "that three seeds can show. Per version, at the recovery step against the default step, it is "
+                    f"{'larger' if r > d else 'smaller'} on no_swarm ({r:.3g} against {d:.3g}). Averaged over no_swarm it is "
+                    f"{'larger' if recovery > default else 'smaller'} at the recovery step ({recovery:.3g} against {default:.3g}), and the difference of "
+                    f"{abs(recovery - default):.3g} is within the spread between seeds: the standard deviation of the error of nu over the "
+                    f"calibration seeds is {sds[0]:.3g}.")
+    assert (r, d) == pytest.approx((0.05 / 3, 0.01)) and "no direction" in line
+
+
+def test_note_nu_comparison_keeps_its_direction_outside_the_spread():
+    """When the difference is larger than the spread between seeds, the sentence says smaller or larger as the numbers do and says that the
+    difference is larger than the spread (hand run with nu 0.002 off at the recovery step: a difference of 0.0093 over a spread of 0.0021)."""
+    text, (table, tolerances, args) = hand_note(nu_recovery_worse=False)
+    per_version, (default, recovery), sds = nu_errors(table, tolerances)
+    assert abs(recovery - default) > max(sds)
+    line = next(line for line in text.split("\n") if line.startswith("Step comparison, power_nu1, nu"))
+    assert line == (f"Step comparison, power_nu1, nu: the error of nu, in absolute value, is smaller at the recovery step ({recovery:.3g}) than at "
+                    f"the default step ({default:.3g}) (mean over no_swarm); the difference of {abs(recovery - default):.3g} is larger than the "
+                    f"spread between seeds (the standard deviation of the error of nu over the calibration seeds is {sds[0]:.3g}).")
 
 
 def test_note_names_flagged_quantities():
@@ -1302,12 +1441,10 @@ def test_note_earlier_runs():
 
 
 def test_note_direction_from_data():
-    """The sentence that compares the two steps says smaller or larger from the numbers: the bins improve at the recovery step here, and nu
-    does or does not."""
-    for worse, nu_word, other in ((True, "larger", "smaller"), (False, "smaller", "larger")):
+    """The sentences that compare the two steps for the bins say smaller or larger from the numbers (the bins improve at the recovery step
+    here, whether or not nu does); nu has its own sentence, tested above."""
+    for worse in (True, False):
         text, _ = hand_note(nu_recovery_worse=worse)
-        nu_line = next(line for line in text.split("\n") if line.startswith("Step comparison, power_nu1, nu"))
-        assert nu_word in nu_line and other not in nu_line, nu_line
         for setting in ("step_beta1", "power_nu1"):
             line = next(line for line in text.split("\n") if line.startswith(f"Step comparison, {setting}, bins"))
             assert "smaller" in line and "larger" not in line, line
