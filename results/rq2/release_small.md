@@ -227,7 +227,7 @@ The gap describes what happened in a month next to what popularity and age predi
 
 ## Inputs and status
 
-The aging parameter file is final. `results/rq2/aging_recovery.md` records that the recovery check of the curve failed in part, most clearly on the youngest age bins, so a gap in the launch month of a generation rests on the part of the curve that is least well recovered. The replicate limits use 1,000 weight draws of parents and uploaders and are conditional on the curve held fixed.
+The aging parameter file is final. `results/rq2/aging_recovery.md` records that the recovery check of the step curve passed, with no more misses than chance allows (the note has the counts). The replicate limits use 1,000 weight draws of parents and uploaders and are conditional on the curve held fixed.
 
 ## Run
 
