@@ -427,7 +427,7 @@ def test_thin_bin_is_reported():
     assert tol[("bin", 1)]["bias_ok"] is None and np.isnan(tol[("bin", 1)]["bias_crit"])
 
 
-# ---------------------------------------------------------------- a network without a usable estimate (CR-01)
+# ---------------------------------------------------------------- a network without a usable estimate
 def dead(row, note="no estimate: too few hits"):
     """The row of a network that gave no estimate, as network_rows writes it: planted and estimate NaN, no hits, not converged, a fit_note."""
     return {**row, "planted": float("nan"), "estimate": float("nan"), "hits": 0, "converged": False, "fit_note": note}
@@ -590,7 +590,7 @@ def test_main_writes_the_tables_and_exits_3_for_a_network_without_an_estimate(tm
     assert "**Failed.**" in note and f"{len(free)} rows had no usable estimate" in note
 
 
-# ---------------------------------------------------------------- a fit or a target that did not converge (WR-01)
+# ---------------------------------------------------------------- a fit or a target that did not converge
 def test_target_that_did_not_converge_is_written_in_fit_note(monkeypatch):
     """agebias.no_noise_fit can return converged False with an empty fit_note (agefit.fit does so): the bin rows of that network then have
     no planted value and say "target: not converged" in fit_note, as a target that could not be fitted does. No column is added."""
