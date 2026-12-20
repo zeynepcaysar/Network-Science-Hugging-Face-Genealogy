@@ -131,7 +131,7 @@ def test_gate_refuses_aging(monkeypatch):
                                  [("a", "b", "finetune"), ("a", "c", "finetune")])
     plain.meta["aging"] = None
     got = ladder_runs.measure(plain)
-    assert set(got) == set(STATISTICS) and float(got["leaf_share"]) == pytest.approx(2 / 3) and float(got["top10_share"]) == 1.0
+    assert set(STATISTICS) <= set(got) and float(got["leaf_share"]) == pytest.approx(2 / 3) and float(got["top10_share"]) == 1.0  # plan 08-02 adds the other arrays
     aged = sim_helpers.make_net([("a", 100, "Llama", "u", False), ("b", 200, "Llama", "u", False)], [("a", "b", "finetune")])
     aged.meta["aging"] = ("piecewise", (0.0, 30.0), (1.0, 0.5))
     with pytest.raises(ValueError, match="D-07"):
