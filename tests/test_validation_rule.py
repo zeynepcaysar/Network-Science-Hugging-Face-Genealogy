@@ -196,7 +196,7 @@ def test_closeness():
     assert np.isnan(validation_rule.closeness(0.5, float("nan"))) and np.isnan(validation_rule.closeness(float("nan"), 0.5))
     rng = np.random.default_rng(3)
     tight = rng.normal(10.0, 0.1, 101)
-    wide = 10.0 + 2.0 * (tight - 10.0)                       # twice the spread, the same median
+    wide = np.median(tight) + 2.0 * (tight - np.median(tight))   # twice the spread, the same median
     a = validation_rule.score(11.0, tight)["median"]
     b = validation_rule.score(11.0, wide)["median"]
     assert validation_rule.closeness(11.0, a) == pytest.approx(validation_rule.closeness(11.0, b))
@@ -205,7 +205,7 @@ def test_closeness():
 @pytest.mark.parametrize("m3, joint, expect", [
     (0.10, 0.20, "M3"),
     (0.30, 0.20, "joint"),
-    (0.1234, 0.1236, "tie"),        # equal to 3 significant digits (0.123)
+    (0.1234, 0.1231, "tie"),        # equal to 3 significant digits (0.123)
     (0.1234, 0.1250, "M3"),         # 0.123 against 0.125: they differ
     (0.0, 0.0, "tie"),
     (float("nan"), 0.2, "tie"),

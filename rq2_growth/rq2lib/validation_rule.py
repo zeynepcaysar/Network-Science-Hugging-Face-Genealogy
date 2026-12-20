@@ -16,14 +16,29 @@ others, the real one against the median of all), and the rung fails when the rea
 percentile of the simulated distances. SHAPE_REFERENCE and SHAPE_PCT are the only places that name the reading; if the owner decides
 otherwise, only these two constants and score_shape() change.
 
-D-07 (closed in plan 08-05): which of M3 and the joint fit is closer to the real value, and the degree-shape statistic, are fixed in code
-before the first aged network is scored. SHAPE_DECISION is empty until that plan writes it. While it is empty require_decision refuses a
-network grown with aging, and refuses the call without a network, so no statistic of a network with aging can be read by accident.
+D-07 (rule fixed here, degree shape closed in plan 08-05): M3 against the joint fit. closeness() is |real - ensemble median| over |real|
+(the distance itself for degree shape, the absolute difference when the real value is 0); the width of a rung's own band never enters
+it. vote() gives a statistic to the closer rung, or to neither when the two are equal to TIE_DIGITS significant digits. verdict() names
+a rung only when it wins at least MIN_WINS of the five COUNTED statistics on all three versions, and otherwise returns NOT_SEPARATED, and
+it refuses an incomplete table. second_reading() is the same count for a forecast, which can lack a statistic: a statistic that was not
+scored gives no vote and is named with its reason, MIN_WINS stays as it is (so a missing statistic never makes a win easier), and a
+version with fewer than MIN_WINS scored statistics reads as not comparable. rule_stamp() identifies the code of this module, so that a
+later change shows.
+
+Which statistics of a network with aging may be read is a second matter, fixed here too: SHAPE_DECISION is empty until plan 08-05 writes
+it. While it is empty require_decision refuses a network grown with aging, and refuses the call without a network, so no statistic of a
+network with aging can be read by accident.
 
     got = validation_rule.score(real, values)    # n_valid, n_nan, median, lo, hi, fails, direction, miss, miss_rel
     got = validation_rule.score_shape(real_curve, curves)   # n_valid, n_nan, median, limit, d_real, fails, direction, x, closeness, d_sim
+    validation_rule.vote(closeness(real, m3_median), closeness(real, joint_median))    # "M3", "joint" or "tie"
+    validation_rule.verdict(votes)               # votes[version][statistic]: {winner, wins, text}
     validation_rule.require_decision(net)        # ValueError naming D-07 for a network with aging while SHAPE_DECISION is empty
 """
+import ast
+import hashlib
+from pathlib import Path
+
 import numpy as np
 
 COUNTED = ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "depth")  # D-08: depth is the mean over the four families, one vote
@@ -36,6 +51,10 @@ SHAPE_PCT = 95.0                                     # D-09 with D-06, working a
 MIN_WINS = 3                                         # D-07: "most" of the five counted statistics, on every version
 TIE_DIGITS = 3                                       # D-07: two closeness values equal to this many significant digits give no vote
 NOT_SEPARATED = "the held-out data do not separate them"  # D-07: the text of a verdict without a winner, exactly
+NOT_COMPARABLE = f"the two cannot be compared: fewer than {MIN_WINS} counted statistics were scored on"  # second_reading: a version with too few
+RUNGS = ("M3", "joint")                              # the two rungs that D-07 compares
+VOTES = RUNGS + ("tie",)                             # what vote() returns
+NOT_SCORED = "not scored"                            # a statistic that second_reading may be given without a value (a forecast can lack one)
 SHAPE_DECISION = ""                                  # D-07: empty until plan 08-05 closes the rule; then the text of the decision
 
 
@@ -128,6 +147,145 @@ def score_shape(real_curve, curves):
     out.update(median=median, limit=limit, d_real=d_real, fails=bool(d_real > limit), direction=direction, x=x + 1, closeness=d_real,
                miss=d_real - median, miss_rel=(d_real - median) / d_real if d_real != 0.0 else float("nan"), d_sim=d_sim)
     return out
+
+
+# ---------------------------------------------------------------- closeness, votes, verdict (D-07)
+def closeness(real, median):
+    """How far an ensemble median is from the real value: |real - median| / |real|; the absolute difference when the real value is 0.
+
+    NaN when either value is not finite. The spread of the ensemble does not enter: only its median does, so a wide band cannot look close.
+    For degree shape the closeness is the distance d_real of score_shape and not this function.
+    """
+    real, median = float(real), float(median)
+    if not (np.isfinite(real) and np.isfinite(median)):
+        return float("nan")
+    gap = abs(real - median)
+    return gap / abs(real) if real != 0.0 else gap
+
+
+def closeness_basis(real):
+    """What closeness() divides by for this real value: "relative", or "absolute (the real value is 0)", to be stated beside the number."""
+    return "absolute (the real value is 0)" if float(real) == 0.0 else "relative"
+
+
+def _rounded(value):
+    """The value to TIE_DIGITS significant digits."""
+    return float(f"{value:.{TIE_DIGITS - 1}e}")
+
+
+def vote(c_m3, c_joint):
+    """"M3" or "joint" for the smaller closeness, "tie" when they are equal to TIE_DIGITS significant digits or either is not finite.
+
+    ValueError for a negative closeness (a distance cannot be negative).
+    """
+    c_m3, c_joint = float(c_m3), float(c_joint)
+    if not (np.isfinite(c_m3) and np.isfinite(c_joint)):
+        return "tie"
+    if c_m3 < 0 or c_joint < 0:
+        raise ValueError(f"closeness is a distance and cannot be negative, got {c_m3} and {c_joint}")
+    a, b = _rounded(c_m3), _rounded(c_joint)
+    return "tie" if a == b else "M3" if a < b else "joint"
+
+
+def _checked(votes, allow_not_scored):
+    """The votes as {version: {statistic: vote}} after refusing a missing or unknown version or statistic and an unknown vote."""
+    unknown = sorted(str(v) for v in votes if v not in VERSIONS)
+    if unknown:
+        raise ValueError(f"unknown version {unknown}: the three versions are {list(VERSIONS)}")
+    for version in VERSIONS:
+        if version not in votes:
+            raise ValueError(f"the votes of version {version} are missing: a verdict needs all three versions")
+        row = votes[version]
+        for statistic in COUNTED:
+            if statistic not in row:
+                raise ValueError(f"the vote on {statistic} is missing for version {version}: all five counted statistics are needed")
+        for statistic in row:
+            if statistic not in COUNTED:
+                raise ValueError(f"{statistic} is not a counted statistic ({list(COUNTED)}) and has no vote (version {version})")
+        for statistic in COUNTED:
+            if row[statistic] not in VOTES and not (allow_not_scored and row[statistic] == NOT_SCORED):
+                raise ValueError(f"vote {row[statistic]!r} on {statistic} for version {version} is not one of {list(VOTES)}"
+                                 + (f" or {NOT_SCORED!r}" if allow_not_scored else ""))
+    return votes
+
+
+def _counts(votes):
+    """({version: {"M3": n, "joint": n, "tie": n}}, {version: number of statistics scored}) of checked votes."""
+    wins = {v: {r: sum(1 for s in COUNTED if votes[v][s] == r) for r in VOTES} for v in VERSIONS}
+    return wins, {v: sum(wins[v].values()) for v in VERSIONS}
+
+
+def _winner(wins):
+    """The rung with at least MIN_WINS wins on every version, or None (two rungs cannot both have it: MIN_WINS is more than half of five)."""
+    for rung in RUNGS:
+        if all(wins[v][rung] >= MIN_WINS for v in VERSIONS):
+            return rung
+    return None
+
+
+def _winner_text(rung, wins, n_scored):
+    other = RUNGS[1 - RUNGS.index(rung)]
+    names = {"M3": "M3", "joint": "the joint fit"}
+    per = ", ".join(f"{v} {wins[v][rung]} of {n_scored[v]}" for v in VERSIONS)
+    text = f"{names[rung]} is closer to the real network than {names[other]} on at least {MIN_WINS} counted statistics on every version ({per})."
+    return text[0].upper() + text[1:]
+
+
+def verdict(votes):
+    """The rule of D-07 on the complete table votes[version][statistic] ("M3", "joint" or "tie"): {winner, wins, text}.
+
+    winner is "M3" or "joint" when that rung wins at least MIN_WINS of the five COUNTED statistics on every one of the three versions,
+    otherwise None; wins is {version: {"M3": n, "joint": n, "tie": n}}; text is a sentence for a winner and exactly NOT_SEPARATED
+    without one. ValueError when a version or a statistic is missing, when a statistic does not count, or when a vote is not one of
+    "M3", "joint", "tie": a gap is never read as a tie.
+    """
+    votes = _checked(votes, False)
+    wins, n_scored = _counts(votes)
+    winner = _winner(wins)
+    return {"winner": winner, "wins": wins, "text": NOT_SEPARATED if winner is None else _winner_text(winner, wins, n_scored)}
+
+
+def second_reading(votes, reasons):
+    """The same count for a table that may lack statistics (the forecast): {winner, wins, n_scored, not_scored, comparable, text}.
+
+    An entry may also be "not scored", with its text in reasons[version][statistic] (ValueError without one); it gives no vote. The rule
+    stays MIN_WINS wins on every version, however many statistics were scored. A version with fewer than MIN_WINS scored statistics
+    makes the two not comparable: winner None and the text NOT_COMPARABLE with that version and its number. The text always ends with
+    what was not scored and why (nothing is added when everything was scored, so the text then equals that of verdict).
+    """
+    votes = _checked(votes, True)
+    not_scored = []
+    for version in VERSIONS:
+        for statistic in COUNTED:
+            if votes[version][statistic] == NOT_SCORED:
+                reason = reasons.get(version, {}).get(statistic)
+                if not isinstance(reason, str) or not reason.strip():
+                    raise ValueError(f"{statistic} was not scored for version {version} and gives no reason: say why")
+                not_scored.append({"version": version, "statistic": statistic, "reason": reason})
+    wins, n_scored = _counts(votes)
+    short = [v for v in VERSIONS if n_scored[v] < MIN_WINS]
+    winner = None if short else _winner(wins)
+    if short:
+        text = NOT_COMPARABLE + " " + ", ".join(f"{v} ({n_scored[v]} scored)" for v in short)
+    else:
+        text = NOT_SEPARATED if winner is None else _winner_text(winner, wins, n_scored)
+    if not_scored:
+        text += ". What was not scored: " + "; ".join(f"{e['version']} {e['statistic']} ({e['reason']})" for e in not_scored) + "."
+    return {"winner": winner, "wins": wins, "n_scored": n_scored, "not_scored": not_scored, "comparable": not short, "text": text}
+
+
+def rule_stamp(source=None):
+    """md5 over the syntax tree of this module without its docstrings: a change of code or of a constant changes it, a comment does not.
+
+    source is the text of the module (the file itself when None); it is a parameter so that the stamp can be tested on an edited copy.
+    """
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8") if source is None else source)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                node.body = node.body[1:] or [ast.Pass()]
+    return hashlib.md5(ast.dump(tree).encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 def require_decision(net=None):
