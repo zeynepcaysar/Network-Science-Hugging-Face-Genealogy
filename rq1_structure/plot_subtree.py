@@ -138,7 +138,7 @@ def main():
     ax.scatter(xs, ys, s=sizes, c=["white" if l else "#333333" for l in leaf], edgecolors="#333333",
                linewidths=0.6, zorder=2)
     ax.scatter(*pos[root], s=220, c="gold", edgecolors="black", zorder=3)
-    for v in sorted(nodes, key=lambda v: -n_children[v])[:N_LABELS]:
+    for v in [v for v in sorted(nodes, key=lambda v: -n_children[v])[:N_LABELS] if v == root or n_children[v] >= 5]:
         x, y = pos[v]
         r = np.hypot(x, y)
         dx, dy = (0.0, -1.0) if r == 0 else (x / r, y / r)      # push labels outwards, root label below
