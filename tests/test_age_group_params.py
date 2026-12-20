@@ -279,7 +279,7 @@ def test_sigma_rule(tmp_path, phi, converged):
     rows = [spread_rows(v, f, k) for v in VERSIONS for f in FAMILIES for k in FITS if (v, f, k) != ("no_swarm", "Qwen", "beta1")]
     if phi == 0.0 or math.isnan(phi):
         odd = spread_rows("no_swarm", "Qwen", "beta1")
-        odd.update(phi=phi, gamma_shape=math.nan, lognormal_sigma=0.0 if phi == 0.0 else math.nan)
+        odd.update(phi=phi, gamma_shape=math.inf if phi == 0.0 else math.nan, lognormal_sigma=0.0 if phi == 0.0 else math.nan)
     else:
         odd = spread_rows("no_swarm", "Qwen", "beta1", phi=phi, converged=converged)
     got = age_group_params.read_family_spread(save(pd.DataFrame(rows + [odd], columns=SPREAD_COLUMNS), tmp_path, "aging_spread_families.csv"))
@@ -293,7 +293,8 @@ def test_sigma_at_the_limit_is_plantable(tmp_path):
     phi = math.expm1(0.05 ** 2) * 1.0001
     rows = [spread_rows(v, f, k, phi=phi) for v in VERSIONS for f in FAMILIES for k in FITS]
     got = age_group_params.read_family_spread(save(pd.DataFrame(rows, columns=SPREAD_COLUMNS), tmp_path, "aging_spread_families.csv"))
-    assert age_group_params.family_sigma(got, "full", "Llama", "joint") == pytest.approx(math.sqrt(math.log1p(phi)), rel=1e-9) >= aging_sim.SIGMA_PLANT_MIN
+    sigma = age_group_params.family_sigma(got, "full", "Llama", "joint")
+    assert sigma == pytest.approx(math.sqrt(math.log1p(phi)), rel=1e-9) and sigma >= aging_sim.SIGMA_PLANT_MIN
 
 
 def test_curve_and_spread_belong_together(groups_path, spread_path, tmp_path):
