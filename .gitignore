@@ -26,6 +26,7 @@ htmlcov/
 # Data: too large for GitHub (models.jsonl alone is ~430 MB). See data/README.md.
 data/*
 !data/README.md
+results/*
 
 # Temporary folders
 _tmp_claude/
