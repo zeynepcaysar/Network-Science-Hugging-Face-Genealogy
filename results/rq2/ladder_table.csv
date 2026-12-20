@@ -1,0 +1,7 @@
+version,group,rung,statistic,role,step,n_networks,real,median,lo,hi,fails,direction,miss,miss_rel,provisional
+no_swarm,pooled,M0,leaf_share,counted,0.000625,100,0.91869112,0.49213237,0.49114785,0.49330311,True,above,0.42655875,0.46431139,True
+no_swarm,pooled,M0,top10_share,counted,0.000625,100,0.16259715,0.00048350639,0.00045313614,0.0005273997,True,above,0.16211365,0.99702635,True
+no_swarm,pooled,M1,leaf_share,counted,0.000625,100,0.91869112,0.91590845,0.91512145,0.91671244,True,above,0.0027826675,0.0030289479,True
+no_swarm,pooled,M1,top10_share,counted,0.000625,100,0.16259715,0.46830313,0.42101976,0.49915054,True,below,-0.30570598,-1.8801435,True
+no_swarm,pooled,M2,leaf_share,counted,0.000625,100,0.91869112,0.93084732,0.92526989,0.93953924,True,below,-0.012156196,-0.013232082,True
+no_swarm,pooled,M2,top10_share,counted,0.000625,100,0.16259715,0.61493702,0.44638503,0.78784435,True,below,-0.45233987,-2.7819667,True
