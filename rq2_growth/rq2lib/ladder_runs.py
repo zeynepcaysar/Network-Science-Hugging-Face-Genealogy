@@ -22,10 +22,17 @@ files by key in seed order, so the table has the same bytes whatever --max-worke
     task = ladder_runs.make_task("ladder", "no_swarm", "pooled", "M1", ladder.POOLED_SEEDS)
     ladder_runs.run([task], max_workers=4)          # prints counts and seconds, never a statistic
     arrays = ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed))     # None when missing or stale
+
+The simulator step (plan 08-06). run() refuses, before it grows anything, a task whose step is not the committed one of its class: the rungs with an
+age curve (M3, the joint fit) take the step in results/rq2/numbers_ladder_step.csv under chosen_divisor_aged, the others the one under
+chosen_divisor_aging_free (check_step, chosen_step; rq2_growth/ladder_step.py writes the file). Only the block "step" of that stage may grow another
+step. Every replicate of a network with aging carries rule_stamp() of validation_rule, the md5 of the closed degree-shape rule. pilot() times one
+network per task kind without measuring it.
 """
 import gc
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -35,6 +42,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 import load
 from rq2lib import events, ladder, stagekit, tail_fit, turnover, validation, validation_rule
@@ -42,6 +50,9 @@ from rq2lib import events, ladder, stagekit, tail_fit, turnover, validation, val
 KEY = re.compile(r"[A-Za-z0-9_-]+")     # what a block, version, group or rung may be made of: nothing that is a path
 CHUNK = 10                              # networks per work item: the schedule is built once per item and the worker process is then renewed
 READ_ERRORS = (OSError, ValueError, EOFError, KeyError, zipfile.BadZipFile, zlib.error)   # a file that cannot be read counts as absent
+STEP_NUMBERS = "numbers_ladder_step"    # results/rq2/<this>.csv: the chosen step of each class of rungs, written by rq2_growth/ladder_step.py (plan 08-06)
+STEP_CLASSES = ("aged", "aging_free")   # the rungs with an age curve (ladder.AGED_RUNGS) and the others; each has its own step
+_noted = set()                          # the default-step notes already printed by this process
 
 
 class TaskFailed(RuntimeError):
@@ -218,6 +229,106 @@ def key_text(task, seeds):
     return f"{task['block']} {task['version']} {task['group']} {task['rung']} seeds {min(seeds)}-{max(seeds)}"
 
 
+# ---------------------------------------------------------------- the step (plan 08-06)
+def _class_of_rung(rung):
+    if rung not in ladder.RUNGS:
+        raise ValueError(f"rung {rung!r} is not defined in ladder.py; the rungs are {ladder.RUNGS}")
+    return "aged" if rung in ladder.AGED_RUNGS else "aging_free"
+
+
+def _chosen_divisor(cls):
+    """The divisor of load.SIM_STEP that ladder_step.py chose for a class, or None when the numbers file is absent and the class has no age curve.
+
+    FileNotFoundError, naming the stage to run, when the file is absent and the class is the one with aging (no later stage may fall back to the
+    default step unnoticed); ValueError when the file lacks the class or holds something that is not a positive whole number.
+    """
+    path = load.results_dir("rq2") / (STEP_NUMBERS + ".csv")
+    if not path.is_file():
+        if cls == "aged":
+            raise FileNotFoundError(f"{path} not found - the step of a network with aging comes from rq2_growth/ladder_step.py (plan 08-06); run it first")
+        if cls not in _noted:
+            _noted.add(cls)
+            print(f"note: {path.name} not found (run rq2_growth/ladder_step.py): the rungs without aging use the default step {load.SIM_STEP:g}", flush=True)
+        return None
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    found = frame.loc[frame["name"] == f"chosen_divisor_{cls}", "value"]
+    if len(found) != 1:
+        raise ValueError(f"{path} has {len(found)} rows named chosen_divisor_{cls}, expected 1 (run rq2_growth/ladder_step.py)")
+    text = found.iloc[0]
+    if not re.fullmatch(r"[1-9][0-9]*", text):
+        raise ValueError(f"{path}: chosen_divisor_{cls} is {text!r}, expected a positive whole number")
+    return int(text)
+
+
+def chosen_step(rung):
+    """The committed simulator step for a rung: load.SIM_STEP divided by the chosen divisor of its class (plan 08-06).
+
+    FileNotFoundError naming rq2_growth/ladder_step.py for M3 and the joint fit when the numbers file is absent; load.SIM_STEP, with a note, for the other
+    rungs in that case; ValueError for a rung that ladder.py does not define.
+    """
+    divisor = _chosen_divisor(_class_of_rung(rung))
+    return load.SIM_STEP if divisor is None else load.SIM_STEP / divisor
+
+
+def check_step(task):
+    """None when the step of a task is the committed one of its class, ValueError otherwise; the block "step" of ladder_step.py is exempt.
+
+    A spec with an age curve needs the step of the class with aging, every other spec the step of the class without.
+    """
+    if task["block"] == "step":
+        return None
+    cls = "aged" if task["spec"]["aging"] is not None else "aging_free"
+    divisor = _chosen_divisor(cls)
+    want = load.SIM_STEP if divisor is None else load.SIM_STEP / divisor
+    if not math.isclose(task["step"], want, rel_tol=1e-12, abs_tol=0.0):
+        raise ValueError(f"{key_text(task, task['seeds'])} is to be grown at step {task['step']:g}, but the committed step of the rungs "
+                         f"{'with' if cls == 'aged' else 'without'} aging is {want:g} (results/rq2/{STEP_NUMBERS}.csv, rq2_growth/ladder_step.py): "
+                         f"pass step=ladder_runs.chosen_step(rung)")
+    return None
+
+
+def _pilot_one(task):
+    """One work item of pilot(): seconds to load the schedule, seconds to grow one network on the first pilot seed, peak memory; nothing is measured or written."""
+    start = time.time()
+    schedule = ladder.schedule_of(task["version"], task["group"])
+    loaded = time.time()
+    net = ladder.grow(schedule, task["spec"], labels_of(task, ladder.PILOT_SEEDS[0]), task["step"])
+    done = time.time()
+    del net
+    return {"load_seconds": loaded - start, "seconds": done - loaded, "peak_mb": stagekit.peak_memory_mb()}
+
+
+def pilot(tasks, workers):
+    """Time one network per task on ladder.PILOT_SEEDS[0] and project the run; nothing is measured (no statistic exists afterwards) and no file is written.
+
+    The tasks run at most `workers` at a time, each in its own process (one in this process when workers is 1), so the seconds are those of a loaded
+    machine. Prints one line per task and a projection; returns {"kinds": [{key, version, group, rung, step, n_seeds, seconds, load_seconds, peak_mb}],
+    "cpu_hours", "wall_hours", "peak_gb"}. cpu_hours counts, for the seeds of each task, the growth of every network and one schedule load per work item
+    of CHUNK networks; peak_gb adds the `workers` largest peaks.
+    """
+    if workers < 1:
+        raise ValueError(f"workers must be at least 1, got {workers}")
+    if workers == 1:
+        timed = [_pilot_one(task) for task in tasks]
+    else:
+        with ProcessPoolExecutor(max_workers=workers, max_tasks_per_child=1) as pool:
+            timed = [future.result() for future in [pool.submit(_pilot_one, task) for task in tasks]]
+    kinds, cpu = [], 0.0
+    for task, got in zip(tasks, timed):
+        n = len(task["seeds"])
+        key = f"{task['block']} {task['version']} {task['group']} {task['rung']}"
+        kinds.append({"key": key, "version": task["version"], "group": task["group"], "rung": task["rung"], "step": task["step"], "n_seeds": n, **got})
+        cpu += (n * got["seconds"] + -(-n // CHUNK) * got["load_seconds"]) / 3600
+        peak = got["peak_mb"]
+        print(f"note: pilot {key} step {task['step']:g}: {got['seconds']:.1f} s to grow, {got['load_seconds']:.1f} s to load"
+              f"{f', peak memory {peak:,.0f} MB' if peak is not None else ''}", flush=True)
+    peaks = sorted((k["peak_mb"] or 0.0 for k in kinds), reverse=True)[:workers]
+    out = {"kinds": kinds, "cpu_hours": cpu, "wall_hours": cpu / workers, "peak_gb": sum(peaks) / 1024}
+    print(f"note: pilot projects {cpu:.2f} CPU-hours, {out['wall_hours']:.2f} hours on {workers} workers, peak memory about {out['peak_gb']:.1f} GB "
+          f"({len(kinds)} networks timed)", flush=True)
+    return out
+
+
 # ---------------------------------------------------------------- the run
 def _work(task, seeds, replicate):
     """One work item in a worker process: grow, measure and write the networks of these seeds; returns the seconds and the peak memory."""
@@ -232,6 +343,8 @@ def _work(task, seeds, replicate):
             del net
         else:
             arrays = replicate(task, seed)
+        if task["spec"]["aging"] is not None:
+            arrays = {**arrays, "rule_stamp": np.array(validation_rule.rule_stamp())}   # the rule that was closed when this network was read (plan 08-05)
         write(path_for(task, seed), arrays, stamp_for(task, seed))
         gc.collect()
     return {"seconds": time.time() - start, "peak_mb": stagekit.peak_memory_mb()}
@@ -244,6 +357,8 @@ def run(tasks, max_workers, replicate=None):
     never a statistic. replicate(task, seed) -> arrays, a function of a stage module, replaces the grow-and-measure pair where a stage
     grows or measures differently. The first failed work item stops the run (TaskFailed naming its key); files that are finished stay.
     """
+    for task in tasks:
+        check_step(task)
     items, complete = [], 0
     for task in tasks:
         missing = missing_seeds(task)

@@ -236,7 +236,7 @@ def test_ensemble_definitions():
     import ladder_step
     pooled, families = synthetic(1, n=6)
     got = ladder_step.ensemble(pooled, families)
-    assert set(got) >= set(COUNTED) | set(UNCOUNTED) | {"curves"}
+    assert set(got) == (set(COUNTED) - {"degree_shape"}) | set(UNCOUNTED) | {"curves"}   # degree shape comes from the curves
     assert np.allclose(got["leaf_share"], [float(p["leaf_share"]) for p in pooled])
     want_overlap = [np.nanmean(p["overlap_new"]) for p in pooled]
     assert np.allclose(got["top20_overlap"], want_overlap)
@@ -267,7 +267,9 @@ def test_compare_gives_one_row_per_statistic():
     rows = ladder_step.compare(ens, ens)
     assert [r["statistic"] for r in rows] == list(COUNTED + UNCOUNTED)
     assert [r["counted"] for r in rows] == [True] * 5 + [False] * 3
-    assert all(r["shift"] == 0.0 and r["ratio"] == 0.0 and r["passes"] for r in rows)
+    assert all(r["shift"] == 0.0 and r["ratio"] == 0.0 and r["passes"] for r in rows if r["statistic"] != "degree_shape")
+    shape = rows[0]   # the one exception: a network of the coarse ensemble is measured against the median of all, one of the finer against the others
+    assert shape["statistic"] == "degree_shape" and shape["ratio"] < sim_stats.TOLERANCE and shape["passes"]
     assert all(r["band"] > 0 for r in rows if r["statistic"] not in ("young_share",))
     moved = ladder_step.ensemble(*synthetic(3, shift=1.0))
     leaf = next(r for r in ladder_step.compare(moved, ens) if r["statistic"] == "leaf_share")
@@ -605,7 +607,7 @@ def test_stage_note_names_the_matched_bases_and_the_caveats(staged):
         assert base in text
     assert "never reads the real network" in text and "base subtrees" in text
     assert "30 seeds" in text and "no finer" in text and "provisional" in text.lower()
-    assert re.search(r"largest ratio", text)
+    assert re.search(r"largest ratio", text, re.IGNORECASE)
 
 
 def test_partial_stage_without_flag_exits_2(staged, built, tmp_path):
