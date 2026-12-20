@@ -9,14 +9,14 @@ never a pass (fails is None, direction "none").
 D-08, D-15: COUNTED names the five statistics that count; SHOWN the ones that are shown and do not count; DIAGNOSTIC the tail slope, which
 diagnostic() returns with median, band and direction and nothing that could be read as a fail or a vote.
 
-D-09 with D-06 (a WORKING ASSUMPTION, NOT confirmed by the owner; plan 08-05 asks): degree shape is a distance between two CCDFs, so the
-real network's distance to itself would be 0 and D-06 has nothing to read. score_shape() therefore measures every network against a
-reference, SHAPE_REFERENCE: the pointwise median CCDF of the rung's own networks (each simulated network against the median of the
-others, the real one against the median of all), and the rung fails when the real network's distance lies strictly above the SHAPE_PCT
-percentile of the simulated distances. SHAPE_REFERENCE and SHAPE_PCT are the only places that name the reading; if the owner decides
-otherwise, only these two constants and score_shape() change.
+D-09 with D-06 (confirmed by the owner on 2026-12-20, plan 08-05, before any degree-shape value existed): degree shape is a distance
+between two CCDFs, so the real network's distance to itself would be 0 and D-06 has nothing to read. score_shape() therefore measures every
+network against a reference, SHAPE_REFERENCE: the pointwise median CCDF of the rung's own networks (each simulated network against the
+median of the others, the real one against the median of all), and the rung fails when the real network's distance lies strictly above the
+SHAPE_PCT percentile of the simulated distances. The answer is written out in SHAPE_DECISION. The rule is closed: a change of
+SHAPE_REFERENCE, SHAPE_PCT or score_shape() changes rule_stamp() and needs a new decision of the owner (D-07).
 
-D-07 (rule fixed here, degree shape closed in plan 08-05): M3 against the joint fit. closeness() is |real - ensemble median| over |real|
+D-07 (rule fixed here, degree shape closed in plan 08-05, rule_stamp() of the closed module is the stamp that every scoring run shows): M3 against the joint fit. closeness() is |real - ensemble median| over |real|
 (the distance itself for degree shape, the absolute difference when the real value is 0); the width of a rung's own band never enters
 it. vote() gives a statistic to the closer rung, or to neither when the two are equal to TIE_DIGITS significant digits. verdict() names
 a rung only when it wins at least MIN_WINS of the five COUNTED statistics on all three versions, and otherwise returns NOT_SEPARATED, and
@@ -25,9 +25,9 @@ scored gives no vote and is named with its reason, MIN_WINS stays as it is (so a
 version with fewer than MIN_WINS scored statistics reads as not comparable. rule_stamp() identifies the code of this module, so that a
 later change shows.
 
-Which statistics of a network with aging may be read is a second matter, fixed here too: SHAPE_DECISION is empty until plan 08-05 writes
-it. While it is empty require_decision refuses a network grown with aging, and refuses the call without a network, so no statistic of a
-network with aging can be read by accident.
+Which statistics of a network with aging may be read is a second matter, fixed here too: SHAPE_DECISION holds the owner's answer on degree
+shape, written by plan 08-05. While it is empty require_decision refuses a network grown with aging, and refuses the call without a
+network, so no statistic of a network with aging can be read by accident; with the text written the gate is open.
 
     got = validation_rule.score(real, values)    # n_valid, n_nan, median, lo, hi, fails, direction, miss, miss_rel
     got = validation_rule.score_shape(real_curve, curves)   # n_valid, n_nan, median, limit, d_real, fails, direction, x, closeness, d_sim
@@ -46,8 +46,8 @@ SHOWN = ("young_share", "depth:Llama", "depth:Mistral", "depth:Qwen", "depth:Gem
 DIAGNOSTIC = ("tail_slope",)                         # D-15: a row of the table, never a fail and never a vote
 VERSIONS = ("full", "no_swarm", "quant_collapsed")   # the three network versions; every verdict needs all of them (load.VERSIONS, not imported)
 BAND = (2.5, 97.5)                                   # D-06: percentiles of the central 95%
-SHAPE_REFERENCE = "median of the rung's own networks"  # D-09 with D-06, working assumption: the CCDF that distances are measured from
-SHAPE_PCT = 95.0                                     # D-09 with D-06, working assumption: one-sided, the same 5% error rate as the two-sided band
+SHAPE_REFERENCE = "median of the rung's own networks"  # D-09 with D-06, confirmed by the owner 2026-12-20: the CCDF that distances are measured from
+SHAPE_PCT = 95.0                                     # D-09 with D-06, confirmed by the owner 2026-12-20: one-sided, the same 5% error rate as the two-sided band
 MIN_WINS = 3                                         # D-07: "most" of the five counted statistics, on every version
 TIE_DIGITS = 3                                       # D-07: two closeness values equal to this many significant digits give no vote
 NOT_SEPARATED = "the held-out data do not separate them"  # D-07: the text of a verdict without a winner, exactly
@@ -55,7 +55,9 @@ NOT_COMPARABLE = f"the two cannot be compared: fewer than {MIN_WINS} counted sta
 RUNGS = ("M3", "joint")                              # the two rungs that D-07 compares
 VOTES = RUNGS + ("tie",)                             # what vote() returns
 NOT_SCORED = "not scored"                            # a statistic that second_reading may be given without a value (a forecast can lack one)
-SHAPE_DECISION = ""                                  # D-07: empty until plan 08-05 closes the rule; then the text of the decision
+SHAPE_DECISION = ("2026-12-20, the owner: a rung fails on degree shape when the largest gap of the real network's CCDF to the median of the "
+                  "rung's own networks is larger than that of 95% of its simulated networks (the owner was asked \"Should a model fail on degree "
+                  "shape when the real network is further from its median curve than 95% of its own simulations?\" and answered \"yes to all\").")  # D-07: the text of the decision; the gate for a network with aging opens with it
 
 
 def score(real, values):
@@ -116,7 +118,7 @@ def _median_without_each(grid):
 
 
 def score_shape(real_curve, curves):
-    """Degree shape of one real curve against the curves of one rung's networks (D-09 with D-06, a working assumption; see the module text).
+    """Degree shape of one real curve against the curves of one rung's networks (D-09 with D-06, as the owner confirmed it; see the module text).
 
     A curve is P(K >= x | K >= 1) for x = 1 to its largest x; shorter curves are padded with 0. Each simulated network's distance d_sim is
     the largest absolute gap to the pointwise median of the other networks; the real network's d_real is the largest gap to the median of
