@@ -381,7 +381,7 @@ def test_tracer_end_to_end(built, env, grown, tmp_path):
     assert not [p for p in mine.rglob("*") if p.name.startswith("numbers_aging")]
 
 
-def test_replicates_resume(built, tmp_path):
+def test_replicates_resume(built, tmp_path, monkeypatch):
     """A second run grows nothing; a deleted, a truncated and a stale file are regrown and nothing else; no temp file stays."""
     from rq2lib import ladder_runs
     data, results, elsewhere = own_copy(built, tmp_path)
@@ -405,6 +405,9 @@ def test_replicates_resume(built, tmp_path):
     ladder_runs.write(stale, {"leaf_share": np.array(0.5), "top10_share": np.array(0.5)}, "another stamp")
     fourth = stage(RUN, *args, data=data, results=results, cwd=elsewhere)
     assert fourth.returncode == 0 and grown_count(fourth) == (2, 10) and rep_files(data) == names
+    import load
+    monkeypatch.setattr(load, "DATA", Path(data))
+    monkeypatch.setenv("HFG_RESULTS", str(results))
     for rung, seed in (("M0", 1003), ("M2", 1001)):  # both read back under the stamp of the settings that the run uses now
         task = ladder_runs.make_task("ladder", "no_swarm", "pooled", rung, (seed,))
         assert ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed)) is not None
