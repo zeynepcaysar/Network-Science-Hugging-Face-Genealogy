@@ -633,3 +633,25 @@ def test_pilot_stage(built, tmp_path):
     assert done.returncode == 0, done.stdout + done.stderr
     assert "MB" in done.stdout and "hours" in done.stdout and "CPU-hours" in done.stdout
     assert not (mine_results / "rq2" / "ladder_step.csv").exists() and not (mine_data / ".cache" / "ladder").exists()
+
+
+def test_stage_resumes_from_the_finished_files(staged, tmp_path):
+    """A killed run continues from its replicate files: with some files gone and a stray temp file left, a rerun grows exactly the gone ones, same bytes."""
+    done, data, results, elsewhere = staged[1]
+    mine_data, mine_results, mine_elsewhere = tmp_path / "data", tmp_path / "results", tmp_path / "elsewhere"
+    shutil.copytree(data, mine_data)
+    shutil.copytree(results, mine_results)
+    mine_elsewhere.mkdir()
+    folder = mine_data / ".cache" / "ladder"
+    gone = sorted(folder.glob("rep_step_no_swarm_*.npz"))[::13]
+    assert len(gone) >= 5
+    for path in gone:
+        path.unlink()
+    (folder / "rep_step_no_swarm_pooled_M3-d2_1401.npz.4242.tmp").write_bytes(b"half a file")   # what a kill leaves behind
+    before = {name: (mine_results / "rq2" / name).read_bytes() for name in ("ladder_step.csv", "numbers_ladder_step.csv", "ladder_step.md")}
+    again = fitness_fixture.run(STAGE, "--seeds", 3, "--divisors", 1, 2, "--provisional", data=mine_data, results=mine_results, cwd=mine_elsewhere)
+    assert again.returncode == 0, again.stdout + again.stderr
+    first = re.search(r"note: (\d+) networks to grow \((\d+) complete\)", again.stdout)
+    assert first and int(first.group(1)) == len(gone), again.stdout
+    assert all(path.is_file() for path in gone)
+    assert {name: (mine_results / "rq2" / name).read_bytes() for name in before} == before
