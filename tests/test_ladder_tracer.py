@@ -329,9 +329,9 @@ def test_no_tuning_arguments():
     import ladder_table
     run_options = sorted(o for a in ladder_run.build_parser()._actions for o in a.option_strings if o not in ("-h", "--help"))
     table_options = sorted(o for a in ladder_table.build_parser()._actions for o in a.option_strings if o not in ("-h", "--help"))
-    assert run_options == ["--groups", "--max-workers", "--rungs", "--seeds", "--versions"]
+    assert run_options == ["--groups", "--max-workers", "--pilot", "--provisional", "--rungs", "--seeds", "--status", "--versions"]   # plan 08-07 added three
     assert table_options == ["--provisional", "--rungs", "--versions"]
-    for script, count in ((RUN, 5), (TABLE, 3)):
+    for script, count in ((RUN, 8), (TABLE, 3)):
         tree = ast.parse(script.read_text(encoding="utf-8"))
         calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add_argument"]
         assert len(calls) == count, script.name
@@ -344,7 +344,7 @@ def grown(built, tmp_path_factory):
     """ladder_run.py on the fixture for all versions and rungs with 4 seeds, two workers; read-only for the tests that use it."""
     base, data, results, expected = built
     elsewhere = tmp_path_factory.mktemp("ladder_elsewhere")
-    out = stage(RUN, "--seeds", 4, "--max-workers", 2, data=data, results=results, cwd=elsewhere)
+    out = stage(RUN, "--groups", "pooled", "--rungs", *RUNGS, "--seeds", 4, "--max-workers", 2, data=data, results=results, cwd=elsewhere)   # the default request is the whole ladder since plan 08-07
     return out, elsewhere
 
 
@@ -385,7 +385,7 @@ def test_replicates_resume(built, tmp_path, monkeypatch):
     """A second run grows nothing; a deleted, a truncated and a stale file are regrown and nothing else; no temp file stays."""
     from rq2lib import ladder_runs
     data, results, elsewhere = own_copy(built, tmp_path)
-    args = ("--versions", "no_swarm", "--rungs", *RUNGS, "--seeds", 4, "--max-workers", 2)
+    args = ("--versions", "no_swarm", "--groups", "pooled", "--rungs", *RUNGS, "--seeds", 4, "--max-workers", 2)
     first = stage(RUN, *args, data=data, results=results, cwd=elsewhere)
     assert first.returncode == 0, first.stderr
     assert grown_count(first) == (12, 0)
@@ -419,7 +419,7 @@ def test_same_bytes_for_any_worker_count(built, tmp_path):
     out = {}
     for workers in (1, 2):
         data, results, elsewhere = own_copy(built, tmp_path / f"w{workers}")
-        made = stage(RUN, "--versions", "no_swarm", "--seeds", 4, "--max-workers", workers, data=data, results=results, cwd=elsewhere)
+        made = stage(RUN, "--versions", "no_swarm", "--groups", "pooled", "--rungs", *RUNGS, "--seeds", 4, "--max-workers", workers, data=data, results=results, cwd=elsewhere)
         assert made.returncode == 0, made.stderr
         done = stage(TABLE, "--versions", "no_swarm", "--provisional", data=data, results=results, cwd=elsewhere)
         assert done.returncode == 0, done.stderr

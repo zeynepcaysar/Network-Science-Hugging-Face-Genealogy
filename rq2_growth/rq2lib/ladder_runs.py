@@ -49,6 +49,7 @@ from rq2lib import events, ladder, stagekit, tail_fit, turnover, validation, val
 
 KEY = re.compile(r"[A-Za-z0-9_-]+")     # what a block, version, group or rung may be made of: nothing that is a path
 CHUNK = 10                              # networks per work item: the schedule is built once per item and the worker process is then renewed
+AGED_CHUNK = 2                          # the same for a network with aging, which takes 10 to 15 times longer (plan 08-07: ladder_chunk)
 READ_ERRORS = (OSError, ValueError, EOFError, KeyError, zipfile.BadZipFile, zlib.error)   # a file that cannot be read counts as absent
 STEP_NUMBERS = "numbers_ladder_step"    # results/rq2/<this>.csv: the chosen step of each class of rungs, written by rq2_growth/ladder_step.py (plan 08-06)
 STEP_CLASSES = ("aged", "aging_free")   # the rungs with an age curve (ladder.AGED_RUNGS) and the others; each has its own step
@@ -298,13 +299,26 @@ def _pilot_one(task):
     return {"load_seconds": loaded - start, "seconds": done - loaded, "peak_mb": stagekit.peak_memory_mb()}
 
 
-def pilot(tasks, workers):
+def chunk_size(chunk, task):
+    """Networks per work item of a task: `chunk` is None (CHUNK), a whole number, or a function of the task (ladder_chunk)."""
+    size = CHUNK if chunk is None else (chunk(task) if callable(chunk) else chunk)
+    if not isinstance(size, (int, np.integer)) or isinstance(size, bool) or size < 1:
+        raise ValueError(f"networks per work item must be a positive whole number, got {size!r}")
+    return int(size)
+
+
+def ladder_chunk(task):
+    """AGED_CHUNK networks per work item for a task with an age curve, CHUNK for the others (the long runs of plan 08-07 stay in small items)."""
+    return AGED_CHUNK if task["spec"]["aging"] is not None else CHUNK
+
+
+def pilot(tasks, workers, chunk=None):
     """Time one network per task on ladder.PILOT_SEEDS[0] and project the run; nothing is measured (no statistic exists afterwards) and no file is written.
 
     The tasks run at most `workers` at a time, each in its own process (one in this process when workers is 1), so the seconds are those of a loaded
     machine. Prints one line per task and a projection; returns {"kinds": [{key, version, group, rung, step, n_seeds, seconds, load_seconds, peak_mb}],
     "cpu_hours", "wall_hours", "peak_gb"}. cpu_hours counts, for the seeds of each task, the growth of every network and one schedule load per work item
-    of CHUNK networks; peak_gb adds the `workers` largest peaks.
+    of `chunk` networks (CHUNK, or ladder_chunk); peak_gb adds the `workers` largest peaks.
     """
     if workers < 1:
         raise ValueError(f"workers must be at least 1, got {workers}")
@@ -318,7 +332,7 @@ def pilot(tasks, workers):
         n = len(task["seeds"])
         key = f"{task['block']} {task['version']} {task['group']} {task['rung']}"
         kinds.append({"key": key, "version": task["version"], "group": task["group"], "rung": task["rung"], "step": task["step"], "n_seeds": n, **got})
-        cpu += (n * got["seconds"] + -(-n // CHUNK) * got["load_seconds"]) / 3600
+        cpu += (n * got["seconds"] + -(-n // chunk_size(chunk, task)) * got["load_seconds"]) / 3600
         peak = got["peak_mb"]
         print(f"note: pilot {key} step {task['step']:g}: {got['seconds']:.1f} s to grow, {got['load_seconds']:.1f} s to load"
               f"{f', peak memory {peak:,.0f} MB' if peak is not None else ''}", flush=True)
@@ -350,8 +364,8 @@ def _work(task, seeds, replicate):
     return {"seconds": time.time() - start, "peak_mb": stagekit.peak_memory_mb()}
 
 
-def run(tasks, max_workers, replicate=None):
-    """Grow the networks that are missing, ten per work item, in at most max_workers processes; returns {"grown": n, "complete": m}.
+def run(tasks, max_workers, replicate=None, chunk=None):
+    """Grow the networks that are missing, `chunk` per work item (default CHUNK), in at most max_workers processes; returns {"grown": n, "complete": m}.
 
     Prints how many networks are to grow and how many are complete, then the seconds so far and the projected end after every work item;
     never a statistic. replicate(task, seed) -> arrays, a function of a stage module, replaces the grow-and-measure pair where a stage
@@ -363,7 +377,8 @@ def run(tasks, max_workers, replicate=None):
     for task in tasks:
         missing = missing_seeds(task)
         complete += len(task["seeds"]) - len(missing)
-        items += [(task, tuple(missing[i:i + CHUNK])) for i in range(0, len(missing), CHUNK)]
+        size = chunk_size(chunk, task)
+        items += [(task, tuple(missing[i:i + size])) for i in range(0, len(missing), size)]
     total = sum(len(seeds) for _, seeds in items)
     print(f"note: {total} networks to grow ({complete} complete)", flush=True)
     if total == 0:

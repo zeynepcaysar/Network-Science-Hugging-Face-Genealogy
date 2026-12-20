@@ -155,7 +155,7 @@ def test_no_tuning_arguments():
 
 # ---------------------------------------------------------------- the gates
 @pytest.mark.parametrize("rung", AGED)
-def test_gate_step_file(built, tmp_path, rung):
+def test_gates_step_file(built, tmp_path, rung):
     """A rung with aging without the committed step file exits 1, names ladder_step.py and grows nothing; the rungs without aging still run."""
     data, results, elsewhere = own(built, tmp_path, steps=False)
     out = stage("--versions", "no_swarm", "--groups", "pooled", "--rungs", "M0", rung, "--seeds", 2, data=data, results=results, cwd=elsewhere)
@@ -168,7 +168,7 @@ def test_gate_step_file(built, tmp_path, rung):
 
 
 @pytest.mark.parametrize("rungs", [("M3",), ("M0", "joint")])
-def test_gate_decision(inproc, monkeypatch, capsys, rungs):
+def test_gates_decision(inproc, monkeypatch, capsys, rungs):
     """With the degree-shape decision emptied a request with an aged rung exits 1, names the decision and grows nothing (not even the rungs without aging)."""
     import ladder_run
     from rq2lib import ladder_runs, validation_rule
