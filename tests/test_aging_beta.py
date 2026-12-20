@@ -255,7 +255,7 @@ CUT_NO_SWARM = "2,051 children on `no_swarm`, holding 86.7% of the edges of the 
 STEP_LAG_NO_SWARM = ("4.5% to 5.4% in age bin 0", "0.8% to 1.0% in age bin 1")       # 0.045 and 0.008, joint setting x 1.2
 CUT_SENTENCE = "The aging curve behind a hand note is fitted only at or below a cut and extrapolated above it."
 STEP_SENTENCE = "Networks grown for a hand note carry the shift of the youngest age bins that the recovery check measures at the default step."
-KEPT = ("These networks were grown at the simulator's default step and the check was not rerun at the finer step, so whether the shift explains "
+KEPT = ("These networks were grown at the simulator's default step and the check was not rerun at the finer step, so whether the shift is behind "
         "any of the misses has not been tested. Hit or miss is reported as the rule gives it.")
 OLD_KEPT = "This changes no outcome above: hit or miss stays as the rule gives it."
 

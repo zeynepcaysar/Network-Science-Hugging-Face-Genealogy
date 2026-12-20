@@ -225,7 +225,9 @@ def render_note(table, real, sigmas, n_seeds, provisional, caveats=None):
               "of the sigma below. Seeds 401 to 410; the stream of a network is its label, so a rerun gives the same network.", "",
               "Their aging is separable (one curve for every degree) and uses the same 12 age bins as the estimator, so these networks cannot show "
               "whether an aging curve that differs by degree would read as fitness. " + (caveats["step_lag"] + " " if caveats.get("step_lag") else "")
-              + "These are limits of the test, not reasons to read the labels differently.", "",
+              + "These networks were grown at the simulator's default step and the check was not rerun at the finer step, so whether the "
+              "shift changes any label has not been tested. The labels are reported as the rule gives them, and the limit on an aging curve "
+              "that differs by degree stands.", "",
               "| version | sigma planted in pop_fitness_aging | source |", "|---|---:|---|"]
     for version in versions:
         sigma, source = sigmas[version]

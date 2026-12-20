@@ -486,7 +486,8 @@ def render_note(table, real, n_seeds, provisional, caveats=None):
               "(k + a)^beta times the measured aging factor of the age of the parent, a 12-step curve, with a lognormal fitness where the "
               "candidate has one. Seeds 601 to 610; the stream of a network is its label, so a rerun gives the same network. Their aging is "
               "separable (one curve for every degree). " + (caveats["step_lag"] + " " if caveats.get("step_lag") else "")
-              + "This changes no outcome above: hit or miss stays as the rule gives it.", "",
+              + "These networks were grown at the simulator's default step and the check was not rerun at the finer step, so whether the "
+              "shift is behind any of the misses has not been tested. Hit or miss is reported as the rule gives it.", "",
               "## The matched base models", "",
               f"The four matched base models, {', '.join(BASES[:-1])} and {BASES[-1]}, have real rows only. Their simulated cells read n/a "
               "because a simulated network carries no matched-base subtrees, so there is nothing to grow and measure for them. The real "

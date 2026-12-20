@@ -223,7 +223,7 @@ def test_beta_note_caveats_real():
     assert [p for p in paragraphs if cut in p and step not in p]  # the cut sentence has its own paragraph, apart from the step sentence
     assert len([p for p in paragraphs if step in p]) == 1 and "Each network is grown by load.simulate" in [p for p in paragraphs if step in p][0]
     assert OLD_STEP_SENTENCE not in note
-    assert "whether the shift explains any of the misses has not been tested" in note and "not rerun at the finer step" in note
+    assert "whether the shift is behind any of the misses has not been tested" in note and "not rerun at the finer step" in note
     assert "This changes no outcome above" not in note
 
 
