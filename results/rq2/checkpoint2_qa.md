@@ -1,5 +1,7 @@
 # RQ2 at checkpoint 2: questions and answers for the TA session
 
+As of 14 Dec 2026, the date of the checkpoint session. The notes it links to may have changed since; the recovery check of the aging curve has passed since then (aging_recovery.md).
+
 This file is a plain-language companion to the checkpoint-2 pack, written to be talked from in the TA session. The full pack is [checkpoint2.md](checkpoint2.md), and [checkpoint2_sources.md](checkpoint2_sources.md) lists the source cell of every number in it. This file computes nothing: every number is copied from the results file linked on the same line. As in the pack, kernel numbers are final and fitness numbers are preliminary ([checkpoint2.md](checkpoint2.md)).
 
 ## The 60-second version
