@@ -391,6 +391,31 @@ def test_gate(monkeypatch):
     validation_rule.require_decision(None)
 
 
+def test_decision_is_recorded():
+    """The owner's answer on degree shape stands in SHAPE_DECISION (D-06, D-07, D-09): dated, and naming the reference and the percentile of the constants."""
+    from rq2lib import validation_rule as rule
+    text = rule.SHAPE_DECISION
+    assert text.strip(), "plan 08-05 has not recorded the decision"
+    assert re.search(r"\b20\d\d-\d\d-\d\d\b", text), "the decision carries no date of the form YYYY-MM-DD"
+    assert rule.SHAPE_REFERENCE in text, "the decision does not name the reference curve that the constant holds"
+    assert f"{rule.SHAPE_PCT:g}" in text, "the decision does not name the percentile that the constant holds"
+    assert "fail" in text.lower()
+    module_text = RULE.read_text(encoding="utf-8")
+    assert "working assumption" not in module_text.lower() and "not confirmed" not in module_text.lower(), "the rule still calls itself an assumption"
+
+
+def test_gate_opens_only_with_the_decision(monkeypatch):
+    """With the recorded text a net with aging passes require_decision; with the text emptied by monkeypatch it raises."""
+    from rq2lib import validation_rule as rule
+    aged = SimpleNamespace(meta={"aging": ("piecewise", (0.0, 30.0), (1.0, 0.5))})
+    assert rule.SHAPE_DECISION, "the file's own state must hold the decision"
+    rule.require_decision(aged)
+    rule.require_decision(None)
+    monkeypatch.setattr(rule, "SHAPE_DECISION", "")
+    with pytest.raises(ValueError, match="D-07"):
+        rule.require_decision(aged)
+
+
 def test_rule_is_pure():
     """validation_rule imports numpy and the standard library only: no validation, ladder, load, simulator or tail fit."""
     names = set()
