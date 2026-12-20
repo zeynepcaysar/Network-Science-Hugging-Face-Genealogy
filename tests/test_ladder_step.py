@@ -655,3 +655,48 @@ def test_stage_resumes_from_the_finished_files(staged, tmp_path):
     assert first and int(first.group(1)) == len(gone), again.stdout
     assert all(path.is_file() for path in gone)
     assert {name: (mine_results / "rq2" / name).read_bytes() for name in before} == before
+
+
+# ---------------------------------------------------------------- the note lists what failed, the result line reads plainly
+def failing_table():
+    """Hand table in which the aging-free class passes on no_swarm and fails one counted statistic on full (2 against 4) and on quant_collapsed (1 against 2)."""
+    def bad(version, cls, rung, statistic, divisor, against):
+        return cls == "aging_free" and rung == "M0" and statistic == "top20_overlap" and (version, divisor, against) in (("full", 2, 4), ("quant_collapsed", 1, 2))
+    return hand_table(bad=bad)
+
+
+def test_note_lists_the_rows_that_failed():
+    """After the sentence that no coarser step passed, the note lists the failed counted rows from the table and the largest ratio of all other rows."""
+    import ladder_step
+    table = failing_table()
+    decided = ladder_step.decide(table)
+    assert decided["aging_free"] == {"divisor": 4, "checked_on": "not checked: the finest step that was run"}
+    text = ladder_step.render_note(table, decided, 30, False)
+    first = "- full M0 top20_overlap: step 1/2 against 1/4, ratio 0.4"
+    second = "- quant_collapsed M0 top20_overlap: step 1/1 against 1/2, ratio 0.4"
+    assert first in text and second in text and text.index(first) < text.index(second)
+    sentence = text.index("no step passed")
+    assert sentence < text.index(first) < text.index("Largest counted ratio among all other rows of the class: 0.1")
+    assert text.count("step 1/") >= 2 and "M0 top20_overlap" in text
+    # the class that passed at the default step has no failed row to list
+    aged = text[text.index("rungs with aging (M3 and the joint fit): step 1/1"):]
+    assert "Rows that failed" not in aged.split("\n\n")[0]
+
+
+def test_note_listing_is_a_plain_listing():
+    """The listing carries no verdict word and no value other than the ratio; the note stays free of medians."""
+    import ladder_step
+    table = failing_table()
+    text = ladder_step.render_note(table, ladder_step.decide(table), 30, False)
+    part = text[text.index("Rows that failed"):text.index("## Largest ratio")]
+    assert "median" not in part.lower() and "because" not in part.lower() and "grid" not in part.lower()
+
+
+def test_result_line_reads_plainly():
+    """A step that was not checked is not 'checked on not checked'."""
+    import ladder_step
+    line = ladder_step.result_line("aging_free", {"divisor": 4, "checked_on": ladder_step.NOT_CHECKED}, False)
+    assert "checked on not checked" not in line and line.startswith("result: aging_free: step 1/4 of the default")
+    assert line.endswith("not checked: the finest step that was run")
+    other = ladder_step.result_line("aged", {"divisor": 1, "checked_on": ladder_step.CHECKED}, True)
+    assert "checked on no_swarm, full, quant_collapsed" in other and other.endswith("(provisional)")
