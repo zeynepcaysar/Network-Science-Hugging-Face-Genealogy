@@ -1,6 +1,6 @@
 """Replicate files of the ladder: one file per simulated network, written once and read back by key (MODEL-01, MODEL-02; D-06).
 
-A replicate is the statistics of one network (validation.measure), kept as arrays in data/.cache/ladder/ (load.DATA, so HFG_DATA moves
+A replicate is what the later stages read of one network (measure below), kept as arrays in data/.cache/ladder/ (load.DATA, so HFG_DATA moves
 it; git-ignored with the rest of data/):
 
     rep_{block}_{version}_{group}_{rung}_{seed}.npz        arrays of numbers and the text of its stamp, nothing else
@@ -12,8 +12,8 @@ Interruption (MODEL-01). A file is complete or absent: write() fills a temp file
 os.replace()s it onto the final name, so a killed run leaves at most a temp file that no reader looks at. run() grows only the networks
 whose file is missing, unreadable or written under another stamp, so a repeated run grows nothing and a killed one grows what is left.
 
-The stamp (md5) covers the settings, the labels, the step, the numpy version and validation.STATS_VERSION: a network whose parameters,
-step or statistics code changed counts as missing. read() uses np.load(allow_pickle=False), so a file can hold arrays and nothing that
+The stamp (md5) covers the settings, the labels, the step, the numpy version, validation.STATS_VERSION and the fixed x_min and minimum tail of the
+tail fit: a network whose parameters, step or statistics code changed counts as missing. read() uses np.load(allow_pickle=False), so a file can hold arrays and nothing that
 could run code (T-08-01), and it checks the stamp before it returns anything.
 
 Ordering (MODEL-02). Nothing here depends on which worker finishes first: every network has its own file and the table stage reads the
@@ -37,7 +37,7 @@ from pathlib import Path
 import numpy as np
 
 import load
-from rq2lib import ladder, stagekit, validation, validation_rule
+from rq2lib import events, ladder, stagekit, tail_fit, turnover, validation, validation_rule
 
 KEY = re.compile(r"[A-Za-z0-9_-]+")     # what a block, version, group or rung may be made of: nothing that is a path
 CHUNK = 10                              # networks per work item: the schedule is built once per item and the worker process is then renewed
@@ -83,7 +83,8 @@ def _plain(value):
 
 def stamp_of(spec, labels, step):
     """The md5 text over the settings, the labels, the step, numpy's version and validation.STATS_VERSION."""
-    payload = {"spec": spec, "labels": list(labels), "step": float(step), "numpy": np.__version__, "statistics": validation.STATS_VERSION}
+    payload = {"spec": spec, "labels": list(labels), "step": float(step), "numpy": np.__version__, "statistics": validation.STATS_VERSION,
+               "tail": [tail_fit.XMIN, tail_fit.MIN_TAIL]}
     return hashlib.md5(json.dumps(payload, sort_keys=True, default=_plain).encode("utf-8")).hexdigest()
 
 
@@ -121,10 +122,43 @@ def read(path, stamp):
         return None
 
 
-def measure(net):
-    """{statistic: 0-d array} of one network: validation.statistics, after the gate of D-07 (a network with aging is refused until it is closed)."""
+def measure(net, window=None, node_sec=None, since=None):
+    """{name: array} of one network: everything the table, the diagnostics and the figures of the later plans read, so no network is grown twice.
+
+    The same function reads a real and a simulated network, after the gate of D-07 (a network with aging is refused until the rule of plan
+    08-05 is closed). window (start, end) in epoch seconds is the window of the young share (default events.family_window(net); the real network
+    passes fitness_real.window() and node_sec=load.supplement_sec(net), a simulated one neither); `since` (epoch second) moves the histogram and the
+    four shares to the children dated at or after it (the forecast), while the monthly arrays always cover the 34 months of turnover.window_months().
+
+    Scalars (0-d): n_nodes, n_edges, leaf_share, top10_share, young and young_hits (counted hits of the last 12 months whose parent is under 90 days
+    old, and all such hits; no young share when there is no dated link), mean_depth, kmax_over_n, alpha5, alpha5_se and alpha5_tail (the tail
+    fit of tail_fit at x_min 5: a diagnostic, never scored), overlap_new_skipped and overlap_total_skipped (months without a top-20 list), and the
+    simulator's counters n_m_capped, n_edges_short and n_fallback_slots (0 for a loaded network).
+    Arrays: hist_k and hist_n (the child counts that occur and the number of models with each, zeros included); overlap_new and overlap_total (34
+    month-to-month overlaps, NaN where none exists, ranked by new children in the month and by all children so far); links, top1_new and top10_new
+    (links of the month and those to its top 1 and top 10 by new children), top1_so_far and top10_so_far (shares of all links so far).
+    """
     validation_rule.require_decision(net)
-    return {name: np.array(value, np.float64) for name, value in validation.statistics(net).items()}
+    months = turnover.window_months()
+    counts = validation.child_counts(net, since)
+    hist_k, hist_n = validation.degree_hist(counts)
+    new, total = validation.top20_overlap(net, months, "new"), validation.top20_overlap(net, months, "total")
+    young = {"young": 0, "hits": 0}
+    if (net.t != load.NO_TIME).any():
+        start, end = events.family_window(net) if window is None else window
+        young = validation.young_share(net, events.replay(net, start, end, node_sec))
+    conc = validation.concentration(net, months)
+    alpha, alpha_se, alpha_tail = tail_fit.alpha_of_hist((hist_k, hist_n), tail_fit.XMIN)
+    meta = net.meta
+    arrays = {"hist_k": hist_k, "hist_n": hist_n, "n_nodes": net.n_nodes, "n_edges": net.n_edges,
+              "leaf_share": validation.leaf_share(net, since, node_sec), "top10_share": validation.top_share(net, validation.TOP_N, since),
+              "overlap_new": new["series"], "overlap_total": total["series"], "overlap_new_skipped": new["n_skipped"],
+              "overlap_total_skipped": total["n_skipped"], "young": young["young"], "young_hits": young["hits"],
+              "mean_depth": validation.mean_depth(net, since, node_sec), "kmax_over_n": validation.kmax_over_n(net),
+              "alpha5": alpha, "alpha5_se": alpha_se, "alpha5_tail": alpha_tail,
+              **{name: conc[name] for name in ("links", "top1_new", "top10_new", "top1_so_far", "top10_so_far")},
+              **{name: int(meta.get(name, 0)) for name in ("n_m_capped", "n_edges_short", "n_fallback_slots")}}
+    return {name: np.asarray(value) for name, value in arrays.items()}
 
 
 # ---------------------------------------------------------------- tasks
