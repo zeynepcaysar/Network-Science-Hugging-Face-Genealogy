@@ -182,3 +182,237 @@ def test_the_constants():
     assert rule.BAND == (2.5, 97.5) and rule.MIN_WINS == 3 and rule.TIE_DIGITS == 3
     assert rule.SHAPE_PCT == 95.0 and rule.SHAPE_REFERENCE == "median of the rung's own networks"
     assert rule.NOT_SEPARATED == SENTENCE and rule.VERSIONS == VERSIONS
+
+
+# ---------------------------------------------------------------- closeness and votes
+def test_closeness():
+    """Relative to the real value; absolute (and flagged) when it is 0; NaN in gives NaN out; the spread of the ensemble does not enter."""
+    from rq2lib import validation_rule
+    assert validation_rule.closeness(0.5, 0.4) == pytest.approx(0.2)
+    assert validation_rule.closeness(0.5, 0.6) == pytest.approx(0.2)
+    assert validation_rule.closeness(-2.0, -1.0) == pytest.approx(0.5)
+    assert validation_rule.closeness(0.0, 0.3) == pytest.approx(0.3)
+    assert validation_rule.closeness_basis(0.0) == "absolute (the real value is 0)" and validation_rule.closeness_basis(0.5) == "relative"
+    assert np.isnan(validation_rule.closeness(0.5, float("nan"))) and np.isnan(validation_rule.closeness(float("nan"), 0.5))
+    rng = np.random.default_rng(3)
+    tight = rng.normal(10.0, 0.1, 101)
+    wide = 10.0 + 2.0 * (tight - 10.0)                       # twice the spread, the same median
+    a = validation_rule.score(11.0, tight)["median"]
+    b = validation_rule.score(11.0, wide)["median"]
+    assert validation_rule.closeness(11.0, a) == pytest.approx(validation_rule.closeness(11.0, b))
+
+
+@pytest.mark.parametrize("m3, joint, expect", [
+    (0.10, 0.20, "M3"),
+    (0.30, 0.20, "joint"),
+    (0.1234, 0.1236, "tie"),        # equal to 3 significant digits (0.123)
+    (0.1234, 0.1250, "M3"),         # 0.123 against 0.125: they differ
+    (0.0, 0.0, "tie"),
+    (float("nan"), 0.2, "tie"),
+    (0.2, float("nan"), "tie"),
+    (float("nan"), float("nan"), "tie"),
+])
+def test_vote_ties(m3, joint, expect):
+    """The closer one gets the vote; values equal to 3 significant digits and a NaN on either side give no vote."""
+    from rq2lib import validation_rule
+    assert validation_rule.vote(m3, joint) == expect
+
+
+def test_vote_refuses_a_negative_distance():
+    from rq2lib import validation_rule
+    with pytest.raises(ValueError, match="closeness"):
+        validation_rule.vote(-0.1, 0.2)
+
+
+# ---------------------------------------------------------------- the verdict
+def votes_of(per_version):
+    """{version: {statistic: vote}} from three lists of five votes."""
+    return {v: dict(zip(COUNTED, row)) for v, row in zip(VERSIONS, per_version)}
+
+
+M, J, T = "M3", "joint", "tie"
+
+
+@pytest.mark.parametrize("rows, winner", [
+    (([M, M, M, M, M],) * 3, "M3"),
+    (([M, M, M, J, J], [M, M, M, M, T], [J, M, M, M, J]), "M3"),
+    (([J, J, J, J, M],) * 3, "joint"),
+    (([J, T, J, T, J], [J, J, J, J, J], [T, J, J, J, T]), "joint"),
+])
+def test_verdict_clear_winner(rows, winner):
+    """Three, four or five wins on every version name the rung, in a text that is not the fixed sentence."""
+    from rq2lib import validation_rule
+    got = validation_rule.verdict(votes_of(rows))
+    assert got["winner"] == winner and got["text"] != SENTENCE and set(got["wins"]) == set(VERSIONS)
+    other = "joint" if winner == "M3" else "M3"
+    assert all(w[winner] >= 3 and w[winner] > w[other] for w in got["wins"].values())
+
+
+@pytest.mark.parametrize("rows", [
+    ([M, M, M, J, J], [M, M, M, M, M], [M, M, J, J, J]),                  # a winner on two versions only
+    ([M, M, M, M, M], [J, J, J, J, J], [M, M, M, J, J]),                  # a split between versions
+    ([M, M, T, T, J], [M, M, T, T, J], [M, M, T, T, J]),                  # 2 to 1 with two ties
+    ([T, T, T, T, T], [T, T, T, T, T], [T, T, T, T, T]),                  # all ties
+])
+def test_verdict_not_separated(rows):
+    """No winner on all three versions gives exactly the fixed sentence and no winner."""
+    from rq2lib import validation_rule
+    got = validation_rule.verdict(votes_of(rows))
+    assert got["winner"] is None and got["text"] == SENTENCE
+
+
+def test_verdict_needs_everything():
+    """A missing version or statistic, a statistic that does not count, an unknown vote and a vote that was not scored all refuse."""
+    from rq2lib import validation_rule
+    full = votes_of(([M] * 5,) * 3)
+    for version in VERSIONS:
+        short = {v: s for v, s in full.items() if v != version}
+        with pytest.raises(ValueError, match=version):
+            validation_rule.verdict(short)
+    for statistic in COUNTED:
+        gap = {v: {s: x for s, x in row.items() if s != statistic} for v, row in full.items()}
+        with pytest.raises(ValueError, match=statistic):
+            validation_rule.verdict(gap)
+    for extra in ("tail_slope", "young_share", "depth:Llama"):
+        more = {v: dict(row, **{extra: M}) for v, row in full.items()}
+        with pytest.raises(ValueError, match=extra):
+            validation_rule.verdict(more)
+    for bad in ("not scored", "both", None):
+        odd = {v: dict(row) for v, row in full.items()}
+        odd["no_swarm"]["leaf_share"] = bad
+        with pytest.raises(ValueError, match="vote"):
+            validation_rule.verdict(odd)
+    with pytest.raises(ValueError, match="version"):
+        validation_rule.verdict(dict(full, other=full["full"]))
+
+
+def test_verdict_never_counts_a_missing_statistic_as_a_tie():
+    """Dropping a statistic cannot turn a split into the fixed sentence by a back door: it raises instead."""
+    from rq2lib import validation_rule
+    rows = votes_of(([M, M, M, J, J],) * 3)
+    del rows["full"]["depth"]
+    with pytest.raises(ValueError):
+        validation_rule.verdict(rows)
+
+
+# ---------------------------------------------------------------- the second reading (the forecast)
+NS = "not scored"
+
+
+def reasons_for(votes):
+    return {v: {s: "no post-cutoff pairs" for s, x in row.items() if x == NS} for v, row in votes.items()}
+
+
+def test_second_reading_equals_verdict_when_all_are_scored():
+    """With all five scored it gives the winner and the text of verdict for the same votes, with nothing left out."""
+    from rq2lib import validation_rule
+    for rows in ((([M, M, M, J, J],) * 3), ([M, M, T, T, J],) * 3, ([J, J, J, M, T],) * 3):
+        votes = votes_of(rows)
+        a, b = validation_rule.verdict(votes), validation_rule.second_reading(votes, {})
+        assert (b["winner"], b["text"], b["wins"]) == (a["winner"], a["text"], a["wins"])
+        assert b["n_scored"] == {v: 5 for v in VERSIONS} and b["not_scored"] == [] and b["comparable"] is True
+
+
+def test_second_reading_three_of_four_names_the_rung():
+    """Three wins of four scored statistics on every version name the rung; the text ends with what was not scored and why."""
+    from rq2lib import validation_rule
+    votes = votes_of(([M, M, M, J, NS],) * 3)
+    got = validation_rule.second_reading(votes, reasons_for(votes))
+    assert got["winner"] == "M3" and got["n_scored"] == {v: 4 for v in VERSIONS} and got["comparable"] is True
+    assert len(got["not_scored"]) == 3
+    for version in VERSIONS:
+        assert any(e["version"] == version and e["statistic"] == "depth" and e["reason"] == "no post-cutoff pairs" for e in got["not_scored"])
+        assert re.search(rf"{version}.*depth.*no post-cutoff pairs", got["text"])
+    assert got["text"].index("not scored") > got["text"].index("M3")
+
+
+def test_second_reading_two_wins_of_three_do_not_name_one():
+    """Two wins of three scored statistics are most of what was scored, and still not three: a missing statistic never makes a win easier."""
+    from rq2lib import validation_rule
+    votes = votes_of(([M, M, J, NS, NS],) * 3)
+    got = validation_rule.second_reading(votes, reasons_for(votes))
+    assert got["winner"] is None and got["comparable"] is True and got["wins"]["full"]["M3"] == 2
+    assert got["text"].startswith(SENTENCE)
+
+
+def test_second_reading_fewer_than_three_scored_is_not_comparable():
+    """A version with two scored statistics reads as not comparable, names that version and the number, and gives no winner."""
+    from rq2lib import validation_rule
+    rows = ([M, M, M, M, M], [M, M, NS, NS, NS], [M, M, M, M, M])
+    votes = votes_of(rows)
+    got = validation_rule.second_reading(votes, reasons_for(votes))
+    assert got["winner"] is None and got["comparable"] is False and got["n_scored"]["no_swarm"] == 2
+    assert got["text"].startswith(validation_rule.NOT_COMPARABLE) and "no_swarm" in got["text"] and "2" in got["text"]
+
+
+def test_second_reading_refuses_a_missing_reason_and_unknown_votes():
+    """A statistic that was not scored must say why; a missing statistic or an unknown vote refuses."""
+    from rq2lib import validation_rule
+    votes = votes_of(([M, M, M, M, NS],) * 3)
+    for reasons in ({}, {v: {"depth": ""} for v in VERSIONS}, {v: {} for v in VERSIONS}, reasons_for(votes) | {"full": {"depth": None}}):
+        with pytest.raises(ValueError, match="reason"):
+            validation_rule.second_reading(votes, reasons)
+    gap = {v: {s: x for s, x in row.items() if s != "leaf_share"} for v, row in votes.items()}
+    with pytest.raises(ValueError, match="leaf_share"):
+        validation_rule.second_reading(gap, reasons_for(votes))
+    odd = {v: dict(row) for v, row in votes.items()}
+    odd["full"]["depth"] = "maybe"
+    with pytest.raises(ValueError, match="vote"):
+        validation_rule.second_reading(odd, reasons_for(votes))
+
+
+# ---------------------------------------------------------------- the stamp, the gate and the purity
+def test_rule_stamp():
+    """The stamp is stable, changes with a constant or a line of code, and is unchanged by a docstring or a comment."""
+    from rq2lib import validation_rule as rule
+    assert rule.rule_stamp() == rule.rule_stamp() and re.fullmatch(r"[0-9a-f]{32}", rule.rule_stamp())
+    source = RULE.read_text(encoding="utf-8")
+    assert rule.rule_stamp(source) == rule.rule_stamp()
+    assert rule.rule_stamp(source.replace("MIN_WINS = 3", "MIN_WINS = 2", 1)) != rule.rule_stamp()
+    assert rule.rule_stamp(source.replace("SHAPE_PCT = 95.0", "SHAPE_PCT = 97.5", 1)) != rule.rule_stamp()
+    assert rule.rule_stamp(source.replace("gap = abs(real - median)", "gap = abs(real - median) * 2", 1)) != rule.rule_stamp()
+    redocumented = source.replace('"""The verdict of one real value', '"""A reworded sentence about the verdict of one real value', 1)
+    assert redocumented != source and rule.rule_stamp(redocumented) == rule.rule_stamp()
+    assert rule.rule_stamp(source + "\n# a comment\n") == rule.rule_stamp()
+
+
+def test_gate(monkeypatch):
+    """With SHAPE_DECISION empty require_decision refuses a network with aging and no network; with a text set it passes (the file's own state is not relied on)."""
+    from rq2lib import validation_rule
+    aged = SimpleNamespace(meta={"aging": ("piecewise", (0.0, 30.0), (1.0, 0.5))})
+    plain = SimpleNamespace(meta={"aging": None})
+    monkeypatch.setattr(validation_rule, "SHAPE_DECISION", "")
+    for net in (aged, None):
+        with pytest.raises(ValueError, match="D-07"):
+            validation_rule.require_decision(net)
+    validation_rule.require_decision(plain)
+    monkeypatch.setattr(validation_rule, "SHAPE_DECISION", "a decision text")
+    validation_rule.require_decision(aged)
+    validation_rule.require_decision(None)
+
+
+def test_rule_is_pure():
+    """validation_rule imports numpy and the standard library only: no validation, ladder, load, simulator or tail fit."""
+    names = set()
+    tree = ast.parse(RULE.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names.add((node.module or "").split(".")[0])
+    assert names <= {"numpy", "ast", "hashlib", "pathlib"}, sorted(names)
+
+
+def test_the_rule_does_not_use_the_width_of_a_band():
+    """Closeness takes the real value and a median only: a wide band cannot look close (the width of a rung's own band never enters)."""
+    import inspect
+    from rq2lib import validation_rule
+    assert list(inspect.signature(validation_rule.closeness).parameters) == ["real", "median"]
+    assert list(inspect.signature(validation_rule.vote).parameters) == ["c_m3", "c_joint"]
+
+
+def test_the_rule_commits_no_planning_files():
+    """The prohibition list of the plan: nothing under .planning/, .claude/ or CLAUDE.md is tracked in the repo (a test of the tree, read from git)."""
+    import subprocess
+    out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    assert not [p for p in out if p.startswith((".planning/", ".claude/")) or p == "CLAUDE.md"]
