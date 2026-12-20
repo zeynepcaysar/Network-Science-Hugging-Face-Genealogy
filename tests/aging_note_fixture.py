@@ -2,7 +2,8 @@
 reads and a few rows of round numbers, so a test can say what the note must contain without the real results.
 
     make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False, nu_spread=0.01)
+                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False, nu_spread=0.01,
+                 unusable_network=False)
 
 triggered: False writes a rule verdict that was not triggered (no no-fitness network called fitness); phi_real is the plain phi of the
 real network in aging_fitness.csv (0.04 is far below the simulated means 0.5 and 0.2; 0.15 is not). changed: {(version, fit): [bins]}
@@ -11,7 +12,9 @@ the provisional flag. interval_gap puts the real upper limit of the claimed bin 
 above the lowest control, so the note has a bin that is claimed by its point value only. overrides: {(version, family, series, name): value}
 replaces a row of numbers_aging_recovery.csv or numbers_aging_month_bias.csv (the stage-wide rows have version, family and series ""); a
 failed recovery writes a stage that failed the count rule (stage_passes 0), a passed one a stage that passed it. provisional_month_bias
-marks numbers_aging_month_bias.csv provisional. The target rows of the recovery table are one step apart from the bin average of the
+marks numbers_aging_month_bias.csv provisional. unusable_network (with recovery_failed False) writes a stage that failed only through a
+calibration network without an estimate: stage_passes 0, no flagged quantity, the miss counts inside their bounds, and every row of
+aging_recovery.csv marked passed. The target rows of the recovery table are one step apart from the bin average of the
 planted curve in bin 8 (planted 0.31, bin_average 0.29), so a test can tell the two apart. nu_spread is the size of the error of nu on
 each of the ten calibration seeds of power_nu1 in aging_recovery.csv (plus and minus, so their standard deviation is nu_spread x 1.054): the
 spread between seeds that the note sets against the difference of the two steps.
@@ -77,7 +80,8 @@ CURVE_COLUMNS = ("version", "row", "fit", "bin", "age_bin", "value", "lo", "hi",
 
 
 def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, families=True, checks=None, interval_gap=False,
-                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False, nu_spread=0.01):
+                 provisional_rule=False, triggered=True, phi_real=0.04, overrides=None, provisional_month_bias=False, nu_spread=0.01,
+                 unusable_network=False):
     folder = Path(folder)
     overrides = overrides or {}
     folder.mkdir(parents=True, exist_ok=True)
@@ -114,7 +118,7 @@ def make_results(folder, recovery_failed=True, m3_flagged=(), changed=None, fami
     for v in VERSIONS:
         for setting, values in TARGET_VS_AVERAGE[v].items():
             rows += [(v, "pooled", setting, f"bin{b}_target_vs_average", x) for b, x in enumerate(values)]
-    passes = 0 if recovery_failed else 1
+    passes = 0 if recovery_failed or unusable_network else 1
     rows += [("", "", "", "recovery_step", 0.01), ("", "", "", "default_step", 0.08), ("", "", "", "bias_family_alpha", 0.05), ("", "", "", "n_asserted", 108),
              ("", "", "", "n_bias_flags", 3 if recovery_failed else 0), ("", "", "", "n_tol_checks", 423), ("", "", "", "tol_miss_bound", 4),
              ("", "", "", "n_tol_misses", 9 if recovery_failed else 2), ("", "", "", "n_interval_checks", 423), ("", "", "", "interval_miss_bound", 30),

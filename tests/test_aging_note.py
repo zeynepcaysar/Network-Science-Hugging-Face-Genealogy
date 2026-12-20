@@ -191,7 +191,8 @@ def test_recovery_sentence_follows_the_counts():
     """The step-curve half of the sentence comes from the counts of failed bins; the committed counts (27 of 27 shape checks, 44 of 297
     bins failed, 28 of them young) keep the committed sentence word for word."""
     from rq2lib import aging_note
-    rec = {"n_checks": 36, "n_passed": 17, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 44, "n_young_failed": 28}
+    rec = {"n_checks": 36, "n_passed": 17, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 44, "n_young_failed": 28,
+           "n_rows_failed": 44, "stage_passes": False}
     assert aging_note.recovery_sentence(rec) == RECOVERY_COMMITTED
     came_back = aging_note.recovery_sentence({**rec, "n_bins_failed": 0, "n_young_failed": 0})
     assert "the step curve did not" not in came_back and "the step curve passed with no more misses than chance allows" in came_back
@@ -699,13 +700,104 @@ def test_recovery_sentence_count_rule():
     """With nothing failed the sentence says the shape parameters and the step curve passed with no more misses than chance allows
     (aging_recovery.md has the counts); the branches that failed keep their text."""
     from rq2lib import aging_note
-    rec = {"n_checks": 36, "n_passed": 36, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 0, "n_young_failed": 0}
+    rec = {"n_checks": 36, "n_passed": 36, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 0, "n_young_failed": 0,
+           "n_rows_failed": 0, "stage_passes": True}
     sentence = aging_note.recovery_sentence(rec)
     assert sentence == ("The shape parameters and the step curve passed with no more misses than chance allows. The counts are in "
                         "aging_recovery.md.")
     assert "every check" not in sentence and "every bin" not in sentence
-    failed = aging_note.recovery_sentence({**rec, "n_bins_failed": 44, "n_young_failed": 28})
+    failed = aging_note.recovery_sentence({**rec, "n_bins_failed": 44, "n_young_failed": 28, "n_rows_failed": 44, "stage_passes": False})
     assert failed == RECOVERY_COMMITTED
+
+
+# ---------------------------------------------------------------- a stage that failed with no row marked failed
+REASON_NONE = ("the numbers file counts no flagged quantity and no miss count over its bound, which leaves a network without a usable estimate "
+               "or a quantity without a row in the tolerance table")
+FAILED_WITHOUT_ROWS_FIRST = ("The test on synthetic data did not pass its count rule, although no setting-and-seed group failed and no row of its "
+                             f"table is marked failed ({REASON_NONE}), so the planted curves are not shown to be recovered.")
+FAILED_WITHOUT_ROWS_SECTION = ("In all, 36 of 36 groups passed. The stage did not pass its count rule all the same: no row is marked failed, but "
+                               f"{REASON_NONE}, so the shape parameters and the step curve are not shown to be recovered. The details are in "
+                               "aging_recovery.md.")
+
+
+def claims_a_pass(text):
+    """The places in a note that say something passed, other than the count of groups that passed (the table heading and the sentence of the
+    counts), which are numbers and not a verdict."""
+    return [text[max(0, m.start() - 60):m.end() + 40] for m in re.finditer(r"(?<!roups )passed", text)]
+
+
+def test_a_stage_that_failed_without_a_failed_row_is_not_described_as_passed(tmp_path):
+    """One calibration network without an estimate fails the stage (stage_passes 0) and leaves every asserted row marked passed: the note says
+    in its first paragraph and in the recovery section that the stage did not pass its count rule, and nowhere in the whole note that
+    anything passed."""
+    text = text_of(fx.make_results(tmp_path / "unusable", recovery_failed=False, unusable_network=True))
+    assert first_paragraph(text).startswith(FAILED_WITHOUT_ROWS_FIRST)
+    assert FAILED_WITHOUT_ROWS_SECTION in section(text, RECOVERY_HEADING)
+    assert claims_a_pass(text) == []
+    for sentence in ("passed in all", "The shape parameters and the step curve passed", "the step curve passed", "the stage passed",
+                     "does not show that the real curve is right"):
+        assert sentence not in text, sentence
+    assert "so the stage failed" in text  # the pass-rule paragraph, which reads stage_passes
+    assert "12 flags and fails" in text
+
+
+def test_the_passed_and_the_failed_rows_states_keep_their_words(tmp_path):
+    """The two other states say what they said: a stage that passed says so, a stage with failed rows gives its counts; neither gets the
+    wording of a failure that no row shows."""
+    passed = text_of(fx.make_results(tmp_path / "passed", recovery_failed=False))
+    failed = text_of(fx.make_results(tmp_path / "failed"))
+    assert first_paragraph(passed).startswith(PASSED_SENTENCE) and "so the stage passed" in passed
+    assert first_paragraph(failed).startswith("The test on synthetic data failed: 17 of 36 setting-and-seed groups passed.")
+    for text in (passed, failed):
+        assert "did not pass its count rule" not in text and "all the same" not in text and "no row is marked failed" not in text
+
+
+def test_the_failure_that_no_row_shows_names_what_the_numbers_file_counts(tmp_path):
+    """When the numbers file counts a flagged quantity or a miss count over its bound, the sentence names those and not a network without an
+    estimate; the three causes are told apart by the numbers, none by a fixed text."""
+    for n, (overrides, reason) in enumerate((({("", "", "", "n_bias_flags"): 2}, "the numbers file counts a quantity flagged by the guard"),
+                              ({("", "", "", "n_tol_misses"): 9, ("", "", "", "n_interval_misses"): 41},
+                               "the numbers file counts more tolerance misses than the bound allows and more interval misses than the bound allows"),
+                              ({("", "", "", "n_bias_flags"): 1, ("", "", "", "n_interval_misses"): 31},
+                               "the numbers file counts a quantity flagged by the guard and more interval misses than the bound allows"))):
+        text = text_of(fx.make_results(tmp_path / f"case{n}", recovery_failed=False, unusable_network=True, overrides=overrides))
+        assert f"although no setting-and-seed group failed and no row of its table is marked failed ({reason}), so the planted curves" in first_paragraph(text)
+        assert f"no row is marked failed, but {reason}, so the shape parameters and the step curve are not shown to be recovered" in text
+        assert "a network without a usable estimate" not in text and claims_a_pass(text) == []
+
+
+def test_recovery_sentence_of_a_failure_that_no_row_shows():
+    """The sentence of the recovery section for a stage that failed with every row passed, and the three states told apart by stage_passes and the
+    failed rows: passed (both pass), failed rows (the counts), failed with no row (the reason)."""
+    from rq2lib import aging_note
+    rec = {"n_checks": 36, "n_passed": 36, "n_shape": 27, "n_shape_ok": 27, "n_bins": 297, "n_bins_failed": 0, "n_young_failed": 0,
+           "n_rows_failed": 0, "stage_passes": False, "failure_reason": REASON_NONE}
+    assert aging_note.recovery_sentence(rec) == (f"The stage did not pass its count rule all the same: no row is marked failed, but {REASON_NONE}, so "
+                                                 "the shape parameters and the step curve are not shown to be recovered. The details are in aging_recovery.md.")
+    assert aging_note.recovery_sentence({**rec, "stage_passes": True}).startswith("The shape parameters and the step curve passed")
+    assert aging_note.recovery_sentence({**rec, "n_bins_failed": 44, "n_young_failed": 28, "n_rows_failed": 44}) == RECOVERY_COMMITTED
+
+
+def test_a_table_and_a_numbers_file_that_contradict_each_other_are_refused(tmp_path):
+    """A stage that passed with a row marked failed (or with a group that did not pass) is an error that names both files, as the shared reader
+    of the other notes does; a numbers file without a usable stage_passes is refused too, not read as a failure or a pass."""
+    from rq2lib import aging_note
+    rows = fx.make_results(tmp_path / "rows", recovery_failed=False)
+    edit_recovery(rows, lambda r: "False" if r["quantity"] == "bin" and int(float(r["bin"])) == 3 and r["seed"] == "101" else None)
+    with pytest.raises(aging_note.NoteInputError, match=r"stage_passes of numbers_aging_recovery\.csv says the stage passed, but aging_recovery\.csv has 1 failed asserted rows.*not of one run"):
+        aging_note.render(rows, "x")
+    groups = fx.make_results(tmp_path / "groups", recovery_failed=False, overrides={("", "", "", "n_checks_passed"): 35})
+    with pytest.raises(aging_note.NoteInputError, match=r"stage_passes of numbers_aging_recovery\.csv says the stage passed, but .*35 of 36 groups.*not of one run"):
+        aging_note.render(groups, "x")
+    gone = fx.make_results(tmp_path / "gone", recovery_failed=False)
+    numbers = gone / "numbers_aging_recovery.csv"
+    frame = pd.read_csv(numbers, dtype=str, keep_default_na=False)
+    frame[frame["name"] != "stage_passes"].to_csv(numbers, index=False, lineterminator="\n")
+    with pytest.raises(aging_note.NoteInputError, match=r"numbers_aging_recovery\.csv has no stage_passes row"):
+        aging_note.render(gone, "x")
+    odd = fx.make_results(tmp_path / "odd", recovery_failed=False, overrides={("", "", "", "stage_passes"): "maybe"})
+    with pytest.raises(aging_note.NoteInputError, match=r"stage_passes is 'maybe', not 1 or 0"):
+        aging_note.render(odd, "x")
 
 
 # ---------------------------------------------------------------- the step comparison (plan 07-21, IN-07)
