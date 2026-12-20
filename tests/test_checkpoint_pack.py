@@ -1104,11 +1104,17 @@ def loud(tmp_path_factory):
     return case
 
 
+def without_as_of(data):
+    """The bytes of a pack without the paragraph that dates it to the session (the golden hashes below are those of the packs before that line)."""
+    return data.replace(("\n\n" + AS_OF).encode("utf-8"), b"")
+
+
 def test_pack_without_phase7_is_unchanged(tmp_path):
     """Without numbers_aging_rule.csv the pack and its sources file are the bytes that the code before plan 07-07 wrote on the same fixtures."""
     case = build_case(tmp_path, "golden")
     assert case["done"].returncode == 0, case["done"].stderr
-    assert hashlib.md5(case["out"].read_bytes()).hexdigest() == OLD_PACK_MD5["pack"]
+    assert AS_OF.encode("utf-8") in case["out"].read_bytes()
+    assert hashlib.md5(without_as_of(case["out"].read_bytes())).hexdigest() == OLD_PACK_MD5["pack"]
     assert hashlib.md5(sources_path(case["out"]).read_bytes()).hexdigest() == OLD_PACK_MD5["sources"]
     assert "numbers_aging_rule.csv" not in case["sources"] and "pending: numbers_aging_rule" not in case["text"]
 
@@ -1335,7 +1341,7 @@ def test_second_reading_absent_is_unchanged(tmp_path):
     for name, files in (("none", ()), ("only_fitness", ("aging_fitness.csv",)), ("only_spread", ("numbers_aging_spread.csv",))):
         case = build_second(Path(tmp_path) / name, "quiet", files=files)
         assert case["done"].returncode == 0, case["done"].stderr
-        assert hashlib.md5(case["out"].read_bytes()).hexdigest() == SECOND_READING_OLD_MD5["pack"], name
+        assert hashlib.md5(without_as_of(case["out"].read_bytes())).hexdigest() == SECOND_READING_OLD_MD5["pack"], name
         assert hashlib.md5(sources_path(case["out"]).read_bytes()).hexdigest() == SECOND_READING_OLD_MD5["sources"], name
         assert "aging_fitness.csv" not in case["sources"] and "numbers_aging_spread.csv" not in case["sources"], name
 
