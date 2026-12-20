@@ -39,8 +39,8 @@ def build_parser():
     """The argument parser: what to grow and with how many workers, and nothing that could move a parameter, a step or a rule."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
-    ap.add_argument("--groups", nargs="+", choices=ladder.GROUPS, default=list(ladder.GROUPS), help="groups of the network (default: pooled)")
-    ap.add_argument("--rungs", nargs="+", choices=list(ladder.RUNGS), default=list(ladder.RUNGS), help="rungs of the ladder (default: all)")
+    ap.add_argument("--groups", nargs="+", choices=ladder.GROUPS, default=list(ladder.TRACER_GROUPS), help="groups of the network (default: pooled)")
+    ap.add_argument("--rungs", nargs="+", choices=list(ladder.RUNGS), default=list(ladder.TRACER_RUNGS), help="rungs of the ladder (default: M0 M1 M2)")
     ap.add_argument("--seeds", type=int, default=len(ladder.POOLED_SEEDS),
                     help=f"networks per version, group and rung, the first N of the seeds {ladder.POOLED_SEEDS[0]} to {ladder.POOLED_SEEDS[-1]}"
                          f" (default {len(ladder.POOLED_SEEDS)})")

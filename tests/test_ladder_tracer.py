@@ -149,9 +149,9 @@ def test_gate_refuses_aging(monkeypatch):
 
 # ---------------------------------------------------------------- the rungs
 def test_constants_and_seeds():
-    """Rungs M0 to M2, the pooled group, seeds 1001 to 1100 that no earlier stage uses, a label that no earlier stage uses."""
+    """The tracer rungs M0 to M2 (the stages' default) are three of the seven in the table, the pooled group the first of five (plan 08-04 extended both)."""
     from rq2lib import ladder
-    assert tuple(ladder.RUNGS) == RUNGS and ladder.GROUPS == ("pooled",)
+    assert tuple(ladder.TRACER_RUNGS) == RUNGS and set(RUNGS) < set(ladder.RUNGS) and ladder.TRACER_GROUPS == ("pooled",) == ladder.GROUPS[:1]
     assert ladder.POOLED_SEEDS == tuple(range(1001, 1101)) and not OTHER_STAGE_SEEDS & set(ladder.POOLED_SEEDS)
     got = ladder.labels("ladder", "no_swarm", "pooled", "M1", 1005)
     assert isinstance(got, tuple) and got[0] not in ("aging_control", "aging_beta", "aging_rule")
@@ -190,7 +190,7 @@ def test_settings_come_from_the_parameter_files(env):
     assert m2["a"] == pytest.approx(a, rel=1e-7) and m2["beta"] == 1.0 and m2["aging"] is None
     assert m2["sigma"] == pytest.approx(sigma, rel=1e-6) and m2["eta"][0] == "lognormal" and m2["eta"][1] == m2["sigma"]
     assert "params_no_swarm" in str(m1["source"]) and "fitness_params_no_swarm" in str(m2["source"])
-    for bad in (("no_swarm", "pooled", "M9"), ("no_swarm", "Llama", "M1"), ("everything", "pooled", "M1")):
+    for bad in (("no_swarm", "pooled", "M9"), ("no_swarm", "Falcon", "M1"), ("everything", "pooled", "M1")):
         with pytest.raises(ValueError):
             ladder.settings(*bad)
     with pytest.raises(ValueError, match="M9"):
