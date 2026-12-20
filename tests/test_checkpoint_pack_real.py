@@ -277,6 +277,15 @@ def test_pack_aging_verdict_real(text):
             assert row[1:] == [label, counts["n_networks"], counts["n_called_fitness"], counts["n_undetermined"]], (version, cell)
 
 
+def test_pack_as_of_line_real(text):
+    """The committed pack carries the line that dates it to the session of 14 Dec 2026, once, as its own paragraph between the generated-by
+    paragraph and the summary; the committed recovery note it points to opens with the count rule it has passed."""
+    paragraphs = text.split("\n\n")
+    assert paragraphs[2] == tcp.AS_OF and text.count(tcp.AS_OF) == 1 and paragraphs[3].startswith("## Summary")
+    recovery = committed("aging_recovery.md").decode("utf-8")
+    assert "the stage passes its count rule" in recovery
+
+
 # ---------------------------------------------------------------- the second fitness reading (secondary, D-05)
 BASE_NAMES = {f"base:{name}": name for name in BASES}
 
