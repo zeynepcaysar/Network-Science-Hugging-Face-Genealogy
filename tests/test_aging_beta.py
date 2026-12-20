@@ -255,7 +255,9 @@ CUT_NO_SWARM = "2,051 children on `no_swarm`, holding 86.7% of the edges of the 
 STEP_LAG_NO_SWARM = ("4.5% to 5.4% in age bin 0", "0.8% to 1.0% in age bin 1")       # 0.045 and 0.008, joint setting x 1.2
 CUT_SENTENCE = "The aging curve behind a hand note is fitted only at or below a cut and extrapolated above it."
 STEP_SENTENCE = "Networks grown for a hand note carry the shift of the youngest age bins that the recovery check measures at the default step."
-KEPT = "This changes no outcome above: hit or miss stays as the rule gives it."
+KEPT = ("These networks were grown at the simulator's default step and the check was not rerun at the finer step, so whether the shift explains "
+        "any of the misses has not been tested. Hit or miss is reported as the rule gives it.")
+OLD_KEPT = "This changes no outcome above: hit or miss stays as the rule gives it."
 
 
 def paragraphs_of(folder):
@@ -264,7 +266,7 @@ def paragraphs_of(folder):
 
 def test_beta_note_sentences(runs):
     """aging_beta.md holds the degree-cut sentence right after the description of the joint fit and the step-lag sentence where the fixed
-    sentence on the first second of a batch was; the sentence 'This changes no outcome above' and the unplantable-spread sentence stay."""
+    sentence on the first second of a batch was; the closing sentences say that the step was not tested."""
     assert runs.first.returncode == 0, runs.first.stderr
     paragraphs = paragraphs_of(runs.res1)
     where = next(i for i, p in enumerate(paragraphs) if "- beta of the joint fit:" in p)
@@ -278,9 +280,11 @@ def test_beta_note_sentences(runs):
     assert step.index("Their aging is separable") < step.index("Networks grown for ") < step.index(KEPT)
     assert step.rstrip().endswith(KEPT)
     text = "\n\n".join(paragraphs)
-    for gone in ("first second of a batch", "the simulator reads the age of a step curve", "does not come back exactly"):
+    for gone in ("first second of a batch", "the simulator reads the age of a step curve", "does not come back exactly", OLD_KEPT):
         assert gone not in text, gone
-    assert text.count("Networks grown for ") == 1
+    assert text.count("Networks grown for ") == 1 and text.count(KEPT) == 1
+    for no_size in ("shifts the", "changes no", "does not change", "would not"):
+        assert no_size not in step, no_size  # no direction and no size is guessed for the effect
 
 
 def test_beta_render_note_caveats_keyword():

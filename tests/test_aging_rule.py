@@ -400,21 +400,25 @@ def test_note_says_what_the_networks_are():
 STEP_LAG_NO_SWARM = ("4.5% to 5.4% in age bin 0", "0.8% to 1.0% in age bin 1")       # 0.045 and 0.008, joint setting x 1.2
 STEP_SENTENCE = "Networks grown for a hand note carry the shift of the youngest age bins that the recovery check measures at the default step."
 SEPARABLE = "Their aging is separable (one curve for every degree)"
-KEPT = "These are limits of the test, not reasons to read the labels differently."
+KEPT = ("These networks were grown at the simulator's default step and the check was not rerun at the finer step, so whether the shift changes any "
+        "label has not been tested. The labels are reported as the rule gives them, and the limit on an aging curve that differs by degree stands.")
+OLD_KEPT = "These are limits of the test, not reasons to read the labels differently."
 
 
 def test_rule_note_step_sentence(runs):
     """aging_rule.md holds the step-lag sentence, with numbers of numbers_aging_recovery.csv, in place of the fixed sentence on the first second
-    of a batch; the separable-aging sentence before it and the sentence 'These are limits of the test' stay."""
+    of a batch; the separable-aging sentence before it stays and the closing sentences say that the step was not tested."""
     assert runs.first.returncode == 0, runs.first.stderr
     text = (runs.res1 / "rq2" / "aging_rule.md").read_text(encoding="utf-8")
     step = next(p for p in text.split("\n\n") if p.startswith(SEPARABLE))
     assert "Networks grown for " in step and all(part in step for part in STEP_LAG_NO_SWARM), step[-700:]
     assert "the 12-step curve at the simulator's default step" in step and "exact in-batch draws" in step
     assert step.index("same 12 age bins") < step.index("Networks grown for ") < step.index(KEPT) and step.rstrip().endswith(KEPT)
-    for gone in ("first second of a batch", "the simulator reads the age of a step curve", "does not come back exactly"):
+    for gone in ("first second of a batch", "the simulator reads the age of a step curve", "does not come back exactly", OLD_KEPT):
         assert gone not in text, gone
-    assert text.count("Networks grown for ") == 1
+    assert text.count("Networks grown for ") == 1 and text.count(KEPT) == 1
+    for no_size in ("shifts the label", "does not change", "changes no label", "would not"):
+        assert no_size not in step, no_size  # no direction and no size is guessed for the effect
 
 
 def test_rule_render_note_caveats_keyword():

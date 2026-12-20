@@ -172,7 +172,9 @@ def test_rule_note_step_sentence_real():
     assert note.count(step) == 1
     paragraph = [p for p in note.split("\n\n") if step in p]
     assert len(paragraph) == 1 and "Their aging is separable" in paragraph[0]
-    assert "These are limits of the test, not reasons to read the labels differently." in paragraph[0]
+    assert "whether the shift changes any label has not been tested" in paragraph[0] and "not rerun at the finer step" in paragraph[0]
+    assert "limit on an aging curve that differs by degree stands" in paragraph[0]
+    assert "These are limits of the test, not reasons to read the labels differently." not in note
     assert OLD_STEP_SENTENCE not in note
 
 
