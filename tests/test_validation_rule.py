@@ -118,6 +118,18 @@ def test_shape_leave_one_out():
     assert list(ident["d_sim"]) == [0.0] * 5 and ident["d_real"] == 0.0 and ident["fails"] is False and ident["direction"] == "equal"
 
 
+def test_shape_distances_equal_the_plain_loop():
+    """d_sim and d_real equal the definition written out as a loop (median of the others, per network), for an even and an odd count with ties."""
+    from rq2lib import validation_rule
+    rng = np.random.default_rng(8)
+    for n in (2, 3, 6, 7, 20):
+        curves = np.round(rng.random((n, 9)), 1)                       # rounded, so that ties occur
+        real = np.round(rng.random(9), 1)
+        got = validation_rule.score_shape(real, curves)
+        plain = [np.abs(curves[s] - np.median(np.delete(curves, s, axis=0), axis=0)).max() for s in range(n)]
+        assert got["d_sim"] == pytest.approx(plain, abs=1e-12) and got["d_real"] == pytest.approx(np.abs(real - np.median(curves, axis=0)).max())
+
+
 def test_shape_threshold_is_strict():
     """A distance equal to the 95th percentile is no fail; a larger one is."""
     from rq2lib import validation_rule
