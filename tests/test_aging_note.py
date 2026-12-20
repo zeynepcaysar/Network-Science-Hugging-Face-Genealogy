@@ -784,7 +784,7 @@ def test_a_table_and_a_numbers_file_that_contradict_each_other_are_refused(tmp_p
     from rq2lib import aging_note
     rows = fx.make_results(tmp_path / "rows", recovery_failed=False)
     edit_recovery(rows, lambda r: "False" if r["quantity"] == "bin" and int(float(r["bin"])) == 3 and r["seed"] == "101" else None)
-    with pytest.raises(aging_note.NoteInputError, match=r"stage_passes of numbers_aging_recovery\.csv says the stage passed, but aging_recovery\.csv has 1 failed asserted rows.*not of one run"):
+    with pytest.raises(aging_note.NoteInputError, match=r"stage_passes of numbers_aging_recovery\.csv says the stage passed, but aging_recovery\.csv has 3 failed asserted rows.*not of one run"):
         aging_note.render(rows, "x")
     groups = fx.make_results(tmp_path / "groups", recovery_failed=False, overrides={("", "", "", "n_checks_passed"): 35})
     with pytest.raises(aging_note.NoteInputError, match=r"stage_passes of numbers_aging_recovery\.csv says the stage passed, but .*35 of 36 groups.*not of one run"):

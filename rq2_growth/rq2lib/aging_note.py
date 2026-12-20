@@ -8,7 +8,7 @@ goes through Inputs.cell, Inputs.fact or Inputs.derived, which record it in a le
 note checks the text against that ledger. The wording stays with what the data are consistent with: no sentence says why models gain
 children.
 
-The first paragraph, in this order: a failed recovery of plan 07-04; a version on which M3 has no fitness to plant; the population
+The first paragraph, in this order: a recovery check that did not pass (failed rows, or a failure that no row shows); a version on which M3 has no fitness to plant; the population
 check (the age bins whose verdict changes when all parents are kept, as the control networks keep them, or that none does); the
 fixed sentence FOUR_CONTROLS (FIVE_CONTROLS when results/rq2/aging_checks.csv exists, with the bins the fifth control removed); only
 then the claimed span per version. aging_checks.csv is read with numbers_aging_checks.csv, whose rows are (version, family = fit,
@@ -213,16 +213,67 @@ def claim_state(inputs):
     return out
 
 
+def stage_passes(inputs):
+    """The verdict of the recovery stage (stage_passes of numbers_aging_recovery.csv) as a bool; NoteInputError when the row is missing or is
+    not 1, 0, True or False. Every sentence of the note on how the recovery came out follows this verdict, never the counts of rows alone: a
+    stage fails on a network without an estimate, a flagged quantity or a miss count with every row marked passed."""
+    rows = inputs.rows(RECOVERY_FILE, version="", family="", series="", name="stage_passes")
+    if len(rows) != 1:
+        raise NoteInputError(f"{RECOVERY_FILE} has no stage_passes row, so it does not say whether the check passed - run aging_recovery.py again")
+    text = rows["value"].iloc[0]
+    if text in ("1", "True"):
+        return True
+    if text in ("0", "False"):
+        return False
+    raise NoteInputError(f"{RECOVERY_FILE}: stage_passes is {text!r}, not 1 or 0")
+
+
+def rows_failed(rec):
+    """True when the counts of recovery_facts show a failure: a group that did not pass or an asserted row marked failed."""
+    return rec["n_passed"] < rec["n_checks"] or rec["n_rows_failed"] > 0
+
+
+def unshown_failure(inputs):
+    """What the numbers file counts when the stage failed and no row is marked failed, as the end of 'no row is marked failed, but ...': a
+    quantity flagged by the guard and a miss count over its bound are in the numbers; when neither is, what is left of the stage's rule is a
+    network without a usable estimate or a quantity without a row in the tolerance table."""
+    value = lambda name: float(inputs.number("", name, file=RECOVERY_FILE))
+    causes = []
+    if value("n_bias_flags") > 0:
+        causes.append("a quantity flagged by the guard")
+    if value("n_tol_misses") > value("tol_miss_bound"):
+        causes.append("more tolerance misses than the bound allows")
+    if value("n_interval_misses") > value("interval_miss_bound"):
+        causes.append("more interval misses than the bound allows")
+    if causes:
+        return f"the numbers file counts {join(causes)}"
+    return ("the numbers file counts no flagged quantity and no miss count over its bound, which leaves a network without a usable estimate "
+            "or a quantity without a row in the tolerance table")
+
+
 def recovery_facts(inputs):
-    """The failure of the planted-curve recovery: counts of checks, of the planted shape parameters and of the step bins."""
-    n_checks = int(inputs.number("", "n_checks", file="numbers_aging_recovery.csv"))
-    n_passed = int(inputs.number("", "n_checks_passed", file="numbers_aging_recovery.csv"))
+    """The outcome of the planted-curve recovery: the verdict of the stage, counts of groups, of the planted shape parameters, of the step
+    bins and of the asserted rows marked failed, and, for a stage that failed with no row marked failed, what the numbers file counts
+    (failure_reason).
+
+    NoteInputError when the stage passed and a group or an asserted row failed: the table and the numbers file are not of one run.
+    """
+    n_checks = int(inputs.number("", "n_checks", file=RECOVERY_FILE))
+    n_passed = int(inputs.number("", "n_checks_passed", file=RECOVERY_FILE))
+    passes = stage_passes(inputs)
     rec = inputs.frames["aging_recovery.csv"]
     asserted = rec[rec["role"] == "asserted"]
     shape = asserted[asserted["quantity"].isin(("tau", "nu", "beta"))]
     n_bins, n_failed, n_young = step_failures(rec)
-    return {"n_checks": n_checks, "n_passed": n_passed, "n_shape": len(shape), "n_shape_ok": int((shape["passed"] == "True").sum()),
-            "n_bins": n_bins, "n_bins_failed": n_failed, "n_young_failed": n_young}
+    facts = {"n_checks": n_checks, "n_passed": n_passed, "n_shape": len(shape), "n_shape_ok": int((shape["passed"] == "True").sum()),
+             "n_bins": n_bins, "n_bins_failed": n_failed, "n_young_failed": n_young, "n_rows_failed": int((asserted["passed"] != "True").sum()),
+             "stage_passes": passes, "failure_reason": ""}
+    if passes and rows_failed(facts):
+        raise NoteInputError(f"stage_passes of {RECOVERY_FILE} says the stage passed, but aging_recovery.csv has {facts['n_rows_failed']} failed "
+                             f"asserted rows and the numbers file counts {n_passed} of {n_checks} groups passed - the files are not of one run")
+    if not passes and not rows_failed(facts):
+        facts["failure_reason"] = unshown_failure(inputs)
+    return facts
 
 
 def step_failures(rec):
@@ -334,7 +385,7 @@ def first_section(inputs, state, rec, ref):
     out = ["## What was found", ""]
     ledger_file = "numbers_aging_recovery.csv+aging_recovery.csv"
     para = []
-    if rec["n_passed"] < rec["n_checks"]:
+    if rows_failed(rec):
         para.append(
             f"The test on synthetic data failed: {inputs.derived(ledger_file, 'checks passed', rec['n_passed'], count)} of "
             f"{inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} setting-and-seed groups passed. The planted decay time, the "
@@ -344,6 +395,9 @@ def first_section(inputs, state, rec, ref):
             f"{inputs.derived(ledger_file, 'bins', rec['n_bins'], count)} age bins, and "
             f"{inputs.derived(ledger_file, 'failed young bins', rec['n_young_failed'], count)} of those lie in the three youngest bins, "
             "so no claim is made for them.")
+    elif not rec["stage_passes"]:
+        para.append("The test on synthetic data did not pass its count rule, although no setting-and-seed group failed and no row of its table "
+                    f"is marked failed ({rec['failure_reason']}), so the planted curves are not shown to be recovered.")
     else:
         para.append(f"The test on synthetic data passed in all {inputs.derived(ledger_file, 'checks', rec['n_checks'], count)} setting-and-seed "
                     f"groups, on networks grown at 1/{step_divisor(inputs)} of the simulator's default step and judged against the value the "
@@ -518,8 +572,12 @@ def fitness_section(inputs):
 def recovery_sentence(rec):
     """What came back on the planted curves, from the counts of recovery_facts: the shape parameters, then the bins of the step curve.
 
-    A pass is read under the count rule of the recovery stage: no more misses than chance allows, not every check."""
-    if rec["n_shape"] and rec["n_shape_ok"] == rec["n_shape"] and rec["n_bins"] and not rec["n_bins_failed"]:
+    A pass is read under the count rule of the recovery stage: no more misses than chance allows, not every check. A stage that did not pass
+    (stage_passes) with no group and no row failed is said not to have passed, whatever its bins show."""
+    if not rec["stage_passes"] and not rows_failed(rec):
+        return (f"The stage did not pass its count rule all the same: no row is marked failed, but {rec['failure_reason']}, so the shape "
+                "parameters and the step curve are not shown to be recovered. The details are in aging_recovery.md.")
+    if rec["stage_passes"] and rec["n_shape"] and rec["n_shape_ok"] == rec["n_shape"] and rec["n_bins"] and not rec["n_bins_failed"]:
         return "The shape parameters and the step curve passed with no more misses than chance allows. The counts are in aging_recovery.md."
     if not rec["n_shape"]:
         shapes = "No planted shape parameter was checked"
@@ -588,7 +646,7 @@ def pass_rule_paragraph(inputs):
     """The pass rule of the recovery check: it was changed after the first run failed, why, what it asks of this run, the pass probability of
     an unbiased estimate as an accepted independence figure, and how the planted bin average fares under the same rule."""
     figure = lambda name, fmt=count: stage_figure(inputs, name, fmt)
-    passed = inputs.number("", "stage_passes", file=RECOVERY_FILE) in ("1", "True")
+    passed = stage_passes(inputs)
     old_passes = inputs.number("", "old_target_passes", file=RECOVERY_FILE) in ("1", "True")
     return (f"The pass rule of this check was changed after the first recovery run failed (the owner's decision of {PASS_RULE_DECISION}). That run "
             "asked every tau, nu and beta to lie inside its interval and its tolerance, every bin inside its tolerance, and at most one bin per "
