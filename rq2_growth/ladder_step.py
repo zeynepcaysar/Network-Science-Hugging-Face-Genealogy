@@ -364,6 +364,22 @@ def number_rows(frame, decided, n_seeds, provisional):
     return rows
 
 
+def listing(frame, cls):
+    """Indented note lines for one class: every counted row of the table that does not pass, and the largest counted ratio among all other rows; no judgement."""
+    rows = frame[(frame["class"] == cls) & frame["counted"]]
+    failed = rows[[not sim_stats.passes(r) for r in rows["ratio"]]]
+    lines = [f"  Rows that failed (counted statistics, ratio not below {sim_stats.TOLERANCE:g}):"]
+    lines += [f"  - {r['version']} {r['rung']} {r['statistic']}: step 1/{r['divisor']} against 1/{r['against']}, ratio {r['ratio']:.3g}" for _, r in failed.iterrows()]
+    if failed.empty:
+        lines.append("  - none")
+    rest = rows.drop(failed.index)
+    if not rest.empty:
+        top = rest.loc[rest["ratio"].idxmax()]
+        lines.append(f"  Largest counted ratio among all other rows of the class: {top['ratio']:.3g} ({top['version']} {top['rung']} {top['statistic']}, "
+                     f"step 1/{top['divisor']} against 1/{top['against']}).")
+    return lines
+
+
 def render_note(frame, decided, n_seeds, provisional):
     """The text of ladder_step.md, from the table only: which class needs which step and why, the largest ratios, the checks, the caveats."""
     lines = ["# The simulator step of the ladder (plan 08-06)", ""]
@@ -389,6 +405,8 @@ def render_note(frame, decided, n_seeds, provisional):
         if got["divisor"] == finest and coarse:
             why += f"; no step passed, so the finest one that was run (1/{finest}) is used and it has no finer one beside it, which means that convergence is not shown"
         lines.append(f"- {CLASS_LABELS[cls]}: step 1/{got['divisor']} of the default; {why}.")
+        if coarse:
+            lines += listing(frame, cls)
     lines += ["", "## Largest ratio per version, rung and step", "",
               "Ratio of the shift to the finer band; the rule needs every counted ratio below 0.25.", "",
               "| version | class | rung | step | against | largest counted ratio | statistic |", "|---|---|---|---|---|---|---|"]
@@ -409,6 +427,13 @@ def render_note(frame, decided, n_seeds, provisional):
               "- One step per class holds for all three versions, the hold-out tests and the diagnostics; the hold-out networks get no check of their own.",
               f"- Rule stamp of the closed degree-shape rule: {validation_rule.rule_stamp()}.", ""]
     return "\n".join(lines)
+
+
+def result_line(cls, got, provisional):
+    """The last log line of a class: its step, and either the versions it was checked on or that it was not checked."""
+    where = got["checked_on"] if got["checked_on"] == NOT_CHECKED else f"checked on {got['checked_on']}"
+    return (f"result: {cls}: step 1/{got['divisor']} of the default ({load.SIM_STEP / got['divisor']:.6g}), {where}"
+            f"{' (provisional)' if provisional else ''}")
 
 
 # ---------------------------------------------------------------- the run
@@ -539,8 +564,7 @@ def main(argv=None):
     path.write_text(note, encoding="utf-8", newline="\n")
     print(f"wrote {path}")
     for cls in CLASSES:
-        print(f"result: {cls}: step 1/{decided[cls]['divisor']} of the default ({load.SIM_STEP / decided[cls]['divisor']:.6g}), checked on "
-              f"{decided[cls]['checked_on']}{' (provisional)' if provisional else ''}")
+        print(result_line(cls, decided[cls], provisional))
     return 0
 
 

@@ -680,7 +680,7 @@ def test_note_lists_the_rows_that_failed():
     assert text.count("step 1/") >= 2 and "M0 top20_overlap" in text
     # the class that passed at the default step has no failed row to list
     aged = text[text.index("rungs with aging (M3 and the joint fit): step 1/1"):]
-    assert "Rows that failed" not in aged.split("\n\n")[0]
+    assert aged.split("\n")[1].startswith("- rungs without aging")    # nothing is listed under the class that passed at the default step
 
 
 def test_note_listing_is_a_plain_listing():
