@@ -160,28 +160,281 @@ def number_rows(frame, votes, verdict, counters, real, replicate_rule, provision
     return out
 
 
-# ---------------------------------------------------------------- the note and the figures (task 2)
+# ---------------------------------------------------------------- the note
 def g3(value):
     """Three significant digits, or 'n/a' for a missing value."""
     return "n/a" if value is None or pd.isna(value) else format(float(value), ".3g")
 
 
+def names(items):
+    """'a', 'a and b' or 'a, b and c'."""
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def where_text(row):
+    """How the real value lies against the rung's simulated values, in words."""
+    direction = row["direction"]
+    if row["statistic"] == "degree_shape":
+        return {"real tail heavier": "the real tail is heavier than the median curve", "real tail lighter": "the real tail is lighter than the median curve",
+                "equal": "the real curve equals the median curve"}.get(direction, direction)
+    return {"above": "the real value lies above the band", "below": "the real value lies below the band", "inside": "the real value lies inside the band"}.get(direction, direction)
+
+
+def fail_clause(row):
+    """One failed counted statistic with the real value, the median, the band or limit, the direction and the miss."""
+    label = LABELS[row["statistic"]]
+    if row["statistic"] == "degree_shape":
+        return (f"{label} (largest gap of the CCDFs {g3(row['real'])} against a limit of {g3(row['hi'])} and a median of {g3(row['median'])}; "
+                f"{where_text(row)}; miss {g3(row['miss'])})")
+    return (f"{label} (real {g3(row['real'])}, simulated median {g3(row['median'])}, 95% band {g3(row['lo'])} to {g3(row['hi'])}; "
+            f"{where_text(row)}; miss {g3(row['miss'])})")
+
+
+def finding(frame, versions, rungs, provisional):
+    """The first paragraph: for every version and rung the counted statistics that fail, each with its numbers, and the rungs that fail none; one sentence per line."""
+    counted = frame[(frame["role"] == "counted") & frame["rung"].isin(rungs)]
+    lines = []
+    if provisional:
+        lines.append("Provisional run: a subset of versions or rungs, so this is not the committed result and no verdict is formed.")
+    total = len(counted)
+    failed = int((counted["fails"] == True).sum())  # noqa: E712
+    open_ = int((counted["status"] != "scored").sum())
+    lines.append(f"Of {total} comparisons of a rung with the real network on a counted statistic (version, rung and statistic), {failed} fail"
+                 + (f" and {open_} have no score." if open_ else "."))
+    for version in versions:
+        for rung in rungs:
+            part = counted[(counted["version"] == version) & (counted["rung"] == rung)]
+            failing = part[part["fails"] == True]  # noqa: E712
+            unscored = part[part["status"] != "scored"]
+            label = ladder.RUNG_LABELS[rung]
+            if len(failing) == len(part) and len(part):
+                head = f"On {version}, {label} fails all {NUMBER_WORDS.get(len(part), len(part))} counted statistics: "
+            elif len(failing):
+                head = f"On {version}, {label} fails {NUMBER_WORDS.get(len(failing), len(failing))} of {NUMBER_WORDS.get(len(part), len(part))} counted statistics: "
+            else:
+                head = f"On {version}, {label} fails no counted statistic"
+            text = head + "; ".join(fail_clause(r) for r in failing.to_dict("records")) if len(failing) else head
+            if len(unscored):
+                text += ("; " if len(failing) else ", but ") + "has no score on " + names(LABELS[s] for s in unscored["statistic"])
+            lines.append(text + ".")
+    return "\n".join(lines)
+
+
+def result_tables(frame, versions, rungs):
+    """The markdown tables of every row, one per version."""
+    lines = []
+    for version in versions:
+        lines += [f"**{version}**", "", "| rung | statistic | role | real | simulated median | 95% band | direction | fails | miss | closeness | networks | step |",
+                  "|---|---|---|---:|---:|---|---|---|---:|---:|---:|---:|"]
+        for r in frame[(frame["version"] == version) & frame["rung"].isin(rungs)].to_dict("records"):
+            band = "n/a" if pd.isna(r["hi"]) else (f"up to {g3(r['hi'])}" if r["statistic"] == "degree_shape" else f"{g3(r['lo'])} to {g3(r['hi'])}")
+            fails = "" if r["fails"] is None or pd.isna(r["fails"]) else ("yes" if r["fails"] else "no")
+            lines.append(f"| {SHORT[r['rung']]} | {LABELS[r['statistic']]} | {r['role']} | {g3(r['real'])} | {g3(r['median'])} | {band} | {r['direction'] or r['status']} | "
+                         f"{fails} | {g3(r['miss'])} | {g3(r['closeness'])} | {int(r['n_networks'])} | {g3(r['step'])} |")
+        lines.append("")
+    return lines
+
+
+def vote_table(frame, votes, versions):
+    """The markdown table of the closeness of M3 and the joint fit and the vote, per version and counted statistic."""
+    lines = ["| version | statistic | closeness of M3 | closeness of the joint fit | closer |", "|---|---|---:|---:|---|"]
+    for version in versions:
+        for statistic in validation_rule.COUNTED:
+            pair = [frame[(frame["version"] == version) & (frame["rung"] == rung) & (frame["statistic"] == statistic)] for rung in validation_rule.RUNGS]
+            values = [g3(p["closeness"].iloc[0]) if len(p) else "n/a" for p in pair]
+            vote = votes.get(version, {}).get(statistic, "n/a")
+            lines.append(f"| {version} | {LABELS[statistic]} | {values[0]} | {values[1]} | {'the joint fit' if vote == 'joint' else vote} |")
+    return lines
+
+
+def gamma_lines(frame, versions):
+    """D-05: per version the counted statistics that fitness without popularity misses, and the rungs with popularity that do not miss them."""
+    popular = [r for r in ("M1", "M1p", "M2", "M3", "joint") if r in set(frame["rung"])]
+    if "gamma" not in set(frame["rung"]):
+        return ["Fitness without popularity was not part of this run."]
+    lines = []
+    counted = frame[frame["role"] == "counted"]
+    for version in versions:
+        mine = counted[counted["version"] == version]
+        miss = [s for s in validation_rule.COUNTED if len(mine[(mine["rung"] == "gamma") & (mine["statistic"] == s) & (mine["fails"] == True)])]  # noqa: E712
+        if not miss:
+            lines.append(f"On {version}, fitness without popularity fails none of the five counted statistics, so on this version the counted statistics do not show that popularity is needed.")
+            continue
+        parts = []
+        for s in miss:
+            fine = [SHORT[r] for r in popular if len(mine[(mine["rung"] == r) & (mine["statistic"] == s) & (mine["fails"] == False)])]  # noqa: E712
+            parts.append(f"{LABELS[s]} (rungs with popularity that do not fail it: {names(fine) if fine else 'none'})")
+        lines.append(f"On {version}, fitness without popularity fails {NUMBER_WORDS.get(len(miss), len(miss))} of the five counted statistics: " + "; ".join(parts) + ".")
+    lines.append("A statistic that this rung misses and some rung with popularity does not miss is consistent with popularity being needed for it; a statistic that every rung misses "
+                 "says nothing about popularity.")
+    return lines
+
+
+def base_table(frame, versions):
+    """The markdown table of the real values of the four matched base models, with n/a in every simulated cell."""
+    bases = frame[frame["group"].str.startswith("base:")]
+    lines = ["| version | base model | models | links | leaf share | top-10 edge share | mean depth | k_max over N | simulated |", "|---|---|---:|---:|---:|---:|---:|---:|---|"]
+    for version in versions:
+        for label in params.BASE_LABELS:
+            mine = bases[(bases["version"] == version) & (bases["group"] == f"base:{label}")].set_index("statistic")["real"]
+            if not len(mine):
+                continue
+            cells = [g3(mine[s]) if s not in ("models", "links") or pd.isna(mine[s]) else f"{int(mine[s]):,}" for s in score_table.BASE_STATISTICS]
+            lines.append(f"| {version} | {label} | " + " | ".join(cells) + " | n/a |")
+    return lines
+
+
+def tail_lines(frame, versions, rungs, counters):
+    """The tail slope section: the diagnostic rows without a fail, and the networks that have no tail slope."""
+    rows = frame[(frame["statistic"] == "tail_slope") & frame["rung"].isin(rungs)]
+    lines = ["| version | rung | real | simulated median | 95% band | direction | networks without a tail slope |", "|---|---|---:|---:|---|---|---:|"]
+    for r in rows.to_dict("records"):
+        lost = counters.get((r["version"], GROUP, r["rung"]), {}).get("no_tail_slope", 0)
+        lines.append(f"| {r['version']} | {SHORT[r['rung']]} | {g3(r['real'])} | {g3(r['median'])} | {g3(r['lo'])} to {g3(r['hi'])} | {r['direction'] or r['status']} | {lost} |")
+    return lines
+
+
+def run_findings(counters):
+    """Fallback slots and networks without a tail slope, stated plainly from the counters of the cells that were read."""
+    total = sum(c["networks"] for c in counters.values())
+    with_fb = sum(c["with_fallback"] for c in counters.values())
+    slots = sum(c["fallback_slots"] for c in counters.values())
+    cells = [(k, c) for k, c in counters.items() if c["fallback_slots"]]
+    lost = [(k, c) for k, c in counters.items() if c["no_tail_slope"]]
+    lines = [f"Fallback slots. In {with_fb:,} of the {total:,} networks that were read, {slots:,} slots could not draw as many distinct parents as they asked for from the models "
+             "with positive weight and took the fallback of load.simulate. No slot was capped and no edge was short in any network "
+             f"(counted: {sum(c['capped'] for c in counters.values()):,} capped slots, {sum(c['short'] for c in counters.values()):,} short edges)."]
+    if cells:
+        lines.append("The fallback is confined to " + "; ".join(f"{v} {g} {SHORT.get(r, r)} ({c['with_fallback']} networks, {c['fallback_slots']:,} slots)" for (v, g, r), c in cells) + ". "
+                     "These are cells with the steepest kernels (M1′ and the joint fit) on the arrival schedules with the fewest slots and slots with many parents; that this is the cause "
+                     "was not traced, it is what the counts are consistent with.")
+    lines.append(f"Networks without a tail slope. {sum(c['no_tail_slope'] for c in counters.values()):,} of the {total:,} networks have no tail slope, because fewer than "
+                 f"{score_table.tail_fit.MIN_TAIL} models have {score_table.tail_fit.XMIN} or more children (the fit of tail_fit needs that many)"
+                 + ("." if not lost else ": " + "; ".join(f"{v} {g} {SHORT.get(r, r)} {c['no_tail_slope']} of {c['networks']}" for (v, g, r), c in lost) + ". "
+                    "The tail slope is a diagnostic and is never scored, so a missing slope changes no fail and no vote; a pooled row with such networks names their number."))
+    return lines
+
+
+def m1p_text(betas):
+    """The sentence on M1′ at the measured beta (D-03)."""
+    exponent = "its exponent is the measured headline beta of each group" + (f" ({', '.join(f'{v} {g3(b)}' for v, b in betas.items())} on the pooled network)" if betas else "")
+    return (f"M1′ at the measured beta is M1 in all but name: {exponent}, which is so close to 1 that the two rungs are nearly the same network, and the table gives them separate rows "
+            "only so that this can be seen. A difference between their rows is the difference between beta = 1 and the measured beta, nothing more.")
+
+
+PARAMETER_TEXT = ("The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of 100 networks of one "
+                  "parameter set. A real value outside a band says it is outside what these point values give; it does not say what the parameters could give.")
+
+
 def render_note(frame, verdict, votes, versions, rungs, ctx):
-    """Placeholder until the note of task 2: the heading only."""
-    return "# The ladder against the real network\n"
+    """The text of ladder_table.md (LF line ends, final newline) from the typed table, the verdict and votes, and ctx: provisional, counters, betas, cut, steps, shape."""
+    provisional = ctx["provisional"]
+    lines = [finding(frame, versions, rungs, provisional), "",
+             "# The ladder against the real network: where each rule fails (MODEL-03)", "",
+             f"Each rung is grown {NUMBER_WORDS.get(ctx['n_networks'], ctx['n_networks'])} times per version on the arrival schedule of the real network (the pooled four-family network, "
+             "and each family on its own roots and arrivals for the depth), from parameters measured in Phases 5 to 7, and set against the real network on the five counted "
+             "statistics. Generated by `rq2_growth/ladder_table.py` from the frozen v1 data and the replicate files of `rq2_growth/ladder_run.py`; nothing in it depends "
+             "on when it was made.", "",
+             "## The rule", "",
+             "A rung fails a counted statistic when the real value lies outside the central 95% of its simulated networks, from the 2.5 to the 97.5 percentile; a value on a limit "
+             "is inside (D-06). The table also gives the direction and the size of the miss against the median, so that rungs can be compared when all of them fail. "
+             f"Degree shape is a distance between CCDFs and has its own reading: {validation_rule.SHAPE_DECISION} "
+             "Five statistics count (D-08): degree shape, leaf share, top-10 edge share, the month-to-month top-20 overlap (children received in the month, 34 months) and depth "
+             "averaged over the four families, seed by seed. Shown and not counted: the share of new links to young models, because the fitted age curve nearly fixes it, and "
+             "the depth of each family. The tail slope is a diagnostic (D-15), with no fail and no vote. The rule, the steps, the seeds and every parameter were fixed in code "
+             "and committed before the first network with aging was read, and nothing was changed after the first score (D-07).", "",
+             "Depth is the mean breadth-first distance of a model to the nearest model without a parent, by the same code for the real network of a family and for the network "
+             "grown for it; it is not the generation column restricted to the family. Depth is compared with networks grown from the observed roots and arrivals of the family. "
+             "ln n and half ln n stand only as reference values beside depth, as the mean over the four families' node counts (below); they enter no score.", ""]
+    if verdict is None:
+        lines += ["## M3 against the joint fit (D-07)", "", "No verdict is formed in this run: it holds a subset of versions or rungs, and the verdict needs M3 and the joint fit on all three versions.", ""]
+    else:
+        lines += ["## M3 against the joint fit (D-07)", "", f"Verdict: {verdict['text']}", "",
+                  "One rung is called closer only if it is closer to the real value, by |real - median| over the real value (the distance itself for degree shape), on at least "
+                  f"{validation_rule.MIN_WINS} of the five counted statistics on all three versions; two values equal to {validation_rule.TIE_DIGITS} significant digits are a tie. "
+                  "The width of a band never enters.", ""] + vote_table(frame, votes, versions)
+        lines += ["", "Wins per version: " + "; ".join(f"{v} M3 {w['M3']}, joint {w['joint']}, tie {w['tie']}" for v, w in verdict["wins"].items()) + ".", ""]
+    lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(ctx["betas"]), "",
+              "## Results", "", "Every row of the table, one version at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
+    lines += result_tables(frame, versions, rungs)
+    lines += ["## Fitness without popularity (D-05)", ""] + gamma_lines(frame, versions) + [""]
+    lines += ["## The tail slope (diagnostic, D-15)", "", score_table.TAIL_NOTE + ".", ""] + tail_lines(frame, versions, rungs, ctx["counters"]) + [""]
+    lines += ["## The matched base models", "",
+              f"The four matched base models, {', '.join(params.BASE_LABELS[:-1])} and {params.BASE_LABELS[-1]}, have real rows on every version. Their simulated cells read n/a: "
+              f"{score_table.BASE_REASON}. Each row is the subtree of the base model and its paired instruct model, read by the code that reads a simulated network.", ""]
+    lines += base_table(frame, versions) + [""]
+    lines += ["## What the bands leave out (D-10)", "", PARAMETER_TEXT, ""] + score_table.cut_section(ctx["present"])
+    lines += ["## Findings of the run", ""] + [f"- {text}" for text in run_findings(ctx["counters"])] + [""]
+    lines += ctx["steps"] + score_table.absence_section(frame.to_dict("records")) + score_table.held_out_section()
+    lines += ["## Wording", "", "Results are what the networks are consistent with under these comparisons, not statements about why models gain children.", "",
+              "## Run", "", "`python rq2_growth/ladder_run.py` (all 10,500 networks), then `python rq2_growth/ladder_table.py`.", ""]
+    return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- figures
 def stats_figure(frame, versions, rungs):
-    """Placeholder until the figures of task 2: an empty figure."""
+    """Rows: the five counted statistics; columns: the versions. Per rung the median and the 95% band of the simulated networks, and the real value as a black line."""
     load.use_style()
     import matplotlib.pyplot as plt
 
-    fig, _ = plt.subplots()
+    counted = validation_rule.COUNTED
+    fig, axes = plt.subplots(len(counted), len(versions), sharex=True, figsize=(4.0 * len(versions) + 1.2, 2.3 * len(counted) + 1.2), squeeze=False)
+    for i, statistic in enumerate(counted):
+        for j, version in enumerate(versions):
+            ax = axes[i][j]
+            mine = frame[(frame["version"] == version) & (frame["statistic"] == statistic) & frame["rung"].isin(rungs)].set_index("rung")
+            for x, rung in enumerate(rungs):
+                if rung not in mine.index or mine.loc[rung, "status"] != "scored":
+                    continue
+                row = mine.loc[rung]
+                low = row["median"] if statistic == "degree_shape" else row["lo"]
+                ax.vlines(x, low, row["hi"], color=RUNG_COLORS[rung], linewidth=3.0, zorder=2)
+                ax.plot([x], [row["median"]], marker="o", markersize=5, color=RUNG_COLORS[rung], zorder=3)
+            real = mine["real"].dropna()
+            if len(real):
+                ax.axhline(float(real.iloc[0]), color="black", linewidth=1.4, zorder=1, label="real network")
+            ax.set_xticks(range(len(rungs)))
+            ax.set_xticklabels([SHORT[r] for r in rungs], rotation=45, ha="right", fontsize=8)
+            if i == 0:
+                ax.set_title(version)
+            if j == 0:
+                ax.set_ylabel(("distance of the CCDFs" if statistic == "degree_shape" else LABELS[statistic]).replace(" (mean over the four families)", "\n(four families)"), fontsize=8)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=1, fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     return fig
 
 
 def ccdf_figure(shape, versions, rungs):
-    return stats_figure(shape, versions, rungs)
+    """One panel per version: the CCDF among models with a child of the real network (black) and the band of each rung."""
+    load.use_style()
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, len(versions), sharey=True, figsize=(4.4 * len(versions) + 0.8, 4.4), squeeze=False)
+    for j, version in enumerate(versions):
+        ax = axes[0][j]
+        for rung in [r for r in CCDF_RUNGS if r in rungs]:
+            part = shape[(shape["version"] == version) & (shape["rung"] == rung)]
+            if not len(part):
+                continue
+            ax.fill_between(part["x"], part["lo"].clip(lower=1e-12), part["hi"].clip(lower=1e-12), color=RUNG_COLORS[rung], alpha=0.25, linewidth=0)
+            ax.plot(part["x"], part["median"].clip(lower=1e-12), color=RUNG_COLORS[rung], linewidth=1.2, label=SHORT[rung])
+        real = shape[shape["version"] == version].drop_duplicates("x").sort_values("x")
+        if len(real):
+            ax.plot(real["x"], real["real"].clip(lower=1e-12), color="black", linewidth=1.8, label="real network", zorder=5)
+            floor = float(real["real"][real["real"] > 0].min())
+            ax.set_ylim(bottom=floor / 3, top=1.2)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_title(version)
+        ax.set_xlabel("children x")
+        if j == 0:
+            ax.set_ylabel("share of models with a child that have at least x")
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    return fig
 
 
 # ---------------------------------------------------------------- the stage

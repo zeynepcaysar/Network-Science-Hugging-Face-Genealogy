@@ -560,13 +560,15 @@ def test_every_number_is_traced(out):
             pass
     tables = [l for l in out.text.split("\n") if l.startswith("| ") and "---" not in l]
     assert len(tables) > 200
+    number = r"-?\d[\d,]*\.?\d*(?:e[+-]?\d+)?"
+    checked = 0
     for line in tables:
         for cell in line.strip("| ").split(" | "):
-            for token in re.findall(r"(?<![\w.])-?\d[\d,]*\.?\d*(?:e[+-]?\d+)?(?![\w])", cell):
-                if cell.strip() in ("", "n/a") or token.startswith("0") and token == "0":
-                    continue
-                value = float(token.replace(",", ""))
-                assert format(value, ".3g") in known or format(value, ".3g") in {"0", "1", "2", "3", "4", "5", "6", "7"}, (line, token)
+            if re.fullmatch(rf"(up to )?{number}( to {number})?", cell.strip()):   # a numeric cell: a value, a band or a limit (labels and words are not numbers)
+                for token in re.findall(number, cell):
+                    checked += 1
+                    assert format(float(token.replace(",", "")), ".3g") in known, (line, token)
+    assert checked > 1000
 
 
 def test_figures_written(out):
