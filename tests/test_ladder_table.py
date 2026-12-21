@@ -79,7 +79,22 @@ def real_of(version):
     k, n = hist_of("M2", version, "real", 0)
     return {"hist": (k, n), "leaf_share": REAL_LEAF, "top10_share": 0.27, "top20_overlap": 0.6, "young_share": 0.25, "tail_slope": 2.7,
             "depth": {f: 2.5 + 0.1 * i for i, f in enumerate(FAMILIES)}, "n_nodes": 90_000,
-            "n_nodes_family": {f: 20_000 + 1000 * i for i, f in enumerate(FAMILIES)}}
+            "n_nodes_family": {f: 20_000 + 1000 * i for i, f in enumerate(FAMILIES)}, "bases": base_rows_of(version)}
+
+
+BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
+
+
+def base_rows_of(version):
+    """Hand-made real rows of the four matched bases, as score_table.base_rows gives them (no simulated cells)."""
+    score_table, _ = lazy()
+    out = []
+    for i, label in enumerate(BASES):
+        for j, statistic in enumerate(score_table.BASE_STATISTICS):
+            row = score_table._row(version, f"base:{label}", "n/a", statistic, "shown", None, False)
+            row.update(status="not scored", real=float(100 * (i + 1) + 7 * j) if statistic in ("models", "links") else 0.11 * (i + 1) + 0.013 * j, note=score_table.BASE_REASON)
+            out.append(row)
+    return out
 
 
 def networks_of(versions=VERSIONS, rungs=RUNGS, n=N_SEEDS):
@@ -367,9 +382,8 @@ def write_world(versions, rungs, n_seeds, rule_stamp=None, skip=()):
                     ladder_runs.write(ladder_runs.path_for(task, seed), arrays, ladder_runs.stamp_for(task, seed))
 
 
-@pytest.fixture
-def world(tmp_path, monkeypatch):
-    """Hand-made replicate files for three versions and seven rungs, real values, the step file and the closed rule's stamp, ready for ladder_table.main."""
+def setup_world(monkeypatch, tmp_path):
+    """Point the loader and the results at tmp_path, fix the step file, the real values and the rule stamp of the hand-made world."""
     score_table, ladder_table = lazy()
     import load
     from rq2lib import validation_rule
@@ -386,6 +400,12 @@ def world(tmp_path, monkeypatch):
                   ("ladder_step", "", "", "", "chosen_step_aged", "0.000625"), ("ladder_step", "", "", "", "chosen_step_aging_free", "0.00015625")],
                  columns=["stage", "version", "family", "series", "name", "value"]).to_csv(folder / "numbers_ladder_step.csv", index=False)
     return tmp_path
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """Hand-made replicate files for three versions and seven rungs, real values, the step file and the closed rule's stamp, ready for ladder_table.main."""
+    return setup_world(monkeypatch, tmp_path)
 
 
 def test_stamp_mismatch_stops(world, capsys):
@@ -406,3 +426,167 @@ def test_missing_replicate_stops(world, capsys):
     assert "ladder_run.py" in err and "no_swarm" in err and "Qwen" in err
     for name in ("ladder_table.csv", "ladder_shape.csv", "numbers_ladder_table.csv", "ladder_table.md", "ladder_stats.png", "ladder_ccdf.png"):
         assert not (world / "results" / "rq2" / name).exists()
+
+
+# ---------------------------------------------------------------- Task 2: the note and the figures
+class Out:
+    """What one run of the stage on the hand-made world gave: the note, the frames and the arguments of render_note."""
+
+
+@pytest.fixture(scope="module")
+def out(tmp_path_factory):
+    score_table, ladder_table = lazy()
+    result = Out()
+    with pytest.MonkeyPatch.context() as mp:
+        root = tmp_path_factory.mktemp("ladder_note")
+        setup_world(mp, root)
+        write_world(VERSIONS, RUNGS, N_SEEDS)
+        seen = {}
+        original = ladder_table.render_note
+
+        def spy(*args):
+            seen["args"] = args
+            return original(*args)
+        mp.setattr(ladder_table, "render_note", spy)
+        result.code = ladder_table.main([])
+        result.folder = root / "results" / "rq2"
+        result.args = seen.get("args")
+        result.root = root
+        if result.code == 0:
+            result.text = (result.folder / "ladder_table.md").read_text(encoding="utf-8")
+            result.numbers = pd.read_csv(result.folder / "numbers_ladder_table.csv", dtype=str, keep_default_na=False)
+            result.table = pd.read_csv(result.folder / "ladder_table.csv", dtype=str, keep_default_na=False)
+        yield result
+
+
+def render(out, **ctx_changes):
+    """The note again from the arguments of the run, with changes to its ctx."""
+    _, ladder_table = lazy()
+    frame, verdict, votes, versions, rungs, ctx = out.args
+    return ladder_table.render_note(frame, verdict, votes, versions, rungs, {**ctx, **ctx_changes})
+
+
+def test_first_paragraph_names_every_fail(out):
+    """The first paragraph names each failing pair of version and counted statistic with the real value, the median and the direction; a rung without a fail is named as such."""
+    score_table, ladder_table = lazy()
+    assert out.code == 0
+    frame = out.args[0]
+    first = out.text.split("\n\n")[0]
+    counted = frame[(frame["role"] == "counted") & (frame["status"] == "scored")]
+    assert (counted["fails"] == True).any() and (counted["fails"] == False).any()   # noqa: E712  the world has both
+    for _, row in counted.iterrows():
+        line = next(l for l in first.split("\n") if l.startswith(f"On {row['version']}, ") and ladder_table.ladder.RUNG_LABELS[row["rung"]] in l[:60])
+        label = ladder_table.LABELS[row["statistic"]]
+        if row["fails"]:
+            assert label in line, (row["version"], row["rung"], row["statistic"])
+            clause = line[line.index(label):]
+            for number in (format(row["real"], ".3g"), format(row["median"], ".3g")):
+                assert number in clause
+            assert ("real tail" in clause) if row["statistic"] == "degree_shape" else (row["direction"] in clause)
+    for version in VERSIONS:
+        for rung in RUNGS:
+            part = counted[(counted["version"] == version) & (counted["rung"] == rung)]
+            line = next(l for l in first.split("\n") if l.startswith(f"On {version}, ") and ladder_table.ladder.RUNG_LABELS[rung] in l[:60])
+            if not (part["fails"] == True).any():   # noqa: E712
+                assert "fails no counted statistic" in line
+    assert first.count("\nOn ") + 1 >= 21 and "Of 105 comparisons" in first
+
+
+def test_fixed_sentences(out):
+    """The note holds the sentences on M1′, parameter uncertainty and gamma, the steps, the shape decision, and the declaration word for word."""
+    score_table, ladder_table = lazy()
+    from rq2lib import heldout, validation_rule
+    text = out.text
+    assert "M1′ at the measured beta is M1 in all but name" in text
+    assert ladder_table.PARAMETER_TEXT in text and "leave out parameter uncertainty" in text
+    assert "## Fitness without popularity (D-05)" in text and "fails" in text.split("## Fitness without popularity (D-05)")[1].split("##")[0]
+    assert all(line in text for line in score_table.step_section() if line)
+    assert "0.000625" in text and "0.00015625" in text and "no_swarm, full, quant_collapsed" in text
+    assert validation_rule.SHAPE_DECISION in text
+    assert heldout.HELD_OUT_DECLARATION in text and score_table.PHASE8_KNEW in text
+    assert "hubs.md" in text and "first_movers.md" in text
+    assert "Fallback slots." in text and "Networks without a tail slope." in text
+
+
+def test_verdict_in_note(out):
+    """The verdict section holds the sentence of the rule, from validation_rule.verdict on the votes of the table, and nothing else."""
+    from rq2lib import validation_rule
+    frame, verdict, votes, versions, rungs, ctx = out.args
+    assert verdict == validation_rule.verdict(votes) and f"Verdict: {verdict['text']}" in out.text
+    assert out.numbers[(out.numbers["series"] == "verdict") & (out.numbers["name"] == "text")]["value"].iloc[0] == verdict["text"]
+
+
+def test_cut_items_are_said(out):
+    """Without the upper-limit rung and the limits check the note says that they were not made and why (cut order); with them the sentences change."""
+    score_table, _ = lazy()
+    assert score_table.CUT_UPPER in out.text and score_table.CUT_LIMITS in out.text
+    assert "second on the cut list" in out.text and "first on the cut list" in out.text
+    both = render(out, present={"upper_limit", "beta_limits"})
+    assert score_table.DONE_UPPER in both and score_table.DONE_LIMITS in both and score_table.CUT_UPPER not in both and score_table.CUT_LIMITS not in both
+    one = render(out, present={"beta_limits"})
+    assert score_table.CUT_UPPER in one and score_table.DONE_LIMITS in one
+
+
+def test_base_table(out):
+    """Four bases per version, n/a in the simulated cells, the reason below the table."""
+    score_table, _ = lazy()
+    section = out.text.split("## The matched base models")[1].split("\n## ")[0]
+    rows = [l for l in section.split("\n") if l.startswith("| ") and "---" not in l and "base model" not in l]
+    assert len(rows) == 3 * 4 and all(l.rstrip().endswith("| n/a |") for l in rows)
+    for label in BASES:
+        assert section.count(f"| {label} |") == 3
+    assert score_table.BASE_REASON in section
+
+
+def test_reference_lines(out):
+    """ln n and half ln n stand beside depth with the word reference and in no score."""
+    assert "reference values beside depth" in out.text and "they enter no score" in out.text
+    ref = out.numbers[out.numbers["series"] == "reference"]
+    for version in VERSIONS:
+        sizes = np.array([20_000 + 1000 * i for i in range(4)], float)
+        got = ref[ref["version"] == version].set_index("name")["value"].astype(float)
+        assert got["ln_n"] == pytest.approx(np.mean(np.log(sizes)), rel=1e-7) and got["half_ln_n"] == pytest.approx(np.mean(np.log(sizes)) / 2, rel=1e-7)
+    assert not [n for n in out.table.columns if "ln" in n] and not out.table["note"].str.contains("ln n").any()
+
+
+def test_every_number_is_traced(out):
+    """Each number in the tables of the note is, to three digits, a number of the numbers file."""
+    import re
+    known = set()
+    for text in out.numbers["value"]:
+        try:
+            known.add(format(float(text), ".3g"))
+        except ValueError:
+            pass
+    tables = [l for l in out.text.split("\n") if l.startswith("| ") and "---" not in l]
+    assert len(tables) > 200
+    for line in tables:
+        for cell in line.strip("| ").split(" | "):
+            for token in re.findall(r"(?<![\w.])-?\d[\d,]*\.?\d*(?:e[+-]?\d+)?(?![\w])", cell):
+                if cell.strip() in ("", "n/a") or token.startswith("0") and token == "0":
+                    continue
+                value = float(token.replace(",", ""))
+                assert format(value, ".3g") in known or format(value, ".3g") in {"0", "1", "2", "3", "4", "5", "6", "7"}, (line, token)
+
+
+def test_figures_written(out):
+    """Two PNG files, the same bytes on a second call, no Software chunk."""
+    _, ladder_table = lazy()
+    import load
+    frame, verdict, votes, versions, rungs, ctx = out.args
+    shape = pd.read_csv(out.folder / "ladder_shape.csv")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("HFG_RESULTS", str(out.root / "again"))
+        first = load.save_fig(ladder_table.stats_figure(frame, versions, rungs), "ladder_stats", "rq2")
+        second = load.save_fig(ladder_table.ccdf_figure(shape, versions, rungs), "ladder_ccdf", "rq2")
+    for name, again in (("ladder_stats.png", first), ("ladder_ccdf.png", second)):
+        data = (out.folder / name).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n" and data == again.read_bytes() and b"Software" not in data and len(data) > 5000
+
+
+def test_wording(out):
+    """The note names no cause and no best model."""
+    low = out.text.lower()
+    for word in ("causes", "caused by", "proves", "best model"):
+        assert word not in low, word
+    assert "consistent with" in low
