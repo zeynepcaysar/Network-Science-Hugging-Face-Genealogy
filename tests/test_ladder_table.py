@@ -120,9 +120,9 @@ def test_rows_complete():
     assert tuple(score_table.SCORE_COLUMNS) == ("version", "group", "rung", "statistic", "role", "status", "step", "n_networks", "real", "median", "lo", "hi",
                                                 "fails", "direction", "miss", "miss_rel", "closeness", "note", "provisional")
     assert all(set(x) == set(score_table.SCORE_COLUMNS) for x in rows)
-    groups = {s: ("pooled" if s in ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "young_share", "tail_slope") else "families") for s in COUNTED + SHOWN}
+    pooled = ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "young_share", "tail_slope")
     for x in rows:
-        want = groups.get(x["statistic"], x["statistic"].split(":")[-1])
+        want = "pooled" if x["statistic"] in pooled else "families" if x["statistic"] == "depth" else x["statistic"].split(":")[-1]
         assert x["group"] == want, x["statistic"]
     frame = score_table.table_frame(rows)
     assert list(frame.columns) == list(score_table.SCORE_COLUMNS) and len(frame) == len(rows)
@@ -132,8 +132,9 @@ def test_scores_from_replicates(tmp_path, monkeypatch):
     """Median, band, fail and direction of every counted and shown row equal the rule of D-06 written out here, on replicate files read back from disk."""
     score_table, ladder_table = lazy()
     import load
-    from rq2lib import ladder_runs
+    from rq2lib import ladder_runs, validation_rule
     monkeypatch.setattr(load, "DATA", tmp_path)
+    monkeypatch.setattr(validation_rule, "rule_stamp", lambda source=None: RULE_STAMP)
     monkeypatch.setattr(ladder_table, "task_of", fake_task_of(7))
     monkeypatch.setattr(ladder_table, "chosen_steps", lambda rungs: steps_of(rungs))
     write_world(("no_swarm",), ("M1", "M3"), 7)

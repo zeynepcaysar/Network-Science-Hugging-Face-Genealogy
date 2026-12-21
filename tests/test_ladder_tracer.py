@@ -30,8 +30,9 @@ TABLE = ROOT / "rq2_growth" / "ladder_table.py"
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
 RUNGS = ("M0", "M1", "M2")
 STATISTICS = ("leaf_share", "top10_share")
-COLUMNS = ["version", "group", "rung", "statistic", "role", "step", "n_networks", "real", "median", "lo", "hi", "fails", "direction",
-           "miss", "miss_rel", "provisional"]
+COLUMNS = ["version", "group", "rung", "statistic", "role", "status", "step", "n_networks", "real", "median", "lo", "hi", "fails", "direction",
+           "miss", "miss_rel", "closeness", "note", "provisional"]   # plan 08-08: the rows of score_table.SCORE_COLUMNS
+FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 OTHER_STAGE_SEEDS = (set(range(1, 21)) | set(range(101, 111)) | set(range(201, 211)) | set(range(301, 311)) | set(range(401, 411))
                      | set(range(501, 521)) | set(range(601, 611)) | set(range(701, 721)))
 
@@ -344,7 +345,7 @@ def grown(built, tmp_path_factory):
     """ladder_run.py on the fixture for all versions and rungs with 4 seeds, two workers; read-only for the tests that use it."""
     base, data, results, expected = built
     elsewhere = tmp_path_factory.mktemp("ladder_elsewhere")
-    out = stage(RUN, "--groups", "pooled", "--rungs", *RUNGS, "--seeds", 4, "--max-workers", 2, data=data, results=results, cwd=elsewhere)   # the default request is the whole ladder since plan 08-07
+    out = stage(RUN, "--groups", "pooled", *FAMILIES, "--rungs", *RUNGS, "--seeds", 4, "--max-workers", 2, data=data, results=results, cwd=elsewhere)   # the default request is the whole ladder since plan 08-07; the table needs the families (plan 08-08)
     return out, elsewhere
 
 
@@ -355,8 +356,8 @@ def test_tracer_end_to_end(built, env, grown, tmp_path):
     base, data, results, expected = built
     out, elsewhere = grown
     assert out.returncode == 0, out.stderr
-    assert grown_count(out) == (36, 0)
-    assert len(rep_files(data)) == 36 and rep_files(data)[0].startswith("rep_ladder_") and not [n for n in rep_files(data) if not n.endswith(".npz")]
+    assert grown_count(out) == (180, 0)
+    assert len(rep_files(data)) == 180 and rep_files(data)[0].startswith("rep_ladder_") and not [n for n in rep_files(data) if not n.endswith(".npz")]
     assert not re.search(r"share|top10|leaf", out.stdout + out.stderr), "the run prints a statistic"
     assert re.search(r"\d+s", out.stdout)  # seconds
     mine = tmp_path / "results"
@@ -364,16 +365,20 @@ def test_tracer_end_to_end(built, env, grown, tmp_path):
     done = stage(TABLE, "--versions", "no_swarm", "--rungs", *RUNGS, "--provisional", data=data, results=mine, cwd=elsewhere)
     assert done.returncode == 0, done.stderr
     table = pd.read_csv(mine / "rq2" / "ladder_table.csv", dtype=str, keep_default_na=False)
-    assert list(table.columns) == COLUMNS and len(table) == 6
-    assert list(zip(table["rung"], table["statistic"])) == [(r, s) for r in RUNGS for s in STATISTICS]
-    assert set(table["version"]) == {"no_swarm"} and set(table["group"]) == {"pooled"} and set(table["role"]) == {"counted"}
-    assert set(table["n_networks"]) == {"4"} and set(table["provisional"]) == {"True"} and set(table["step"]) == {"0.000625"}
-    assert set(table["direction"]) <= {"above", "below", "inside"} and set(table["fails"]) <= {"True", "False"}
+    assert list(table.columns) == COLUMNS
+    scored = table[~table["group"].str.startswith("base:")]
+    assert len(scored) == 3 * 11 and len(table) == 3 * 11 + 4 * 6   # three rungs of eleven rows, and the four matched bases with real values only
+    assert list(zip(scored["rung"], scored["statistic"]))[:5] == [("M0", s) for s in ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "depth")]
+    assert set(scored["version"]) == {"no_swarm"} and set(scored["group"]) == {"pooled", "families", *FAMILIES} and set(scored["role"]) == {"counted", "shown", "diagnostic"}
+    assert set(scored["n_networks"]) == {"4"} and set(table["provisional"]) == {"True"} and set(scored["step"]) == {"0.000625"}
+    assert set(scored["direction"]) <= {"above", "below", "inside", "none", "real tail heavier", "real tail lighter", "equal"} and set(scored["fails"]) <= {"True", "False", ""}
+    for name in ("ladder_shape.csv", "ladder_table.md", "ladder_stats.png", "ladder_ccdf.png"):
+        assert (mine / "rq2" / name).is_file(), name
     nodes, edges = load.load_tables("no_swarm", families=params.FAMILIES)  # the real values by hand, with pandas only
     children = edges.groupby("parent").size()
     leaf = (len(nodes) - len(children)) / len(nodes)
     top10 = children.nlargest(10).sum() / len(edges)
-    for _, row in table.iterrows():
+    for _, row in scored[scored["statistic"].isin(["leaf_share", "top10_share"])].iterrows():
         assert float(row["real"]) == pytest.approx({"leaf_share": leaf, "top10_share": top10}[row["statistic"]], rel=1e-7)
         assert float(row["lo"]) <= float(row["median"]) <= float(row["hi"])
     numbers = pd.read_csv(mine / "rq2" / "numbers_ladder_table.csv", dtype=str, keep_default_na=False)
@@ -419,54 +424,46 @@ def test_same_bytes_for_any_worker_count(built, tmp_path):
     out = {}
     for workers in (1, 2):
         data, results, elsewhere = own_copy(built, tmp_path / f"w{workers}")
-        made = stage(RUN, "--versions", "no_swarm", "--groups", "pooled", "--rungs", *RUNGS, "--seeds", 4, "--max-workers", workers, data=data, results=results, cwd=elsewhere)
+        made = stage(RUN, "--versions", "no_swarm", "--groups", "pooled", *FAMILIES, "--rungs", *RUNGS, "--seeds", 4, "--max-workers", workers, data=data, results=results, cwd=elsewhere)
         assert made.returncode == 0, made.stderr
-        done = stage(TABLE, "--versions", "no_swarm", "--provisional", data=data, results=results, cwd=elsewhere)
+        done = stage(TABLE, "--versions", "no_swarm", "--rungs", *RUNGS, "--provisional", data=data, results=results, cwd=elsewhere)
         assert done.returncode == 0, done.stderr
-        out[workers] = [(Path(results) / "rq2" / name).read_bytes() for name in ("ladder_table.csv", "numbers_ladder_table.csv")]
+        out[workers] = [(Path(results) / "rq2" / name).read_bytes() for name in ("ladder_table.csv", "ladder_shape.csv", "numbers_ladder_table.csv", "ladder_table.md",
+                                                                                    "ladder_stats.png", "ladder_ccdf.png")]
     assert out[1] == out[2] and len(out[1][0]) > 100
 
 
 def test_partial_needs_provisional(built, env, grown, tmp_path):
-    """Fewer than 100 networks, a subset of versions or a subset of rungs is refused without --provisional (exit 2, nothing written)."""
+    """A subset of versions or of rungs is refused without --provisional (exit 2, nothing written); the full ladder cannot be scored without its aged rungs (exit 1)."""
     base, data, results, expected = built
     out, elsewhere = grown
     assert out.returncode == 0, out.stderr
-    for extra in ((), ("--versions", "no_swarm", "full", "quant_collapsed"), ("--rungs", "M0", "M1", "M2"),
-                  ("--versions", "no_swarm"), ("--rungs", "M0", "M1")):
-        mine = tmp_path / ("res_" + "_".join(extra).replace("-", "")) if extra else tmp_path / "res_plain"
+    for extra in (("--versions", "no_swarm", "full", "quant_collapsed", "--rungs", "M0", "M1", "M2"), ("--rungs", "M0", "M1", "M2"), ("--versions", "no_swarm"), ("--rungs", "M0", "M1")):
+        mine = tmp_path / ("res_" + "_".join(extra).replace("-", ""))
         shutil.copytree(results, mine)
         done = stage(TABLE, *extra, data=data, results=mine, cwd=elsewhere)
-        assert done.returncode == 2, (extra, done.stdout, done.stderr)  # 4 networks of 100 is partial however it is asked
+        assert done.returncode == 2, (extra, done.stdout, done.stderr)
         assert "--provisional" in done.stderr
         assert not (mine / "rq2" / "ladder_table.csv").exists() and not (mine / "rq2" / "numbers_ladder_table.csv").exists()
+    whole = tmp_path / "res_whole"
+    shutil.copytree(results, whole)
+    done = stage(TABLE, data=data, results=whole, cwd=elsewhere)
+    assert done.returncode == 1 and "error:" in done.stderr   # the fixture has no parameter files for the rungs with aging
+    assert not (whole / "rq2" / "ladder_table.csv").exists()
     allv = tmp_path / "res_all"
     shutil.copytree(results, allv)
-    done = stage(TABLE, "--provisional", data=data, results=allv, cwd=elsewhere)
+    done = stage(TABLE, "--versions", *VERSIONS, "--rungs", "M0", "M1", "M2", "--provisional", data=data, results=allv, cwd=elsewhere)
     assert done.returncode == 0, done.stderr
     table = pd.read_csv(allv / "rq2" / "ladder_table.csv", dtype=str, keep_default_na=False)
-    assert len(table) == 3 * 3 * 2 and set(table["provisional"]) == {"True"} and set(table["n_networks"]) == {"4"}
-    assert list(table["version"].unique()) == list(VERSIONS)
-
-
-def test_complete_ensemble_needs_no_flag(built, env, grown, tmp_path, monkeypatch):
-    """With every version, every rung and the required networks, the table is written without --provisional and no row is provisional."""
-    import ladder_table
-    base, data, results, expected = built
-    assert grown[0].returncode == 0, grown[0].stderr
-    mine = tmp_path / "res"
-    shutil.copytree(results, mine)
-    monkeypatch.setenv("HFG_RESULTS", str(mine))
-    monkeypatch.setattr(ladder_table, "MIN_NETWORKS", 4)  # the fixture grows 4 networks per row, not 100
-    assert ladder_table.main([]) == 0
-    table = pd.read_csv(mine / "rq2" / "ladder_table.csv", dtype=str, keep_default_na=False)
-    assert len(table) == 18 and set(table["provisional"]) == {"False"} and set(table["n_networks"]) == {"4"}
+    scored = table[~table["group"].str.startswith("base:")]
+    assert len(scored) == 3 * 3 * 11 and set(table["provisional"]) == {"True"} and set(scored["n_networks"]) == {"4"}
+    assert list(scored["version"].unique()) == list(VERSIONS)
 
 
 def test_missing_input_stops_the_stage(built, tmp_path):
     """A table with no replicate files, and a run without the parameter files, stop with exit 1 and say what to run."""
     data, results, elsewhere = own_copy(built, tmp_path)
-    done = stage(TABLE, "--versions", "no_swarm", "--provisional", data=data, results=results, cwd=elsewhere)
+    done = stage(TABLE, "--versions", "no_swarm", "--rungs", *RUNGS, "--provisional", data=data, results=results, cwd=elsewhere)
     assert done.returncode == 1 and "ladder_run.py" in done.stderr
     assert not (Path(results) / "rq2" / "ladder_table.csv").exists()
     empty = tmp_path / "empty_results"
