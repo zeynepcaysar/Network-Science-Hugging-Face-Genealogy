@@ -204,8 +204,10 @@ def history_eta(inp, got, rung, group):
 
     got is pre_cutoff(inp, group). The value is the shrunken estimate (n + 1/phi) / (mu + 1/phi) under the rung's kernel (the plain
     one for M2, the beta = 1 age curve for M3) with the phi of the same refit, and exactly 1 for a model without exposure before
-    the cutoff or outside the group. A family's parents are all the models that list it, as one cohort family, so that a model of two
-    families learns from its own links in the network of either. ValueError for another rung and for a refit that is not usable.
+    the cutoff or outside the group. A family's models are all those that list it, so that a model of two families learns from its
+    own links in the network of either, and they are read as the family's spread is: for M2 the month factors come from those
+    models alone, as one cohort family; for M3 from every model, with the cohorts of the pooled reading (see bundle).
+    ValueError for another rung and for a refit that is not usable.
     """
     if rung not in SPREAD_PART:
         raise ValueError(f"only {tuple(SPREAD_PART)} draw a fitness, not {rung!r}")
@@ -220,10 +222,12 @@ def history_eta(inp, got, rung, group):
         spec = got["beta1"]["spec"]
         _, ages = agefit.age_context(inp["net"], inp["rep"], inp["bounds"], inp["months"], inp["version"], NET_KEY, edges_days=spec[1][1:])
         ctx = aging_fitness.aged_ctx(ctx, ages, spec[2])
-    pooled = group == "pooled"
-    est = fitness.estimate_eta(ctx, a, beta, node_mask=None if pooled else groups.family_mask(inp["net"], group),
-                               month_mask=_before_cutoff(inp), cohort_family=inp["cohort_family"] if pooled else None)
-    return fitness.shrink(est["n"], est["mu"], got[SPREAD_PART[rung]]["phi"])
+    members = None if group == "pooled" else groups.family_mask(inp["net"], group)
+    alone = members is not None and rung == "M2"  # the month factors of the family's own models
+    est = fitness.estimate_eta(ctx, a, beta, node_mask=members if alone else None, month_mask=_before_cutoff(inp),
+                               cohort_family=None if alone else inp["cohort_family"])
+    eta = fitness.shrink(est["n"], est["mu"], got[SPREAD_PART[rung]]["phi"])
+    return eta if members is None else np.where(members, eta, 1.0)
 
 
 # ---------------------------------------------------------------- what a rung gets
