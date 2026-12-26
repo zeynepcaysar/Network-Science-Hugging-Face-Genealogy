@@ -9,13 +9,124 @@ Three things differ: the weights of the history start at eta (degree + a)^beta, 
 is the first event at or after `start_sec`. With no history it is load.simulate, array for array (tests/test_forward_sim.py).
 COPIED_FROM records the loop that was copied: an edit of load.simulate turns test_no_drift red and asks for a new comparison.
 
-    sim = forward_sim.simulate_forward(schedule, "M1", a=a, step=step, seed=labels, degree=degree, depth=depth, start_sec=cutoff)
+start_state cuts a loaded network at a second. The history (which models are in it, their entry seconds, delayed flags, degrees,
+depths and links) is what the links dated before the cutoff say and nothing else. What follows is the observed arrival schedule
+that D-11 allows: the roots that appear later, by the entry rule of load.arrivals_like (an undated root, or one created after its
+first child, enters at that child's second, which says when it appears and nothing about who chooses it), and the slots dated from
+the cutoff to the end of the window. Links that are in neither are counted, never dropped silently. join_history puts the history
+links back under the grown ones.
+
+    start = forward_sim.start_state(net, cutoff_sec, end_sec)
+    sim = forward_sim.simulate_forward(start["schedule"], "M1", a=a, step=step, seed=labels, degree=start["degree"],
+                                       depth=start["depth"], start_sec=cutoff_sec)
+    grown = forward_sim.join_history(sim, start)  # a Net: the history links and the simulated ones
 """
 import numpy as np
+import pandas as pd
 
 import load
 
 COPIED_FROM = "bc03433de16f55fdb42aab7568b923ddb578be480021afc5d67fcbf8fd22b352"  # sha256 of the syntax tree of load.simulate, docstring left out
+
+
+# ---------------------------------------------------------------- the start state
+def _depth(n, parent, child):
+    """int64 per node: the breadth-first distance to the nearest node without a parent over the links parent -> child."""
+    depth = np.full(n, -1, np.int64)
+    parentless = np.ones(n, bool)
+    parentless[child] = False
+    depth[parentless] = 0
+    frontier, level = parentless, 0
+    while frontier.any():
+        reached = np.zeros(n, bool)
+        reached[child[frontier[parent]]] = True
+        reached &= depth < 0
+        level += 1
+        depth[reached] = level
+        frontier = reached
+    if (depth < 0).any():
+        raise ValueError(f"{int((depth < 0).sum())} models are not reached from any model without a parent (a cycle of links)")
+    return depth
+
+
+def start_state(net, cutoff_sec, end_sec):
+    """The loaded network `net` as it was at cutoff_sec, with the arrivals observed from then to end_sec, as a dict.
+
+    "schedule"    load.Schedule: the history models first (by entry second), then the roots that appear later, then the slots
+    "degree"      int64 per root of the schedule: its children dated before the cutoff (0 for a root that appears later)
+    "depth"       int64 per root: its distance to the nearest root along the links before the cutoff (0 likewise)
+    "history"     {"parent", "child", "rel", "sec"}: the links before the cutoff in schedule indices, with their seconds
+    "node"        the index in `net` of every history model, in schedule order (to map a fitness onto the history)
+    "slot_node"   the index in `net` of the model behind every slot (to lay the observed links beside the grown ones)
+    "counts"      models and links of each kind, the left-out ones included
+    "cutoff_sec", "end_sec"
+
+    A link dated exactly at the cutoff is a link of the forecast, one dated exactly at end_sec is left out. Left out and counted:
+    undated children, children dated at or after end_sec, roots that would first appear at or after end_sec, and links dated in
+    the forecast whose child is in the history already (a model that was in the pool as the parent of an earlier child before it
+    got its own parent). Roots that never enter the pool stay in the schedule as isolated nodes, as in load.arrivals_like.
+    """
+    cutoff, end = int(cutoff_sec), int(end_sec)
+    if not cutoff < end < load.NO_TIME:
+        raise ValueError(f"need cutoff < end, both dated seconds, got cutoff {cutoff} and end {end}")
+    n = net.n_nodes
+    t = net.t
+    before = t < cutoff  # undated links (NO_TIME) are never before it
+
+    # the history: the pool rule of load.pool_entry read on a network that holds the links before the cutoff and no other
+    past = load.Net(net.ids, net.node_sec, net.parent[before], net.child[before], net.rel[before])
+    entry, delayed = load.pool_entry(past)
+    history = np.flatnonzero(entry < cutoff)
+    history = history[np.lexsort((history, entry[history]))]
+    in_history = np.zeros(n, bool)
+    in_history[history] = True
+    degree = np.bincount(past.parent, minlength=n)[history]
+    depth = _depth(n, past.parent, past.child)[history]
+
+    # the arrivals: the schedule of the whole network, of which the roots and slots of the forecast are taken
+    full = load.arrivals_like(net)
+    roots = net.index_of(full.root_ids)
+    late = ~in_history[roots]
+    too_late = late & (full.root_sec >= end) & (full.root_sec != load.NO_TIME)
+    late &= ~too_late
+    new_roots = roots[late]
+    enters = full.root_sec[late] != load.NO_TIME
+
+    indeg = np.bincount(net.child, minlength=n)
+    slots = np.flatnonzero(indeg > 0)
+    slots = slots[np.lexsort((slots, net.node_sec[slots]))]  # the order of the slots of arrivals_like
+    if not (np.array_equal(net.node_sec[slots], full.slot_sec) and np.array_equal(indeg[slots], full.slot_m)):
+        raise RuntimeError("the slots of load.arrivals_like are not in the order this module reads them in")
+    keep = (full.slot_sec >= cutoff) & (full.slot_sec < end) & ~in_history[slots]
+    first_code = np.cumsum(full.slot_m) - full.slot_m
+    rel = full.slot_rel[load._ranges(first_code[keep], full.slot_m[keep])]
+
+    members = np.concatenate([history, new_roots])
+    nodes = None if net.nodes is None else net.nodes.iloc[members].reset_index(drop=True)
+    meta = {"source": "forward", "net": full.meta["net"], "cutoff_sec": cutoff, "end_sec": end, "n_history": len(history)}
+    schedule = load.Schedule(np.concatenate([entry[history], full.root_sec[late]]), full.slot_sec[keep], full.slot_m[keep],
+                             root_ids=net.ids[members], root_delayed=np.concatenate([delayed[history], full.root_delayed[late]]),
+                             root_nodes=nodes, slot_rel=rel,
+                             slot_author=None if full.slot_author is None else full.slot_author[keep],
+                             slot_is_swarm=None if full.slot_is_swarm is None else full.slot_is_swarm[keep], meta=meta)
+
+    place = np.full(n, -1, np.int64)
+    place[history] = np.arange(len(history))
+    links = {"parent": place[past.parent], "child": place[past.child], "rel": past.rel.copy(), "sec": past.t.copy()}
+
+    undated = t == load.NO_TIME
+    later = (t >= end) & ~undated
+    counts = {"history_models": len(history), "history_links": int(before.sum()),
+              "new_roots": int(enters.sum()), "new_roots_at_first_child": int((full.root_delayed[late] & enters).sum()),
+              "slots": int(keep.sum()), "slot_links": int(full.slot_m[keep].sum()),
+              "undated_children": len(np.unique(net.child[undated])), "undated_links": int(undated.sum()),
+              "later_children": len(np.unique(net.child[later])), "later_links": int(later.sum()),
+              "later_roots": int(too_late.sum()), "never_entering_roots": int((~enters).sum()),
+              "history_child_later_links": int(((t >= cutoff) & (t < end) & in_history[net.child]).sum())}
+    zeros = np.zeros(len(new_roots), np.int64)
+    return {"schedule": schedule, "degree": np.concatenate([degree, zeros]).astype(np.int64),
+            "depth": np.concatenate([depth, zeros]).astype(np.int64), "history": links, "node": history,
+            "slot_node": slots[keep], "counts": counts, "cutoff_sec": cutoff, "end_sec": end}
 
 
 # ---------------------------------------------------------------- the simulator
@@ -187,3 +298,28 @@ def simulate_forward(schedule, rule=None, *, step, a=1.0, beta=None, eta=None, a
             "n_undated_slots": int((schedule.slot_sec == load.NO_TIME).sum()),
             "n_never_entering_roots": int((schedule.root_sec == load.NO_TIME).sum()), "start_sec": start_sec}
     return load._sim_net(schedule, parent, child, rel, depth, mask, fam_names, meta, eta=eta_node)
+
+
+# ---------------------------------------------------------------- the joined network
+def join_history(sim, start):
+    """The Net of the history links of `start` and the links of `sim`, the run of simulate_forward on start["schedule"].
+
+    A history model with a parent keeps the second of its own history links as its node_sec, so those links are dated as
+    observed; every other node_sec is the entry second, as in any simulated net. nodes["is_root"] is True for a root of the
+    schedule without a parent. meta is that of sim with source "sim", start "history" and cutoff, so validation.py reads the
+    result like any other network, and a network grown with aging stays one.
+    """
+    schedule, links = start["schedule"], start["history"]
+    n_r = schedule.n_roots
+    if sim.n_nodes != schedule.n_nodes or not np.array_equal(sim.ids[:n_r], schedule.root_ids):
+        raise ValueError("sim was not grown on the schedule of this start state")
+    node_sec = sim.node_sec.copy()
+    node_sec[links["child"]] = links["sec"]
+    parent = np.concatenate([links["parent"], sim.parent])
+    child = np.concatenate([links["child"], sim.child])
+    nodes = sim.nodes.copy()
+    has_parent = np.zeros(sim.n_nodes, bool)
+    has_parent[child] = True
+    nodes["is_root"] = pd.Series((np.arange(sim.n_nodes) < n_r) & ~has_parent, index=nodes.index)
+    meta = dict(sim.meta, source="sim", start="history", cutoff=start["cutoff_sec"])
+    return load.Net(sim.ids, node_sec, parent, child, np.concatenate([links["rel"], sim.rel]), nodes, meta)
