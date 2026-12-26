@@ -277,6 +277,22 @@ def test_history_eta_of_every_model(group):
     assert not np.array_equal(refit.history_eta(inp, got, "M2", group), refit.history_eta(inp, got, "M3", group))
 
 
+def test_family_history_eta_follows_its_spread():
+    """Old models are read as the spread that new models draw from: under the age curve the month factors come from every model."""
+    from rq2lib import agefit, aging_fitness, fitness, groups, holdout, refit
+    inp = original()
+    got = pre_original("Gemma")
+    spec = got["beta1"]["spec"]
+    _, ages = agefit.age_context(inp["net"], inp["rep"], inp["bounds"], inp["months"], VERSION, "t", edges_days=spec[1][1:])
+    pre = holdout.cutoff_masks(inp["ctx"], refit.FORECAST_CUTOFF)[0]
+    est = fitness.estimate_eta(aging_fitness.aged_ctx(inp["ctx"], ages, spec[2]), got["beta1"]["a"], 1.0, month_mask=pre,
+                               cohort_family=inp["cohort_family"])
+    read = est["in_pool"] & (inp["cohort_family"] == FAMILIES.index("Gemma"))
+    assert fitness.fit_phi(est["n"][read], est["mu"][read])["phi"] == got["beta1"]["phi"]  # this is the reading of the spread
+    want = np.where(groups.family_mask(inp["net"], "Gemma"), fitness.shrink(est["n"], est["mu"], got["beta1"]["phi"]), 1.0)
+    assert np.allclose(refit.history_eta(inp, got, "M3", "Gemma"), want, rtol=1e-12, atol=0.0)
+
+
 # ---------------------------------------------------------------- settings and refits that are not usable
 def test_settings_from():
     from rq2lib import ladder, refit
