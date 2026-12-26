@@ -353,7 +353,8 @@ def test_cycle_in_the_history_is_refused():
 
 def random_net(n=600, seed=1):
     """A random network around the cutoff: one root in seven, one to three parents from the models made before, families of the
-    roots, and dates that now and then lie before the parent's (delayed parents, some of them across the cutoff)."""
+    roots, and dates that now and then lie before the parent's (delayed parents, some of them across the cutoff). One such parent
+    is planted: its child comes before the cutoff and its own parent link after it, the one way a later link can touch the history."""
     import load
     rng = load.rng_for("forward", "random-net", seed)
     sec = np.sort(rng.integers(0, END - 1, size=n))
@@ -366,6 +367,9 @@ def random_net(n=600, seed=1):
         if not root:
             m = int(rng.choice([1, 2, 3], p=[0.85, 0.1, 0.05]))
             edges += [(f"n{p:04d}", f"n{i:04d}") for p in sorted(rng.choice(i, size=min(m, i), replace=False).tolist())]
+    nodes["late-parent"] = (CUT + 10 * DAY, "Llama")
+    nodes["early-child"] = (CUT - 10 * DAY, "Llama")
+    edges += [("n0001", "late-parent"), ("late-parent", "early-child")]
     return nodes, edges
 
 
@@ -384,7 +388,9 @@ def test_no_later_link_leaks():
     import load
     from rq2lib import forward_sim
     nodes, edges = random_net()
-    before = history_part(forward_sim.start_state(net_of(nodes, edges), CUT, END))
+    state = forward_sim.start_state(net_of(nodes, edges), CUT, END)
+    assert state["counts"]["history_child_later_links"] > 0
+    before = history_part(state)
     order = list(nodes)
     later = [(p, c) for p, c in edges if nodes[c][0] >= CUT]
     earlier = [(p, c) for p, c in edges if nodes[c][0] < CUT]
