@@ -33,19 +33,19 @@ START, CUT, END = sec(2023, 1), sec(2025, 11), sec(2026, 11)
 # ---------------------------------------------------------------- the simulated network
 @functools.lru_cache(maxsize=None)
 def fixture():
-    """(node_sec, families, parent, child) of 10,000 models in time order; families is a bool array (model, family).
+    """(node_sec, families, parent, child) of 14,000 models in time order; families is a bool array (model, family).
 
     A new model is either parentless or takes a parent of one family with weight (k + 1) x fitness x a decay in the parent's age;
     one in ten also takes a parent of a second family and then belongs to both, and so does every model below it (a model inherits
     the families of its parents). Two in a hundred parents are dated after their first child and one in a hundred is undated.
     """
     rng = np.random.default_rng(810)
-    n, n_first = 10_000, 40
+    n, n_first = 14_000, 40
     when = np.sort(START + ((END - START) * rng.random(n - n_first) ** 0.65).astype(np.int64))
     node_sec = np.concatenate([START + np.arange(n_first) * 3600, np.maximum(when, START + n_first * 3600)])
     fam = np.zeros((n, 4), bool)
     fam[np.arange(n_first), np.arange(n_first) % 4] = True
-    eta = np.exp(rng.standard_normal(n))
+    eta = np.exp(0.7 * rng.standard_normal(n))  # wide enough for a spread, narrow enough for five degree classes in every family
     degree = np.zeros(n)
     parent, child = [], []
 
@@ -56,7 +56,7 @@ def fixture():
         return int(np.searchsorted(np.cumsum(w), rng.random() * w.sum(), side="right"))
 
     for c in range(n_first, n):
-        first = int(rng.choice(4, p=(0.35, 0.25, 0.25, 0.15)))
+        first = int(rng.choice(4, p=(0.3, 0.25, 0.25, 0.2)))
         if rng.random() < 0.08:  # a new model without a parent
             fam[c, first] = True
             continue
