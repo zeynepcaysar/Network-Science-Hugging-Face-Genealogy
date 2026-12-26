@@ -1,7 +1,304 @@
-version,group,rung,statistic,role,step,n_networks,real,median,lo,hi,fails,direction,miss,miss_rel,provisional
-no_swarm,pooled,M0,leaf_share,counted,0.000625,100,0.91869112,0.49213237,0.49114785,0.49330311,True,above,0.42655875,0.46431139,True
-no_swarm,pooled,M0,top10_share,counted,0.000625,100,0.16259715,0.00048350639,0.00045313614,0.0005273997,True,above,0.16211365,0.99702635,True
-no_swarm,pooled,M1,leaf_share,counted,0.000625,100,0.91869112,0.91590845,0.91512145,0.91671244,True,above,0.0027826675,0.0030289479,True
-no_swarm,pooled,M1,top10_share,counted,0.000625,100,0.16259715,0.46830313,0.42101976,0.49915054,True,below,-0.30570598,-1.8801435,True
-no_swarm,pooled,M2,leaf_share,counted,0.000625,100,0.91869112,0.93084732,0.92526989,0.93953924,True,below,-0.012156196,-0.013232082,True
-no_swarm,pooled,M2,top10_share,counted,0.000625,100,0.16259715,0.61493702,0.44638503,0.78784435,True,below,-0.45233987,-2.7819667,True
+version,group,rung,statistic,role,status,step,n_networks,real,median,lo,hi,fails,direction,miss,miss_rel,closeness,note,provisional
+full,pooled,M0,degree_shape,counted,scored,0.00015625,100,0.10780886,0.00088754343,,0.0015045513,True,real tail heavier,0.10692132,0.99176744,0.10780886,largest gap at x = 5; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,M0,leaf_share,counted,scored,0.00015625,100,0.93860516,0.49174935,0.49077526,0.49246805,True,above,0.44685581,0.47608497,0.47608497,,False
+full,pooled,M0,top10_share,counted,scored,0.00015625,100,0.31622347,0.00037365846,0.00034476913,0.00039914566,True,above,0.31584981,0.99881837,0.99881837,,False
+full,pooled,M0,top20_overlap,counted,scored,0.00015625,100,0.6,0,0,0,True,above,0.6,1,1,,False
+full,families,M0,depth,counted,scored,0.00015625,100,1.9110196,9.2270677,8.9205915,9.6683741,True,below,-7.3160482,-3.8283481,3.8283481,,False
+full,pooled,M0,young_share,shown,scored,0.00015625,100,0.27627015,0.11400645,0.11252696,0.11540341,,above,0.1622637,0.58733708,0.58733708,,False
+full,Llama,M0,depth:Llama,shown,scored,0.00015625,100,1.9920298,8.4324396,8.0299861,9.0065704,,below,-6.4404099,-3.2330892,3.2330892,,False
+full,Mistral,M0,depth:Mistral,shown,scored,0.00015625,100,2.2215868,9.5607052,8.7778755,10.827236,,below,-7.3391184,-3.303548,3.303548,,False
+full,Qwen,M0,depth:Qwen,shown,scored,0.00015625,100,1.6199964,9.1251309,8.6832584,9.7173456,,below,-7.5051346,-4.6328095,4.6328095,,False
+full,Gemma,M0,depth:Gemma,shown,scored,0.00015625,100,1.8104654,9.6210724,9.0251917,10.540015,,below,-7.810607,-4.3141431,4.3141431,,False
+full,pooled,M0,tail_slope,diagnostic,scored,0.00015625,100,1.9401191,3,3,3,,below,-1.0598809,-0.54629686,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,pooled,M1,degree_shape,counted,scored,0.00015625,100,0.099555499,0.004100475,,0.009254428,True,real tail heavier,0.095455024,0.95881217,0.099555499,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,M1,leaf_share,counted,scored,0.00015625,100,0.93860516,0.95033623,0.94964838,0.95089409,True,below,-0.011731073,-0.012498411,0.012498411,,False
+full,pooled,M1,top10_share,counted,scored,0.00015625,100,0.31622347,0.6469435,0.61084388,0.67685895,True,below,-0.33072003,-1.0458428,1.0458428,,False
+full,pooled,M1,top20_overlap,counted,scored,0.00015625,100,0.6,0.9,0.82375,0.95,True,below,-0.3,-0.5,0.5,,False
+full,families,M1,depth,counted,scored,0.00015625,100,1.9110196,1.747556,1.5940363,2.001957,False,inside,0.16346356,0.085537352,0.085537352,,False
+full,pooled,M1,young_share,shown,scored,0.00015625,100,0.27627015,0.0060150016,0.0055944307,0.0064438101,,above,0.27025515,0.97822783,0.97822783,,False
+full,Llama,M1,depth:Llama,shown,scored,0.00015625,100,1.9920298,1.9815751,1.6963294,2.5293266,,inside,0.010454663,0.0052482464,0.0052482464,,False
+full,Mistral,M1,depth:Mistral,shown,scored,0.00015625,100,2.2215868,2.0077726,1.773371,2.7999772,,inside,0.21381419,0.096243906,0.096243906,,False
+full,Qwen,M1,depth:Qwen,shown,scored,0.00015625,100,1.6199964,1.3795892,1.2784394,1.8709129,,inside,0.24040722,0.14839985,0.14839985,,False
+full,Gemma,M1,depth:Gemma,shown,scored,0.00015625,100,1.8104654,1.4359187,1.2815527,1.9185915,,inside,0.37454675,0.20687871,0.20687871,,False
+full,pooled,M1,tail_slope,diagnostic,scored,0.00015625,100,1.9401191,1.9692403,1.948415,2.0024967,,below,-0.029121258,-0.015010036,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,pooled,M1p,degree_shape,counted,scored,0.00015625,100,0.11963686,0.0044627803,,0.0085946888,True,real tail heavier,0.11517408,0.96269728,0.11963686,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,M1p,leaf_share,counted,scored,0.00015625,100,0.93860516,0.95587842,0.9549588,0.95663023,True,below,-0.017273265,-0.018403122,0.018403122,,False
+full,pooled,M1p,top10_share,counted,scored,0.00015625,100,0.31622347,0.73660884,0.70540628,0.76580373,True,below,-0.42038538,-1.3293934,1.3293934,,False
+full,pooled,M1p,top20_overlap,counted,scored,0.00015625,100,0.6,0.85,0.8,0.95,True,below,-0.25,-0.41666667,0.41666667,,False
+full,families,M1p,depth,counted,scored,0.00015625,100,1.9110196,1.3250676,1.2554029,1.6286424,True,above,0.58595194,0.30661744,0.30661744,,False
+full,pooled,M1p,young_share,shown,scored,0.00015625,100,0.27627015,0.0052301757,0.0048527403,0.0056288792,,above,0.27103997,0.98106862,0.98106862,,False
+full,Llama,M1p,depth:Llama,shown,scored,0.00015625,100,1.9920298,1.3169716,1.2010401,1.8833375,,above,0.67505816,0.33887956,0.33887956,,False
+full,Mistral,M1p,depth:Mistral,shown,scored,0.00015625,100,2.2215868,1.7047183,1.4947387,2.5455205,,inside,0.51686846,0.23265734,0.23265734,,False
+full,Qwen,M1p,depth:Qwen,shown,scored,0.00015625,100,1.6199964,1.1751755,1.1253231,1.5362231,,above,0.44482089,0.27458141,0.27458141,,False
+full,Gemma,M1p,depth:Gemma,shown,scored,0.00015625,100,1.8104654,1.0465917,1.0334365,1.2911066,,above,0.76387372,0.42192118,0.42192118,,False
+full,pooled,M1p,tail_slope,diagnostic,scored,0.00015625,100,1.9401191,2.0084658,1.9709913,2.0440416,,below,-0.068346726,-0.035228109,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,pooled,M2,degree_shape,counted,scored,0.00015625,100,0.13641846,0.013386078,,0.032375231,True,real tail heavier,0.12303238,0.90187488,0.13641846,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,M2,leaf_share,counted,scored,0.00015625,100,0.93860516,0.95869546,0.9545085,0.96336605,True,below,-0.020090298,-0.021404419,0.021404419,,False
+full,pooled,M2,top10_share,counted,scored,0.00015625,100,0.31622347,0.75517413,0.57340538,0.86132727,True,below,-0.43895067,-1.3881028,1.3881028,,False
+full,pooled,M2,top20_overlap,counted,scored,0.00015625,100,0.6,0.9,0.75,0.95,True,below,-0.3,-0.5,0.5,,False
+full,families,M2,depth,counted,scored,0.00015625,100,1.9110196,1.8007034,1.5412965,2.2153578,False,inside,0.11031621,0.057726361,0.057726361,,False
+full,pooled,M2,young_share,shown,scored,0.00015625,100,0.27627015,0.0047958254,0.0040524875,0.0054422584,,above,0.27147432,0.98264081,0.98264081,,False
+full,Llama,M2,depth:Llama,shown,scored,0.00015625,100,1.9920298,1.9096849,1.3300392,2.8442234,,inside,0.082344832,0.041337149,0.041337149,,False
+full,Mistral,M2,depth:Mistral,shown,scored,0.00015625,100,2.2215868,2.1855074,1.5218005,3.3433173,,inside,0.036079338,0.016240346,0.016240346,,False
+full,Qwen,M2,depth:Qwen,shown,scored,0.00015625,100,1.6199964,1.4579976,1.1021194,2.3249514,,inside,0.16199881,0.099999491,0.099999491,,False
+full,Gemma,M2,depth:Gemma,shown,scored,0.00015625,100,1.8104654,1.4859207,1.1657275,2.1089857,,inside,0.32454473,0.17926038,0.17926038,,False
+full,pooled,M2,tail_slope,diagnostic,scored,0.00015625,100,1.9401191,2.0145771,1.9065866,2.1472587,,inside,-0.074458097,-0.038378107,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,pooled,M3,degree_shape,counted,scored,0.000625,100,0.066256,0.018707539,,0.05469317,True,real tail heavier,0.047548461,0.71764762,0.066256,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,M3,leaf_share,counted,scored,0.000625,100,0.93860516,0.9726625,0.96793606,0.97850715,True,below,-0.034057338,-0.036285053,0.036285053,,False
+full,pooled,M3,top10_share,counted,scored,0.000625,100,0.31622347,0.65956024,0.41918384,0.8494127,True,below,-0.34333677,-1.085741,1.085741,,False
+full,pooled,M3,top20_overlap,counted,scored,0.000625,100,0.6,0.9,0.8,0.95,True,below,-0.3,-0.5,0.5,,False
+full,families,M3,depth,counted,scored,0.000625,100,1.9110196,5.6083068,4.4820101,6.9125897,True,below,-3.6972872,-1.9347197,1.9347197,,False
+full,pooled,M3,young_share,shown,scored,0.000625,100,0.27627015,0.044750054,0.024606988,0.066396571,,above,0.2315201,0.83802067,0.83802067,,False
+full,Llama,M3,depth:Llama,shown,scored,0.000625,100,1.9920298,6.3335009,3.3401499,10.203224,,below,-4.3414711,-2.1794208,2.1794208,,False
+full,Mistral,M3,depth:Mistral,shown,scored,0.000625,100,2.2215868,4.6716354,3.3596792,5.9442154,,below,-2.4500487,-1.1028373,1.1028373,,False
+full,Qwen,M3,depth:Qwen,shown,scored,0.000625,100,1.6199964,7.4661716,4.0202892,11.373408,,below,-5.8461753,-3.6087582,3.6087582,,False
+full,Gemma,M3,depth:Gemma,shown,scored,0.000625,100,1.8104654,3.9273458,2.8581648,5.2378115,,below,-2.1168803,-1.1692465,1.1692465,,False
+full,pooled,M3,tail_slope,diagnostic,scored,0.000625,100,1.9401191,1.8433279,1.789515,1.9255365,,above,0.096791169,0.049889294,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,pooled,joint,degree_shape,counted,scored,0.000625,100,0.2358048,0.022530124,,0.045563367,True,real tail heavier,0.21327468,0.90445435,0.2358048,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,joint,leaf_share,counted,scored,0.000625,100,0.93860516,0.96981444,0.96378616,0.97242369,True,below,-0.031209284,-0.033250706,0.033250706,,False
+full,pooled,joint,top10_share,counted,scored,0.000625,100,0.31622347,0.87833727,0.77221544,0.92442071,True,below,-0.5621138,-1.7775841,1.7775841,,False
+full,pooled,joint,top20_overlap,counted,scored,0.000625,100,0.6,0.8,0.65,0.9,True,below,-0.2,-0.33333333,0.33333333,,False
+full,families,joint,depth,counted,scored,0.000625,100,1.9110196,3.8829392,2.6406577,5.5658573,True,below,-1.9719196,-1.0318678,1.0318678,,False
+full,pooled,joint,young_share,shown,scored,0.000625,100,0.27627015,0.030811905,0.028413244,0.040264864,,above,0.24545824,0.88847183,0.88847183,,False
+full,Llama,joint,depth:Llama,shown,scored,0.000625,100,1.9920298,5.8015984,3.1618401,10.516723,,below,-3.8095686,-1.9124055,1.9124055,,False
+full,Mistral,joint,depth:Mistral,shown,scored,0.000625,100,2.2215868,1.530345,1.3877487,2.599384,,inside,0.69124179,0.31114778,0.31114778,,False
+full,Qwen,joint,depth:Qwen,shown,scored,0.000625,100,1.6199964,5.9559726,2.1004457,10.317235,,below,-4.3359762,-2.6765345,2.6765345,,False
+full,Gemma,joint,depth:Gemma,shown,scored,0.000625,100,1.8104654,1.7771712,1.5367173,2.7076806,,inside,0.033294243,0.01838988,0.01838988,,False
+full,pooled,joint,tail_slope,diagnostic,scored,0.000625,100,1.9401191,1.9998862,1.8970129,2.15784,,inside,-0.059767116,-0.030805901,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,pooled,gamma,degree_shape,counted,scored,0.00015625,100,0.20603952,0.0025825961,,0.0049814797,True,real tail lighter,0.20345692,0.98746553,0.20603952,largest gap at x = 4; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+full,pooled,gamma,leaf_share,counted,scored,0.00015625,100,0.93860516,0.87304025,0.87237507,0.87384276,True,above,0.06556491,0.069853558,0.069853558,,False
+full,pooled,gamma,top10_share,counted,scored,0.00015625,100,0.31622347,0.0082308656,0.0068895009,0.0097077968,True,above,0.3079926,0.97397136,0.97397136,,False
+full,pooled,gamma,top20_overlap,counted,scored,0.00015625,100,0.6,0.15,0.1,0.22625,True,above,0.45,0.75,0.75,,False
+full,families,gamma,depth,counted,scored,0.00015625,100,1.9110196,9.1780326,8.0326791,10.461349,True,below,-7.267013,-3.8026889,3.8026889,,False
+full,pooled,gamma,young_share,shown,scored,0.00015625,100,0.27627015,0.1139675,0.111096,0.11691195,,above,0.16230264,0.58747804,0.58747804,,False
+full,Llama,gamma,depth:Llama,shown,scored,0.00015625,100,1.9920298,8.1170333,6.7824726,10.363647,,below,-6.1250036,-3.0747551,3.0747551,,False
+full,Mistral,gamma,depth:Mistral,shown,scored,0.00015625,100,2.2215868,9.4434473,7.3774862,12.489001,,below,-7.2218606,-3.2507668,3.2507668,,False
+full,Qwen,gamma,depth:Qwen,shown,scored,0.00015625,100,1.6199964,8.7839603,7.1697955,11.482409,,below,-7.163964,-4.4222099,4.4222099,,False
+full,Gemma,gamma,depth:Gemma,shown,scored,0.00015625,100,1.8104654,9.6790947,7.0897135,13.081062,,below,-7.8686293,-4.3461914,4.3461914,,False
+full,pooled,gamma,tail_slope,diagnostic,scored,0.00015625,100,1.9401191,1.9680057,1.9605138,1.9748704,,below,-0.027886694,-0.014373703,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,M0,degree_shape,counted,scored,0.00015625,100,0.10428264,0.00098270949,,0.0019846752,True,real tail heavier,0.10329994,0.99057648,0.10428264,largest gap at x = 6; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,M0,leaf_share,counted,scored,0.00015625,100,0.91869112,0.49210866,0.49125482,0.49301655,True,above,0.42658245,0.46433719,0.46433719,,False
+no_swarm,pooled,M0,top10_share,counted,scored,0.00015625,100,0.16259715,0.0004865283,0.00045472265,0.00052135587,True,above,0.16211063,0.99700777,0.99700777,,False
+no_swarm,pooled,M0,top20_overlap,counted,scored,0.00015625,100,0.6,0,0,0,True,above,0.6,1,1,,False
+no_swarm,families,M0,depth,counted,scored,0.00015625,100,2.137507,8.8708654,8.548999,9.3779114,True,below,-6.7333584,-3.1500989,3.1500989,,False
+no_swarm,pooled,M0,young_share,shown,scored,0.00015625,100,0.27700324,0.16506382,0.16313516,0.16663268,,above,0.11193942,0.4041087,0.4041087,,False
+no_swarm,Llama,M0,depth:Llama,shown,scored,0.00015625,100,1.9920298,8.5075969,8.0338218,9.0634747,,below,-6.5155671,-3.2708182,3.2708182,,False
+no_swarm,Mistral,M0,depth:Mistral,shown,scored,0.00015625,100,2.2215868,9.4801959,8.5809952,11.077963,,below,-7.2586092,-3.2673084,3.2673084,,False
+no_swarm,Qwen,M0,depth:Qwen,shown,scored,0.00015625,100,1.8686706,8.6290239,8.1189609,9.2000761,,below,-6.7603533,-3.6177341,3.6177341,,False
+no_swarm,Gemma,M0,depth:Gemma,shown,scored,0.00015625,100,2.4677408,8.8419504,8.1604754,9.6007061,,below,-6.3742097,-2.5830143,2.5830143,,False
+no_swarm,pooled,M0,tail_slope,diagnostic,scored,0.00015625,100,1.9456224,3,3,3,,below,-1.0543776,-0.54192304,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,M1,degree_shape,counted,scored,0.00015625,100,0.10226567,0.0035001231,,0.0075877574,True,real tail heavier,0.098765543,0.96577421,0.10226567,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,M1,leaf_share,counted,scored,0.00015625,100,0.91869112,0.91594322,0.91500002,0.91690261,True,above,0.0027479039,0.0029911075,0.0029911075,,False
+no_swarm,pooled,M1,top10_share,counted,scored,0.00015625,100,0.16259715,0.46957989,0.42221508,0.49876336,True,below,-0.30698274,-1.8879958,1.8879958,,False
+no_swarm,pooled,M1,top20_overlap,counted,scored,0.00015625,100,0.6,0.9,0.82375,0.95,True,below,-0.3,-0.5,0.5,,False
+no_swarm,families,M1,depth,counted,scored,0.00015625,100,2.137507,2.0628034,1.9135005,2.317815,False,inside,0.074703554,0.034948917,0.034948917,,False
+no_swarm,pooled,M1,young_share,shown,scored,0.00015625,100,0.27700324,0.015705061,0.015184863,0.016239826,,above,0.26129818,0.94330369,0.94330369,,False
+no_swarm,Llama,M1,depth:Llama,shown,scored,0.00015625,100,1.9920298,1.9691889,1.737481,2.4570537,,inside,0.022840854,0.011466121,0.011466121,,False
+no_swarm,Mistral,M1,depth:Mistral,shown,scored,0.00015625,100,2.2215868,2.068645,1.7620817,2.7761088,,inside,0.15294171,0.068843457,0.068843457,,False
+no_swarm,Qwen,M1,depth:Qwen,shown,scored,0.00015625,100,1.8686706,1.9220939,1.7609934,2.4181199,,inside,-0.053423359,-0.028588966,0.028588966,,False
+no_swarm,Gemma,M1,depth:Gemma,shown,scored,0.00015625,100,2.4677408,2.2302087,1.943622,2.9150751,,inside,0.23753204,0.096254859,0.096254859,,False
+no_swarm,pooled,M1,tail_slope,diagnostic,scored,0.00015625,100,1.9456224,1.9967629,1.9762473,2.024191,,below,-0.051140481,-0.026284896,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,M1p,degree_shape,counted,scored,0.00015625,100,0.11355885,0.0037215368,,0.0075213305,True,real tail heavier,0.10983732,0.96722812,0.11355885,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,M1p,leaf_share,counted,scored,0.00015625,100,0.91869112,0.92095391,0.9199468,0.92199951,True,below,-0.0022627938,-0.0024630627,0.0024630627,,False
+no_swarm,pooled,M1p,top10_share,counted,scored,0.00015625,100,0.16259715,0.53051832,0.49532495,0.56918342,True,below,-0.36792116,-2.2627774,2.2627774,,False
+no_swarm,pooled,M1p,top20_overlap,counted,scored,0.00015625,100,0.6,0.9,0.8,0.95,True,below,-0.3,-0.5,0.5,,False
+no_swarm,families,M1p,depth,counted,scored,0.00015625,100,2.137507,1.5300867,1.4125758,1.8239279,True,above,0.60742026,0.28417229,0.28417229,,False
+no_swarm,pooled,M1p,young_share,shown,scored,0.00015625,100,0.27700324,0.014536717,0.014031837,0.01519162,,above,0.26246653,0.94752149,0.94752149,,False
+no_swarm,Llama,M1p,depth:Llama,shown,scored,0.00015625,100,1.9920298,1.307314,1.2219196,1.8886402,,above,0.6847158,0.3437277,0.3437277,,False
+no_swarm,Mistral,M1p,depth:Mistral,shown,scored,0.00015625,100,2.2215868,1.6731109,1.4820478,2.4168228,,inside,0.54847591,0.24688476,0.24688476,,False
+no_swarm,Qwen,M1p,depth:Qwen,shown,scored,0.00015625,100,1.8686706,1.6182762,1.4788134,2.2500003,,inside,0.25039437,0.13399599,0.13399599,,False
+no_swarm,Gemma,M1p,depth:Gemma,shown,scored,0.00015625,100,2.4677408,1.3015501,1.2038923,2.1796479,,above,1.1661907,0.47257422,0.47257422,,False
+no_swarm,pooled,M1p,tail_slope,diagnostic,scored,0.00015625,100,1.9456224,2.0129326,1.9884205,2.0378049,,below,-0.067310176,-0.034595704,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,M2,degree_shape,counted,scored,0.00015625,100,0.14303851,0.01090517,,0.030034223,True,real tail heavier,0.13213334,0.9237606,0.14303851,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,M2,leaf_share,counted,scored,0.00015625,100,0.91869112,0.93095161,0.92563807,0.93914009,True,below,-0.012260487,-0.013345603,0.013345603,,False
+no_swarm,pooled,M2,top10_share,counted,scored,0.00015625,100,0.16259715,0.61406671,0.44365934,0.78930899,True,below,-0.45146956,-2.7766141,2.7766141,,False
+no_swarm,pooled,M2,top20_overlap,counted,scored,0.00015625,100,0.6,0.9,0.75,0.95,True,below,-0.3,-0.5,0.5,,False
+no_swarm,families,M2,depth,counted,scored,0.00015625,100,2.137507,2.0849477,1.7705209,2.5211781,False,inside,0.052559236,0.024589036,0.024589036,,False
+no_swarm,pooled,M2,young_share,shown,scored,0.00015625,100,0.27700324,0.012359213,0.010155579,0.01352155,,above,0.26464403,0.95538242,0.95538242,,False
+no_swarm,Llama,M2,depth:Llama,shown,scored,0.00015625,100,1.9920298,1.9876282,1.3265869,2.7168668,,inside,0.0044015854,0.0022095982,0.0022095982,,False
+no_swarm,Mistral,M2,depth:Mistral,shown,scored,0.00015625,100,2.2215868,2.1332745,1.4888834,3.1080798,,inside,0.088312241,0.039751876,0.039751876,,False
+no_swarm,Qwen,M2,depth:Qwen,shown,scored,0.00015625,100,1.8686706,1.9900469,1.2772678,2.5906351,,inside,-0.12137628,-0.064953277,0.064953277,,False
+no_swarm,Gemma,M2,depth:Gemma,shown,scored,0.00015625,100,2.4677408,2.3572196,1.6035787,3.1863212,,inside,0.11052118,0.044786381,0.044786381,,False
+no_swarm,pooled,M2,tail_slope,diagnostic,scored,0.00015625,100,1.9456224,2.0311617,1.9569223,2.1859513,,below,-0.085539349,-0.043965031,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,M3,degree_shape,counted,scored,0.000625,100,0.10044148,0.016227099,,0.063620715,True,real tail lighter,0.084214385,0.83844227,0.10044148,largest gap at x = 5; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,M3,leaf_share,counted,scored,0.000625,100,0.91869112,0.94582726,0.94165381,0.95816541,True,below,-0.027136144,-0.029537832,0.029537832,,False
+no_swarm,pooled,M3,top10_share,counted,scored,0.000625,100,0.16259715,0.43189964,0.26442473,0.72146292,True,below,-0.26930248,-1.6562558,1.6562558,,False
+no_swarm,pooled,M3,top20_overlap,counted,scored,0.000625,100,0.6,0.9,0.75,0.9,True,below,-0.3,-0.5,0.5,,False
+no_swarm,families,M3,depth,counted,scored,0.000625,100,2.137507,5.9903803,4.8293298,7.3032736,True,below,-3.8528733,-1.802508,1.802508,,False
+no_swarm,pooled,M3,young_share,shown,scored,0.000625,100,0.27700324,0.1366091,0.067914702,0.17189863,,above,0.14039414,0.50683213,0.50683213,,False
+no_swarm,Llama,M3,depth:Llama,shown,scored,0.000625,100,1.9920298,6.4960436,4.4031113,10.343767,,below,-4.5040138,-2.2610174,2.2610174,,False
+no_swarm,Mistral,M3,depth:Mistral,shown,scored,0.000625,100,2.2215868,4.8140971,3.6296666,6.231644,,below,-2.5925103,-1.1669634,1.1669634,,False
+no_swarm,Qwen,M3,depth:Qwen,shown,scored,0.000625,100,1.8686706,7.3261509,4.1832532,10.855851,,below,-5.4574803,-2.9205149,2.9205149,,False
+no_swarm,Gemma,M3,depth:Gemma,shown,scored,0.000625,100,2.4677408,5.1088978,3.4986549,6.2381136,,below,-2.6411571,-1.0702733,1.0702733,,False
+no_swarm,pooled,M3,tail_slope,diagnostic,scored,0.000625,100,1.9456224,1.9191701,1.8704875,2.0746471,,inside,0.026452305,0.013595806,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,joint,degree_shape,counted,scored,0.000625,100,0.12272756,0.023014709,,0.053764029,True,real tail heavier,0.099712853,0.81247319,0.12272756,largest gap at x = 2; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,joint,leaf_share,counted,scored,0.000625,100,0.91869112,0.92707863,0.9135913,0.94200232,False,inside,-0.0083875066,-0.009129844,0.009129844,,False
+no_swarm,pooled,joint,top10_share,counted,scored,0.000625,100,0.16259715,0.66154553,0.4647276,0.79221857,True,below,-0.49894837,-3.0686169,3.0686169,,False
+no_swarm,pooled,joint,top20_overlap,counted,scored,0.000625,100,0.6,0.85,0.7,0.9,True,below,-0.25,-0.41666667,0.41666667,,False
+no_swarm,families,joint,depth,counted,scored,0.000625,100,2.137507,4.1786377,2.9458764,6.0969053,True,below,-2.0411307,-0.95491185,0.95491185,,False
+no_swarm,pooled,joint,young_share,shown,scored,0.000625,100,0.27700324,0.13220904,0.070558342,0.22772518,,above,0.1447942,0.52271663,0.52271663,,False
+no_swarm,Llama,joint,depth:Llama,shown,scored,0.000625,100,1.9920298,5.5683502,3.4454566,9.7298443,,below,-3.5763205,-1.7953148,1.7953148,,False
+no_swarm,Mistral,joint,depth:Mistral,shown,scored,0.000625,100,2.2215868,1.5315314,1.3904067,2.4035783,,inside,0.69005537,0.31061374,0.31061374,,False
+no_swarm,Qwen,joint,depth:Qwen,shown,scored,0.000625,100,1.8686706,7.273418,2.2201523,12.923486,,below,-5.4047475,-2.8922955,2.8922955,,False
+no_swarm,Gemma,joint,depth:Gemma,shown,scored,0.000625,100,2.4677408,1.7623825,1.558063,3.7807921,,inside,0.70535823,0.28583158,0.28583158,,False
+no_swarm,pooled,joint,tail_slope,diagnostic,scored,0.000625,100,1.9456224,2.1185292,2.0107691,2.3084493,,below,-0.17290677,-0.088869645,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+no_swarm,pooled,gamma,degree_shape,counted,scored,0.00015625,100,0.14497737,0.002469116,,0.0041688603,True,real tail lighter,0.14250825,0.98296896,0.14497737,largest gap at x = 4; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+no_swarm,pooled,gamma,leaf_share,counted,scored,0.00015625,100,0.91869112,0.81761124,0.81635461,0.81875456,True,above,0.10107988,0.11002597,0.11002597,,False
+no_swarm,pooled,gamma,top10_share,counted,scored,0.00015625,100,0.16259715,0.0064820075,0.0056082208,0.0077437325,True,above,0.15611515,0.96013456,0.96013456,,False
+no_swarm,pooled,gamma,top20_overlap,counted,scored,0.00015625,100,0.6,0.15,0.1,0.25,True,above,0.45,0.75,0.75,,False
+no_swarm,families,gamma,depth,counted,scored,0.00015625,100,2.137507,8.8551879,7.6700584,10.11026,True,below,-6.717681,-3.1427645,3.1427645,,False
+no_swarm,pooled,gamma,young_share,shown,scored,0.00015625,100,0.27700324,0.1653882,0.16228638,0.16781303,,above,0.11161505,0.40293769,0.40293769,,False
+no_swarm,Llama,gamma,depth:Llama,shown,scored,0.00015625,100,1.9920298,8.4804406,6.9968047,11.039898,,below,-6.4884108,-3.2571857,3.2571857,,False
+no_swarm,Mistral,gamma,depth:Mistral,shown,scored,0.00015625,100,2.2215868,9.3259157,7.0123753,12.384958,,below,-7.1043289,-3.1978625,3.1978625,,False
+no_swarm,Qwen,gamma,depth:Qwen,shown,scored,0.00015625,100,1.8686706,8.5520972,7.2758107,10.332056,,below,-6.6834267,-3.5765676,3.5765676,,False
+no_swarm,Gemma,gamma,depth:Gemma,shown,scored,0.00015625,100,2.4677408,8.5880508,6.9214702,11.555006,,below,-6.12031,-2.4801268,2.4801268,,False
+no_swarm,pooled,gamma,tail_slope,diagnostic,scored,0.00015625,100,1.9456224,2.1518011,2.1419334,2.1604577,,below,-0.20617868,-0.10597055,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,M0,degree_shape,counted,scored,0.00015625,100,0.126029,0.0011173125,,0.0020600106,True,real tail heavier,0.12491169,0.99113448,0.126029,largest gap at x = 6; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,M0,leaf_share,counted,scored,0.00015625,100,0.96688925,0.48894858,0.48798418,0.48997524,True,above,0.47794067,0.49430757,0.49430757,,False
+quant_collapsed,pooled,M0,top10_share,counted,scored,0.00015625,100,0.39618517,0.000458804,0.00042421392,0.00048641854,True,above,0.39572636,0.99884195,0.99884195,,False
+quant_collapsed,pooled,M0,top20_overlap,counted,scored,0.00015625,100,0.65,0,0,0,True,above,0.65,1,1,,False
+quant_collapsed,families,M0,depth,counted,scored,0.00015625,100,1.5853229,8.9247301,8.5817635,9.289042,True,below,-7.3394072,-4.6295978,4.6295978,,False
+quant_collapsed,pooled,M0,young_share,shown,scored,0.00015625,100,0.14535431,0.10368768,0.10216364,0.10572595,,above,0.041666624,0.28665559,0.28665559,,False
+quant_collapsed,Llama,M0,depth:Llama,shown,scored,0.00015625,100,1.6377393,8.1645749,7.5809758,8.6861931,,below,-6.5268355,-3.9852713,3.9852713,,False
+quant_collapsed,Mistral,M0,depth:Mistral,shown,scored,0.00015625,100,1.728994,9.1555238,8.3217081,10.429199,,below,-7.4265299,-4.2952896,4.2952896,,False
+quant_collapsed,Qwen,M0,depth:Qwen,shown,scored,0.00015625,100,1.4676278,8.8551797,8.511234,9.4230615,,below,-7.3875519,-5.0336684,5.0336684,,False
+quant_collapsed,Gemma,M0,depth:Gemma,shown,scored,0.00015625,100,1.5069303,9.4076372,8.8132504,10.134191,,below,-7.9007069,-5.2429147,5.2429147,,False
+quant_collapsed,pooled,M0,tail_slope,diagnostic,scored,0.00015625,100,1.7684152,3,3,3,,below,-1.2315848,-0.69643414,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,M1,degree_shape,counted,scored,0.00015625,100,0.053547271,0.0073977997,,0.013998927,True,real tail lighter,0.046149472,0.86184544,0.053547271,largest gap at x = 3; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,M1,leaf_share,counted,scored,0.00015625,100,0.96688925,0.97640412,0.97576782,0.97714599,True,below,-0.0095148778,-0.0098407112,0.0098407112,,False
+quant_collapsed,pooled,M1,top10_share,counted,scored,0.00015625,100,0.39618517,0.81564709,0.76609057,0.84493194,True,below,-0.41946192,-1.0587522,1.0587522,,False
+quant_collapsed,pooled,M1,top20_overlap,counted,scored,0.00015625,100,0.65,0.85,0.8,0.95,True,below,-0.2,-0.30769231,0.30769231,,False
+quant_collapsed,families,M1,depth,counted,scored,0.00015625,100,1.5853229,1.5380889,1.4286197,1.7732547,False,inside,0.047233906,0.029794503,0.029794503,,False
+quant_collapsed,pooled,M1,young_share,shown,scored,0.00015625,100,0.14535431,0.0024668255,0.0022393833,0.0027382168,,above,0.14288748,0.98302888,0.98302888,,False
+quant_collapsed,Llama,M1,depth:Llama,shown,scored,0.00015625,100,1.6377393,1.5759272,1.4234768,2.0193408,,inside,0.061812151,0.037742362,0.037742362,,False
+quant_collapsed,Mistral,M1,depth:Mistral,shown,scored,0.00015625,100,1.728994,1.9221815,1.6383227,2.6299373,,inside,-0.19318748,-0.11173404,0.11173404,,False
+quant_collapsed,Qwen,M1,depth:Qwen,shown,scored,0.00015625,100,1.4676278,1.1350139,1.0775048,1.2924398,,above,0.3326139,0.22663368,0.22663368,,False
+quant_collapsed,Gemma,M1,depth:Gemma,shown,scored,0.00015625,100,1.5069303,1.4401009,1.330385,1.8375002,,inside,0.06682938,0.044348024,0.044348024,,False
+quant_collapsed,pooled,M1,tail_slope,diagnostic,scored,0.00015625,100,1.7684152,1.9045826,1.8528737,1.9469143,,below,-0.13616733,-0.076999639,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,M1p,degree_shape,counted,scored,0.00015625,100,0.052258845,0.0078825961,,0.01584244,True,real tail lighter,0.044376249,0.84916245,0.052258845,largest gap at x = 3; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,M1p,leaf_share,counted,scored,0.00015625,100,0.96688925,0.97664121,0.97595231,0.97751174,True,below,-0.0097519619,-0.010085914,0.010085914,,False
+quant_collapsed,pooled,M1p,top10_share,counted,scored,0.00015625,100,0.39618517,0.81732409,0.76820855,0.85047923,True,below,-0.42113893,-1.0629851,1.0629851,,False
+quant_collapsed,pooled,M1p,top20_overlap,counted,scored,0.00015625,100,0.65,0.85,0.8,0.92625,True,below,-0.2,-0.30769231,0.30769231,,False
+quant_collapsed,families,M1p,depth,counted,scored,0.00015625,100,1.5853229,1.1660771,1.1144184,1.4213802,True,above,0.41924571,0.26445447,0.26445447,,False
+quant_collapsed,pooled,M1p,young_share,shown,scored,0.00015625,100,0.14535431,0.0024546736,0.002122118,0.0027220143,,above,0.14289963,0.98311248,0.98311248,,False
+quant_collapsed,Llama,M1p,depth:Llama,shown,scored,0.00015625,100,1.6377393,1.2223541,1.1546764,1.6657588,,inside,0.4153852,0.25363328,0.25363328,,False
+quant_collapsed,Mistral,M1p,depth:Mistral,shown,scored,0.00015625,100,1.728994,1.1807311,1.1329585,2.1349312,,inside,0.5482629,0.31709937,0.31709937,,False
+quant_collapsed,Qwen,M1p,depth:Qwen,shown,scored,0.00015625,100,1.4676278,1.1567647,1.0983207,1.4776117,,inside,0.31086317,0.21181335,0.21181335,,False
+quant_collapsed,Gemma,M1p,depth:Gemma,shown,scored,0.00015625,100,1.5069303,1.0054283,1.0039096,1.3584833,,above,0.50150197,0.33279706,0.33279706,,False
+quant_collapsed,pooled,M1p,tail_slope,diagnostic,scored,0.00015625,100,1.7684152,1.8994244,1.8537675,1.9532566,,below,-0.13100913,-0.074082785,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,M2,degree_shape,counted,scored,0.00015625,100,0.014016731,0.014766936,,0.040705695,False,real tail heavier,-0.00075020508,-0.053522116,0.014016731,largest gap at x = 9; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,M2,leaf_share,counted,scored,0.00015625,100,0.96688925,0.98109179,0.9788863,0.98404341,True,below,-0.014202542,-0.014688903,0.014688903,,False
+quant_collapsed,pooled,M2,top10_share,counted,scored,0.00015625,100,0.39618517,0.86643482,0.72897275,0.93498524,True,below,-0.47024965,-1.1869441,1.1869441,,False
+quant_collapsed,pooled,M2,top20_overlap,counted,scored,0.00015625,100,0.65,0.875,0.75,0.95,True,below,-0.225,-0.34615385,0.34615385,,False
+quant_collapsed,families,M2,depth,counted,scored,0.00015625,100,1.5853229,1.6816712,1.3924338,2.197542,False,inside,-0.096348345,-0.06077522,0.06077522,,False
+quant_collapsed,pooled,M2,young_share,shown,scored,0.00015625,100,0.14535431,0.0018389799,0.0014416144,0.0022768515,,above,0.14351533,0.98734829,0.98734829,,False
+quant_collapsed,Llama,M2,depth:Llama,shown,scored,0.00015625,100,1.6377393,1.5595602,1.2394307,2.4803761,,inside,0.07817918,0.047736034,0.047736034,,False
+quant_collapsed,Mistral,M2,depth:Mistral,shown,scored,0.00015625,100,1.728994,2.0469946,1.4123352,3.063727,,inside,-0.31800063,-0.18392235,0.18392235,,False
+quant_collapsed,Qwen,M2,depth:Qwen,shown,scored,0.00015625,100,1.4676278,1.1895228,1.0350544,2.0054621,,inside,0.27810505,0.1894929,0.1894929,,False
+quant_collapsed,Gemma,M2,depth:Gemma,shown,scored,0.00015625,100,1.5069303,1.6455929,1.145808,2.5895417,,inside,-0.1386626,-0.092016597,0.092016597,,False
+quant_collapsed,pooled,M2,tail_slope,diagnostic,scored,0.00015625,100,1.7684152,1.9120676,1.7922498,2.0710775,,below,-0.14365238,-0.08123227,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,M3,degree_shape,counted,scored,0.000625,100,0.078644466,0.025299681,,0.062564707,True,real tail lighter,0.053344785,0.6783031,0.078644466,largest gap at x = 3; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,M3,leaf_share,counted,scored,0.000625,100,0.96688925,0.9887295,0.98654007,0.99101489,True,below,-0.021840253,-0.022588164,0.022588164,,False
+quant_collapsed,pooled,M3,top10_share,counted,scored,0.000625,100,0.39618517,0.82130087,0.580707,0.92669218,True,below,-0.42511571,-1.0730228,1.0730228,,False
+quant_collapsed,pooled,M3,top20_overlap,counted,scored,0.000625,100,0.65,0.9,0.8,0.95,True,below,-0.25,-0.38461538,0.38461538,,False
+quant_collapsed,families,M3,depth,counted,scored,0.000625,100,1.5853229,4.2058441,3.3583224,5.2604614,True,below,-2.6205212,-1.652989,1.652989,,False
+quant_collapsed,pooled,M3,young_share,shown,scored,0.000625,100,0.14535431,0.015064243,0.0099637065,0.026487791,,above,0.13029006,0.89636191,0.89636191,,False
+quant_collapsed,Llama,M3,depth:Llama,shown,scored,0.000625,100,1.6377393,4.5459257,2.0888083,7.0967695,,below,-2.9081863,-1.7757321,1.7757321,,False
+quant_collapsed,Mistral,M3,depth:Mistral,shown,scored,0.000625,100,1.728994,3.7405218,2.6419045,5.2697491,,below,-2.0115278,-1.1634094,1.1634094,,False
+quant_collapsed,Qwen,M3,depth:Qwen,shown,scored,0.000625,100,1.4676278,4.8773494,3.0491336,7.3747082,,below,-3.4097216,-2.3232876,2.3232876,,False
+quant_collapsed,Gemma,M3,depth:Gemma,shown,scored,0.000625,100,1.5069303,3.6716977,2.3625218,5.3072531,,below,-2.1647674,-1.4365412,1.4365412,,False
+quant_collapsed,pooled,M3,tail_slope,diagnostic,scored,0.000625,100,1.7684152,1.7416019,1.658484,1.8746609,,inside,0.026813388,0.015162382,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,joint,degree_shape,counted,scored,0.000625,100,0.027771468,0.021021523,,0.048099991,False,real tail heavier,0.006749945,0.24305323,0.027771468,largest gap at x = 6; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,joint,leaf_share,counted,scored,0.000625,100,0.96688925,0.9808472,0.97864164,0.98173139,True,below,-0.013957955,-0.01443594,0.01443594,,False
+quant_collapsed,pooled,joint,top10_share,counted,scored,0.000625,100,0.39618517,0.88718312,0.76748043,0.9272864,True,below,-0.49099795,-1.2393143,1.2393143,,False
+quant_collapsed,pooled,joint,top20_overlap,counted,scored,0.000625,100,0.65,0.85,0.7,0.92625,True,below,-0.2,-0.30769231,0.30769231,,False
+quant_collapsed,families,joint,depth,counted,scored,0.000625,100,1.5853229,2.625752,1.8907276,3.4750176,True,below,-1.0404292,-0.6562885,0.6562885,,False
+quant_collapsed,pooled,joint,young_share,shown,scored,0.000625,100,0.14535431,0.028678365,0.02588911,0.036341524,,above,0.11667594,0.80270027,0.80270027,,False
+quant_collapsed,Llama,joint,depth:Llama,shown,scored,0.000625,100,1.6377393,3.1875848,1.8999044,6.2035288,,below,-1.5498455,-0.9463322,0.9463322,,False
+quant_collapsed,Mistral,joint,depth:Mistral,shown,scored,0.000625,100,1.728994,1.1754541,1.1470626,2.1142422,,inside,0.55353988,0.32015142,0.32015142,,False
+quant_collapsed,Qwen,joint,depth:Qwen,shown,scored,0.000625,100,1.4676278,4.0252573,2.0307277,6.6978654,,below,-2.5576295,-1.7426962,1.7426962,,False
+quant_collapsed,Gemma,joint,depth:Gemma,shown,scored,0.000625,100,1.5069303,1.6418951,1.216111,2.6608468,,inside,-0.13496482,-0.089562749,0.089562749,,False
+quant_collapsed,pooled,joint,tail_slope,diagnostic,scored,0.000625,100,1.7684152,1.9371468,1.8195582,2.1041463,,below,-0.16873154,-0.095413982,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+quant_collapsed,pooled,gamma,degree_shape,counted,scored,0.00015625,100,0.30353946,0.0040798536,,0.0072404143,True,real tail lighter,0.29945961,0.98655907,0.30353946,largest gap at x = 3; hi is the 95th percentile of the distances of the rung's own networks to their median curve,False
+quant_collapsed,pooled,gamma,leaf_share,counted,scored,0.00015625,100,0.96688925,0.92686704,0.92602261,0.92754003,True,above,0.040022208,0.041392753,0.041392753,,False
+quant_collapsed,pooled,gamma,top10_share,counted,scored,0.00015625,100,0.39618517,0.018708848,0.015393162,0.022993991,True,above,0.37747632,0.95277752,0.95277752,,False
+quant_collapsed,pooled,gamma,top20_overlap,counted,scored,0.00015625,100,0.65,0.3,0.25,0.4,True,above,0.35,0.53846154,0.53846154,,False
+quant_collapsed,families,gamma,depth,counted,scored,0.00015625,100,1.5853229,8.8694165,7.6950444,10.382238,True,below,-7.2840936,-4.5947068,4.5947068,,False
+quant_collapsed,pooled,gamma,young_share,shown,scored,0.00015625,100,0.14535431,0.10381325,0.100768,0.10756939,,above,0.041541055,0.28579171,0.28579171,,False
+quant_collapsed,Llama,gamma,depth:Llama,shown,scored,0.00015625,100,1.6377393,8.0280228,6.5397388,10.786795,,below,-6.3902834,-3.9018929,3.9018929,,False
+quant_collapsed,Mistral,gamma,depth:Mistral,shown,scored,0.00015625,100,1.728994,9.2041491,6.2427877,12.240683,,below,-7.4751551,-4.3234131,4.3234131,,False
+quant_collapsed,Qwen,gamma,depth:Qwen,shown,scored,0.00015625,100,1.4676278,8.7815177,6.2670217,12.707271,,below,-7.3138899,-4.9834772,4.9834772,,False
+quant_collapsed,Gemma,gamma,depth:Gemma,shown,scored,0.00015625,100,1.5069303,9.3300002,7.3336506,12.804755,,below,-7.8230699,-5.1913947,5.1913947,,False
+quant_collapsed,pooled,gamma,tail_slope,diagnostic,scored,0.00015625,100,1.7684152,1.7708399,1.7633835,1.7773463,,inside,-0.0024246046,-0.0013710607,,"diagnostic (D-15): x_min 5, the pooled four-family network, models with at least 5 children, at least 50 of them needed for a fit; no fail and no vote",False
+full,base:Llama-3.1-8B,n/a,models,shown,not scored,,0,21946,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Llama-3.1-8B,n/a,links,shown,not scored,,0,23015,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Llama-3.1-8B,n/a,leaf_share,shown,not scored,,0,0.92180807,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Llama-3.1-8B,n/a,top10_share,shown,not scored,,0,0.73895286,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Llama-3.1-8B,n/a,mean_depth,shown,not scored,,0,2.422446,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Llama-3.1-8B,n/a,kmax_over_n,shown,not scored,,0,0.33732799,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Mistral-7B,n/a,models,shown,not scored,,0,15107,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Mistral-7B,n/a,links,shown,not scored,,0,15926,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Mistral-7B,n/a,leaf_share,shown,not scored,,0,0.90236314,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Mistral-7B,n/a,top10_share,shown,not scored,,0,0.69138516,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Mistral-7B,n/a,mean_depth,shown,not scored,,0,1.9418812,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Mistral-7B,n/a,kmax_over_n,shown,not scored,,0,0.26802145,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Qwen2.5-7B,n/a,models,shown,not scored,,0,23266,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Qwen2.5-7B,n/a,links,shown,not scored,,0,24093,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Qwen2.5-7B,n/a,leaf_share,shown,not scored,,0,0.94197541,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Qwen2.5-7B,n/a,top10_share,shown,not scored,,0,0.78902586,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Qwen2.5-7B,n/a,mean_depth,shown,not scored,,0,2.525187,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Qwen2.5-7B,n/a,kmax_over_n,shown,not scored,,0,0.29149832,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Gemma-2-9B,n/a,models,shown,not scored,,0,5189,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Gemma-2-9B,n/a,links,shown,not scored,,0,5909,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Gemma-2-9B,n/a,leaf_share,shown,not scored,,0,0.80786279,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Gemma-2-9B,n/a,top10_share,shown,not scored,,0,0.53951599,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Gemma-2-9B,n/a,mean_depth,shown,not scored,,0,3.7909038,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+full,base:Gemma-2-9B,n/a,kmax_over_n,shown,not scored,,0,0.23434188,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Llama-3.1-8B,n/a,models,shown,not scored,,0,21946,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Llama-3.1-8B,n/a,links,shown,not scored,,0,23015,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Llama-3.1-8B,n/a,leaf_share,shown,not scored,,0,0.92180807,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Llama-3.1-8B,n/a,top10_share,shown,not scored,,0,0.73895286,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Llama-3.1-8B,n/a,mean_depth,shown,not scored,,0,2.422446,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Llama-3.1-8B,n/a,kmax_over_n,shown,not scored,,0,0.33732799,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Mistral-7B,n/a,models,shown,not scored,,0,15107,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Mistral-7B,n/a,links,shown,not scored,,0,15926,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Mistral-7B,n/a,leaf_share,shown,not scored,,0,0.90236314,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Mistral-7B,n/a,top10_share,shown,not scored,,0,0.69138516,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Mistral-7B,n/a,mean_depth,shown,not scored,,0,1.9418812,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Mistral-7B,n/a,kmax_over_n,shown,not scored,,0,0.26802145,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Qwen2.5-7B,n/a,models,shown,not scored,,0,23266,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Qwen2.5-7B,n/a,links,shown,not scored,,0,24093,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Qwen2.5-7B,n/a,leaf_share,shown,not scored,,0,0.94197541,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Qwen2.5-7B,n/a,top10_share,shown,not scored,,0,0.78902586,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Qwen2.5-7B,n/a,mean_depth,shown,not scored,,0,2.525187,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Qwen2.5-7B,n/a,kmax_over_n,shown,not scored,,0,0.29149832,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Gemma-2-9B,n/a,models,shown,not scored,,0,5189,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Gemma-2-9B,n/a,links,shown,not scored,,0,5909,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Gemma-2-9B,n/a,leaf_share,shown,not scored,,0,0.80786279,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Gemma-2-9B,n/a,top10_share,shown,not scored,,0,0.53951599,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Gemma-2-9B,n/a,mean_depth,shown,not scored,,0,3.7909038,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+no_swarm,base:Gemma-2-9B,n/a,kmax_over_n,shown,not scored,,0,0.23434188,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Llama-3.1-8B,n/a,models,shown,not scored,,0,16841,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Llama-3.1-8B,n/a,links,shown,not scored,,0,17910,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Llama-3.1-8B,n/a,leaf_share,shown,not scored,,0,0.95035924,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Llama-3.1-8B,n/a,top10_share,shown,not scored,,0,0.86454495,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Llama-3.1-8B,n/a,mean_depth,shown,not scored,,0,2.1019536,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Llama-3.1-8B,n/a,kmax_over_n,shown,not scored,,0,0.4777626,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Mistral-7B,n/a,models,shown,not scored,,0,12782,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Mistral-7B,n/a,links,shown,not scored,,0,13600,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Mistral-7B,n/a,leaf_share,shown,not scored,,0,0.93357847,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Mistral-7B,n/a,top10_share,shown,not scored,,0,0.81639706,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Mistral-7B,n/a,mean_depth,shown,not scored,,0,1.6522453,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Mistral-7B,n/a,kmax_over_n,shown,not scored,,0,0.30386481,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Qwen2.5-7B,n/a,models,shown,not scored,,0,19756,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Qwen2.5-7B,n/a,links,shown,not scored,,0,20581,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Qwen2.5-7B,n/a,leaf_share,shown,not scored,,0,0.97408382,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Qwen2.5-7B,n/a,top10_share,shown,not scored,,0,0.91195763,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Qwen2.5-7B,n/a,mean_depth,shown,not scored,,0,2.4051934,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Qwen2.5-7B,n/a,kmax_over_n,shown,not scored,,0,0.34986839,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Gemma-2-9B,n/a,models,shown,not scored,,0,3515,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Gemma-2-9B,n/a,links,shown,not scored,,0,4235,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Gemma-2-9B,n/a,leaf_share,shown,not scored,,0,0.76984353,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Gemma-2-9B,n/a,top10_share,shown,not scored,,0,0.64769776,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Gemma-2-9B,n/a,mean_depth,shown,not scored,,0,2.9940256,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
+quant_collapsed,base:Gemma-2-9B,n/a,kmax_over_n,shown,not scored,,0,0.38349929,,,,,,,,,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,False
