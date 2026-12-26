@@ -186,7 +186,7 @@ def test_split_run_equals_single_run(name, step):
 
     order, et = engine_order(schedule)
     starts = [i for i in batch_starts(et, step) if et[i - 1] < et[i]]  # a cut needs a new second
-    at = starts[len(starts) // 2]
+    at = min(starts, key=lambda i: abs(i - len(et) // 2))  # batches grow at a coarse step: the middle event, not the middle batch
     cut = int(et[at])
     past = order[:at]
     nodes = single.nodes[["families", "author", "is_swarm"]]
