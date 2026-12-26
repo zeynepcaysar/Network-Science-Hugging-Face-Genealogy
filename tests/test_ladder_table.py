@@ -592,3 +592,25 @@ def test_wording(out):
     for word in ("causes", "caused by", "proves", "best model"):
         assert word not in low, word
     assert "consistent with" in low
+
+
+def test_stats_figure_marks_each_rungs_own_distance():
+    """Degree shape is a distance to the rung's own median curve, so every rung has its own real value; the other statistics have one line for all rungs."""
+    _, ladder_table = lazy()
+    rungs = ("M0", "M1", "M2")
+    rows = [{"version": "full", "rung": r, "statistic": s, "status": "scored", "median": 0.1, "lo": 0.05, "hi": 0.2, "real": (0.3 + 0.1 * i if s == "degree_shape" else 0.7)}
+            for s in ladder_table.validation_rule.COUNTED for i, r in enumerate(rungs)]
+    fig = ladder_table.stats_figure(pd.DataFrame(rows), ("full",), rungs)
+    try:
+        for ax, statistic in zip(fig.axes, ladder_table.validation_rule.COUNTED):
+            lines = [[seg for seg in c.get_segments()] for c in ax.collections if c.get_label() == "real network"]
+            if statistic == "degree_shape":
+                marks = sorted((float(seg[:, 0].mean()), float(seg[0, 1])) for found in lines for seg in found)
+                assert marks == [pytest.approx((0, 0.3)), pytest.approx((1, 0.4)), pytest.approx((2, 0.5))]
+                assert not [l for l in ax.lines if l.get_label() == "real network"]
+            else:
+                assert not lines and [float(l.get_ydata()[0]) for l in ax.lines if l.get_label() == "real network"] == [0.7]
+        assert [t.get_text() for t in fig.legends[0].get_texts()] == ["real network"]
+    finally:
+        import matplotlib.pyplot as plt
+        plt.close(fig)
