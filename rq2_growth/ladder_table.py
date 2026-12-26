@@ -375,7 +375,8 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
 
 # ---------------------------------------------------------------- figures
 def stats_figure(frame, versions, rungs):
-    """Rows: the five counted statistics; columns: the versions. Per rung the median and the 95% band of the simulated networks, and the real value as a black line."""
+    """Rows: the five counted statistics; columns: the versions. Per rung the median and the 95% band of the simulated networks, and the real value as a black line.
+    Degree shape is a distance to the rung's own median curve, so there the real network has one value, and one short black mark, per rung."""
     load.use_style()
     import matplotlib.pyplot as plt
 
@@ -393,7 +394,10 @@ def stats_figure(frame, versions, rungs):
                 ax.vlines(x, low, row["hi"], color=RUNG_COLORS[rung], linewidth=3.0, zorder=2)
                 ax.plot([x], [row["median"]], marker="o", markersize=5, color=RUNG_COLORS[rung], zorder=3)
             real = mine["real"].dropna()
-            if len(real):
+            if statistic == "degree_shape" and len(real):
+                at = np.array([rungs.index(r) for r in real.index], float)
+                ax.hlines(real.to_numpy(float), at - 0.35, at + 0.35, color="black", linewidth=1.4, zorder=4, label="real network")
+            elif len(real):
                 ax.axhline(float(real.iloc[0]), color="black", linewidth=1.4, zorder=1, label="real network")
             ax.set_xticks(range(len(rungs)))
             ax.set_xticklabels([SHORT[r] for r in rungs], rotation=45, ha="right", fontsize=8)
