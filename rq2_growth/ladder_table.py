@@ -306,9 +306,10 @@ def run_findings(counters):
              "with positive weight and took the fallback of load.simulate. No slot was capped and no edge was short in any network "
              f"(counted: {sum(c['capped'] for c in counters.values()):,} capped slots, {sum(c['short'] for c in counters.values()):,} short edges)."]
     if cells:
-        lines.append("The fallback is confined to " + "; ".join(f"{v} {g} {SHORT.get(r, r)} ({c['with_fallback']} networks, {c['fallback_slots']:,} slots)" for (v, g, r), c in cells) + ". "
-                     "These are cells with the steepest kernels (M1′ and the joint fit) on the arrival schedules with the fewest slots and slots with many parents; that this is the cause "
-                     "was not traced, it is what the counts are consistent with.")
+        word = lambda n, one, many: f"{n:,} {one if n == 1 else many}"   # noqa: E731
+        lines.append("The fallback is confined to " + "; ".join(f"{v} {g} {SHORT.get(r, r)} ({word(c['with_fallback'], 'network', 'networks')}, {word(c['fallback_slots'], 'slot', 'slots')})"
+                                                               for (v, g, r), c in cells) + ". load.simulate documents the fallback as reached when a slot asks for more distinct parents than it has models with "
+                     "positive weight; the cause of these cells was not traced.")
     lines.append(f"Networks without a tail slope. {sum(c['no_tail_slope'] for c in counters.values()):,} of the {total:,} networks have no tail slope, because fewer than "
                  f"{score_table.tail_fit.MIN_TAIL} models have {score_table.tail_fit.XMIN} or more children (the fit of tail_fit needs that many)"
                  + ("." if not lost else ": " + "; ".join(f"{v} {g} {SHORT.get(r, r)} {c['no_tail_slope']} of {c['networks']}" for (v, g, r), c in lost) + ". "
@@ -320,7 +321,7 @@ def m1p_text(betas):
     """The sentence on M1′ at the measured beta (D-03)."""
     exponent = "its exponent is the measured headline beta of each group" + (f" ({', '.join(f'{v} {g3(b)}' for v, b in betas.items())} on the pooled network)" if betas else "")
     return (f"M1′ at the measured beta is M1 in all but name: {exponent}, which is so close to 1 that the two rungs are nearly the same network, and the table gives them separate rows "
-            "only so that this can be seen. A difference between their rows is the difference between beta = 1 and the measured beta, nothing more.")
+            "only so that this can be seen. A difference between their rows is the difference between beta = 1 and the measured beta, and the random draws of 100 networks each, nothing more.")
 
 
 PARAMETER_TEXT = ("The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of 100 networks of one "
