@@ -167,6 +167,8 @@ def test_no_later_link_reaches_a_fit(how):
         was = pre_original(group)
         assert estimated(was), (group, {part: was[part]["note"] for part in NEEDS_A_REFIT})
         assert numbers(refit.pre_cutoff(inp, group)) == numbers(was), group
+        for rung in ("M2", "M3"):  # the history's fitness is a fit on earlier links too (D-12)
+            assert np.array_equal(refit.history_eta(inp, was, rung, group), refit.history_eta(original(), was, rung, group)), (group, rung)
     assert numbers(refit.bundle(inp)) != numbers(refit.bundle(original()))  # the change does move a fit that may see these links
 
 
