@@ -23,6 +23,8 @@ One row per version, rung and statistic, SCORE_COLUMNS in this order:
 A cell of rows without networks has to be named in `absent` with its reason; there is no silent gap. The depth of the four families is formed seed by seed
 and only when all four are there.
 
+The family hold-out (D-13) reads one family on its own: group_rows forms its rows, where the group is the family and the depth is its own and counted.
+
     rows = score_table.score_rows(real, networks, steps, rungs=ladder.RUNGS, absent=None)   # real[version], networks[(version, group, rung)]
     votes = score_table.votes_of(rows); validation_rule.verdict(votes)
 """
@@ -224,6 +226,32 @@ def score_rows(real, networks, steps, rungs=None, versions=None, absent=None, pr
                         out.append(_no_value(row, truth["depth"][name], family[name][1]))
                     else:
                         out.append(_scalar(row, truth["depth"][name], depths[name]))
+    return out
+
+
+def group_rows(real, networks, step, version, group, rung, absent="", provisional=False):
+    """The rows of one rung on one family alone (the family hold-out, D-13): the five counted statistics, the young share (shown) and the tail slope.
+
+    real is {"hist": (k, n), "leaf_share", "top10_share", "top20_overlap", "young_share", "tail_slope", "depth": value} of the family's own network and
+    networks the replicate arrays of that cell. Every statistic is read on that network, so depth is the family's own mean depth and it is counted; no
+    mean over families is formed. A cell without networks passes its reason in `absent` (every row reads "no estimate"); with neither, ValueError.
+    """
+    if not networks and not str(absent).strip():
+        raise ValueError(f"no networks for {version} {group} {rung}: pass them or give the reason in `absent`")
+    out = []
+    for statistic in validation_rule.COUNTED + ("young_share",) + validation_rule.DIAGNOSTIC:
+        role = "counted" if statistic in validation_rule.COUNTED else "diagnostic" if statistic in validation_rule.DIAGNOSTIC else "shown"
+        row = _row(version, group, rung, statistic, role, step, provisional)
+        truth = None if statistic == "degree_shape" else real[statistic]
+        if absent:
+            out.append(_no_value(row, truth, absent))
+        elif statistic == "degree_shape":
+            out.append(_shape(row, real["hist"], networks))
+        else:
+            _scalar(row, truth, [value_of(a, statistic) for a in networks])
+            if statistic == "top20_overlap" and _num(truth) is None:
+                row["note"] = "the family has no two months in a row with a top-20 list"
+            out.append(row)
     return out
 
 
