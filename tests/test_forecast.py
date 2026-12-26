@@ -330,7 +330,8 @@ def test_same_slots_on_both_sides(world, tmp_path, group):
         assert set(zip(real.ids[real.parent], real.ids[real.child])) <= observed
         for rung in ("M1", "M3"):
             sim = forecast.grown_net(tasks[rung], SEEDS[0])
-            assert np.array_equal(real.ids, sim.ids) and np.array_equal(real.node_sec, sim.node_sec)
+            n_roots = start["schedule"].n_roots  # the real side keeps the observed ids of the slots, a grown network names them sim:NNNNNNN
+            assert real.n_nodes == sim.n_nodes and np.array_equal(real.ids[:n_roots], sim.ids[:n_roots]) and np.array_equal(real.node_sec, sim.node_sec)
             old_real, old_sim = real.t < CUT, sim.t < CUT
             for name in ("parent", "child", "t"):
                 assert np.array_equal(getattr(real, name)[old_real], getattr(sim, name)[old_sim]), name
@@ -452,7 +453,7 @@ def test_depth_needs_four_families(base, tmp_path):
     assert len(line) == 1 and "no score on depth (mean over the four families)" in line[0] and "Llama" in line[0] and "fit did not converge" in line[0]
     assert "no counted statistic." not in line[0]
     assert any(l.startswith("Not grown on no_swarm: Llama, M3 fitness + aging: ") for l in first.split("\n"))
-    texts = " ".join(t.get_text() for t in figures[-1].findobj(match=lambda a: hasattr(a, "get_text")))
+    texts = " ".join(t.get_text() for t in figures[-1].findobj(match=lambda a: hasattr(a, "get_text"))).replace("\n", " ")
     assert "not scored" in texts and "Llama" in texts and "fit did not converge" in texts
     import matplotlib.pyplot as plt
     plt.close("all")
@@ -632,6 +633,11 @@ def test_status_and_a_part_of_the_groups(world, tmp_path, capsys):
         assert forecast.main(part + ["--status"]) == 3 and "0 of 10 networks complete" in capsys.readouterr().out
         assert forecast.main(part + ["--provisional"]) == 0 and "no table written" in capsys.readouterr().out
         assert forecast.main(part + ["--status"]) == 0 and "10 of 10 networks complete" in capsys.readouterr().out
+        before = {path.name: path.read_bytes() for path in files_of(data)}
+        assert forecast.main(part + ["--pilot"]) == 0
+        out = capsys.readouterr().out
+        assert out.count("note: pilot no_swarm Qwen ") == len(RUNGS) and "(5 networks timed)" in out
+        assert {path.name: path.read_bytes() for path in files_of(data)} == before  # the pilot writes no replicate
     assert len(files_of(data, "no_swarm", "Qwen")) == 10 and not [name for name in FILES if (results / "rq2" / name).exists()]
 
 
