@@ -277,7 +277,7 @@ In how many months the real monthly share lies above, inside and below the band 
 
 The networks of M1 and M2 in this note are not those of its first version. This note had been read when the review of the code found, on 2026-12-27, that the two rungs with beta 1 were grown with an a that does not belong to beta 1; they were grown again with the corrected a (what was wrong and what was decided is in the section of this name in ladder_table.md). All other networks of the note and the real values are the same as before. The values from before the correction are those of commit 45be1d0 (before_correction.csv).
 
-The comparison covers what the tables of this note show: the means of the last 12 months, the change of the monthly shares, and k_max over N.
+The comparison covers the means of the last 12 months, the change of the monthly shares, and k_max over N. It leaves out the table of the months above, inside and below the band, whose M1 and M2 cells were corrected too.
 
 What changed in the reading: the real value lies in another place against the band in 21 of 210 readings of M1 and M2.
 

@@ -356,7 +356,7 @@ def corrected(numbers):
     """(lines, sentence) of correction.reading_section for the readings of M1 and M2 that the tables below show."""
     rows = numbers[numbers["version"] != ""].assign(value=numbers["value"].astype(str))
     return correction.reading_section("condensation", correction.share_rows(rows), SHORT, READING_NAMES.get,
-                                      ("The comparison covers what the tables of this note show: the means of the last 12 months, the change of the monthly shares, and k_max over N.",))
+                                      ("The comparison covers the means of the last 12 months, the change of the monthly shares, and k_max over N. It leaves out the table of the months above, inside and below the band, whose M1 and M2 cells were corrected too.",))
 
 
 def render_note(numbers, versions, ctx):
