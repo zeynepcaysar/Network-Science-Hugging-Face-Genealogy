@@ -24,6 +24,7 @@ VERSIONS = ("full", "no_swarm", "quant_collapsed")
 FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 GROUPS = ("pooled",) + FAMILIES
 RUNGS = ("M0", "M1", "M1p", "M2", "M3", "joint", "gamma")
+OPTIONAL = "M1p_upper"   # plan 08-18, on the cut list of D-02: the table holds it when the run was made
 AGED = ("M3", "joint")
 NETWORKS = 100
 COLUMNS = ["version", "group", "rung", "seed", "step", "n_nodes", "n_edges", "leaf_share", "top10_share", "overlap_new_median", "overlap_total_median",
@@ -53,6 +54,11 @@ def numbers():
     return frame("numbers_ladder_run.csv")
 
 
+def rungs_of(table):
+    """The seven required rungs, and the optional one when the committed table has it."""
+    return RUNGS + ((OPTIONAL,) if OPTIONAL in set(table["rung"]) else ())
+
+
 def seeds_of(group):
     return range(1001, 1001 + NETWORKS) if group == "pooled" else range(1101, 1101 + NETWORKS)
 
@@ -62,20 +68,22 @@ def git(*args):
 
 
 def test_all_cells(table, numbers):
-    """105 cells of 100 networks: seeds 1001 to 1100 pooled and 1101 to 1200 per family; every row final, in the order of the table, no real value column."""
-    assert list(table.columns) == COLUMNS and len(table) == 3 * 5 * 7 * NETWORKS
+    """105 cells (120 with the optional rung) of 100 networks: seeds 1001 to 1100 pooled and 1101 to 1200 per family; every row final, in the order of the table, no real value column."""
+    rungs = rungs_of(table)
+    n_cells = 15 * len(rungs)
+    assert list(table.columns) == COLUMNS and len(table) == n_cells * NETWORKS
     assert set(table["provisional"]) == {"False"}
     for (version, group, rung), cell in table.groupby(["version", "group", "rung"]):
-        assert version in VERSIONS and group in GROUPS and rung in RUNGS
+        assert version in VERSIONS and group in GROUPS and rung in rungs
         assert sorted(cell["seed"].astype(int)) == list(seeds_of(group)), (version, group, rung)
-    assert len(table.groupby(["version", "group", "rung"])) == 105
-    order = [(VERSIONS.index(v), GROUPS.index(g), RUNGS.index(r), int(s)) for v, g, r, s in zip(table["version"], table["group"], table["rung"], table["seed"])]
+    assert len(table.groupby(["version", "group", "rung"])) == n_cells
+    order = [(VERSIONS.index(v), GROUPS.index(g), rungs.index(r), int(s)) for v, g, r, s in zip(table["version"], table["group"], table["rung"], table["seed"])]
     assert order == sorted(order)
     assert table["stamp"].str.fullmatch(r"[0-9a-f]{32}").all() and not table["stamp"].duplicated().any()
     value = dict(zip(numbers[numbers["version"] == ""]["name"], numbers[numbers["version"] == ""]["value"]))
-    assert value["n_rows"] == str(len(table)) and value["n_cells"] == "105" and value["provisional"] == "False"
+    assert value["n_rows"] == str(len(table)) and value["n_cells"] == str(n_cells) and value["provisional"] == "False"
     cells = numbers[numbers["name"] == "n_networks"]
-    assert len(cells) == 105 and set(cells["value"]) == {str(NETWORKS)} and set(numbers["stage"]) == {"ladder_run"}
+    assert len(cells) == n_cells and set(cells["value"]) == {str(NETWORKS)} and set(numbers["stage"]) == {"ladder_run"}
     from rq2lib import validation_rule
     assert value["rule_stamp"] == validation_rule.rule_stamp() == "e5bf8b025724d101df98add20c3e38f0"
     assert not [n for n in numbers["name"] if "real" in n]
@@ -91,7 +99,7 @@ def test_steps(table, numbers):
     chosen = dict(zip(chosen["name"], chosen["value"]))
     want = {"aged": STEP / int(chosen["chosen_divisor_aged"]), "aging_free": STEP / int(chosen["chosen_divisor_aging_free"])}
     steps = table["step"].astype(float)
-    for rung in RUNGS:
+    for rung in rungs_of(table):
         mine = steps[table["rung"] == rung]
         assert len(mine) == 3 * 5 * NETWORKS and np.allclose(mine, want["aged" if rung in AGED else "aging_free"], rtol=1e-6, atol=0), rung
     cells = numbers[numbers["name"] == "step"]

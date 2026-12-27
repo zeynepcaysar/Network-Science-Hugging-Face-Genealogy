@@ -25,6 +25,7 @@ pytestmark = pytest.mark.data
 ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ("full", "no_swarm", "quant_collapsed")
 RUNGS = ("M0", "M1", "M1p", "M2", "M3", "joint", "gamma")
+OPTIONAL = "M1p_upper"   # plan 08-18, on the cut list of D-02: the table holds it when the run was made, and nothing else changes
 FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 COUNTED = ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "depth")
 SHOWN = ("young_share", "depth:Llama", "depth:Mistral", "depth:Qwen", "depth:Gemma")
@@ -76,23 +77,28 @@ def networks():
     return got
 
 
+def rungs_of(table):
+    """The seven required rungs, and the optional one when the committed table has it."""
+    return RUNGS + ((OPTIONAL,) if OPTIONAL in set(table["rung"]) else ())
+
+
 def scored(table):
     return table[~table["group"].str.startswith("base:")]
 
 
 def test_rows_and_seeds(table, networks):
-    """Three versions, seven rungs, eleven rows each in a fixed order, 100 networks behind every scored row, no row provisional, the four bases with real rows only."""
+    """Three versions, seven rungs (eight with the optional one), eleven rows each in a fixed order, 100 networks behind every scored row, no row provisional, the four bases with real rows only."""
     assert list(table.columns) == COLUMNS
-    mine = scored(table)
-    assert len(mine) == 3 * 7 * 11 and list(zip(mine["version"], mine["rung"], mine["statistic"])) == [(v, r, s) for v in VERSIONS for r in RUNGS for s in ORDER]
+    mine, rungs = scored(table), rungs_of(table)
+    assert len(mine) == 3 * len(rungs) * 11 and list(zip(mine["version"], mine["rung"], mine["statistic"])) == [(v, r, s) for v in VERSIONS for r in rungs for s in ORDER]
     assert set(table["provisional"]) == {"False"} and set(mine["n_networks"]) == {"100"} and set(mine["status"]) == {"scored"}
     assert set(mine["role"][mine["statistic"].isin(COUNTED)]) == {"counted"} and set(mine["role"][mine["statistic"] == "tail_slope"]) == {"diagnostic"}
     assert set(mine["fails"][mine["role"] != "counted"]) == {""} and set(mine["fails"][mine["role"] == "counted"]) <= {"True", "False"}
     cells = networks.groupby(["version", "group", "rung"]).size()
-    assert len(cells) == 105 and set(cells) == {100} and (networks.groupby(["version", "group", "rung"])["seed"].nunique() == 100).all()
+    assert len(cells) == 15 * len(rungs) and set(cells) == {100} and (networks.groupby(["version", "group", "rung"])["seed"].nunique() == 100).all()
     steps = frame("numbers_ladder_step.csv")
     steps = dict(zip(steps["name"], steps["value"]))
-    for rung, step in ((r, float(steps["chosen_step_aged" if r in ("M3", "joint") else "chosen_step_aging_free"])) for r in RUNGS):
+    for rung, step in ((r, float(steps["chosen_step_aged" if r in ("M3", "joint") else "chosen_step_aging_free"])) for r in rungs):
         assert (mine["step"][mine["rung"] == rung].astype(float).round(10) == round(step, 10)).all(), rung
     bases = table[table["group"].str.startswith("base:")]
     assert len(bases) == 3 * 4 * 6 and set(bases["status"]) == {"not scored"} and set(bases["median"]) == {""} and set(bases["rung"]) == {"n/a"}
@@ -187,7 +193,7 @@ def test_outcomes_recomputed(table, networks):
         if row["role"] == "diagnostic":
             assert row["fails"] == "" and row["closeness"] == ""
     shape = scored(table)[scored(table)["statistic"] == "degree_shape"]
-    assert len(shape) == 21 and (shape["fails"] == str(True)).sum() + (shape["fails"] == str(False)).sum() == 21
+    assert len(shape) == 3 * len(rungs_of(table)) and shape["fails"].isin(["True", "False"]).all()
     for _, row in shape.iterrows():   # the one-sided rule written out again on the row's own numbers
         assert row["fails"] == str(float(row["real"]) > float(row["hi"])) and float(row["miss"]) == pytest.approx(float(row["real"]) - float(row["median"]), rel=1e-6, abs=1e-12)
         assert row["closeness"] == row["real"] and row["lo"] == "" and row["direction"] in ("real tail heavier", "real tail lighter", "equal")
@@ -222,11 +228,11 @@ def test_first_paragraph(table, note):
     mine = scored(table)
     counted = mine[mine["role"] == "counted"]
     labels = {"M0": "M0 uniform", "M1": "M1 Price", "M1p": "M1' superlinear", "M2": "M2 fitness", "M3": "M3 fitness + aging", "joint": "joint fit (popularity + aging)",
-              "gamma": "fitness without popularity"}
+              "gamma": "fitness without popularity", OPTIONAL: "M1' at the upper limit of beta"}
     total_fail = int((counted["fails"] == "True").sum())
     assert first[0].startswith(f"Of {len(counted)} comparisons") and f"{total_fail} fail" in first[0]
     for version in VERSIONS:
-        for rung in RUNGS:
+        for rung in rungs_of(table):
             line = [l for l in first if l.startswith(f"On {version}, ") and labels[rung] in l[:70]]
             assert len(line) == 1, (version, rung)
             part = counted[(counted["version"] == version) & (counted["rung"] == rung)]
@@ -240,18 +246,21 @@ def test_first_paragraph(table, note):
             assert line[0].count("; miss") + line[0].count(" miss ") >= len(failing)
 
 
-def test_declaration_word_for_word(note, networks):
-    """The declaration of Phase 7 stands word for word, with what Phase 8 knew, the two findings of plan 08-07 and the cut items."""
+def test_declaration_word_for_word(note, networks, table):
+    """The declaration of Phase 7 stands word for word, with what Phase 8 knew, the two findings of plan 08-07 and the cut items as the table has them."""
     from rq2lib import heldout, validation_rule
     assert heldout.HELD_OUT_DECLARATION in note and validation_rule.SHAPE_DECISION in note
     assert "hubs.md and first_movers.md" in note and "M1′ at the measured beta is M1 in all but name" in note
     assert "The bands leave out parameter uncertainty (D-10)" in note
-    assert "was not made: it is second on the cut list of D-02" in note and "was not made: it is first on the cut list of D-02" in note
+    assert ("was not made: it is second on the cut list of D-02" in note) == (OPTIONAL not in set(table["rung"]))
+    assert ("The run of M1′ at the upper 95% limit of its beta (D-03) was made" in note) == (OPTIONAL in set(table["rung"]))
+    assert "was not made: it is first on the cut list of D-02" in note
     assert "ladder_step.md" in note and "no_swarm, full, quant_collapsed" in note
     slots, nets = int(networks["n_fallback_slots"].sum()), int((networks["n_fallback_slots"] > 0).sum())
-    assert f"In {nets:,} of the 10,500 networks that were read, {slots:,} slots" in note
+    assert len(networks) == 1500 * len(rungs_of(table))
+    assert f"In {nets:,} of the {len(networks):,} networks that were read, {slots:,} slots" in note
     lost = int(networks["alpha5"].isna().sum())
-    assert f"Networks without a tail slope. {lost:,} of the 10,500 networks" in note
+    assert f"Networks without a tail slope. {lost:,} of the {len(networks):,} networks" in note
     for word in ("causes", "caused by", "proves", "best model"):
         assert word not in note.lower()
 

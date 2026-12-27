@@ -134,6 +134,7 @@ def test_real_series_recomputed(cells, numbers, version):
 def test_kmax_matches_networks(cells):
     """Median and 95% band of k_max over N of every rung, group and version equal those of the per-network values in ladder_networks.csv (plan 08-07)."""
     networks = pd.read_csv(StringIO(blob("ladder_networks.csv")), dtype=str, keep_default_na=False)
+    networks = networks[networks["rung"].isin(RUNGS)]   # the optional rung of plan 08-18 is not read by condensation.py
     networks["kmax_over_n"] = networks["kmax_over_n"].astype(float)
     found = networks.groupby(["version", "group", "rung"])["kmax_over_n"]
     assert len(found) == len(VERSIONS) * len(GROUPS) * len(RUNGS)
