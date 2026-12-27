@@ -46,7 +46,7 @@ import family_holdout  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import forward_sim, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
+from rq2lib import acceptance, forward_sim, history, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "forecast"
@@ -158,9 +158,30 @@ def refits_of(versions, groups):
     return out
 
 
-def history_fitness(inp, got, rung, group, start):
-    """One refitted fitness per history model of a start state, in schedule order (refit.history_eta is per model of the pooled net: mapped by id)."""
-    values = refit.history_eta(inp, got, rung, group)
+def settings_of(inp, got, rung, group, where):
+    """(spec that is grown, fitness of every model of inp["net"] or None, reason) of a rung whose refits are in got; the spec is None when the reason is not empty.
+
+    M0, M1 and the joint fit take their refit as it is (refit.settings_from). M2 and M3 take the fitness of the models at the cutoff, the spread of the new ones and, for M2, the
+    offset a from one likelihood (rq2lib.history), so that old and new models are on one scale. This is also how rq2_growth/forecast_check.py forecasts its planted networks.
+    """
+    if rung not in history.RUNGS:
+        ok, why = refit.usable(got, rung)
+        return (refit.settings_from(got, rung, where), None, "") if ok else (None, None, why)
+    try:
+        read = history.read(inp, got, rung, group)
+    except ValueError as e:
+        return None, None, f"no estimate: {str(e).split('has no estimate: ')[-1]}"
+    if read["note"]:
+        return None, None, f"no estimate: fitness of the models at the cutoff: {read['note']}"
+    spec = {"rung": rung, "rule": rung, "a": read["a"], "beta": 1.0, "eta": ("lognormal", read["sigma"]), "aging": got["beta1"]["spec"] if rung == "M3" else None,
+            "sigma": read["sigma"], "source": {"fitness": f"refit of {where}, fitness of the old models with its spread" + (" and a" if rung == "M2" else "")}}
+    if rung == "M3":
+        spec["source"]["beta1"] = f"refit of {where}, {refit.PART_NAMES['beta1']}"
+    return spec, read["eta"], ""
+
+
+def in_schedule_order(inp, values, group, start):
+    """The values of the history models of a start state in schedule order, from one value per model of the pooled net of the refit (mapped by id)."""
     where = inp["net"].index_of(start["schedule"].root_ids[:start["counts"]["history_models"]])
     if (where < 0).any():
         raise RuntimeError(f"{int((where < 0).sum())} history models of {group} are not in the pooled network of the refit")
@@ -180,19 +201,20 @@ def request(refits, seeds=None):
         if version not in refits or group not in refits[version]["got"]:
             continue
         inp, got = refits[version]["inp"], refits[version]["got"][group]
-        ok, reason = refit.usable(got, rung)
-        if not ok:
+        reason = acceptance.refusal(rung) if rung in acceptance.JUDGED else ""   # no forecast with a fitness that did not pass the check on planted networks
+        if not reason:
+            spec, values, reason = settings_of(inp, got, rung, group, f"{version} {group}, links before the cutoff")
+        if reason:
             absent[(version, group, rung)] = reason
             continue
-        spec = refit.settings_from(got, rung, f"{version} {group}, links before the cutoff")
         start = start_of(version, group)[1]
         spec["source"] = dict(spec["source"], start=f"start state at the cutoff, md5 {digest_of(start)}")
-        history = None
-        if rung in refit.SPREAD_PART:
-            history = history_fitness(inp, got, rung, group, start)
-            spec["source"]["history fitness"] = f"refitted and shrunk, md5 {hashlib.md5(history.tobytes(), usedforsecurity=False).hexdigest()}"
+        old = None
+        if values is not None:
+            old = in_schedule_order(inp, values, group, start)
+            spec["source"]["history fitness"] = f"read with the spread, md5 {hashlib.md5(old.tobytes(), usedforsecurity=False).hexdigest()}"
         task = ladder_runs.make_task(STAGE, version, group, rung, seeds, spec=spec, step=steps[rung])
-        task["eta_history"] = history
+        task["eta_history"] = old
         tasks.append(task)
     return tasks, absent
 
@@ -206,8 +228,8 @@ def grown_net(task, seed):
     return grow_on(start, task["spec"], task["eta_history"], ladder_runs.labels_of(task, seed), task["step"])
 
 
-def grow_on(start, spec, history, labels, step):
-    """The slots of a start state grown under a spec from the cutoff on, joined to the history; history holds the fitness of the old models, None for a rung without fitness."""
+def grow_on(start, spec, old, labels, step):
+    """The slots of a start state grown under a spec from the cutoff on, joined to the history; old holds the fitness of the history models, None for a rung without fitness."""
     schedule = start["schedule"]
     kwargs = {}
     if spec["a"] is not None:
@@ -218,8 +240,8 @@ def grow_on(start, spec, history, labels, step):
         kwargs["aging"] = spec["aging"]
     if spec["eta"] is not None:  # D-12: the history keeps its refitted values, every model that appears after the cutoff draws with mean 1
         sigma = spec["eta"][1]
-        drawn = np.exp(sigma * load.rng_for(*labels, "eta").standard_normal(schedule.n_nodes - len(history)) - sigma ** 2 / 2)
-        kwargs["eta"] = np.concatenate([history, drawn])
+        drawn = np.exp(sigma * load.rng_for(*labels, "eta").standard_normal(schedule.n_nodes - len(old)) - sigma ** 2 / 2)
+        kwargs["eta"] = np.concatenate([old, drawn])
     sim = forward_sim.simulate_forward(schedule, spec["rule"], step=step, seed=labels, degree=start["degree"], depth=start["depth"],
                                        start_sec=start["cutoff_sec"], **kwargs)
     return forward_sim.join_history(sim, start)

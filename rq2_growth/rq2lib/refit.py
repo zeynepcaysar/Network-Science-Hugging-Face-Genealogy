@@ -25,7 +25,8 @@ families are. A model of two training families keeps its links as a child and is
 
 fit_a_at_beta() is the refit of a alone with beta held fixed: at 1 for M1 and M2, which grow with beta 1, and at the upper limit of the measured beta for the optional
 rung M1' (D-03; rq2_growth/ladder_fixed_beta.py). Since the correction of 2026-12-27 (finding CR-02 of the Phase 8 review, after the first score) M1 and M2 take their a
-from it in every block; until then they took the a of the free-beta kernel, which belongs to another beta.
+from it in every block; until then they took the a of the free-beta kernel, which belongs to another beta. The fitness of the models that exist at the cutoff is read in
+history.py, together with the spread and, for the forecast of M2, the a that belong to it.
 
 A refit with no estimate, one that did not converge and a spread too small to plant read "no estimate" with their reason
 (usable, per rung). Nothing takes their place: not the pooled refit for a family, not another family's. settings_from() raises.
@@ -35,7 +36,6 @@ A refit with no estimate, one that did not converge and a spread too small to pl
     got = refit.leave_out(inp, "Qwen")
     ok, reason = refit.usable(got, "M3")
     spec = refit.settings_from(got, "M3", "no_swarm pooled before 2025-11-01")   # what ladder.grow takes
-    eta = refit.history_eta(inp, got, "M3", "pooled")                            # one value per model of inp["net"]
 
 Run the tests from the repo root:  .venv/Scripts/python.exe -m pytest tests/test_refit.py  (and -m data tests/test_refit_real.py)
 """
@@ -235,38 +235,6 @@ def leave_out(inp, family):
     """The refits on the training network of a left-out family (D-13); the parent pool is the models of one family only."""
     train = training_inputs(inp, family)
     return bundle(train, node_mask=~train["multi"])
-
-
-# ---------------------------------------------------------------- the history's fitness (D-12)
-def history_eta(inp, got, rung, group):
-    """One fitness value per model of inp["net"] at the cutoff, for M2 or M3 of a group, from its own links before the cutoff.
-
-    got is pre_cutoff(inp, group). The value is the shrunken estimate (n + 1/phi) / (mu + 1/phi) under the rung's kernel (the plain
-    one for M2, the beta = 1 age curve for M3) with the phi of the same refit, and exactly 1 for a model without exposure before
-    the cutoff or outside the group. A family's models are all those that list it, so that a model of two families learns from its
-    own links in the network of either, and they are read as the family's spread is: for M2 the month factors come from those
-    models alone, as one cohort family; for M3 from every model, with the cohorts of the pooled reading (see bundle).
-    ValueError for another rung and for a refit that is not usable.
-    """
-    if rung not in SPREAD_PART:
-        raise ValueError(f"only {tuple(SPREAD_PART)} draw a fitness, not {rung!r}")
-    ok, reason = usable(got, rung)
-    if not ok:
-        raise ValueError(f"{inp['version']} {group}: rung {rung} has {reason}")
-    ctx = inp["ctx"]
-    if rung == "M2":
-        a, beta = got["kernel1"]["a"], 1.0
-    else:
-        a, beta = got["beta1"]["a"], 1.0
-        spec = got["beta1"]["spec"]
-        _, ages = agefit.age_context(inp["net"], inp["rep"], inp["bounds"], inp["months"], inp["version"], NET_KEY, edges_days=spec[1][1:])
-        ctx = aging_fitness.aged_ctx(ctx, ages, spec[2])
-    members = None if group == "pooled" else groups.family_mask(inp["net"], group)
-    alone = members is not None and rung == "M2"  # the month factors of the family's own models
-    est = fitness.estimate_eta(ctx, a, beta, node_mask=members if alone else None, month_mask=_before_cutoff(inp),
-                               cohort_family=None if alone else inp["cohort_family"])
-    eta = fitness.shrink(est["n"], est["mu"], got[SPREAD_PART[rung]]["phi"])
-    return eta if members is None else np.where(members, eta, 1.0)
 
 
 # ---------------------------------------------------------------- what a rung gets
