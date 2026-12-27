@@ -166,6 +166,7 @@ def put_check(results, **accepted):
         ok = accepted.get(rung, True)
         rows += [("no_swarm", f"attempt {attempt}", rung, name, value) for name, value in (("fails", "3" if ok else "30"), ("trials", "60"), ("limit", "7"), ("top10_error", "0.01"),
                                                                                   ("accepted", str(ok)), ("why", "" if ok else "30 fails are more than 7"))]
+    rows += [("no_swarm", "attempt 1", rung, name, value) for rung, fails in (("M1", "4"), ("joint", "13")) for name, value in (("fails", fails), ("trials", "60"))]
     pd.DataFrame([("forecast_check", *row) for row in rows], columns=["stage", "version", "family", "series", "name", "value"]).to_csv(
         Path(results) / "rq2" / "numbers_forecast_check.csv", index=False, lineterminator="\n")
 
@@ -437,6 +438,11 @@ def test_note_without_the_rungs_with_fitness(base, tmp_path):
     assert set(params[params["rung"].isin(("M2", "M3"))]["status"]) == {"no estimate"} and not set(read(results, "forecast_networks.csv")["rung"]) & {"M2", "M3"}
     first = note.split("\n\n")[0]
     assert "Not grown on" not in first and first.count("was grown on no version and for no family") == 2
+    said = [line for line in first.split("\n") if "has no score on any counted statistic" in line]
+    assert len(said) == 2 * len(VERSIONS) and all(line.endswith("it was not grown, for the reason at the end of this paragraph.") for line in said)
+    assert first.count("did not pass the check on planted networks") == 2   # the reason once for each rung, not at every cell
+    fitness = note.split("## Fitness")[1].split("\n## ")[0]
+    assert "M3 has no forecast although its revised reading was tried" in fitness and "could not have been used in any case" in fitness and "a test of the method only" in fitness
     assert "M0, M1 and the joint fit; M2 and M3 did not pass the check on planted networks and are not grown" in note
     reading = note.split("## M3 against the joint fit")[1].split("\n## ")[0]
     assert "Not formed" in reading and "held-out data" not in reading
@@ -735,6 +741,11 @@ def test_note(base):
     note = note_of(results)
     n = lambda version, group, name: int(float(number(results, version, group, name)))  # noqa: E731
     assert "2025-11-01" in note and "refitted on the links before" in note
+    weak = "those grown by the joint fit in 13 of 60 and those grown by M1 in 4 of 60"   # the controls of the check on planted networks, from its numbers file
+    assert weak in note.split("\n\n")[0].split("\n")[1] and "weak evidence" in note.split("\n\n")[0].split("\n")[1]
+    assert weak in note.split("## What the bands leave out")[1].split("\n## ")[0]
+    assert "before any forecast of the real network was grown with the corrected reading" in note and "had been scored before (commit 45be1d0)" in note
+    assert "`rq2lib/history_slots.py` for M2; for M3 `rq2lib/history.py`" in note and "has no forecast although" not in note   # both rungs are accepted here
     assert "it is not a prediction of the future of the Hub" in note
     assert forecast.D12_TEXT in note and "not circular" in forecast.D12_TEXT and "mean 1" in forecast.D12_TEXT
     assert "M1′ is not run here" in note and "M0, M1, M2, M3 and the joint fit" in note.split("M1′ is not run here")[1].split("\n")[0]   # CR-01: the real reason
@@ -746,6 +757,8 @@ def test_note(base):
     with pointed(base["data"], results):
         for version in VERSIONS:
             counts = forecast.start_of(version, "pooled")[1]["counts"]
+            for family, got in forecast.late_labels(version).items():
+                assert f"{version}, {family}: {got['models']} model{'' if got['models'] == 1 else 's'} with {got['links']:,} of the {got['family_links']:,} links of the family before the cutoff" in note
             for name in ("slot_links", "later_links", "history_child_later_links", "undated_links", "new_roots", "new_roots_at_first_child"):
                 assert n(version, "pooled", name) == counts[name] and counts[name] > 0, name
                 assert f"{counts[name]:,}" in note, (version, name)
@@ -779,6 +792,29 @@ def toy_rows(rung, statistic, **over):
     return row
 
 
+def test_late_labels(world, tmp_path):
+    """Models that were in the network at the cutoff and got their own parent after it have their label from that link alone: counted again from plain lists, per family."""
+    forecast, _ = lazy()
+    node_sec, fam, parent, child = network()
+    data, results = copy_of(world, tmp_path)
+    links = [(p, c) for p, c in zip(parent.tolist(), child.tolist()) if node_sec[c] != load.NO_TIME]
+    old = {c for _, c in links if node_sec[c] < CUT} | {p for p, c in links if node_sec[c] < CUT}
+    late = {c for _, c in links if CUT <= node_sec[c] < END and c in old}
+    assert len(late) >= 3
+    want = {}
+    for j, family in enumerate(FAMILIES):
+        mine = [(p, c) for p, c in links if fam[p, j] and fam[c, j] and node_sec[c] < CUT]
+        models = [c for c in late if fam[c, j]]
+        if models:
+            want[family] = {"models": len(models), "links": sum(p in models for p, _ in mine), "family_links": len(mine)}
+    with pointed(data, results):
+        got = forecast.late_labels("no_swarm")
+    assert got == want and want and all(value["links"] > 0 for value in want.values())
+    said = forecast.label_lines({"no_swarm": got}, ("no_swarm",))
+    assert "only from that later link" in said[0] and all(f"{value['links']:,} of the {value['family_links']:,} links" in said[0] for value in want.values())
+    assert forecast.label_lines({"no_swarm": {}}, ("no_swarm",)) == []
+
+
 def test_first_paragraph_names_every_fail_and_every_gap():
     """A rung with a gap is never said to have no fail without the gap, and every gap comes with its reason."""
     forecast, _ = lazy()
@@ -809,6 +845,9 @@ def test_first_paragraph_names_every_fail_and_every_gap():
         assert f"has no score on {label}" in line[rung] and reason in line[rung]
     assert "has no score on any counted statistic" in line["joint"] and "fit did not converge" in line["joint"]
     assert "Not grown on no_swarm: Qwen, M3 fitness + aging: no estimate: beta = 1 age fit: x." in text
+    assert "weak evidence" not in "\n".join(text)
+    text = forecast.finding(pd.DataFrame(rows), ("no_swarm",), absent, provisional=False, controls="X").split("\n")
+    assert "weak evidence" in text[1] and "X" in text[1] and text[0].startswith("Of 25 comparisons")
 
 
 # ---------------------------------------------------------------- the figure
@@ -844,6 +883,32 @@ def test_stats_figure_marks_each_rungs_own_distance():
         assert any("Llama: no estimate: joint fit: x" in t.get_text().replace("\n", " ") for t in fig.texts)
     finally:
         import matplotlib.pyplot as plt
+        plt.close(fig)
+
+
+def test_labels_of_a_missing_rung_keep_clear_of_the_real_line():
+    """"no estimate" stands at the bottom of a panel, and at the top where the line of the real network lies in that part."""
+    forecast, _ = lazy()
+    import matplotlib.pyplot as plt
+    rows = [toy_rows(r, s, version=v, real=0.12 if v == "full" else 0.5, median=m, lo=m, hi=m) for v in ("full", "no_swarm") for s in COUNTED for r, m in zip(RUNGS, (0.1, 0.9, 0.5, 0.5, 0.4))]
+    for row in rows:
+        if row["rung"] in ("M2", "M3"):
+            row.update(status="no estimate", median=np.nan, lo=np.nan, hi=np.nan, note="no estimate: x")
+    band = (np.full(12, 0.2), np.full(12, 0.1), np.full(12, 0.3))
+    fig = forecast.stats_figure(pd.DataFrame(rows), {v: {"real": np.full(12, 0.1), **{r: band for r in ("M0", "M1", "joint")}} for v in ("full", "no_swarm")}, ("full", "no_swarm"))
+    try:
+        fig.canvas.draw()
+        axes = np.array(fig.axes).reshape(len(COUNTED) + 1, 2)
+        for i, statistic in enumerate(COUNTED):
+            for ax in axes[i]:
+                assert len(ax.texts) == 2
+                for text in ax.texts:
+                    box = text.get_window_extent().transformed(ax.transAxes.inverted())
+                    assert 0 <= box.y0 < box.y1 <= 1, statistic
+                    for line in [line for line in ax.lines if line.get_label() == "real network"]:
+                        at = ax.transAxes.inverted().transform(ax.transData.transform((0, line.get_ydata()[0])))[1]
+                        assert not box.y0 - 0.01 <= at <= box.y1 + 0.01, (statistic, at, box.y0, box.y1)
+    finally:
         plt.close(fig)
 
 

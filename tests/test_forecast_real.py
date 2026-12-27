@@ -195,6 +195,27 @@ def test_counts():
                 assert int(float(number(numbers, version, group, name))) == value, (version, group, name)
 
 
+def test_models_whose_label_came_later():
+    """The one Mistral model with a parent after the cutoff: it has no other parent and no label of its own, and its links before the cutoff are among the hits of the refit."""
+    from rq2lib import groups, refit
+    note = blob("forecast.md")
+    for version in versions_of(frame("forecast.csv")):
+        net = loaded(version, "pooled")
+        first = np.full(net.n_nodes, load.NO_TIME)
+        np.minimum.at(first, net.parent, net.t)
+        late = np.unique(net.child[(net.t >= CUT) & (net.t < END) & (first[net.child] < CUT)])
+        assert len(late) == 1 and int(number(frame("numbers_forecast.csv"), version, "pooled", "history_child_later_links")) == 1, version
+        model = int(late[0])
+        assert (net.child == model).sum() == 1 and str(net.ids[model]).split("/")[0] not in ("Qwen", "meta-llama", "mistralai", "google")
+        assert [f for f in FAMILIES if groups.family_mask(net, f)[model]] == ["Mistral"]
+        member = groups.family_mask(net, "Mistral")
+        links = member[net.parent] & member[net.child] & (net.t < CUT)
+        mine = int((links & (net.parent == model)).sum())
+        assert f"{version}, Mistral: 1 model with {mine} of the {int(links.sum()):,} links of the family before the cutoff" in note, version
+        ctx = refit.inputs(version)["ctx"]
+        assert mine == 2 and int(((ctx["hit_parent"] == model) & (ctx["hit_t"] < CUT)).sum()) == mine, version
+
+
 def test_params_before_cutoff():
     """What was grown is what the refits on the links before the cutoff give, for the five groups."""
     params = frame("forecast_params.csv")
@@ -288,6 +309,9 @@ def test_first_paragraph():
         missing = part[part["status"] != "scored"]
         if len(missing) == len(part):
             assert "has no score on any counted statistic: " in line[0], (version, rung)
+        if len(missing) == len(part) and missing["note"].str.contains("forecast_check.md").all():   # the reason stands once, at the end of the paragraph
+            assert line[0] == head + "has no score on any counted statistic: it was not grown, for the reason at the end of this paragraph.", (version, rung)
+            continue
         for row in missing.to_dict("records"):
             assert "has no score on" in line[0] and (len(missing) == len(part) or LABELS[row["statistic"]] in line[0].split("has no score on", 1)[1])
             assert row["note"] in line[0], (version, rung, row["statistic"])
@@ -296,6 +320,7 @@ def test_first_paragraph():
             assert f"{RUNG_LABELS[row['rung']]} was grown on no version and for no family: {row['reason']}." in first, row
             continue
         assert f"Not grown on {row['version']}: {row['group']}, {RUNG_LABELS[row['rung']]}: {row['reason']}." in first, row
+    assert "\n".join(first).count("did not pass the check on planted networks") == params[params["reason"].str.contains("forecast_check.md")]["rung"].nunique()
     assert "2025-11-01" in note and "not a prediction of the future of the Hub" in note and "not circular" in note
     assert "M1′ is not run here: the two hold-out tests carry the rungs M0, M1, M2, M3 and the joint fit" in note and "The steps were not checked on forecast networks" in note
     assert heldout.HELD_OUT_DECLARATION in note

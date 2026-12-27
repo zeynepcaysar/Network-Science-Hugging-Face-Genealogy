@@ -240,6 +240,22 @@ def test_wei(base):
 
 
 # ---------------------------------------------------------------- no verdict
+def test_what_the_correction_changed(base, monkeypatch):
+    """With the frozen exponents the note says which readings of M1 changed and whether the answer of the first line did; without them it has no such section."""
+    stage = lazy()
+    from rq2lib import correction
+    assert "Corrected after the first score" not in note_of(base["results"]).split("## Held out")[0]
+    row = lambda v, x, lo, hi, where: {"version": v, "group": POOLED, "rung": "M1", "statistic": f"alpha_xmin{x}", "real": 1.0, "median": 1.5, "lo": lo, "hi": hi, "direction": where, "fails": None}  # noqa: E731
+    old = pd.DataFrame([row(v, x, 9.0, 9.5, "below") for v in VERSIONS for x in stage.XMINS])
+    monkeypatch.setattr(correction, "read", lambda table: old)
+    with pointed(base["data"], base["results"]):
+        lines, said = stage.corrected(stage.read_table(), VERSIONS)
+    text = "\n".join(lines)
+    assert "of 6 readings of M1" in said and "9 to 9.5 | below" in text
+    held = [v for v in VERSIONS if stage.side(1.9, stage.pick(stage.typed_frame(table_of(base["results"]).replace("", None).to_dict("records")), v, POOLED, "M1, measured a", 5)) == "inside"]
+    assert ("is the same as before" if not held else "before the correction it held 1.9 on no version") in text
+
+
 def test_no_verdict(base):
     """D-15: no fail, no vote, no target; the note calls the exponent a diagnostic."""
     stage = lazy()

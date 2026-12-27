@@ -248,6 +248,53 @@ def test_bands_leave_out_parameters():
 
 
 @pytest.mark.data
+def test_known_limits_stand_where_they_matter():
+    """What the check on planted networks showed stands in the notes that it qualifies, with the numbers of its file; and the note of the check does not deny the first forecasts."""
+    planted = float(number("forecast_check", "no_swarm", "attempt 1", "M3", "planted_a"))
+    frame = table("numbers_forecast_check")
+    refits = frame[(frame["family"] == "attempt 1") & (frame["series"] == "M3") & frame["name"].str.startswith("refit_a_")]["value"].astype(float)
+    assert len(refits) == 12
+    for name, section in (("ladder_table", "## M3 against the joint fit (D-07)"), ("family_holdout", "## What the bands leave out")):
+        said = one_sentence(note(name).split(section)[1].split("\n## ")[0], "came out too low on planted networks")
+        assert f"a = {planted:.3g}" in said and f"gave {refits.mean():.3g} on average" in said and "not corrected" in said and "not known" in said, name
+    fails = {rung: number("forecast_check", "no_swarm", "attempt 1", rung, "fails") for rung in ("M1", "joint")}
+    controls = f"those grown by the joint fit in {fails['joint']} of 60 and those grown by M1 in {fails['M1']} of 60"
+    assert controls in paragraphs(note("forecast"))[0] and controls in one_sentence(note("forecast").split("## What the bands leave out")[1], "weak evidence")
+    both = [one_sentence(note(name), "M3 has no forecast although") for name in ("forecast", "forecast_check")]
+    assert both[0] == both[1] and "did not converge" in both[0] and "could not have been used in any case" in both[0]
+    check = note("forecast_check")
+    assert "no forecast of the real network with M2 or M3 was grown" not in check and "had been grown and scored before that" in check
+    curves = one_sentence(note("ladder_table"), "ladder_ccdf.png shows no curve of M1′")
+    assert "because it lies close to that of M1" in curves
+
+
+@pytest.mark.data
+def test_corrected_readings_are_shown():
+    """alpha_diag.md and condensation.md list every reading of M1 and M2 that the correction changed, old beside new, and no other: compared again with commit 45be1d0."""
+    at = lambda name: pd.read_csv(StringIO(git_history.blob_at("45be1d0", f"results/rq2/{name}.csv").decode("utf-8")), dtype=str, keep_default_na=False)  # noqa: E731
+    keys = ["version", "family", "series", "name"]
+    both = at("numbers_condensation").merge(table("numbers_condensation"), on=keys, suffixes=("_old", "_new"))
+    shown = both["name"].str.fullmatch(r"(month|so_far)_top(1|10)_last12_real|month_top(1|10)_change_real|kmax_over_n_real")
+    moved = {"condensation": both[shown & (both["value_old"] != both["value_new"])][["version", "family", "series"]].values.tolist()}
+    assert shown.sum() == 3 * 5 * 7 * 7 and set(row[2] for row in moved["condensation"]) == {"M1", "M2"}
+    place = lambda real, r: "above" if real > float(r["hi"]) else "below" if real < float(r["lo"]) else "inside"  # noqa: E731
+    now, old, moved["alpha_diag"] = table("alpha_diag"), at("alpha_diag"), []
+    for r, was in zip(now.to_dict("records"), old.to_dict("records")):
+        assert [r[k] for k in ("version", "population", "source", "x_min")] == [was[k] for k in ("version", "population", "source", "x_min")]
+        if r["source"] == "M1, measured a":
+            real = float(cell("alpha_diag", "alpha", version=r["version"], population=r["population"], source="real", x_min=r["x_min"]))
+            if place(real, r) != place(real, was):
+                moved["alpha_diag"].append([r["version"], r["population"], "M1"])
+        else:
+            assert r == was   # a real value or a network with a = 1
+    for name, want in moved.items():
+        section = note(name).split("## Corrected after the first score")[1].split("\n## ")[0]
+        rows = [line.strip("| ").split(" | ")[:3] for line in section.splitlines() if re.match(r"\| (full|no_swarm|quant_collapsed) \|", line)]
+        assert want and sorted(rows) == sorted(want), name
+        assert f"{len(want)} of " in paragraphs(note(name))[0].splitlines()[-1], name
+
+
+@pytest.mark.data
 def test_wording():
     """No note claims a cause or a proof, and wherever one speaks of an agreed fit it says that the fit is not agreed."""
     for name in NOTES:
@@ -288,7 +335,7 @@ def test_frozen_files():
     """Phase 8 changed no result file of the phases before it, no held-out guard and not the loader: every blob at its last commit is the one it started from."""
     start = git_history.require_commit(BEFORE_PHASE)
     mine = [line.split("\t") for line in git_history.text_of("log", "--format=%H%x09%s", f"{start}..HEAD").splitlines()]
-    end = next(sha for sha, subject in mine if re.match(r"[a-z]+\(08-\d\d\)", subject))   # a later phase may rerun a stage; that is not Phase 8's change
+    end = next(sha for sha, subject in mine if re.match(r"[a-z]+\(08-(?:\d\d|review|fix|verify)\)", subject))   # a later phase may rerun a stage; that is not Phase 8's change
     blobs = lambda ref: dict(reversed(line.split("\t")) for line in git_history.text_of("ls-tree", "-r", ref, "--", "results/rq2", *FROZEN).splitlines())  # noqa: E731
     before, after = blobs(start), blobs(end)
     assert set(FROZEN) <= set(before) and sum(path.startswith("results/rq2/") for path in before) > 100
@@ -310,6 +357,7 @@ def test_readme_lists_the_stages():
         assert (ROOT / "rq2_growth" / f"{command}.py").is_file(), command
     assert "ladder_limits.py" not in text
     corrected = one_sentence(phase, "Corrected after the first score")
+    assert "the refit of one of its twelve planted networks did not converge" in corrected and "would have changed the parameters of M3" in corrected   # both reasons
     assert "45be1d0" in phase and "`before_correction.csv`" in phase and corrected   # what was changed after a score is said where the gates are
     limitation = one_sentence(phase, "parameter uncertainty")
     assert "beta interval" in limitation and "not known" in limitation and "cut" in limitation

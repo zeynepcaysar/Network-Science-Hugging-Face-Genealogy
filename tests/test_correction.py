@@ -73,15 +73,72 @@ def test_section(tmp_path, monkeypatch):
         correction.read("forecast")
 
 
+def alpha_table(lo, hi, versions=("full", "no_swarm")):
+    """alpha_diag.csv as text: per version the real exponent 1.94 and M1 at the measured a and at a = 1."""
+    row = lambda v, source, alpha, low, high: {"version": v, "population": "four families pooled", "source": source, "x_min": "5", "alpha": alpha, "lo": low, "hi": high}  # noqa: E731
+    return pd.DataFrame([r for v in versions for r in (row(v, "real", "1.94", "", ""), row(v, "M1, measured a", "1.97", lo, hi), row(v, "M1, a = 1", "2.5", "2.4", "2.6"))])
+
+
+def share_table(correction, places):
+    """numbers_condensation.csv as text: two groups, the real network, M1, M2 and a rung that was not grown again; places is {(group, rung, reading): (lo, hi, place)}."""
+    rows = []
+    for group in ("pooled", "Llama"):
+        for rung in ("real", "M1", "M2", "M3"):
+            for name in correction.SHARES:
+                if rung == "real":
+                    rows.append(("full", group, rung, name, "0.3"))
+                    continue
+                lo, hi, where = places.get((group, rung, name), ("0.1", "0.5", "inside"))
+                rows += [("full", group, rung, f"{name}{end}", value) for end, value in (("", "0.2"), ("_lo", lo), ("_hi", hi), ("_real", where))]
+    return pd.DataFrame(rows, columns=["version", "family", "series", "name", "value"])
+
+
+def test_the_readings_of_the_notes_without_a_score():
+    """Frozen are M1 at the measured a with its real value and the place of that value, and the readings of M1 and M2 that condensation.md shows; no fail is claimed for them."""
+    correction = lazy()
+    got = correction.frozen_readings(alpha_table("1.95", "2.00"), share_table(correction, {("Llama", "M2", "kmax_over_n"): ("0.31", "0.5", "below")}))
+    assert tuple(got.columns) == correction.COLUMNS and set(got["commit"]) == {"45be1d0"} and set(got["fails"]) == {""}
+    alpha = got[got["table"] == "alpha_diag"]
+    assert alpha[["version", "group", "rung", "statistic", "real", "median", "lo", "hi", "direction"]].values.tolist() == [
+        [v, "four families pooled", "M1", "alpha_xmin5", "1.94", "1.97", "1.95", "2.00", "below"] for v in ("full", "no_swarm")]
+    share = got[got["table"] == "condensation"]
+    assert len(share) == 2 * 2 * 7 and set(share["rung"]) == {"M1", "M2"} and set(share["real"]) == {"0.3"}
+    assert (share["direction"] == "below").sum() == 1
+
+
+def test_section_of_a_note_without_a_score(tmp_path, monkeypatch):
+    """Old beside new for every reading in which the real value changed its place, the count of all, and one sentence for the first paragraph; nothing without the file."""
+    correction = lazy()
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    now = correction.alpha_rows(alpha_table("1.90", "2.00"))
+    ask = lambda table, rows: correction.reading_section(table, rows, SHORT, lambda s: f"<{s}>", ("Said by the stage.",))  # noqa: E731
+    assert ask("alpha_diag", now) == ([], "")
+    (tmp_path / "rq2").mkdir(exist_ok=True)
+    before = share_table(correction, {("Llama", "M2", "kmax_over_n"): ("0.31", "0.5", "below")})
+    correction.frozen_readings(alpha_table("1.95", "2.00"), before).to_csv(tmp_path / "rq2" / "before_correction.csv", index=False)
+    lines, said = ask("alpha_diag", now)
+    text = "\n".join(lines)
+    assert text.startswith("## Corrected after the first score") and "45be1d0" in text and "Said by the stage." in text and "ladder_table.md" in text
+    assert "| full | four families pooled | M1 | <alpha_xmin5> | 1.94 | 1.97 | 1.95 to 2 | below | 1.97 | 1.9 to 2 | inside |" in lines
+    assert "2 of 2 readings of M1" in text and "2 of 2 readings of M1" in said and "2026-12-27" in said and "\n" not in said
+    one = ask("alpha_diag", now[now["version"] == "full"])   # a run of one version says nothing of the others
+    assert "1 of 1 readings" in one[1] and "no_swarm" not in "\n".join(one[0])
+    lines, said = ask("condensation", correction.share_rows(before))
+    assert "0 of 28 readings of M1 and M2" in said and any(line.startswith("No reading changed") for line in lines) and not any(line.startswith("| ") for line in lines)
+    lines, _ = ask("condensation", correction.share_rows(share_table(correction, {})))
+    assert [line for line in lines if line.startswith("| full |")] == ["| full | Llama | M2 | <kmax_over_n> | 0.3 | 0.2 | 0.31 to 0.5 | below | 0.2 | 0.1 to 0.5 | inside |"]
+
+
 @pytest.mark.data
 def test_the_committed_file_is_that_of_the_commit():
-    """before_correction.csv holds the cells of the three tables of commit 45be1d0, letter by letter."""
+    """before_correction.csv holds the cells of the tables of commit 45be1d0, letter by letter: the three with a score, then the readings of the two without."""
     correction = lazy()
     at = lambda name: pd.read_csv(io.StringIO(git_history.text_of("show", f"{correction.COMMIT}:results/rq2/{name}.csv")), dtype=str, keep_default_na=False)  # noqa: E731
-    want = correction.frozen_rows({name: at(name) for name in correction.CHANGED})
+    scored, readings = correction.frozen_rows({name: at(name) for name in correction.CHANGED}), correction.frozen_readings(at("alpha_diag"), at("numbers_condensation"))
+    want = pd.concat([scored, readings], ignore_index=True)
     got = pd.read_csv(io.StringIO(git_history.text_of("show", "HEAD:results/rq2/before_correction.csv")), dtype=str, keep_default_na=False)
     pd.testing.assert_frame_equal(got, want)
-    assert len(got) == 30 + 120 + 36 + 45
+    assert len(scored) == 30 + 120 + 36 + 45 and len(readings) == 3 * 5 * 2 + 3 * 5 * 2 * 7
 
 
 def test_the_closing_statement_admits_the_correction():
@@ -89,4 +146,4 @@ def test_the_closing_statement_admits_the_correction():
     from rq2lib import score_table
     text = score_table.PHASE8_KNEW
     assert "no rule, step or seed was changed after the first score" in text and "no rule, parameter" not in text
-    assert "2026-12-27" in text and all(part in text for part in ("offset a of M1 and M2", "spread of M2", "M2 and M3 in the forecast", "ladder_table.md"))
+    assert "2026-12-27" in text and all(part in text for part in ("offset a of M1 and M2", "spread of M2", "M2 and M3 in the forecast", "ladder_table.md", "alpha_diag.md and condensation.md"))

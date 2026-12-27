@@ -426,6 +426,28 @@ def test_note(out):
                 assert all(re.search(rf"\b{re.escape(s)}(?!\w)", clause) for s in holding) if holding else clause.startswith("no rung")
 
 
+def test_run_and_correction(out, monkeypatch):
+    """The Run section forms the numbers of networks from the rungs, and with the frozen readings the note shows what the correction changed in the reading."""
+    ran = done(out)
+    condensation = lazy()
+    from rq2lib import correction, ladder
+    monkeypatch.setattr(ladder, "default_rungs", lambda: RUNGS + ("M1p_upper",))
+    monkeypatch.setattr(correction, "read", lambda table: None)
+    steps = {"provisional": False, "n_networks": N_SEEDS, "steps": []}
+    text = condensation.render_note(ran.numbers, VERSIONS, steps)
+    assert "(all 12,000 networks of the 8 rungs of its request; this note reads the 10,500 of the 7 rungs above)" in text.split("## Run")[1]
+    assert "## Corrected after the first score" not in text
+    now = correction.share_rows(ran.numbers[ran.numbers["version"] != ""])
+    old = now.assign(**{c: pd.to_numeric(now[c]) for c in ("real", "median", "lo", "hi")})
+    first = (old["version"] == "full") & (old["group"] == "Llama") & (old["rung"] == "M1") & (old["statistic"] == "month_top1_last12")
+    old.loc[first, "direction"] = "elsewhere"
+    monkeypatch.setattr(correction, "read", lambda table: old)
+    text = condensation.render_note(ran.numbers, VERSIONS, steps)
+    section = text.split("## Corrected after the first score")[1].split("\n## ")[0]
+    assert "1 of 210 readings of M1 and M2" in section and "1 of 210 readings of M1 and M2" in text.split("\n\n")[0].split("\n")[-1]
+    assert "| full | Llama | M1 | of the month, top 1, mean of the last 12 months |" in section and "| elsewhere |" in section
+
+
 def test_every_number_is_traced(out):
     """Each number in the tables of the note is, to three digits, a number of the numbers file."""
     ran = done(out)

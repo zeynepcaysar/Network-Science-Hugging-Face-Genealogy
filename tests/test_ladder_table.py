@@ -509,6 +509,41 @@ def test_fixed_sentences(out):
     assert "Fallback slots." in text and "Networks without a tail slope." in text
 
 
+def test_the_a_of_m3_is_qualified(out, tmp_path, monkeypatch):
+    """Beside the verdict the note says that the fit behind M3's a gives back too little on planted networks, with the numbers of the check; without the check it says nothing."""
+    _, ladder_table = lazy()
+    from rq2lib import acceptance
+    assert "came out too low" not in out.text   # no numbers_forecast_check.csv in this world
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    monkeypatch.setattr(acceptance, "planted_a", lambda: {"planted": 0.029, "mean": 0.0187, "lo": 0.0176, "hi": 0.0196, "networks": 12})
+    part = render(out).split("## M3 against the joint fit (D-07)")[1].split("\n## ")[0]
+    said = next(p for p in part.split("\n\n") if "came out too low" in p)
+    assert part.index("How firm this is") < part.index(said) and "a = 0.029" in said and "gave 0.0187 on average (0.0176 to 0.0196)" in said and "12 networks" in said
+    assert "is not corrected" in said and "In which direction this moves the votes between M3 and the joint fit is not known." in said and "without fitness" in said
+    monkeypatch.setattr(acceptance, "planted_a", lambda: {"planted": 0.029, "mean": 0.029, "lo": 0.028, "hi": 0.030, "networks": 12})
+    assert "came out too low" not in render(out)
+
+
+def test_the_curve_that_the_figure_leaves_out(out):
+    """The reason why ladder_ccdf.png has no curve of M1′ follows from the median curves: closeness to M1 is claimed only where no other rung is closer."""
+    _, ladder_table = lazy()
+    curve = lambda rung, shift: [{"version": v, "rung": rung, "x": x, "median": 1 / x - (shift if x > 1 else 0)} for v in ("full", "no_swarm") for x in (1, 2, 3)]  # noqa: E731
+    near = pd.DataFrame(curve("M1", 0) + curve("M1p", 0.01) + curve("M2", 0.05))
+    text = ladder_table.ccdf_text(near, ("full", "no_swarm"))
+    assert "because it lies close to that of M1" in text and "0.01 on full, 0.01 on no_swarm" in text and "ladder_shape.csv" in text
+    text = ladder_table.ccdf_text(pd.DataFrame(curve("M1", 0) + curve("M1p", 0.06) + curve("M2", 0.05)), ("full", "no_swarm"))
+    assert "because" not in text and "to keep the panels readable" in text and "0.06 on full" in text
+    assert ladder_table.ccdf_text(near[near["rung"] != "M1p"], ("full", "no_swarm")) == ""
+    shape = pd.read_csv(out.folder / "ladder_shape.csv")
+    assert ladder_table.ccdf_text(shape, VERSIONS) in out.text and "M1p" not in ladder_table.CCDF_RUNGS
+
+
+def test_request_size():
+    """The number of networks in the last section is formed from the rungs: 100 pooled and 4 x 100 family networks on three versions for each."""
+    _, ladder_table = lazy()
+    assert ladder_table.request_size(RUNGS) == 7 * 3 * 500 and ladder_table.request_size(RUNGS + ("M1p_upper",)) == 12_000
+
+
 def test_verdict_in_note(out):
     """The verdict section holds the sentence of the rule, from validation_rule.verdict on the votes of the table, and nothing else."""
     from rq2lib import validation_rule

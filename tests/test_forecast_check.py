@@ -5,6 +5,8 @@ rung and five forecasts each: what is grown, what is scored, that a killed run g
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_forecast_check.py -m "not data and not slow"
 """
+import io
+import math
 import re
 import sys
 from pathlib import Path
@@ -13,6 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import git_history
 import load
 import test_forecast
 from test_forecast import world  # noqa: F401  (the fixture)
@@ -53,6 +56,78 @@ def test_no_option_moves_the_rule():
     seeds = [s for entry in stage.ATTEMPTS.values() for s in entry["seeds"]]
     assert len(stage.ATTEMPTS) <= 2 and len(set(seeds)) == len(seeds) and min(seeds) >= 1701 and max(seeds) <= 1800   # one method, one revision, new networks for it
     assert all(len(entry["seeds"]) == 12 for entry in stage.ATTEMPTS.values()) and all(entry.get("reason") for attempt, entry in stage.ATTEMPTS.items() if attempt > 1)
+
+
+# ---------------------------------------------------------------- what the other notes say of the check
+def numbers_of(**m3):
+    """The rows of a numbers file with both attempts of M3 and the controls; m3 replaces cells of attempt 2."""
+    cell = lambda rung, attempt, **values: [("forecast_check", "no_swarm", f"attempt {attempt}", rung, name, value) for name, value in values.items()]  # noqa: E731
+    two = {"fails": 16, "trials": 60, "limit": 26, "top10_error": "", "accepted": False, "why": "no mean error", "refit_note_1731": "no estimate: did not converge", **m3}
+    rows = [("forecast_check", "", "", "", "provisional", False)]
+    rows += cell("M3", 1, fails=45, trials=60, limit=26, accepted=False, planted_a=0.029, refit_a_1701=0.018, refit_a_1702=0.020) + cell("M3", 2, **{k: v for k, v in two.items() if v is not None})
+    rows += cell("M1", 1, fails=8, trials=60) + cell("joint", 1, fails=29, trials=60)
+    return pd.DataFrame(rows, columns=["stage", "version", "family", "series", "name", "value"])
+
+
+def test_both_reasons_why_m3_has_no_forecast():
+    """The acceptance of attempt 2 was not formed, and attempt 2 was not open to the forecast in any case; the second reason stands whatever became of the first."""
+    _, acceptance = lazy()
+    text = acceptance.closed_text(numbers_of())
+    assert "attempt 1 for M3, which was not accepted (45 of 60" in text and "16 of 60 comparisons fail, at most 26 may, but the refit of 1 of its 12 planted networks did not converge" in text
+    barred = "could not have been used in any case: it reads the a and the age curve of M3 again, which changes the parameters of M3"
+    assert "And it " + barred in text and "did not allow that" in text
+    assert "converge" not in acceptance.closed_text(numbers_of(fails=30, refit_note_1731=None)) and barred in acceptance.closed_text(numbers_of(fails=30, refit_note_1731=None))
+    opened = acceptance.closed_text(numbers_of(accepted=True, refit_note_1731=None))
+    assert "Attempt 2 was accepted" in opened and "But it " + barred in opened
+    one = numbers_of()
+    assert acceptance.closed_text(one[one["family"] != "attempt 2"]) == ""
+
+
+def test_numbers_for_the_other_notes(tmp_path, monkeypatch):
+    """The fails of the controls and the planted and refitted a of M3 come from the committed file; a missing or a test file gives nothing to quote."""
+    _, acceptance = lazy()
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    assert acceptance.planted_a() is None and acceptance.closed_text() == ""
+    with pytest.raises(FileNotFoundError, match="forecast_check.py"):
+        acceptance.control_fails()
+    (tmp_path / "rq2").mkdir(exist_ok=True)
+    path = tmp_path / "rq2" / "numbers_forecast_check.csv"
+    numbers_of().to_csv(path, index=False)
+    assert acceptance.control_fails() == {"M1": (8, 60), "joint": (29, 60)}
+    assert acceptance.planted_a() == {"planted": 0.029, "mean": pytest.approx(0.019), "lo": 0.018, "hi": 0.020, "networks": 2} and acceptance.closed_text() == acceptance.closed_text(numbers_of())
+    frame = numbers_of()
+    frame[~frame["series"].isin(("M1", "joint"))].to_csv(path, index=False)
+    with pytest.raises(ValueError, match="controls"):
+        acceptance.control_fails()
+    frame.assign(value=[True if name == "provisional" else value for name, value in zip(frame["name"], frame["value"])]).to_csv(path, index=False)
+    assert acceptance.planted_a() is None
+
+
+@pytest.mark.data
+def test_the_committed_outcome_recomputed():
+    """The outcome again from the scores of forecast_check.csv, with a binomial of its own: 37 of 120 of the controls fail, so 26 of 60 may; no attempt of M2 or M3 passes."""
+    read = lambda name: pd.read_csv(io.StringIO(git_history.text_of("show", f"HEAD:results/rq2/{name}.csv")), dtype=str, keep_default_na=False)  # noqa: E731
+    table, numbers = read("forecast_check"), read("numbers_forecast_check")
+    fails = {key: (sum(part["fails"] == "True"), len(part)) for key, part in table.groupby(["attempt", "rung"])}
+    assert set(table["fails"]) == {"True", "False"} and all(n == 60 for _, n in fails.values()) and set(table["statistic"]) == set(COUNTED)
+    assert (fails[("1", "M1")][0], fails[("1", "joint")][0]) == (8, 29)
+    rate = max(0.05, 37 / 120)
+    limit, below = -1, 0.0
+    while below < 0.975:
+        limit += 1
+        below += math.comb(60, limit) * rate ** limit * (1 - rate) ** (60 - limit)
+    assert limit == 26
+    want = {("1", "M2"): 34, ("2", "M2"): 27, ("1", "M3"): 45, ("2", "M3"): 16}
+    for (attempt, rung), count in want.items():
+        assert fails[(attempt, rung)][0] == count, (attempt, rung)
+        top = table[(table["attempt"] == attempt) & (table["rung"] == rung) & (table["statistic"] == "top10_share")]
+        lost = (top["median"] == "").any()
+        error = None if lost else sum((float(p) - float(m)) / float(p) for p, m in zip(top["planted"], top["median"])) / len(top)
+        assert lost == ((attempt, rung) == ("2", "M3")) and len(top) == 12
+        accepted = count <= limit and error is not None and abs(error) <= 0.10
+        cells = numbers[(numbers["family"] == f"attempt {attempt}") & (numbers["series"] == rung)].set_index("name")["value"]
+        assert cells["accepted"] == str(accepted) == "False" and (cells["fails"], cells["trials"], cells["limit"]) == (str(count), "60", "26"), (attempt, rung)
+        assert (cells["top10_error"] == "") == lost and (lost or float(cells["top10_error"]) == pytest.approx(error, abs=1e-6)), (attempt, rung)
 
 
 # ---------------------------------------------------------------- the stage
@@ -109,6 +184,8 @@ def test_stage(world, tmp_path, monkeypatch, capsys):  # noqa: F811
         numbers.to_csv(folder / "numbers_forecast_check.csv", index=False)
         assert (acceptance.refusal("M2") == "") == got["accepted"] == (got["fails"] <= got["limit"] and abs(got["error"]) <= 0.10)
         note = (folder / "forecast_check.md").read_text(encoding="utf-8")
+        assert "no forecast of the real network with M2 or M3 was grown" not in note   # there were some, under the faulty scale
+        assert "had been grown and scored before that, under the faulty scale" in note and "M3 under the corrected reading was grown or read before the outcome was committed" in note
         assert note.startswith("Provisional run") and "written down before any code" in note and all(f"| 1 | {name} |" in note for name in ("M1", "M2", "M3", "joint"))
         assert not re.search(r"\bnan\b", note)
 

@@ -514,6 +514,15 @@ def test_note(base):
         assert len(said) == 1 and label in said[0], (row["group"], row["rung"], row["statistic"])
 
 
+def test_the_a_of_m3_is_qualified(monkeypatch):
+    """The limits of the bands say that the fit behind M3's a gives back too little on planted networks (rq2lib.acceptance.planted_a)."""
+    family_holdout, _ = lazy()
+    from rq2lib import acceptance
+    monkeypatch.setattr(acceptance, "planted_a", lambda: {"planted": 0.029, "mean": 0.0187, "lo": 0.0176, "hi": 0.0196, "networks": 12})
+    text = family_holdout.ladder_table.low_a_text(family_holdout.LOW_A_HERE)
+    assert "a = 0.029" in text and "gave 0.0187 on average" in text and "three training families and is not corrected" in text and "ladder_table.md" in text and "is not known" in text
+
+
 def test_first_paragraph_names_every_fail_and_every_gap():
     family_holdout, _ = lazy()
     rows = []
