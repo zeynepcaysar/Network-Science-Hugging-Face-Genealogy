@@ -703,7 +703,9 @@ def test_firmness_in_note(out):
     rows = out.numbers[out.numbers["series"] == "resampling"]
     value = lambda version, name: rows[(rows["version"] == version) & (rows["name"] == name)]["value"].iloc[0]  # noqa: E731
     assert value("", "draws") == str(ladder_table.DRAWS)
-    assert ladder_table.percent(float(value("", "verdict_same"))) in part.split("the verdict")[-1]
+    assert f"In {ladder_table.percent(float(value('', 'verdict_same')))} of the draws the verdict stays as it is" in part
+    assert sum(float(value("", f"verdict_{w}")) for w in ("M3", "joint", "none")) == pytest.approx(1)
+    assert ("the held-out data do not separate them" in part) == (float(value("", "verdict_none")) > 0)
     for version in VERSIONS:
         assert int(value(version, "wins_above_needed")) == int(value(version, "wins")) - 3
         for statistic in COUNTED:

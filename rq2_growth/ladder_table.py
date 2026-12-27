@@ -13,7 +13,8 @@ Steps: per version the real network is measured by the code that measured the si
        fitness_real.window() and the date supplement; validation.mean_depth on the network of each family); per version and rung the five counted statistics
        (degree shape, leaf share, top-10 edge share, month-to-month top-20 overlap, depth as the mean over the four families seed by seed), the shown ones (young
        share, depth of each family) and the diagnostic tail slope are scored by rq2lib.score_table through rq2lib.validation_rule (D-06, D-08, D-09, D-15); the
-       votes and the verdict of D-07 come from validation_rule.verdict on the three versions, and from nothing else.
+       votes and the verdict of D-07 come from validation_rule.verdict on the three versions, and from nothing else. Beside the verdict stands how often it and every
+       vote stay when the networks of M3 and the joint fit are drawn again with replacement (vote_stability): a reading that was added after the scores were seen.
 Output: results/rq2/ladder_table.csv (one row per version, rung and statistic, and one row per matched base model and statistic with real values only: version,
        group, rung, statistic, role, status, step, n_networks, real, median, lo, hi, fails, direction, miss, miss_rel, closeness, note, provisional),
        ladder_shape.csv (the CCDF of the real network and the band of every rung), numbers_ladder_table.csv (every number of the note, the votes, the verdict, the rule
@@ -51,6 +52,8 @@ RUNG_COLORS = {"M0": "#E69F00", "M1": "#56B4E9", "M1p": "#0072B2", "M2": "#009E7
                "M1p_upper": "#332288"}  # Okabe-Ito, and a dark blue for the optional rung; black is the real network
 CCDF_RUNGS = ("M0", "M1", "M2", "M3", "joint", "gamma", "M1p_upper")   # M1′ is left out to keep the panels readable; its band is in ladder_shape.csv
 CLOSE_TO_ONE = 0.05   # a pooled exponent of M1′ nearer to 1 than this is called close to 1 in the note; wording only, no rule reads it
+DRAWS = 5000   # resampled sets of networks behind the reading of how firm the votes are (WR-01 of the Phase 8 review); no rule reads it
+VOTES = ("M3", "joint", "tie")
 NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
 
@@ -118,6 +121,69 @@ def real_values(version):
             "depth": depth, "n_nodes": int(got["n_nodes"]), "n_nodes_family": size, "bases": score_table.base_rows(net, _window(), sec, version=version)}
 
 
+# ---------------------------------------------------------------- how firm the votes are (a reading beside the rule of D-07)
+def curve_distances(real_curve, curves, index):
+    """The largest gap between the real curve and the pointwise median of curves[i] for i in a row of index, one value per row of index.
+
+    A curve P(K >= x | K >= 1) falls with x, so beyond some x every curve and the real one are small and no largest gap lies there: only the first part is read, and it is
+    doubled until the largest gap found in every row exceeds everything that was left out. The result is the one of the whole width.
+    """
+    width = max(len(real_curve), max(len(c) for c in curves))
+    grid = np.zeros((len(curves) + 1, width))
+    for i, c in enumerate([*curves, real_curve]):
+        grid[i, :len(c)] = c
+    bound = np.append(grid.max(axis=0), 0.0)   # no gap at x or beyond it is larger than bound[x]
+    part = 64
+    while True:
+        part = min(part, width)
+        out = np.array([np.abs(grid[-1, :part] - np.median(grid[row, :part], axis=0)).max() for row in index])
+        if part == width or out.min() >= bound[part]:
+            return out
+        part *= 2
+
+
+def closeness_draws(real, nets, families, rng, draws):
+    """{counted statistic: closeness to the real network in every draw} of one rung: the pooled networks are drawn again with replacement, the same ones for the four pooled
+    statistics, and so are the seeds of the four family networks for the depth."""
+    pooled = rng.integers(0, len(nets), size=(draws, len(nets)))
+    seeds = rng.integers(0, len(families[params.FAMILIES[0]]), size=(draws, len(families[params.FAMILIES[0]])))
+    curve = lambda hist: validation.tail_curve((np.asarray(hist[0], np.int64), np.asarray(hist[1], np.int64)))  # noqa: E731
+    out = {"degree_shape": curve_distances(curve(real["hist"]), [curve((a["hist_k"], a["hist_n"])) for a in nets], pooled)}
+    depth = np.mean([[score_table.value_of(a, "depth") for a in families[f]] for f in params.FAMILIES], axis=0)
+    values = {s: (np.array([score_table.value_of(a, s) for a in nets]), pooled, real[s]) for s in ("leaf_share", "top10_share", "top20_overlap")}
+    values["depth"] = (depth, seeds, float(np.mean([real["depth"][f] for f in params.FAMILIES])))
+    for s, (simulated, index, truth) in values.items():
+        out[s] = np.array([validation_rule.closeness(truth, m) for m in np.nanmedian(simulated[index], axis=1)])
+    return out
+
+
+def vote_stability(real, cells, votes, verdict, draws=DRAWS):
+    """How often the votes and the verdict of D-07 stay the same when the networks of M3 and of the joint fit are drawn again with replacement.
+
+    It reads validation_rule.vote and changes nothing: {"draws", "verdicts": {"M3", "joint", "none": share of the draws with this winner},
+    "verdict": the share of the one that the table has, "versions": {version: {"rung": the rung with more
+    wins (None for a draw), "wins", "above": its wins above MIN_WINS, "keeps": share of the draws in which it has MIN_WINS wins, "shares": {statistic: {vote: share}}}}}. The
+    stream is load.rng_for("ladder_table", "vote resampling", version, rung), which no network was grown with.
+    """
+    out, enough = {"draws": draws, "versions": {}}, {}
+    for version in validation_rule.VERSIONS:
+        close = {rung: closeness_draws(real[version], cells[(version, GROUP, rung)], {f: cells[(version, f, rung)] for f in params.FAMILIES},
+                                       load.rng_for("ladder_table", "vote resampling", version, rung), draws) for rung in validation_rule.RUNGS}
+        cast = {s: np.array([validation_rule.vote(a, b) for a, b in zip(close["M3"][s], close["joint"][s])]) for s in validation_rule.COUNTED}
+        count = {rung: np.sum([cast[s] == rung for s in validation_rule.COUNTED], axis=0) for rung in validation_rule.RUNGS}
+        for rung in validation_rule.RUNGS:
+            enough.setdefault(rung, []).append(count[rung] >= validation_rule.MIN_WINS)
+        wins = verdict["wins"][version]
+        ahead = None if wins["M3"] == wins["joint"] else max(validation_rule.RUNGS, key=wins.get)
+        out["versions"][version] = {"rung": ahead, "wins": max(wins["M3"], wins["joint"]), "above": max(wins["M3"], wins["joint"]) - validation_rule.MIN_WINS,
+                                    "keeps": float(enough[ahead][-1].mean()) if ahead else 0.0,
+                                    "shares": {s: {vote: float((cast[s] == vote).mean()) for vote in VOTES} for s in validation_rule.COUNTED}}
+    won = {rung: np.all(got, axis=0) for rung, got in enough.items()}
+    out["verdicts"] = {"M3": float(won["M3"].mean()), "joint": float(won["joint"].mean()), "none": float((~(won["M3"] | won["joint"])).mean())}
+    out["verdict"] = out["verdicts"][verdict["winner"] or "none"]
+    return out
+
+
 # ---------------------------------------------------------------- numbers and counters
 def counters_of(cells):
     """{(version, group, rung): {networks, with_fallback, fallback_slots, capped, short, no_tail_slope}} from the arrays of every cell that was read."""
@@ -130,8 +196,9 @@ def counters_of(cells):
     return out
 
 
-def number_rows(frame, votes, verdict, counters, real, replicate_rule, provisional, versions):
-    """The numbers-file rows (version, family = group, series = rung, name, value): every cell of the table, the votes, the verdict, the counters, the stamps."""
+def number_rows(frame, votes, verdict, counters, real, replicate_rule, provisional, versions, stability=None):
+    """The numbers-file rows (version, family = group, series = rung, name, value): every cell of the table, the votes, the verdict, the counters, the stamps,
+    and how often the votes and the verdict stay when the networks are drawn again (series "resampling")."""
     out = [("", "", "", "provisional", bool(provisional)), ("", "", "", "n_rows", len(frame)), ("", "", "", "pooled_seed_first", ladder.POOLED_SEEDS[0]),
            ("", "", "", "pooled_seed_last", ladder.POOLED_SEEDS[-1]), ("", "", "", "family_seed_first", ladder.FAMILY_SEEDS[0]),
            ("", "", "", "family_seed_last", ladder.FAMILY_SEEDS[-1]), ("", "", "", "rule_stamp_code", validation_rule.rule_stamp()),
@@ -155,6 +222,13 @@ def number_rows(frame, votes, verdict, counters, real, replicate_rule, provision
         out.append(("", "", "verdict", "winner", verdict["winner"] or "none"))
         out.append(("", "", "verdict", "text", verdict["text"]))
         out += [(v, "", "verdict", f"wins_{r}", n) for v, per in verdict["wins"].items() for r, n in per.items()]
+    if stability is not None:
+        out += [("", "", "resampling", "draws", stability["draws"]), ("", "", "resampling", "verdict_same", stability["verdict"])]
+        out += [("", "", "resampling", f"verdict_{winner}", share) for winner, share in stability["verdicts"].items()]
+        for version, one in stability["versions"].items():
+            out += [(version, "", "resampling", "closer_rung", one["rung"] or "none"), (version, "", "resampling", "wins", one["wins"]),
+                    (version, "", "resampling", "wins_above_needed", one["above"]), (version, "", "resampling", "keeps_enough_wins", one["keeps"])]
+            out += [(version, "", "resampling", f"{s}_{vote}", share) for s, shares in one["shares"].items() for vote, share in shares.items()]
     for (version, group, rung), c in counters.items():
         out += [(version, group, rung, f"count_{name}", value) for name, value in c.items()]
     for version, (ln_n, half) in reference_values(real, versions).items():
@@ -249,6 +323,33 @@ def vote_table(frame, votes, versions):
             vote = votes.get(version, {}).get(statistic, "n/a")
             lines.append(f"| {version} | {LABELS[statistic]} | {values[0]} | {values[1]} | {'the joint fit' if vote == 'joint' else vote} |")
     return lines
+
+
+def percent(share):
+    """A share as a percentage; a share that is not exactly 0 or 1 is never written as 0% or 100%."""
+    if share in (0.0, 1.0):
+        return f"{share:.0%}"
+    return "over 99.9%" if share > 0.999 else "under 0.1%" if share < 0.001 else f"{share:.1%}"
+
+
+def firmness_lines(stability, verdict, votes):
+    """How firm the verdict is: the wins above the needed ones, and how often the votes and the verdict stay when the networks of the two rungs are drawn again."""
+    rungs = {"M3": "M3", "joint": "the joint fit"}
+    margin = "; ".join(f"on {v} {rungs[one['rung']]} has {one['wins']} wins, " + (f"{one['above']} above" if one["above"] > 0 else "exactly" if one["above"] == 0 else f"{-one['above']} below")
+                       + f" the {validation_rule.MIN_WINS} that the rule needs, and has at least {validation_rule.MIN_WINS} in {percent(one['keeps'])} of the draws"
+                       if one["rung"] else f"on {v} the two have {one['wins']} wins each" for v, one in stability["versions"].items())
+    other = [(share, f"\"{validation_rule.NOT_SEPARATED}\"" if winner == "none" else f"that {rungs[winner]} is closer") for winner, share in stability["verdicts"].items()
+             if winner != (verdict["winner"] or "none") and share > 0]
+    lines = ["How firm this is. This is a reading beside the rule: it was added after the scores were seen, and it changes no vote and not the verdict. The networks of each of the two rungs "
+             f"are drawn again {stability['draws']:,} times with replacement, as many as there are, and the votes are read again from their medians. {margin[0].upper()}{margin[1:]}. In "
+             f"{percent(stability['verdict'])} of the draws the verdict stays as it is"
+             + "".join(f"; in {percent(share)} it would read {text}" for share, text in other) + ". The draws hold the randomness of the networks only, not the uncertainty of the parameters.", "",
+             "| version | statistic | vote | the vote stays | M3 closer | the joint fit closer | tie |", "|---|---|---|---:|---:|---:|---:|"]
+    for version, one in stability["versions"].items():
+        for s, shares in one["shares"].items():
+            vote = votes[version][s]
+            lines.append(f"| {version} | {LABELS[s]} | {rungs.get(vote, vote)} | {percent(shares[vote])} | " + " | ".join(percent(shares[v]) for v in VOTES) + " |")
+    return lines + [""]
 
 
 def gamma_lines(frame, versions):
@@ -423,7 +524,8 @@ def reference_values(real, versions):
 
 def render_note(frame, verdict, votes, versions, rungs, ctx):
     """The text of ladder_table.md (LF line ends, final newline) from the typed table, the verdict and votes, and ctx: provisional (the reason, or ""), counters, betas and
-    upper_betas (m1p_betas), present, steps and reference (reference_values)."""
+    upper_betas (m1p_betas), present, steps, reference (reference_values) and stability (vote_stability; None without a
+    verdict)."""
     provisional = ctx["provisional"]
     grown = count_text(frame.loc[frame["rung"].isin(rungs), "n_networks"])
     extra = "M1p_upper" in rungs   # its a was fitted after the first score, so nothing that was fixed before is said of it (CR-02)
@@ -458,6 +560,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
                   f"{validation_rule.MIN_WINS} of the five counted statistics on all three versions; two values equal to {validation_rule.TIE_DIGITS} significant digits are a tie. "
                   "The width of a band never enters.", ""] + vote_table(frame, votes, versions)
         lines += ["", "Wins per version: " + "; ".join(f"{v} M3 {w['M3']}, joint {w['joint']}, tie {w['tie']}" for v, w in verdict["wins"].items()) + ".", ""]
+        lines += firmness_lines(ctx["stability"], verdict, votes)
     lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(frame, versions, ctx["betas"]), ""]
     if "M1p_upper" in rungs:
         lines += [upper_text(ctx["upper_betas"]), ""]
@@ -620,13 +723,14 @@ def main(argv=None):
     full = not partial
     votes = score_table.votes_of(rows) if full else {}
     verdict = validation_rule.verdict(votes) if full and not provisional else None
+    stability = vote_stability(real, cells, votes, verdict) if verdict is not None else None
     counters = counters_of(cells)
     replicate_rule = " ".join(sorted({str(a["rule_stamp"]) for (_, _, rung), nets in cells.items() if rung in ladder.AGED_RUNGS for a in nets})) or "none"   # what the files carry
-    numbers = numbers_frame([(STAGE, *row) for row in number_rows(frame, votes, verdict, counters, real, replicate_rule, provisional, versions)])
+    numbers = numbers_frame([(STAGE, *row) for row in number_rows(frame, votes, verdict, counters, real, replicate_rule, provisional, versions, stability)])
     shape = pd.DataFrame(score_table.shape_rows(real, cells, rungs=rungs, versions=versions), columns=["version", "rung", "x", "real", "median", "lo", "hi"])
     for column in ("real", "median", "lo", "hi"):
         shape[column] = shape[column].astype(float).map(lambda v: float(format(v, ".8g")))
-    ctx = {"provisional": provisional_reason(versions, rungs, missing) if provisional else "", "reference": reference_values(real, versions), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text}
+    ctx = {"provisional": provisional_reason(versions, rungs, missing) if provisional else "", "reference": reference_values(real, versions), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text, "stability": stability}
     text = render_note(frame, verdict, votes, versions, rungs, ctx)
 
     # (c) everything is there: write
