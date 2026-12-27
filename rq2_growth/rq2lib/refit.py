@@ -9,7 +9,8 @@ headline value: nothing here writes a file. With nothing left out, bundle() give
 What bundle() fits, each as the phase that measured it did:
 
     kernel  (a, beta) of the truncated kernel, all parents (holdout.pre_kernel; Phase 5)
-    m2      the NB2 overdispersion phi of the node counts under that kernel and its lognormal sigma (fitness; Phase 6)
+    kernel1 a on the same hits with beta held at 1, the kernel of M1 and M2 (fit_a_at_beta)
+    m2      the NB2 overdispersion phi of the node counts under kernel1 and its lognormal sigma (fitness; the estimator of Phase 6)
     beta1   the age curve with beta fixed at 1 on the dated parents, its a, and phi and sigma under that aged kernel (Phase 7)
     joint   a, beta and the age curve together on the dated parents (Phase 7)
 
@@ -22,7 +23,9 @@ The training network of a left-out family holds the models that do not belong to
 own, so that hits, exposure, ages and degrees all come from it. A model of the left-out family is not in it, whatever its other
 families are. A model of two training families keeps its links as a child and is in no parent pool.
 
-fit_a_at_beta() is another refit, of a alone with beta held fixed, for M1' at the upper limit of the measured beta (D-03; rq2_growth/ladder_fixed_beta.py).
+fit_a_at_beta() is the refit of a alone with beta held fixed: at 1 for M1 and M2, which grow with beta 1, and at the upper limit of the measured beta for the optional
+rung M1' (D-03; rq2_growth/ladder_fixed_beta.py). Since the correction of 2026-12-27 (finding CR-02 of the Phase 8 review, after the first score) M1 and M2 take their a
+from it in every block; until then they took the a of the free-beta kernel, which belongs to another beta.
 
 A refit with no estimate, one that did not converge and a spread too small to plant read "no estimate" with their reason
 (usable, per rung). Nothing takes their place: not the pooled refit for a family, not another family's. settings_from() raises.
@@ -47,9 +50,9 @@ FORECAST_CUTOFF = "2025-11-01T00:00:00Z"  # D-11, settled by the owner: it does 
 FORECAST_END = events.WINDOW_END
 NET_KEY = "refit"  # stream label of a context; a point refit draws nothing from it
 RUNGS = ("M0", "M1", "M2", "M3", "joint")
-NEEDS = {"M0": (), "M1": ("kernel",), "M2": ("kernel", "m2"), "M3": ("beta1",), "joint": ("joint",)}  # the refits a rung reads
+NEEDS = {"M0": (), "M1": ("kernel1",), "M2": ("kernel1", "m2"), "M3": ("beta1",), "joint": ("joint",)}  # the refits a rung reads
 SPREAD_PART = {"M2": "m2", "M3": "beta1"}  # the refit whose sigma a rung draws its fitness with
-PART_NAMES = {"kernel": "kernel", "m2": "fitness spread under the kernel", "beta1": "beta = 1 age fit", "joint": "joint fit"}
+PART_NAMES = {"kernel": "kernel", "kernel1": "kernel with beta held at 1", "m2": "fitness spread under the kernel with beta held at 1", "beta1": "beta = 1 age fit", "joint": "joint fit"}
 LOG_A_BOUND_TOL = 1e-6  # an a this close to a bound of the kernel fit, in log a, is on it
 LOG_A_STEP = 1e-3  # half the width of the bracket, in log a, in which fit_a_at_beta sharpens its a
 BETA_BOUND_TOL = 1e-6  # a joint beta this close to a bound of the kernel fit is not an estimate (as in aging_groups.py and aging_spread.py)
@@ -113,6 +116,20 @@ def fit_a_at_beta(p, beta):
     return {"a": a, "loglik": kernel._loglik(p, a, beta), "a_at_bound": bool(at_bound)}
 
 
+def spread_under(inp, a, beta, read_mask=None, month_mask=None):
+    """(phi, note) of the node counts under the kernel (a, beta), read as Phase 6 reads a group: the month factors come from the models of read_mask alone, None for all."""
+    return _spread(fitness.estimate_eta(inp["ctx"], a, beta, node_mask=read_mask, month_mask=month_mask, cohort_family=inp["cohort_family"]))
+
+
+def _kernel_at_one(ctx, node_mask, month_mask):
+    """The part kernel1 of bundle(): a with beta held at 1 on the hits of the headline kernel fit of the same parents and months."""
+    rd = bootstrap.row_data(ctx, node_mask=node_mask, truncate=True, month_mask=month_mask, k_min=0)
+    if rd["fit_note"]:
+        return {"a": float("nan"), "beta": 1.0, "n_hits": int(rd["n_hits"]), "note": rd["fit_note"]}
+    got = fit_a_at_beta(rd["p_fit"], 1.0)
+    return {"a": got["a"], "beta": 1.0, "n_hits": int(rd["n_hits"]), "note": "a is on a bound of the kernel fit" if got["a_at_bound"] else ""}
+
+
 def _spread(est, read_mask=None):
     """(phi, note) of the NB2 overdispersion over the pool of an estimate, or over the part of the pool in read_mask."""
     pool = est["in_pool"] if read_mask is None else est["in_pool"] & read_mask
@@ -143,9 +160,9 @@ def _age_fit(ctx_age, ages, fit, node_mask, month_mask, ref_bin):
 
 
 def bundle(inp, node_mask=None, month_mask=None, grid="12 bins", read_mask=None):
-    """The point refits of one parent pool: {"kernel", "m2", "beta1", "joint"}, each with "note" ("" when it is an estimate).
+    """The point refits of one parent pool: {"kernel", "kernel1", "m2", "beta1", "joint"}, each with "note" ("" when it is an estimate).
 
-    kernel: a, beta, n_hits. m2: phi, sigma. beta1: a, spec (the step curve that load.simulate takes), phi, sigma, n_hits.
+    kernel: a, beta, n_hits. kernel1: the same with beta 1. m2: phi, sigma. beta1: a, spec (the step curve that load.simulate takes), phi, sigma, n_hits.
     joint: a, beta, spec, n_hits. node_mask (bool per model) is the parent pool, month_mask (bool per month of inp["months"]) the
     months seen, grid a key of age_group_params.GRIDS and read_mask the models whose fitness is read (see the module docstring).
     A number that has no estimate is NaN and its spec None; a kernel that did not converge keeps a and beta under its note.
@@ -156,12 +173,11 @@ def bundle(inp, node_mask=None, month_mask=None, grid="12 bins", read_mask=None)
     point = holdout.pre_kernel(ctx, node_mask, months_seen)
     out = {"kernel": {"a": point["a"], "beta": point["beta"], "n_hits": point["n_hits"], "note": point["fit_note"]}}
 
-    if out["kernel"]["note"]:
-        out["m2"] = {"phi": nan, "sigma": nan, "note": "no kernel: " + out["kernel"]["note"]}
+    out["kernel1"] = _kernel_at_one(ctx, node_mask, months_seen)
+    if out["kernel1"]["note"]:
+        out["m2"] = {"phi": nan, "sigma": nan, "note": "no kernel: " + out["kernel1"]["note"]}
     else:
-        est = fitness.estimate_eta(ctx, point["a"], point["beta"], node_mask=node_mask if read_mask is None else read_mask,
-                                   month_mask=month_mask, cohort_family=codes)
-        phi, note = _spread(est)
+        phi, note = spread_under(inp, out["kernel1"]["a"], 1.0, node_mask if read_mask is None else read_mask, month_mask)
         out["m2"] = {"phi": phi, "sigma": _sigma(phi, note), "note": note}
 
     edges, ref_bin = age_group_params.GRIDS[grid]
@@ -239,7 +255,7 @@ def history_eta(inp, got, rung, group):
         raise ValueError(f"{inp['version']} {group}: rung {rung} has {reason}")
     ctx = inp["ctx"]
     if rung == "M2":
-        a, beta = got["kernel"]["a"], got["kernel"]["beta"]
+        a, beta = got["kernel1"]["a"], 1.0
     else:
         a, beta = got["beta1"]["a"], 1.0
         spec = got["beta1"]["spec"]
@@ -283,7 +299,7 @@ def settings_from(got, rung, where):
         row = ladder.RUNG_ROWS[rung]
         spec.update(rule=row["rule"], beta=row["beta"])
     if rung in ("M1", "M2"):
-        spec["a"] = got["kernel"]["a"]
+        spec["a"] = got["kernel1"]["a"]
     elif rung == "M3":
         spec.update(rule="M3", a=got["beta1"]["a"], beta=1.0, aging=got["beta1"]["spec"])
     elif rung == "joint":

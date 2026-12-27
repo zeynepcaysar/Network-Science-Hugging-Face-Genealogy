@@ -3,17 +3,22 @@
 A rung is a rule of load.simulate with the parameters that were measured on the real network and no parameter chosen here. Seven rungs (RUNGS):
 
     M0      uniform attachment, no parameter
-    M1      popularity only (Price: weight k + a, beta = 1), a = the offset of the group's kernel row
+    M1      popularity only (Price: weight k + a, beta = 1), a = the offset fitted with beta held at 1
     M1p     M1' (D-03): weight (k + a)^beta at the measured headline beta of that row (about 1.01 in the pooled group, further from 1 in the families), with the row's a;
             the joint-fit beta is never used without its curve
-    M2      popularity plus fitness: weight eta (k + a), eta lognormal with the group's sigma of fitness_params
+    M2      popularity plus fitness: weight eta (k + a) with the a of M1, eta lognormal with the sigma that is read under that kernel
     M3      M2 times aging: the beta = 1 fit of the aging files (a, 12- or 5-step curve) with the lognormal sigma of its fitness spread
     joint   the joint fit: its own a and beta (about 1.31 in the pooled group) with its curve, no fitness
     gamma   fitness without popularity (D-05): beta = 0, gamma fitness of shape a (mean 1), the Polya-Lundberg process of control_nets
 
+The a of M1 and M2 was corrected on 2026-12-27, after the first score (finding CR-02 of the Phase 8 review). Until then both took the a of the headline kernel row, which was
+fitted together with a free beta (1.00 to 1.22) and does not belong to a kernel with beta 1. Both now read the row m1_m2 of ladder_params.csv. earlier_settings() still gives
+the settings from before the correction; only the step check (ladder_step.py), which was made with them and was not run again, uses it. gamma was left as it was: its shape is
+the a of the headline row, as in the control of Phase 7 that D-05 names. That a too was fitted with the free beta, but no kernel (k + a) is grown from it here (beta = 0).
+
 One optional rung (OPTIONAL_RUNGS) stands beside them: M1p_upper, M1' at the upper 95% limit of the group's measured beta with a fitted again at that beta
-(ladder_params.csv, written by rq2_growth/ladder_fixed_beta.py; plan 08-18, D-03). It is on the cut list of D-02: no required rung reads its file. ladder_run.py and
-ladder_table.py take it by default as soon as that file is there (default_rungs), and it has no part in the verdict of D-07.
+(rows m1p_upper of ladder_params.csv, written by rq2_growth/ladder_fixed_beta.py; plan 08-18, D-03). It is on the cut list of D-02: no required rung reads its rows. ladder_run.py
+and ladder_table.py take it by default as soon as those rows are there (default_rungs), and it has no part in the verdict of D-07.
 
 Groups (GROUPS, D-04): "pooled" is the four-family network of a version with the pooled parameters; each family is grown on its own real roots and
 arrivals with its own kernel row, its own fitness spread and its own age curve on the grid that was measured for it (12 bins for Llama and Qwen,
@@ -21,15 +26,15 @@ arrivals with its own kernel row, its own fitness spread and its own age curve o
 
     rung    pooled                                           family
     M0      none                                             none
-    M1      params primary row (a)                           params family row (a)
+    M1      ladder_params row m1_m2 (a)                      ladder_params row m1_m2 (a)
     M1p     params primary row (a, beta)                     params family row (a, beta)
-    M2      primary row a, fitness_params pooled sigma       family rows of both
+    M2      ladder_params row m1_m2 (a, sigma)               ladder_params row m1_m2 (a, sigma)
     M3      aging_params beta1 and aging_fitness beta1       aging_groups beta1 and aging_spread_families beta1
     joint   aging_params joint                               aging_groups joint
     gamma   primary row a, beta 0                            family row a, beta 0
 
 What the ladder may know: the arrival schedule of a group (the entry second of each root, the second, number of parents, author, swarm flag and type
-codes of each slot: load.arrivals_like) and the committed parameter files of PARAM_FILES (six for the seven rungs, ladder_params.csv for the optional one). It may not know a validation statistic, a real degree,
+codes of each slot: load.arrivals_like) and the committed parameter files of PARAM_FILES (fitness_params is opened by earlier_settings alone). It may not know a validation statistic, a real degree,
 a per-model fitness, a replicate file or a score: this module imports none of rq2lib.validation, validation_rule, ladder_runs, turnover, sim_stats,
 heldout, hubs or first_movers (tests/test_ladder_guard.py walks the imports, records every file that settings() opens and checks that two networks that
 differ only in who the parents are give the same networks). The one thing a schedule takes from the links is the entry second of a delayed root: a
@@ -62,7 +67,7 @@ GROUPS = ("pooled",) + params.FAMILIES            # D-04: one pooled four-family
 TRACER_RUNGS = ("M0", "M1", "M2")                  # what the stages of plan 08-01 grow and score by default; plans 08-06 and 08-08 widen them to RUNGS
 TRACER_GROUPS = ("pooled",)
 PARAM_FILES = ("params_{version}.csv", "fitness_params_{version}.csv", "aging_params_{version}.csv", "aging_fitness.csv", "aging_groups.csv",
-               "aging_spread_families.csv", "ladder_params.csv")   # the only files that settings() opens, the last one for M1p_upper alone; {version}: each of load.VERSIONS
+               "aging_spread_families.csv", "ladder_params.csv")   # the only files that settings() and earlier_settings() open; {version}: each of load.VERSIONS
 POOLED_SEEDS = tuple(range(1001, 1101))            # 100 networks per rung and version; disjoint from every range of Phases 3 to 7 (1 to 720)
 FAMILY_SEEDS = tuple(range(1101, 1201))            # the family groups
 FORECAST_SEEDS = tuple(range(1201, 1301))          # the forecast of the hold-out (plan 08-11)
@@ -77,8 +82,8 @@ GENERAL_RULES = (None, "M1p")                      # the rules of load.simulate 
 
 
 def default_rungs():
-    """The rungs that ladder_run.py and ladder_table.py take without --rungs: the seven required ones, and the optional one as soon as its parameter file is in results/rq2/."""
-    return RUNGS + (OPTIONAL_RUNGS if ladder_params.path_of_file().is_file() else ())
+    """The rungs that ladder_run.py and ladder_table.py take without --rungs: the seven required ones, and the optional one as soon as its rows are in results/rq2/ladder_params.csv."""
+    return RUNGS + (OPTIONAL_RUNGS if ladder_params.has_upper() else ())
 
 
 def _kernel(version, group):
@@ -157,20 +162,36 @@ def settings(version, group, rung):
         spec.update(rule="M1p", a=a, beta=beta)
         spec["source"].update(a=f"{where} (column a, fitted again at that beta)", beta=f"{where} (column beta, the upper 95% limit of the measured headline beta)")
         return spec
+    if rung in ("M1", "M2"):
+        spec["a"], where = ladder_params.one_row(version, group)
+        spec["source"]["a"] = f"{where} (column a, fitted with beta held at 1, the beta that is grown)"
+        if rung == "M2":
+            spec["sigma"], where_sigma = ladder_params.one_sigma(version, group)
+            spec["eta"] = ("lognormal", spec["sigma"])
+            spec["source"]["sigma"] = f"{where_sigma} (column sigma, read under that kernel)"
+        return spec
     a, beta, where = _kernel(version, group)
     spec["a"] = a
     if rung == "M1p":
         spec.update(rule="M1p", beta=beta)
         spec["source"].update(a=f"{where} (column a)", beta=f"{where} (column beta, the measured headline beta)")
-    elif rung == "gamma":
+    else:   # gamma
         spec.update(rule=None, beta=0.0, eta=("gamma", a))
         spec["source"].update(a=f"{where} (column a), beta = 0", eta=f"gamma fitness of shape a, mean 1 ({where})")
-    else:
-        spec["source"]["a"] = f"{where} (column a), beta fixed at 1"
+    return spec
+
+
+def earlier_settings(version, group, rung):
+    """The settings with which ladder_step.py checked the step: for M1 and M2 those from before the correction of 2026-12-27 (the a of the free-beta kernel row, and
+    for M2 the sigma of fitness_params), word for word, so that the networks of that check stay valid; for every other rung settings(). No score is made with them."""
+    spec = settings(version, group, rung)
+    if rung not in ("M1", "M2"):
+        return spec
+    spec["a"], _, where = _kernel(version, group)
+    spec["source"] = {"a": f"{where} (column a), beta fixed at 1"}
     if rung == "M2":
-        spec["sigma"], where_sigma = _lognormal_sigma(version, group)
+        spec["sigma"], spec["source"]["sigma"] = _lognormal_sigma(version, group)
         spec["eta"] = ("lognormal", spec["sigma"])
-        spec["source"]["sigma"] = where_sigma
     return spec
 
 

@@ -87,7 +87,7 @@ def step_tasks(version, rungs, divisors, seeds, groups=ladder.GROUPS):
     tasks = []
     for rung in rungs:
         for group in groups:
-            spec = ladder.settings(version, group, rung)
+            spec = ladder.earlier_settings(version, group, rung)   # M1 and M2 as they were when the check was made; it was not run again after their correction
             for divisor in divisors:
                 tasks.append(ladder_runs.make_task("step", version, group, f"{rung}-d{divisor}", seeds, spec=spec, step=load.SIM_STEP / divisor))
     return tasks
