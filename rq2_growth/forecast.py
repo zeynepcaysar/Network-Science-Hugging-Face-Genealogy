@@ -12,7 +12,7 @@ Steps: per version and group, the kernel, the beta = 1 age curve, the joint fit 
        (rq2lib.refit.pre_cutoff). The network is put back to that second (rq2lib.forward_sim.start_state) and grown on the arrivals observed in the
        twelve months after it, 100 times per rung (seeds 1201 to 1300) for M0, M1, M2, M3 and the joint fit, at the committed step of the rung, one
        replicate file per network (data/.cache/ladder, block "forecast"). Models that exist at the cutoff keep the fitness learned from their own links
-       before it, new models draw theirs with mean 1 from the spread that is read together with it (D-12, rq2lib.history). M2 and M3 are grown only when
+       before it, new models draw theirs with mean 1 from the spread that is read together with it (D-12, rq2lib.history_slots). M2 and M3 are grown only when
        rq2_growth/forecast_check.py has accepted them on planted networks (rq2lib.acceptance, results/rq2/numbers_forecast_check.csv). A rung whose refit is not usable has no network and reads "no
        estimate" with its reason; no other refit takes its place. The observed network cut to the same models and links is read by the same functions,
        and the two are scored by rq2lib.score_table through rq2lib.validation_rule (D-06, D-07, D-09): degree shape of the children received after the
@@ -48,7 +48,7 @@ import family_holdout  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import acceptance, correction, forward_sim, history, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
+from rq2lib import acceptance, correction, forward_sim, history, history_slots, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "forecast"
@@ -68,7 +68,7 @@ NOT_GROWN = "no estimate"
 D12_TEXT = ("D-12: a model that exists at the cutoff keeps the fitness learned from its own links before it, shrunk towards the average (M2 and M3 only; "
             "the other rungs have no fitness). A model that appears after the cutoff draws its fitness from the lognormal distribution with mean 1. The values of the old models, the "
             "spread of the new ones, the month factors and, for M2, the offset a are read together from one likelihood of the links before the cutoff, in which the fitness of a "
-            "model has mean 1 over the models (`rq2lib/history.py`). This is not circular: neither the "
+            "model has mean 1 over the models (`rq2lib/history_slots.py`). This is not circular: neither the "
             "values nor the spread use any link of the twelve months that are scored. Everywhere else in this project fitness is only drawn and never "
             "read from a model.")
 SCALE_TEXT = ("**The fitness of the models at the cutoff (M2 and M3).** An old model was given its hits over its expected hits, and the expected hits had been scaled to the hits of its own cohort. "
@@ -165,24 +165,27 @@ def refits_of(versions, groups):
     return out
 
 
-def settings_of(inp, got, rung, group, where):
+def settings_of(inp, got, rung, group, where, attempt=None):
     """(spec that is grown, fitness of every model of inp["net"] or None, reason) of a rung whose refits are in got; the spec is None when the reason is not empty.
 
     M0, M1 and the joint fit take their refit as it is (refit.settings_from). M2 and M3 take the fitness of the models at the cutoff, the spread of the new ones and, for M2, the
-    offset a from one likelihood (rq2lib.history), so that old and new models are on one scale. This is also how rq2_growth/forecast_check.py forecasts its planted networks.
+    offset a from one likelihood, so that old and new models are on one scale. This is also how rq2_growth/forecast_check.py forecasts its planted networks. attempt is the
+    reading of forecast_check.ATTEMPTS, None for the one in use (acceptance.IN_USE): 1 is rq2lib.history, 2 rq2lib.history_slots, which for M3 reads a and the age curve as well.
     """
     if rung not in history.RUNGS:
         ok, why = refit.usable(got, rung)
         return (refit.settings_from(got, rung, where), None, "") if ok else (None, None, why)
+    revised = (acceptance.IN_USE[rung] if attempt is None else attempt) == 2
+    whole = revised and rung == "M3"
     try:
-        read = history.read(inp, got, rung, group)
+        read = (history_slots if revised else history).read(inp, got, rung, group)
     except ValueError as e:
         return None, None, f"no estimate: {str(e).split('has no estimate: ')[-1]}"
     if read["note"]:
         return None, None, f"no estimate: fitness of the models at the cutoff: {read['note']}"
-    spec = {"rung": rung, "rule": rung, "a": read["a"], "beta": 1.0, "eta": ("lognormal", read["sigma"]), "aging": got["beta1"]["spec"] if rung == "M3" else None,
-            "sigma": read["sigma"], "source": {"fitness": f"refit of {where}, fitness of the old models with its spread" + (" and a" if rung == "M2" else "")}}
-    if rung == "M3":
+    spec = {"rung": rung, "rule": rung, "a": read["a"], "beta": 1.0, "eta": ("lognormal", read["sigma"]), "aging": None if rung == "M2" else read["spec"] if whole else got["beta1"]["spec"],
+            "sigma": read["sigma"], "source": {"fitness": f"refit of {where}, fitness of the old models with its spread" + (" and a" if rung == "M2" else ", a and age curve" if whole else "")}}
+    if rung == "M3" and not whole:
         spec["source"]["beta1"] = f"refit of {where}, {refit.PART_NAMES['beta1']}"
     return spec, read["eta"], ""
 

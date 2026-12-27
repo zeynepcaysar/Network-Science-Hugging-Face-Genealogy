@@ -23,6 +23,8 @@ N_FORECASTS = 40
 MIN_RATE = 0.05
 QUANTILE = 0.975
 MAX_ERROR = 0.10
+IN_USE = {"M2": 2, "M3": 1}      # the attempt of forecast_check.ATTEMPTS that the forecast of a rung takes. For M2 that is the last one. The second attempt for M3 reads its a and its age
+#                                  curve again, and the correction brief of 2026-12-27 does not let the parameters of M3 change: 2 needs a decision of the owner, whatever the check says
 
 
 def limit_of(control_fails, trials, n):
@@ -45,8 +47,8 @@ def path_of_file():
     return load.results_dir(RQ) / f"{NAME}.csv"
 
 
-def outcome(rung):
-    """{"accepted", "attempt", "fails", "trials", "limit", "error", "why"} of the last attempt of a rung in the committed file.
+def outcome(rung, attempt=None):
+    """{"accepted", "attempt", "fails", "trials", "limit", "error", "why"} of an attempt of a rung in the committed file; None: the one in use (IN_USE).
 
     FileNotFoundError naming the stage when the check has not run; ValueError for a file of a test run or without the rung.
     """
@@ -58,13 +60,11 @@ def outcome(rung):
     frame = pd.read_csv(path, dtype=str, keep_default_na=False)
     if set(frame.loc[frame["name"] == "provisional", "value"]) != {"False"}:
         raise ValueError(f"{path} is the output of a test run; run {STAGE} without --provisional")
-    mine = frame[frame["series"] == rung]
-    judged = mine[mine["name"] == "accepted"]
-    if judged.empty:
-        raise ValueError(f"{path} has no outcome for {rung}; run {STAGE}")
-    attempt = max(judged["family"], key=lambda text: int(text.split()[-1]))
-    value = mine[mine["family"] == attempt].set_index("name")["value"]
-    return {"accepted": value["accepted"] == "True", "attempt": int(attempt.split()[-1]), "fails": int(value["fails"]), "trials": int(value["trials"]),
+    attempt = IN_USE[rung] if attempt is None else attempt
+    value = frame[(frame["series"] == rung) & (frame["family"] == f"attempt {attempt}")].set_index("name")["value"]
+    if "accepted" not in value.index:
+        raise ValueError(f"{path} has no outcome for attempt {attempt} of {rung}; run {STAGE}")
+    return {"accepted": value["accepted"] == "True", "attempt": attempt, "fails": int(value["fails"]), "trials": int(value["trials"]),
             "limit": int(value["limit"]), "error": float(value["top10_error"] or np.nan), "why": value["why"]}
 
 

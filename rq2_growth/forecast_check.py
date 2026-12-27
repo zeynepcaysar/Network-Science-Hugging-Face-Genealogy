@@ -3,7 +3,7 @@
 Run:   python rq2_growth/forecast_check.py [--max-workers 20] [--pilot | --status] [--provisional --networks 2 --forecasts 5]
        Before rq2_growth/forecast.py, which grows M2 and M3 only when they were accepted here. There is no argument that sets a rule, a limit, a parameter or a seed.
 Why:   a forecast that misses the real network says something about the rung only if the same procedure does not miss a network that was grown by that rung. The forecast of
-       M2 and M3 did, until the correction of 2026-12-27 (rq2lib/history.py).
+       M2 and M3 did, until the correction of 2026-12-27 (rq2lib/history.py and its revision, rq2lib/history_slots.py).
 Input: the arrival schedule of the pooled four-family network of no_swarm (load.py, HFG_DATA replaces data/) and the parameter files of rq2lib.ladder (results/rq2/,
        HFG_RESULTS replaces results/). No link of the real network is read beyond its schedule, and no forecast of the real network is grown or read.
 Steps: per rung (M2, M3 and the controls M1 and joint, which have no fitness) 12 networks are grown on that schedule with the committed parameters of the rung, at its committed
@@ -14,9 +14,9 @@ Steps: per rung (M2, M3 and the controls M1 and joint, which have no fitness) 12
        ATTEMPTS lists what was tried, one entry per method and set of planted networks: one method, and at most one revision on new networks.
 Output: results/rq2/forecast_check.csv (attempt, rung, seed, statistic, planted, median, lo, hi, direction, fails, networks, step), numbers_forecast_check.csv (per attempt and
        rung the fails, the limit, the errors and the outcome; per network the planted and the refitted numbers) and forecast_check.md. One replicate file per network in
-       data/.cache/forecast_check, under a stamp of its settings and of the code of history.py, so a killed run goes on where it stopped and a change of the method grows
+       data/.cache/forecast_check, under a stamp of its settings and of the code of the reading, so a killed run goes on where it stopped and a change of the method grows
        everything again. 8 significant digits, no date or time of the run, so the bytes do not depend on --max-workers.
-Runtime: 1,920 forecasts and 48 planted networks per attempt of all four rungs, about 20 minutes on 20 workers; --pilot times one of each rung.
+Runtime: 2,880 forecasts and 72 planted networks in all; the 48 of attempt 1 took 33 minutes on 20 workers with other work on the machine; --pilot times one network of each rung.
 Exit codes: 0 done, accepted or not; 1 an input is missing or a work item failed (finished files stay); 2 a bad argument; 3 --status found networks missing.
 """
 import argparse
@@ -37,7 +37,7 @@ import forecast  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import acceptance, fitness_real, forward_sim, history, ladder, ladder_runs, note, params, refit, score_table, validation_rule  # noqa: E402
+from rq2lib import acceptance, fitness_real, forward_sim, history, history_slots, ladder, ladder_runs, note, params, refit, score_table, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "forecast_check"
@@ -45,7 +45,12 @@ RQ = "rq2"
 VERSION, GROUP = "no_swarm", "pooled"
 ATTEMPTS = {1: {"rungs": acceptance.JUDGED + acceptance.CONTROLS, "seeds": tuple(range(1701, 1713)),
                 "method": "the fitness of the old models, its spread and the month factors from one likelihood; a read in it for M2, a and the age curve of M3 as refitted "
-                          "without fitness"}}
+                          "without fitness (`rq2lib/history.py`)"},
+            2: {"rungs": acceptance.JUDGED, "seeds": tuple(range(1721, 1733)),
+                "method": "the same likelihood with the parents of one model drawn without replacement, as the rule draws them; for M3 a and the age curve are read in it too "
+                          "(`rq2lib/history_slots.py`)",
+                "reason": "in attempt 1 the top-10 share of all 12 planted M2 networks came out too low, because a dominant hub that a model with several parents can name only once was taken for a "
+                          "weaker model; and M3 kept an a that was fitted without fitness, which gives new models too few first links"}}
 CONTROL_ATTEMPT = 1   # the controls have no fitness, so a revision does not change them: their networks are grown once
 COUNTED = validation_rule.COUNTED
 COLUMNS = ("attempt", "rung", "seed", "statistic", "planted", "median", "lo", "hi", "direction", "fails", "networks", "step")
@@ -54,9 +59,10 @@ REFITTED = ("a", "beta", "sigma")   # of the rung as it is forecast, beside the 
 
 
 # ---------------------------------------------------------------- keys and files
-def method_stamp():
-    """md5 over the syntax tree of history.py without its docstrings: a changed method makes every forecast of a rung with fitness stale."""
-    return validation_rule.rule_stamp(Path(history.__file__).read_text(encoding="utf-8"))
+def method_stamp(attempt=1):
+    """md5 over the syntax tree of the module of a reading without its docstrings: a changed method makes every forecast of a rung with fitness stale."""
+    of = lambda module: validation_rule.rule_stamp(Path(module.__file__).read_text(encoding="utf-8"))  # noqa: E731
+    return of(history) if attempt == 1 else f"{of(history)} {of(history_slots)}"
 
 
 def keys(networks=acceptance.N_NETWORKS):
@@ -74,7 +80,7 @@ def stamp_of(key):
     attempt, rung, seed = key
     spec = ladder.settings(VERSION, GROUP, rung)
     if rung in acceptance.JUDGED:
-        spec = dict(spec, source=dict(spec["source"], method=method_stamp(), attempt=attempt))
+        spec = dict(spec, source=dict(spec["source"], method=method_stamp(attempt), attempt=attempt))
     return ladder_runs.stamp_of(spec, labels_of(key), ladder_runs.chosen_step(rung))
 
 
@@ -92,12 +98,12 @@ def missing(key, forecasts):
 
 
 # ---------------------------------------------------------------- one planted network
-def refitted(net, rung):
+def refitted(net, rung, attempt):
     """(spec that is grown forward, fitness of every model or None, note) of a planted network, from its links before the cutoff."""
     start, end = fitness_real.window()
     inp = refit.net_inputs(net, VERSION, start, end, net.node_sec)
     got = refit.pre_cutoff(inp, GROUP)
-    return forecast.settings_of(inp, got, rung, GROUP, "a planted network before the cutoff")
+    return forecast.settings_of(inp, got, rung, GROUP, "a planted network before the cutoff", attempt)
 
 
 def work(key, forecasts):
@@ -110,7 +116,7 @@ def work(key, forecasts):
     stamp, step, spec = stamp_of(key), ladder_runs.chosen_step(rung), ladder.settings(VERSION, GROUP, rung)
     net = ladder.grow(ladder.schedule_of(VERSION, GROUP), spec, labels_of(key), step)
     planted = time.time()
-    mine, eta, why = refitted(net, rung)
+    mine, eta, why = refitted(net, rung, attempt)
     start = forward_sim.start_state(net, forecast.cutoff_sec(), forecast.end_sec())
     if lost_planted:
         arrays = forecast.forecast_statistics(forecast.real_counterpart(net, start), start["cutoff_sec"])
@@ -164,7 +170,7 @@ def judge(frame):
 def number_rows(frame, fits, judged, networks, forecasts, provisional):
     """(version, family = attempt, series = rung, name, value) rows: the design, the outcome of every rung and the numbers of every planted network."""
     out = [("", "", "", "provisional", bool(provisional)), ("", "", "", "networks", networks), ("", "", "", "forecasts", forecasts),
-           ("", "", "", "rule_stamp", validation_rule.rule_stamp()), ("", "", "", "method_stamp", method_stamp())]
+           ("", "", "", "rule_stamp", validation_rule.rule_stamp()), *(("", f"attempt {attempt}", "", "method_stamp", method_stamp(attempt)) for attempt in ATTEMPTS)]
     for (attempt, rung), got in judged.items():
         where = (VERSION, f"attempt {attempt}", rung)
         mine = frame[(frame["attempt"] == attempt) & (frame["rung"] == rung)]
@@ -183,6 +189,17 @@ def number_rows(frame, fits, judged, networks, forecasts, provisional):
     return out
 
 
+def use_text(rung, judged):
+    """Which attempt of a rung the forecast takes, and why not another one that was accepted."""
+    attempt = acceptance.IN_USE[rung]
+    if (attempt, rung) not in judged:
+        return f"{ladder_table.SHORT[rung]} attempt {attempt}, which is not in this run"
+    text = f"{ladder_table.SHORT[rung]} attempt {attempt}" + ("" if judged[(attempt, rung)]["accepted"] else ", which was not accepted, so the rung has no forecast")
+    other = [a for (a, r), got in judged.items() if r == rung and a != attempt and got["accepted"]]
+    return text + (f" (attempt {other[0]} was accepted, but it reads the a and the age curve of the rung again, and the correction may not change the parameters of M3 without a decision of "
+                   "the owner)" if other else "")
+
+
 def render_note(frame, fits, judged, networks, forecasts, provisional):
     """The text of forecast_check.md from the scores."""
     g3, label = ladder_table.g3, ladder_table.LABELS
@@ -197,7 +214,7 @@ def render_note(frame, fits, judged, networks, forecasts, provisional):
     lines += ["", "# Does a planted rule survive its own forecast? (D-12, CR-01 of the Phase 8 review)", "",
               "Until 2026-12-27 the forecast of M2 and M3 did not: networks that were grown by M2 or M3 missed their own forecast, because the fitness of the models at the cutoff and "
               "the fitness drawn by new models were not on one scale. That was found in the code review, after the first score. This check decides whether the corrected reading "
-              "(`rq2lib/history.py`) may be used on the real network. Its rule was written down before any code of the correction, and no forecast of the real network with M2 or M3 was "
+              "may be used on the real network. Its rule was written down before any code of the correction, and no forecast of the real network with M2 or M3 was "
               "grown or read before the outcome was committed. Generated by `rq2_growth/forecast_check.py`; nothing in it depends on when it was made.", "",
               f"Per rung {networks} networks are grown on the arrivals of the pooled {VERSION} network with the committed parameters. Each takes the place of the real network: it is refitted "
               f"before {refit.FORECAST_CUTOFF[:10]} and forecast {forecasts} times by the code of the forecast, and its own links after the cutoff are scored by the rule of the ladder "
@@ -216,6 +233,7 @@ def render_note(frame, fits, judged, networks, forecasts, provisional):
     lines += ["", f"The columns of the statistics count the fails among {networks} networks. Pooled fail rate of the controls: {rate:.1%}.", "", "## What was tried", ""]
     lines += [f"- Attempt {attempt} ({', '.join(ladder_table.SHORT[r] for r in entry['rungs'])}; planted seeds {entry['seeds'][0]} to {entry['seeds'][-1]}): {entry['method']}."
               + (f" Reason for the revision: {entry['reason']}." if entry.get("reason") else "") for attempt, entry in ATTEMPTS.items()]
+    lines += ["", "What the forecast takes: " + "; ".join(use_text(rung, judged) for rung in acceptance.JUDGED) + "."]
     lines += ["", "## Planted and refitted numbers", "", "The mean over the planted networks, with the smallest and the largest.", "",
               "| attempt | rung | number | planted | refitted before the cutoff |", "|---|---|---|---:|---|"]
     for (attempt, rung) in judged:
