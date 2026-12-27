@@ -1,6 +1,6 @@
 """RQ2 growth-model ladder, step 1: grow the networks of the rungs and keep their statistics, one file per network (MODEL-01, MODEL-02; D-01, D-03, D-04, D-05).
 
-Run:   python rq2_growth/ladder_run.py [--versions full no_swarm quant_collapsed] [--groups pooled Llama ...] [--rungs M0 M1 M1p M2 M3 joint gamma]
+Run:   python rq2_growth/ladder_run.py [--versions full no_swarm quant_collapsed] [--groups pooled Llama ...] [--rungs M0 M1 M1p M2 M3 joint gamma M1p_upper]
                                         [--seeds 100] [--max-workers 20] [--pilot | --status] [--provisional]
        There is no argument that sets a parameter, a step, a seed range or a rule: the rungs come from the committed parameter files, the step of each
        class of rungs from results/rq2/numbers_ladder_step.csv (plan 08-06), and a miss is a result, not a reason to change one (D-14 of Phase 7, D-07 here).
@@ -8,9 +8,9 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        rq2lib.ladder.settings (params_, fitness_params_, aging_params_{version}.csv, aging_fitness.csv, aging_groups.csv, aging_spread_families.csv);
        results/rq2/numbers_ladder_step.csv through rq2lib.ladder_runs.chosen_step; HFG_RESULTS replaces results/.
 Request: the default is the whole of D-03 to D-05: 3 versions x 5 groups (pooled, then the four families) x 7 rungs x 100 networks = 10,500 (REQUIRED).
-       The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18; it reads results/rq2/ladder_params.csv of rq2_growth/
-       ladder_fixed_beta.py) is grown only when --rungs names it. --rungs M1p_upper grows its 1,500 networks and writes no table; with the seven others in the
-       same request the table holds all eight, final and with the rows of the seven unchanged. A later request for the seven alone writes the table without it.
+       The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18; its parameters are in results/rq2/ladder_params.csv of rq2_growth/
+       ladder_fixed_beta.py) belongs to the default request as soon as that file is there: 12,000 networks, a final table, the rows of the seven unchanged. --rungs M1p_upper
+       grows its 1,500 networks and writes no table. A request without it does not replace a table that holds it (exit 2).
        Seeds: 1001 to 1100 for the pooled group, 1101 to 1200 for each family. Order of work: no_swarm (pooled, then the families), then full, then
        quant_collapsed, so that an early stop leaves the headline version complete. A work item is 10 networks without aging and 2 with aging.
 Gates (D-07): a request with M3 or the joint rung is refused, before anything is grown, while validation_rule.SHAPE_DECISION is empty (exit 1, names the
@@ -29,7 +29,8 @@ Output: when every requested network is there and the request is the required on
 Runtime and memory: from the pilot of plan 08-06, a pooled network takes about 10 s without aging at the committed step (1/4 of the default) and 9 to 14 s with
        aging at the default step, plus the start-up of each work item; each worker holds one network and its schedule (about 1 GB). --pilot gives the projection.
 Exit codes: 0 done (including nothing to grow; a smaller request without --provisional is grown and writes no table); 1 an input file or a gate is missing,
-       a task failed (finished files stay) or a replicate needed for the table is missing; 2 a bad argument; 3 --status found networks missing.
+       a task failed (finished files stay) or a replicate needed for the table is missing; 2 a bad argument, or the table there holds the
+       optional rung and the request does not; 3 --status found networks missing.
 """
 import argparse
 import sys
@@ -172,8 +173,8 @@ def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
     ap.add_argument("--groups", nargs="+", choices=ladder.GROUPS, default=list(ladder.GROUPS), help="groups of the network (default: pooled and the four families)")
-    ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=list(ladder.RUNGS),
-                    help="rungs of the ladder (default: the seven required ones; M1p_upper is optional)")
+    ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=None,
+                    help="rungs of the ladder (default: the seven required ones, and the optional M1p_upper when results/rq2/ladder_params.csv is there)")
     ap.add_argument("--seeds", type=int, default=N_SEEDS,
                     help=f"networks per version, group and rung, the first N of the seeds of the group (default {N_SEEDS})")
     ap.add_argument("--max-workers", type=int, default=1, help=f"work items run at a time, each in its own process (1 to {MAX_WORKERS})")
@@ -203,10 +204,16 @@ def main(argv=None):
         ap.error(f"--max-workers must be between 1 and {MAX_WORKERS}")
     if args.pilot and args.status:
         ap.error("--pilot and --status cannot be asked for together")
-    keys = request_keys(args.versions, args.groups, args.rungs, args.seeds)
+    rungs = ladder.default_rungs() if args.rungs is None else tuple(args.rungs)
+    keys = request_keys(args.versions, args.groups, rungs, args.seeds)
     smaller = not set(REQUIRED) <= set(keys)   # the optional rung may be there as well
+    if not (args.status or args.pilot) and (args.provisional or not smaller):   # this request writes the table
+        dropped = ladder_runs.dropped_rungs("ladder_networks", rungs)
+        if dropped:
+            print(f"error: {ladder_runs.dropped_text('ladder_networks', dropped)}", file=sys.stderr)
+            return 2
     try:  # both gates and every parameter file are read before the first network is grown
-        gate(args.rungs)
+        gate(rungs)
         tasks = tasks_of(keys)
     except (FileNotFoundError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)

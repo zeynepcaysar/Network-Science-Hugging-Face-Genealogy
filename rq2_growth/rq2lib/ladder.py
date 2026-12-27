@@ -12,8 +12,8 @@ A rung is a rule of load.simulate with the parameters that were measured on the 
     gamma   fitness without popularity (D-05): beta = 0, gamma fitness of shape a (mean 1), the Polya-Lundberg process of control_nets
 
 One optional rung (OPTIONAL_RUNGS) stands beside them: M1p_upper, M1' at the upper 95% limit of the group's measured beta with a fitted again at that beta
-(ladder_params.csv, written by rq2_growth/ladder_fixed_beta.py; plan 08-18, D-03). It is on the cut list of D-02: no required rung reads its file, it is grown and scored
-only when it is asked for by name, and it has no part in the verdict of D-07.
+(ladder_params.csv, written by rq2_growth/ladder_fixed_beta.py; plan 08-18, D-03). It is on the cut list of D-02: no required rung reads its file. ladder_run.py and
+ladder_table.py take it by default as soon as that file is there (default_rungs), and it has no part in the verdict of D-07.
 
 Groups (GROUPS, D-04): "pooled" is the four-family network of a version with the pooled parameters; each family is grown on its own real roots and
 arrivals with its own kernel row, its own fitness spread and its own age curve on the grid that was measured for it (12 bins for Llama and Qwen,
@@ -53,7 +53,7 @@ RUNG_ROWS = {"M0": {"rule": "M0", "beta": 0.0, "popularity": False, "fitness": F
              "M1": {"rule": "M1", "beta": 1.0, "popularity": True, "fitness": False},
              "M2": {"rule": "M2", "beta": 1.0, "popularity": True, "fitness": True}}
 RUNGS = ("M0", "M1", "M1p", "M2", "M3", "joint", "gamma")
-OPTIONAL_RUNGS = ("M1p_upper",)                    # plan 08-18: grown and scored only on request, never required (D-02, D-03)
+OPTIONAL_RUNGS = ("M1p_upper",)                    # plan 08-18: never required (D-02, D-03); see default_rungs()
 ALL_RUNGS = RUNGS + OPTIONAL_RUNGS
 AGED_RUNGS = ("M3", "joint")                       # the rungs grown with aging: they are held to the decision of plan 08-05 (D-07)
 RUNG_LABELS = {"M0": "M0 uniform", "M1": "M1 Price", "M1p": "M1' superlinear", "M2": "M2 fitness", "M3": "M3 fitness + aging",
@@ -74,6 +74,11 @@ PILOT_SEEDS = tuple(range(1901, 1907))             # the pilot runs that time a 
 STREAM = "ladder"                                  # first label of every stream of this phase; no earlier stage uses it
 SPEC_KEYS = ("rung", "rule", "a", "beta", "eta", "aging", "sigma", "source")   # the keys of settings(), and of a spec given to ladder_runs.make_task
 GENERAL_RULES = (None, "M1p")                      # the rules of load.simulate that take beta as an argument
+
+
+def default_rungs():
+    """The rungs that ladder_run.py and ladder_table.py take without --rungs: the seven required ones, and the optional one as soon as its parameter file is in results/rq2/."""
+    return RUNGS + (OPTIONAL_RUNGS if ladder_params.path_of_file().is_file() else ())
 
 
 def _kernel(version, group):

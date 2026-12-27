@@ -1,9 +1,10 @@
-"""RQ2 growth-model ladder, step 2: score the seven rungs against the real network, one table, one note, two figures (MODEL-03; D-01 to D-10, D-15).
+"""RQ2 growth-model ladder, step 2: score the rungs against the real network, one table, one note, two figures (MODEL-03; D-01 to D-10, D-15).
 
-Run:   python rq2_growth/ladder_table.py [--versions full no_swarm quant_collapsed] [--rungs M0 M1 M1p M2 M3 joint gamma] [--provisional]
+Run:   python rq2_growth/ladder_table.py [--versions full no_swarm quant_collapsed] [--rungs M0 M1 M1p M2 M3 joint gamma M1p_upper] [--provisional]
        A --versions or --rungs subset needs --provisional: the run then marks every row provisional and forms no verdict; without it the run exits 2 and
-       writes nothing. The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18) is scored when --rungs names it beside the seven and all of its
-       networks are there: its rows are added, those of the seven and the verdict stay as they are. A run without it writes files without it.
+       writes nothing. Without --rungs the request holds the seven required rungs, and the optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18) as
+       soon as its parameters are there (results/rq2/ladder_params.csv): its rows are added, those of the seven and the verdict stay as they are. A run that does not name it
+       does not replace a table that holds it (exit 2).
        There is no argument that sets a parameter, a step or a rule: a rung that fails a statistic is a result, and nothing is changed because of it (D-07).
 Input: the replicate files of rq2_growth/ladder_run.py (data/.cache/ladder, through rq2lib.ladder_runs, read at ladder_runs.chosen_step of each rung; a file of
        another stamp is not read, and a network with aging stored under another rule than the code's validation_rule.rule_stamp() stops the stage); the frozen
@@ -21,7 +22,7 @@ Output: results/rq2/ladder_table.csv (one row per version, rung and statistic, a
        stamp in the code and in the replicates), ladder_table.md (the note), ladder_stats.png and ladder_ccdf.png. load.save_table with 8 significant digits; no file holds
        a date or time of the run, and replicates are read by key in seed order, so a rerun gives the same bytes.
 Exit codes: 0 done (a rung that fails exits 0); 1 an input is missing, stale or written under another rule (the message names the stage to run); 2 a subset without
-       --provisional or a bad argument.
+       --provisional, a table that holds the optional rung while the request does not, or a bad argument.
 """
 import argparse
 import functools
@@ -66,8 +67,8 @@ def build_parser():
     """The argument parser: what to score and whether a subset may be written, and nothing that could move a parameter, a step or a rule."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
-    ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=list(ladder.RUNGS),
-                    help="rungs of the ladder (default: the seven required ones; M1p_upper is optional)")
+    ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=None,
+                    help="rungs of the ladder (default: the seven required ones, and the optional M1p_upper when results/rq2/ladder_params.csv is there)")
     ap.add_argument("--provisional", action="store_true", help="mark every row provisional; required for a subset of versions or rungs, forms no verdict")
     return ap
 
@@ -564,7 +565,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
     lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(frame, versions, ctx["betas"]), ""]
     if "M1p_upper" in rungs:
         lines += [upper_text(ctx["upper_betas"]), ""]
-    more = " --rungs " + " ".join(rungs) if "M1p_upper" in rungs else ""   # the request that gives these files again
+    more = "" if tuple(rungs) in (ladder.RUNGS, ladder.default_rungs()) else " --rungs " + " ".join(rungs)   # the request that gives these files again
     lines += ["## Results", "", "Every row of the table, one version at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
     lines += result_tables(frame, versions, rungs)
     lines += ["## Fitness without popularity (D-05)", ""] + gamma_lines(frame, versions) + [""]
@@ -577,7 +578,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
     lines += ["## Findings of the run", ""] + [f"- {text}" for text in run_findings(ctx["counters"])] + [""]
     lines += ctx["steps"] + score_table.absence_section(frame.to_dict("records")) + score_table.held_out_section()
     lines += ["## Wording", "", "Results are what the networks are consistent with under these comparisons, not statements about why models gain children.", "",
-              "## Run", "", f"`python rq2_growth/ladder_run.py{more}` (all {'12,000' if more else '10,500'} networks), then `python rq2_growth/ladder_table.py{more}`.", ""]
+              "## Run", "", f"`python rq2_growth/ladder_run.py{more}` (all {'12,000' if extra else '10,500'} networks), then `python rq2_growth/ladder_table.py{more}`.", ""]
     return "\n".join(lines)
 
 
@@ -660,8 +661,9 @@ def m1p_betas(versions, rung="M1p"):
 
 
 def present_items(rungs):
-    """The items of the cut list of D-02 that were run: the optional rung is scored here (its parameter file alone is no run), the numbers file of the check exists."""
-    return ({"upper_limit"} if "M1p_upper" in rungs else set()) | ({"beta_limits"} if (load.results_dir(RQ) / "numbers_ladder_limits.csv").is_file() else set())
+    """What the note says of the cut list of D-02: the optional rung is scored here, or was left out of the request although its parameters are there; the numbers file of the
+    check exists."""
+    return ({"upper_limit"} if "M1p_upper" in rungs else {"upper_limit_left_out"} if "M1p_upper" in ladder.default_rungs() else set()) | ({"beta_limits"} if (load.results_dir(RQ) / "numbers_ladder_limits.csv").is_file() else set())
 
 
 def read_all(versions, rungs):
@@ -689,11 +691,16 @@ def read_all(versions, rungs):
 def main(argv=None):
     args = build_parser().parse_args(argv)
     versions = [v for v in load.VERSIONS if v in args.versions]
-    rungs = [r for r in ladder.ALL_RUNGS if r in args.rungs]
+    rungs = [r for r in ladder.ALL_RUNGS if r in (ladder.default_rungs() if args.rungs is None else args.rungs)]
     partial = set(versions) != set(load.VERSIONS) or not set(ladder.RUNGS) <= set(rungs)
     provisional = bool(args.provisional)
     if partial and not provisional:
         print("error: a --versions or --rungs subset would write a final-looking table; pass --provisional", file=sys.stderr)
+        return 2
+
+    dropped = ladder_runs.dropped_rungs("ladder_table", rungs)
+    if dropped:
+        print(f"error: {ladder_runs.dropped_text('ladder_table', dropped)}", file=sys.stderr)
         return 2
 
     # (a) the inputs, all read before anything is written

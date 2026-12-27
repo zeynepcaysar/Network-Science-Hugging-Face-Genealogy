@@ -63,9 +63,14 @@ def write_ladder_params(rows):
     return load.save_table(frame, NAME, RQ, float_format=params.FLOAT_FORMAT)
 
 
+def path_of_file():
+    """results/rq2/ladder_params.csv (HFG_RESULTS applies), whether it is there or not."""
+    return load.results_dir(RQ) / f"{NAME}.csv"
+
+
 def read_ladder_params(path=None):
     """The file as a typed DataFrame, sorted as it was written; path None means results/rq2/ladder_params.csv (HFG_RESULTS applies). Refusals: see the module docstring."""
-    path = load.results_dir(RQ) / f"{NAME}.csv" if path is None else Path(path)
+    path = path_of_file() if path is None else Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"{path} not found - run {STAGE} (the optional rung M1p_upper needs it)")
     frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")

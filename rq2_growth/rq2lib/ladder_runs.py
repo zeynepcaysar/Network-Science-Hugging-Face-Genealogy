@@ -220,6 +220,21 @@ def stamp_for(task, seed):
     return stamp_of(task["spec"], labels_of(task, seed), task["step"])
 
 
+def dropped_rungs(name, rungs):
+    """The optional rungs that the table results/rq2/{name}.csv holds and `rungs` does not name: a request that writes it would delete their rows without a word."""
+    path = load.results_dir("rq2") / f"{name}.csv"
+    if not path.is_file():
+        return []
+    held = set(pd.read_csv(path, usecols=["rung"], dtype=str, keep_default_na=False)["rung"])
+    return [rung for rung in ladder.OPTIONAL_RUNGS if rung in held and rung not in rungs]
+
+
+def dropped_text(name, dropped):
+    """The error message for dropped_rungs()."""
+    return (f"results/rq2/{name}.csv holds {', '.join(dropped)}, which this request does not name, so its rows would be lost; run without --rungs, or delete the file first if the "
+            "rung is to go")
+
+
 def missing_seeds(task):
     """The seeds of a task whose file is absent, unreadable or written under another stamp, in the order of the task."""
     return [seed for seed in task["seeds"] if read(path_for(task, seed), stamp_for(task, seed)) is None]

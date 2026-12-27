@@ -56,7 +56,9 @@ CUT_LIMITS = ("The check that reruns M3 and the joint fit at the ends of the int
               "and the owner cut it on 2026-12-27 as a known limitation (plan 08-19), so it is not known whether a verdict changes at the ends of that interval.")
 DONE_UPPER = "The run of M1′ at the upper 95% limit of its beta (D-03) was made; see ladder_params.csv and the rows of M1′ upper in the tables above (M1p_upper in the csv files)."
 DONE_LIMITS = "The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was made; see ladder_limits.md."
-PRESENT = ("upper_limit", "beta_limits")
+LEFT_OUT_UPPER = ("M1′ at the upper 95% limit of its beta (D-03) is not part of this table, because the request named other rungs only. Its parameters are there (ladder_params.csv): "
+                  "run rq2_growth/ladder_run.py and rq2_growth/ladder_table.py without --rungs to have it in the table.")
+PRESENT = ("upper_limit", "upper_limit_left_out", "beta_limits")
 
 
 # ---------------------------------------------------------------- values of one network
@@ -376,12 +378,13 @@ def held_out_section():
 
 
 def cut_section(present=()):
-    """The lines that say which items of the cut list of D-02 were not run; `present` is a subset of PRESENT ("upper_limit", "beta_limits") that was run."""
+    """The lines that say which items of the cut list of D-02 were not run; `present` is a subset of PRESENT: "upper_limit" and
+    "beta_limits" for what was run, "upper_limit_left_out" for a rung whose parameters are there and that the request did not name."""
     present = set(present)
     unknown = present - set(PRESENT)
     if unknown:
         raise ValueError(f"unknown cut item {sorted(unknown)}: the items are {list(PRESENT)}")
-    return ["## What was cut", "", DONE_UPPER if "upper_limit" in present else CUT_UPPER, "",
+    return ["## What was cut", "", DONE_UPPER if "upper_limit" in present else LEFT_OUT_UPPER if "upper_limit_left_out" in present else CUT_UPPER, "",
             DONE_LIMITS if "beta_limits" in present else CUT_LIMITS, ""]
 
 
