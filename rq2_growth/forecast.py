@@ -201,10 +201,14 @@ def request(refits, seeds=None):
 def grown_net(task, seed):
     """One forecast network of a task: the slots of the start state grown under its spec, joined to the history."""
     start = start_of(task["version"], task["group"])[1]
-    spec, schedule = task["spec"], start["schedule"]
-    if digest_of(start) not in spec["source"]["start"]:
+    if digest_of(start) not in task["spec"]["source"]["start"]:
         raise RuntimeError(f"the start state of {task['version']} {task['group']} is not the one the task was made from: the data changed during the run")
-    labels = ladder_runs.labels_of(task, seed)
+    return grow_on(start, task["spec"], task["eta_history"], ladder_runs.labels_of(task, seed), task["step"])
+
+
+def grow_on(start, spec, history, labels, step):
+    """The slots of a start state grown under a spec from the cutoff on, joined to the history; history holds the fitness of the old models, None for a rung without fitness."""
+    schedule = start["schedule"]
     kwargs = {}
     if spec["a"] is not None:
         kwargs["a"] = spec["a"]
@@ -214,10 +218,9 @@ def grown_net(task, seed):
         kwargs["aging"] = spec["aging"]
     if spec["eta"] is not None:  # D-12: the history keeps its refitted values, every model that appears after the cutoff draws with mean 1
         sigma = spec["eta"][1]
-        history = task["eta_history"]
         drawn = np.exp(sigma * load.rng_for(*labels, "eta").standard_normal(schedule.n_nodes - len(history)) - sigma ** 2 / 2)
         kwargs["eta"] = np.concatenate([history, drawn])
-    sim = forward_sim.simulate_forward(schedule, spec["rule"], step=task["step"], seed=labels, degree=start["degree"], depth=start["depth"],
+    sim = forward_sim.simulate_forward(schedule, spec["rule"], step=step, seed=labels, degree=start["degree"], depth=start["depth"],
                                        start_sec=start["cutoff_sec"], **kwargs)
     return forward_sim.join_history(sim, start)
 
