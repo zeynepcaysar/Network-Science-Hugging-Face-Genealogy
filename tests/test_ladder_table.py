@@ -644,7 +644,7 @@ def test_m1p_sentence_follows_the_rows():
     same = ladder_table.m1p_text(pd.DataFrame(rung_rows("full", "M1") + rung_rows("full", "M1p")), ("full",), betas)
     assert "not the same network" not in same and "no counted statistic tells them apart on full" in same
     far = ladder_table.m1p_text(frame, ("full",), {"full": dict(betas["full"], pooled=1.3)})
-    assert "close to 1" not in far and "(full 1.3)" in far
+    assert "close to 1" not in far and "(full 1.30)" in far
     assert ladder_table.m1p_text(frame[frame["rung"] == "M1"], ("full",), betas).count("On full") == 0   # a subset without M1′ compares nothing
 
 

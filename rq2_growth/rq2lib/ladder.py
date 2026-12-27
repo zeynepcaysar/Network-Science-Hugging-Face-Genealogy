@@ -4,7 +4,7 @@ A rung is a rule of load.simulate with the parameters that were measured on the 
 
     M0      uniform attachment, no parameter
     M1      popularity only (Price: weight k + a, beta = 1), a = the offset of the group's kernel row
-    M1p     M1' (D-03): weight (k + a)^beta at the measured headline beta of that row (about 1.01, so it nearly equals M1), with the row's own a;
+    M1p     M1' (D-03): weight (k + a)^beta at the measured headline beta of that row (about 1.01 in the pooled group, further from 1 in the families), with the row's a;
             the joint-fit beta is never used without its curve
     M2      popularity plus fitness: weight eta (k + a), eta lognormal with the group's sigma of fitness_params
     M3      M2 times aging: the beta = 1 fit of the aging files (a, 12- or 5-step curve) with the lognormal sigma of its fitness spread

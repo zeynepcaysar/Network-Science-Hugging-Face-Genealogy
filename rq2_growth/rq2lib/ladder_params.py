@@ -1,6 +1,6 @@
 """The parameter file of the optional rung of the ladder, M1' at the upper limit of the measured beta (MODEL-01; D-03, plan 08-18).
 
-M1' at the measured beta nearly equals M1. The rung M1p_upper is the same rule at the largest exponent that the data allow: beta is the upper 95% limit of the group's
+The rung M1p grows with the measured headline beta of each group. The rung M1p_upper is the same rule at the largest exponent that the data allow: beta is the upper 95% limit of the group's
 measured headline beta (column beta_hi of its kernel row in params_{version}.csv) and a is fitted again with beta held fixed there (refit.fit_a_at_beta), because a and
 beta move together. rq2_growth/ladder_fixed_beta.py writes the file and ladder.settings reads it for this rung only: the seven required rungs never open it.
 

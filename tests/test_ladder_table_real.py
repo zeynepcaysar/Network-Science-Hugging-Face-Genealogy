@@ -252,7 +252,7 @@ def test_declaration_word_for_word(note, networks, table):
     """The declaration of Phase 7 stands word for word, with what Phase 8 knew, the two findings of plan 08-07 and the cut items as the table has them."""
     from rq2lib import heldout, validation_rule
     assert heldout.HELD_OUT_DECLARATION in note and validation_rule.SHAPE_DECISION in note
-    assert "hubs.md and first_movers.md" in note and "M1′ at the measured beta is M1 in all but name" in note
+    assert "hubs.md and first_movers.md" in note and "all but name" not in note
     assert "The bands leave out parameter uncertainty (D-10)" in note
     assert ("was not made: it is second on the cut list of D-02" in note) == (OPTIONAL not in set(table["rung"]))
     assert ("The run of M1′ at the upper 95% limit of its beta (D-03) was made" in note) == (OPTIONAL in set(table["rung"]))
@@ -265,6 +265,24 @@ def test_declaration_word_for_word(note, networks, table):
     assert f"Networks without a tail slope. {lost:,} of the {len(networks):,} networks" in note
     for word in ("causes", "caused by", "proves", "best model"):
         assert word not in note.lower()
+
+
+def test_m1p_sentence_is_that_of_the_rows(table, note):
+    """What the note says of M1′ and M1 agrees with their rows (CR-01): every counted statistic on which they differ in a fail or a direction is named, and no other one."""
+    said = [p for p in note.split("\n\n") if p.startswith("M1′ is grown with the measured headline beta of each group")]
+    assert len(said) == 1 and "they differ in two things" in said[0]
+    mine = scored(table)
+    apart = 0
+    for version in VERSIONS:
+        row = {r: mine[(mine["version"] == version) & (mine["rung"] == r)].set_index("statistic") for r in ("M1", "M1p")}
+        differ = [s for s in COUNTED if (row["M1"].loc[s, "fails"], row["M1"].loc[s, "direction"]) != (row["M1p"].loc[s, "fails"], row["M1p"].loc[s, "direction"])]
+        line = said[0].split(f"On {version}, ")[1].split(". On ")[0].split(". By fails")[0] if differ else ""
+        assert [s for s in COUNTED if LABELS[s] in line] == differ, version
+        apart += len(differ)
+        beta = pd.read_csv(StringIO(blob(f"params_{version}.csv").decode("utf-8")), dtype=str, keep_default_na=False)
+        beta = beta[(beta["group"] == "pooled") & (beta["series"] == "all") & (beta["fit"] == "headline") & (beta["window"] == "family")]["beta"]
+        assert len(beta) == 1 and f"{version} {float(beta.iloc[0]):.2f}" in said[0]
+    assert ("the two rungs are not the same network" in said[0]) == bool(apart)
 
 
 def git_first(*args):

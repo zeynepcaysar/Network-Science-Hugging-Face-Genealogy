@@ -49,7 +49,8 @@ LABELS = {"degree_shape": "degree shape", "leaf_share": "leaf share", "top10_sha
 SHORT = {"M0": "M0", "M1": "M1", "M1p": "M1′", "M2": "M2", "M3": "M3", "joint": "joint", "gamma": "gamma", "M1p_upper": "M1′ upper"}
 RUNG_COLORS = {"M0": "#E69F00", "M1": "#56B4E9", "M1p": "#0072B2", "M2": "#009E73", "M3": "#D55E00", "joint": "#CC79A7", "gamma": "#7F7F7F",
                "M1p_upper": "#332288"}  # Okabe-Ito, and a dark blue for the optional rung; black is the real network
-CCDF_RUNGS = ("M0", "M1", "M2", "M3", "joint", "gamma", "M1p_upper")   # M1′ lies on M1 and is left out of the curves
+CCDF_RUNGS = ("M0", "M1", "M2", "M3", "joint", "gamma", "M1p_upper")   # M1′ is left out to keep the panels readable; its band is in ladder_shape.csv
+CLOSE_TO_ONE = 0.05   # a pooled exponent of M1′ nearer to 1 than this is called close to 1 in the note; wording only, no rule reads it
 NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
 
@@ -320,16 +321,61 @@ def run_findings(counters):
     return lines
 
 
-def m1p_text(betas):
-    """The sentence on M1′ at the measured beta (D-03)."""
-    exponent = "its exponent is the measured headline beta of each group" + (f" ({', '.join(f'{v} {g3(b)}' for v, b in betas.items())} on the pooled network)" if betas else "")
-    return (f"M1′ at the measured beta is M1 in all but name: {exponent}, which is so close to 1 that the two rungs are nearly the same network, and the table gives them separate rows "
-            "only so that this can be seen. A difference between their rows is the difference between beta = 1 and the measured beta, and the random draws of 100 networks each, nothing more.")
+def m1p_exponents(versions, betas):
+    """The sentences that give the exponents of M1′: the pooled one of every version, and the range over the families with the one furthest from 1."""
+    if not betas:
+        return ""
+    pooled = {v: betas[v][GROUP] for v in versions}
+    close = "it is close to 1" if all(abs(b - 1) < CLOSE_TO_ONE for b in pooled.values()) else "it is the measured one"
+    ranges = []
+    for v in versions:
+        own = {f: betas[v][f] for f in params.FAMILIES}
+        ranges.append(f"{v} {min(own.values()):.2f} to {max(own.values()):.2f} (furthest from 1: {max(own, key=lambda f: abs(own[f] - 1))})")
+    return (f" On the pooled network {close} ({', '.join(f'{v} {b:.2f}' for v, b in pooled.items())}); the family networks, which give the depth, are grown with the exponent of each "
+            f"family: {'; '.join(ranges)}.")
+
+
+def m1p_differences(frame, version):
+    """In words, the counted statistics on which M1 and M1′ differ in a fail or in its direction, from their rows; [] when there is none, None without both rungs."""
+    counted = frame[(frame["role"] == "counted") & (frame["version"] == version)]
+    pair = [{r["statistic"]: r for r in counted[counted["rung"] == rung].to_dict("records") if r["status"] == "scored"} for rung in ("M1", "M1p")]
+    if not all(pair):
+        return None
+    out = []
+    for s in [s for s in validation_rule.COUNTED if s in pair[0] and s in pair[1]]:
+        one, two = pair[0][s], pair[1][s]
+        if one["fails"] and two["fails"]:
+            if one["direction"] != two["direction"]:
+                where = [r["direction"] if s == "degree_shape" else f"the real value {r['direction']}" for r in (one, two)]
+                out.append(f"both fail {LABELS[s]}, M1 with {where[0]}{'' if s == 'degree_shape' else ' the band'} and M1′ with " + (where[1] if s == "degree_shape" else f"it {two['direction']}"))
+        elif one["fails"] or two["fails"]:
+            loser, other, row = ("M1", "M1′", one) if one["fails"] else ("M1′", "M1", two)
+            out.append(f"{loser} fails {LABELS[s]} and {other} does not ({where_text(row)})")
+    return out
+
+
+def m1p_text(frame, versions, betas):
+    """The paragraph on M1′ (D-03): its exponents, the two things in which it differs from M1, and the counted statistics on which the rows of the two rungs differ.
+
+    betas is {version: {group: exponent of M1′}}, empty without the parameter files. Everything said about M1′ against M1 is said here and nowhere else, and it names no
+    reason for a difference: the two rungs differ in the exponent and in whether the offset a belongs to it, and the table cannot tell the two apart.
+    """
+    text = ("M1′ is grown with the measured headline beta of each group as its exponent, M1 with 1." + m1p_exponents(versions, betas)
+            + " Both take the same offset a, so they differ in two things: the exponent, and that a was fitted together with the measured exponent and so belongs to M1′; M1 "
+              "keeps it at the exponent 1.")
+    found = {v: m1p_differences(frame, v) for v in versions}
+    found = {v: d for v, d in found.items() if d is not None}
+    if any(found.values()):
+        text += " By the counted statistics the two rungs are not the same network. " + " ".join(f"On {v}, {'; '.join(d)}." for v, d in found.items() if d)
+    alike = [v for v, d in found.items() if not d]
+    if alike:
+        text += f" By fails and directions, no counted statistic tells them apart on {names(alike)}."
+    return text
 
 
 def upper_text(betas):
-    """The sentence on the optional rung (D-03): M1′ at the largest exponent that the data allow."""
-    values = f" ({', '.join(f'{v} {g3(b)}' for v, b in betas.items())} on the pooled network)" if betas else ""
+    """The sentence on the optional rung (D-03): M1′ at the largest exponent that the data allow; betas as in m1p_text."""
+    values = f" ({', '.join(f'{v} {g3(b[GROUP])}' for v, b in betas.items())} on the pooled network)" if betas else ""
     return (f"M1′ upper is the same rule at the largest exponent that the data allow: beta is the upper end of the 95% interval of the measured beta of each group{values}, and a is "
             "fitted again at that beta (ladder_params.csv). The run was planned before the first score (D-03); its a was fitted after it, on the links of the headline fit and on no "
             "statistic of this table. It has no part in the comparison of M3 with the joint fit.")
@@ -367,7 +413,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
                   f"{validation_rule.MIN_WINS} of the five counted statistics on all three versions; two values equal to {validation_rule.TIE_DIGITS} significant digits are a tie. "
                   "The width of a band never enters.", ""] + vote_table(frame, votes, versions)
         lines += ["", "Wins per version: " + "; ".join(f"{v} M3 {w['M3']}, joint {w['joint']}, tie {w['tie']}" for v, w in verdict["wins"].items()) + ".", ""]
-    lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(ctx["betas"]), ""]
+    lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(frame, versions, ctx["betas"]), ""]
     if "M1p_upper" in rungs:
         lines += [upper_text(ctx["upper_betas"]), ""]
     more = " --rungs " + " ".join(rungs) if "M1p_upper" in rungs else ""   # the request that gives these files again
@@ -458,9 +504,9 @@ def ccdf_figure(shape, versions, rungs):
 
 # ---------------------------------------------------------------- the stage
 def m1p_betas(versions, rung="M1p"):
-    """{version: beta of M1′, or of M1′ at the upper limit, on the pooled network}, empty when the parameter files are not there (a fixture)."""
+    """{version: {group: beta of M1′, or of M1′ at the upper limit}}, empty when the parameter files are not there (a fixture)."""
     try:
-        return {v: ladder.settings(v, GROUP, rung)["beta"] for v in versions}
+        return {v: {g: ladder.settings(v, g, rung)["beta"] for g in ladder.GROUPS} for v in versions}
     except (FileNotFoundError, ValueError):
         return {}
 

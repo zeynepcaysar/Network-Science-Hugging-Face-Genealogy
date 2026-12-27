@@ -500,7 +500,8 @@ def render_note(table, param_table, numbers, absent, ctx):
     lines += ["## Fitness", "", D12_TEXT, "",
               "M3's spread of a family takes its month factors from all four families, so it is not a reading of that family alone. The age grid of a family (12 or "
               "5 bins) comes from aging_groups.csv, which was chosen from hit counts of the whole window, the held-out months included.", "",
-              "## The rungs", "", "M1′ at the measured beta is not run here because it is M1 in all but name.", "",
+              "## The rungs", "", "M1′ is not run here: the two hold-out tests carry the rungs M0, M1, M2, M3 and the joint fit, for which the refits on part of the data are made, and M1′ and "
+              "fitness without popularity are not among them. What M1′ gives on the whole window is in ladder_table.md.", "",
               "## Refitted parameters", "",
               "M1 and M2 grow with the refitted a and beta fixed at 1; M3's a belongs to the age curve with beta fixed at 1; the age curves are named by their id "
               "in forecast_params.csv.", ""]
