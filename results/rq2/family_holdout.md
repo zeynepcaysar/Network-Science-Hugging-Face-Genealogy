@@ -796,13 +796,15 @@ The check of plan 08-06 grew networks with the parameters of the ladder (the poo
 
 The refits are point estimates without intervals (D-13): the 95% band is the spread of 100 networks of one parameter set and holds no uncertainty of the refits. A real value outside a band says it is outside what these point values give.
 
+M3's a came out too low on planted networks. It is the a of the age curve with beta fixed at 1, which is fitted without fitness, although M3 grows with fitness. In the check on planted networks (forecast_check.md) 12 networks were grown by M3 on the arrivals of the pooled no_swarm network with a = 0.029, and that fit on their links before 2025-11-01 gave 0.0187 on average (0.0176 to 0.0196). The a of M3 here comes from that fit on the three training families and is not corrected. Whether the scores of M3 above are better or worse for it is not known, and neither is the direction in which it moves the votes between M3 and the joint fit in ladder_table.md.
+
 ## Held out
 
 The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 
-What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md.
+What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md; what changed in the readings of alpha_diag.md and condensation.md is in the section of that name there.
 
 ## Wording
 

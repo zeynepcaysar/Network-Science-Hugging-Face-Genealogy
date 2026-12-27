@@ -14,6 +14,7 @@ On quant_collapsed, Llama: the share of a month's links that goes to its top mod
 On quant_collapsed, Mistral: the share of a month's links that goes to its top model stays level (0.234 to 0.228; the last value lies inside the band of M2 and M3), and the share of a month's links that goes to its top 10 falls (0.729 to 0.57; the last value lies inside the band of M1, M2 and M3).
 On quant_collapsed, Qwen: the share of a month's links that goes to its top model falls (0.298 to 0.124; the last value lies inside the band of no rung), and the share of a month's links that goes to its top 10 falls (0.867 to 0.465; the last value lies inside the band of no rung).
 On quant_collapsed, Gemma: the share of a month's links that goes to its top model falls (0.544 to 0.143; the last value lies inside the band of no rung), and the share of a month's links that goes to its top 10 falls (0.924 to 0.647; the last value lies inside the band of no rung).
+The rows of M1 and M2 were corrected on 2026-12-27, after the first version of this note had been read: the real value lies in another place against the band in 21 of 210 readings of M1 and M2 (section "Corrected after the first score").
 
 # How much of the new links one model takes (MODEL-06)
 
@@ -272,6 +273,38 @@ In how many months the real monthly share lies above, inside and below the band 
 | quant_collapsed | Qwen | 196,913 | 0.165 | 8.63e-05 (7.62e-05 to 0.000102) above | 0.824 (0.487 to 0.884) below | 0.799 (0.524 to 0.881) below | 0.739 (0.27 to 0.953) below | 0.507 (0.193 to 0.932) below | 0.929 (0.477 to 0.975) below | 0.00837 (0.00518 to 0.0149) above |
 | quant_collapsed | Gemma | 61,253 | 0.392 | 0.000261 (0.000229 to 0.000327) above | 0.845 (0.598 to 0.901) below | 0.993 (0.8 to 0.995) below | 0.747 (0.369 to 0.948) inside | 0.49 (0.174 to 0.892) inside | 0.619 (0.428 to 0.85) below | 0.00563 (0.00397 to 0.00932) above |
 
+## Corrected after the first score
+
+The networks of M1 and M2 in this note are not those of its first version. This note had been read when the review of the code found, on 2026-12-27, that the two rungs with beta 1 were grown with an a that does not belong to beta 1; they were grown again with the corrected a (what was wrong and what was decided is in the section of this name in ladder_table.md). All other networks of the note and the real values are the same as before. The values from before the correction are those of commit 45be1d0 (before_correction.csv).
+
+The comparison covers what the tables of this note show: the means of the last 12 months, the change of the monthly shares, and k_max over N.
+
+What changed in the reading: the real value lies in another place against the band in 21 of 210 readings of M1 and M2.
+
+| version | group | rung | reading | real | median, before | 95% band, before | real value lay | median, now | 95% band, now | real value lies |
+|---|---|---|---|---:|---:|---|---|---:|---|---|
+| full | Llama | M1 | so far, top 10, mean of the last 12 months | 0.4477 | 0.4942 | 0.4477 to 0.5415 | inside | 0.6118 | 0.551 to 0.6533 | below |
+| full | Llama | M2 | so far, top 10, mean of the last 12 months | 0.4477 | 0.6305 | 0.433 to 0.7983 | inside | 0.7363 | 0.5716 to 0.8492 | below |
+| full | pooled | M1 | of the month, top 1, change | -0.1008 | -0.06993 | -0.1008 to -0.04162 | inside | -0.07073 | -0.09591 to -0.04072 | below |
+| no_swarm | Gemma | M1 | of the month, top 1, mean of the last 12 months | 0.1213 | 0.2038 | 0.1001 to 0.3033 | inside | 0.3299 | 0.1927 to 0.4435 | below |
+| no_swarm | Gemma | M1 | of the month, top 10, mean of the last 12 months | 0.5095 | 0.4078 | 0.3691 to 0.4471 | above | 0.5513 | 0.5203 to 0.5865 | below |
+| no_swarm | Llama | M1 | so far, top 10, mean of the last 12 months | 0.4477 | 0.4906 | 0.4325 to 0.5354 | inside | 0.6032 | 0.5486 to 0.6404 | below |
+| no_swarm | Mistral | M2 | of the month, top 10, mean of the last 12 months | 0.3995 | 0.5383 | 0.3953 to 0.6661 | inside | 0.5655 | 0.4317 to 0.7273 | below |
+| no_swarm | Mistral | M2 | so far, top 1, mean of the last 12 months | 0.1212 | 0.3039 | 0.105 to 0.5915 | inside | 0.3201 | 0.1478 to 0.6407 | below |
+| no_swarm | Mistral | M2 | k_max over N | 0.1232 | 0.3337 | 0.1126 to 0.6509 | inside | 0.3487 | 0.163 to 0.7059 | below |
+| no_swarm | Qwen | M2 | of the month, top 10, change | -0.3118 | -0.1757 | -0.3136 to -0.07321 | inside | -0.1727 | -0.309 to -0.05988 | below |
+| quant_collapsed | Gemma | M1 | so far, top 1, mean of the last 12 months | 0.4405 | 0.6033 | 0.319 to 0.6943 | inside | 0.8308 | 0.5871 to 0.8858 | below |
+| quant_collapsed | Gemma | M1 | so far, top 10, mean of the last 12 months | 0.7936 | 0.7768 | 0.7393 to 0.8068 | inside | 0.9423 | 0.9268 to 0.9539 | below |
+| quant_collapsed | Gemma | M1 | k_max over N | 0.3918 | 0.6117 | 0.3236 to 0.7032 | inside | 0.8451 | 0.5977 to 0.9015 | below |
+| quant_collapsed | Gemma | M2 | so far, top 10, mean of the last 12 months | 0.7936 | 0.8105 | 0.7094 to 0.9025 | inside | 0.9498 | 0.8819 to 0.9714 | below |
+| quant_collapsed | Llama | M1 | of the month, top 1, mean of the last 12 months | 0.2202 | 0.3395 | 0.1875 to 0.4906 | inside | 0.4291 | 0.2332 to 0.5664 | below |
+| quant_collapsed | Mistral | M1 | of the month, top 1, mean of the last 12 months | 0.2284 | 0.2621 | 0.1572 to 0.3412 | inside | 0.3565 | 0.234 to 0.431 | below |
+| quant_collapsed | Mistral | M1 | of the month, top 10, mean of the last 12 months | 0.5698 | 0.4789 | 0.4442 to 0.5134 | above | 0.581 | 0.5375 to 0.6258 | inside |
+| quant_collapsed | Mistral | M1 | so far, top 10, mean of the last 12 months | 0.606 | 0.5554 | 0.5118 to 0.5902 | above | 0.6643 | 0.6138 to 0.703 | below |
+| quant_collapsed | Mistral | M2 | so far, top 1, mean of the last 12 months | 0.1639 | 0.3285 | 0.1009 to 0.5996 | inside | 0.4446 | 0.1875 to 0.6838 | below |
+| quant_collapsed | Mistral | M2 | so far, top 10, mean of the last 12 months | 0.606 | 0.6201 | 0.484 to 0.7182 | inside | 0.7479 | 0.629 to 0.8225 | below |
+| quant_collapsed | Mistral | M2 | k_max over N | 0.1759 | 0.3766 | 0.1144 to 0.6886 | inside | 0.5061 | 0.2147 to 0.7853 | below |
+
 ## The matched base models
 
 Of the links inside the subtree of each matched base model and its instruct model, the share that goes to the top models of that subtree. The simulated cells read n/a: a simulated network has no matched-base subtrees: which model a slot attaches to is drawn.
@@ -305,7 +338,7 @@ The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 
-What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md.
+What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md; what changed in the readings of alpha_diag.md and condensation.md is in the section of that name there.
 
 ## Wording
 
@@ -313,4 +346,4 @@ Results are what the networks are consistent with under these comparisons, not s
 
 ## Run
 
-`python rq2_growth/ladder_run.py` (all 10,500 networks), then `python rq2_growth/condensation.py`.
+`python rq2_growth/ladder_run.py` (all 12,000 networks of the 8 rungs of its request; this note reads the 10,500 of the 7 rungs above), then `python rq2_growth/condensation.py`.

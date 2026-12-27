@@ -91,7 +91,7 @@ So with the median in place of the mean, the rungs with aging would not have pas
 
 ## Which offset M1 and M2 had here
 
-M1 and M2 were grown for this check with the offset a of the headline kernel row, which was fitted together with a free beta, and M2 with the fitness spread read under that kernel. On 2026-12-27, after the scores, both were corrected to the a that is fitted at beta 1, the beta they grow with (ladder_params.csv). The check was not run again: its networks and its tables are those of the earlier offset, and the step it chose holds for the corrected rungs without a check of their own.
+M1 and M2 were grown for this check with the offset a of the headline kernel row, which was fitted together with a free beta, and M2 with the fitness spread read under that kernel. On 2026-12-27, after the scores, both were corrected to the a that is fitted at beta 1, the beta they grow with (ladder_params.csv). The check was not run again: its networks and its tables are those of the earlier offset, and the step it chose is used for the corrected rungs without a check of their own.
 
 ## What this table is and is not
 
@@ -99,5 +99,5 @@ M1 and M2 were grown for this check with the offset a of the headline kernel row
 - This stage never reads the real network and prints no value of it: it holds shifts, bands and ratios of simulated statistics only (D-07).
 - The four matched base models (Llama-3.1-8B, Mistral-7B, Qwen2.5-7B, Gemma-2-9B) have no rows here: a simulated network has no base subtrees, and the stage never reads the real network that would define them. The step is checked on the pooled network and on the four family networks.
 - A step that is chosen because it is the finest one that was run has no finer one beside it; the note above says when that happened. A class that passes at a coarser step shows convergence against the next finer step and against the finest one.
-- One step per class holds for all three versions, the hold-out tests and the diagnostics; the hold-out networks get no check of their own.
+- One step per class is used for all three versions, the hold-out tests and the diagnostics; the hold-out networks get no check of their own.
 - Rule stamp of the closed degree-shape rule: e5bf8b025724d101df98add20c3e38f0.

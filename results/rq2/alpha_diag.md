@@ -4,6 +4,7 @@ An infinite tree grown by this rule, with one parent per model, has the exponent
 With a = 1, which is the link to RQ1's sim_alpha and not the answer, the same fit reads (x_min 5, the four families pooled): on full the 95% band 2.561 to 2.585 (median 2.573, median tail of 20,778.5 models) lies above 1.9, and the real value 1.940 (tail of 4,481 models) lies below the band; on no_swarm the 95% band 2.532 to 2.559 (median 2.544, median tail of 15,911.5 models) lies above 1.9, and the real value 1.946 (tail of 4,481 models) lies below the band; on quant_collapsed the 95% band 2.557 to 2.588 (median 2.575, median tail of 16,671.5 models) lies above 1.9, and the real value 1.768 (tail of 2,078 models) lies below the band.
 The exponent is a diagnostic (D-15) and never a target: no rung is judged by it, a real value inside a band is no support for a rung and one outside it is no case against one.
 The shared fit is proposed, not agreed (D-17).
+The rows of M1 were corrected on 2026-12-27, after the first version of this note had been read: the real value lies in another place against the band in 3 of 30 readings of M1 (section "Corrected after the first score").
 
 # The apparent exponent of popularity alone (MODEL-05, a diagnostic)
 
@@ -126,6 +127,22 @@ Table: apparent exponents on quant_collapsed; the fit is proposed, not agreed (D
 | Gemma | 20 | M1, measured a | 1.855 | 1.717 to 2.010 | 48 | 100 | 0% | 2.01 |
 | Gemma | 20 | M1, a = 1 | 2.871 | 2.724 to 3.000 | 276 | 100 | 0% | 3.00 |
 
+## Corrected after the first score
+
+The networks of M1 in this note are not those of its first version. This note had been read when the review of the code found, on 2026-12-27, that the two rungs with beta 1 were grown with an a that does not belong to beta 1; they were grown again with the corrected a (what was wrong and what was decided is in the section of this name in ladder_table.md). All other networks of the note and the real values are the same as before. The values from before the correction are those of commit 45be1d0 (before_correction.csv).
+
+The answer of the first line, that the 95% band of the four families pooled at x_min 5 holds 1.9 on quant_collapsed, is the same as before.
+
+The a of every group before the correction was that of its headline kernel row, fitted together with a free beta (params_full.csv, params_no_swarm.csv and params_quant_collapsed.csv); the present one is under "The parameter a".
+
+What changed in the reading: the real value lies in another place against the band in 3 of 30 readings of M1.
+
+| version | group | rung | reading | real | median, before | 95% band, before | real value lay | median, now | 95% band, now | real value lies |
+|---|---|---|---|---:|---:|---|---|---:|---|---|
+| full | four families pooled | M1 | exponent, x_min 5 | 1.94 | 1.969 | 1.948 to 2.002 | below | 1.963 | 1.934 to 1.992 | inside |
+| no_swarm | Gemma | M1 | exponent, x_min 5 | 1.936 | 2.026 | 1.985 to 2.098 | below | 1.97 | 1.936 to 2.031 | inside |
+| quant_collapsed | Mistral | M1 | exponent, x_min 5 | 1.89 | 1.987 | 1.921 to 2.036 | below | 1.923 | 1.862 to 1.993 | inside |
+
 ## The whole network and Wei et al.
 
 Wei et al. 2026 report 1.92 at x_min 5 on their whole network of 685,139 models (arXiv 2604.11618). The like-for-like value is that of our whole network, at x_min 5 with the shared fit: 1.934 (se 0.008) on full with 13,282 models in the tail, 1.936 (se 0.008) on no_swarm with 13,282 models in the tail and 1.808 (se 0.009) on quant_collapsed with 7,683 models in the tail.
@@ -200,7 +217,7 @@ The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 
-What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md.
+What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md; what changed in the readings of alpha_diag.md and condensation.md is in the section of that name there.
 
 ## Wording
 

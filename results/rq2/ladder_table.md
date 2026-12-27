@@ -80,6 +80,8 @@ How firm this is. This is a reading beside the rule: it was added after the scor
 | quant_collapsed | month-to-month top-20 overlap | the joint fit | 100% | 0% | 100% | 0% |
 | quant_collapsed | depth (mean over the four families) | the joint fit | 100% | 0% | 100% | 0% |
 
+M3's a came out too low on planted networks. It is the a of the age curve with beta fixed at 1, which is fitted without fitness, although M3 grows with fitness. In the check on planted networks (forecast_check.md) 12 networks were grown by M3 on the arrivals of the pooled no_swarm network with a = 0.029, and that fit on their links before 2025-11-01 gave 0.0187 on average (0.0176 to 0.0196). The a of M3 in this table was measured by that fit on the real links and is not corrected. In which direction this moves the votes between M3 and the joint fit is not known.
+
 ## Corrected after the first score
 
 The scores of this table had been read when, on 2026-12-27, the review of the code found errors in how some rungs were built. So they were found after the scores had been seen. The owner of the analysis decided to correct them and to grow the networks they reach again. The values from before the correction stand beside the present ones below; they are those of commit 45be1d0 (before_correction.csv).
@@ -137,6 +139,8 @@ Counted comparisons: M1 failed 12 of 15 and now fails 15 of 15; M2 failed 11 of 
 M1′ is grown with the measured headline beta of each group as its exponent, M1 with 1. On the pooled network it is close to 1 (full 1.01, no_swarm 1.01, quant_collapsed 1.00); the family networks, which give the depth, are grown with the exponent of each family: full 1.02 to 1.09 (furthest from 1: Gemma); no_swarm 1.02 to 1.09 (furthest from 1: Gemma); quant_collapsed 0.99 to 1.21 (furthest from 1: Gemma). Each has the offset a that belongs to its exponent: M1′ the a that was fitted together with the measured beta, M1 the a that was fitted on the same links with beta held at 1. So the two are the best fits of one kernel with a free and with a fixed exponent, and they differ in nothing else. By fails and directions, no counted statistic tells them apart on full, no_swarm and quant_collapsed.
 
 M1′ upper is the same rule at the largest exponent that the data allow: beta is the upper end of the 95% interval of the measured beta of each group (full 1.09, no_swarm 1.09, quant_collapsed 1.06 on the pooled network), and a is fitted again at that beta (ladder_params.csv). The run was planned before the first score (D-03); its a was fitted after it, on the links of the headline fit and on no statistic of this table. It has no part in the comparison of M3 with the joint fit.
+
+ladder_ccdf.png shows no curve of M1′, because it lies close to that of M1: the largest gap between the two median curves is 0.0227 on full, 0.0127 on no_swarm, 0.00202 on quant_collapsed, on every version smaller than the gap between M1 and any other rung. Its curve and band are in ladder_shape.csv.
 
 ## Results
 
@@ -511,7 +515,7 @@ The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 
-What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md.
+What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section "Corrected after the first score" of ladder_table.md, family_holdout.md and forecast.md; what changed in the readings of alpha_diag.md and condensation.md is in the section of that name there.
 
 ## Wording
 
