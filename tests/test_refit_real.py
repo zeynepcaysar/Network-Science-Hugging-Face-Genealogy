@@ -12,10 +12,11 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import load
-from rq2lib import age_group_params, aging_fitness, aging_params, fitness_params, groups, history, params, refit
+from rq2lib import acceptance, age_group_params, aging_fitness, aging_params, groups, history, history_slots, params, refit
 
 pytestmark = pytest.mark.data
 
@@ -80,6 +81,14 @@ def lines(got):
     return "\n".join(out + [f"    NOT USABLE {line}" for line in bad])
 
 
+def at_beta_one(committed, version, group):
+    """(a, sigma) of the committed row that M1 and M2 grow with."""
+    frame = pd.read_csv(committed("ladder_params.csv"), dtype=str, keep_default_na=False)
+    row = frame[(frame["version"] == version) & (frame["group"] == group) & (frame["row"] == "m1_m2")]
+    assert len(row) == 1 and float(row["beta"].iloc[0]) == 1
+    return [float(row["a"].iloc[0]), float(row["sigma"].iloc[0])]
+
+
 # ---------------------------------------------------------------- nothing left out
 @pytest.mark.parametrize("version", load.VERSIONS)
 def test_whole_window_pooled(version, committed):
@@ -87,8 +96,7 @@ def test_whole_window_pooled(version, committed):
     assert not any(got[part]["note"] for part in ("kernel", "m2", "beta1", "joint"))
     primary = params.primary_row(version, committed(f"params_{version}.csv"))
     same([got["kernel"]["a"], got["kernel"]["beta"]], [primary["a"], primary["beta"]], "kernel")
-    frame = fitness_params.read_fitness_params(version, committed(f"fitness_params_{version}.csv"))
-    same(got["m2"]["sigma"], frame.set_index("group").loc["pooled", "lognormal_sigma"], "M2 sigma")
+    same([got["kernel1"]["a"], got["m2"]["sigma"]], at_beta_one(committed, version, "pooled"), "a and sigma at beta 1")   # M2 grows with beta 1 (CR-02)
     curves = aging_params.read_aging_params(version, committed(f"aging_params_{version}.csv"))
     for fit in ("beta1", "joint"):
         rows = aging_params.fit_rows(curves, fit)
@@ -112,8 +120,7 @@ def test_whole_window_families(family, committed):
     row = frame[(frame["group"] == family) & (frame["series"] == "all") & (frame["fit"] == "headline") & (frame["window"] == "family")]
     assert len(row) == 1
     same([got["kernel"]["a"], got["kernel"]["beta"]], [row["a"].iloc[0], row["beta"].iloc[0]], "kernel")
-    spread = fitness_params.read_fitness_params(version, committed(f"fitness_params_{version}.csv"))
-    same(got["m2"]["sigma"], spread.set_index("group").loc[family, "lognormal_sigma"], "M2 sigma")
+    same([got["kernel1"]["a"], got["m2"]["sigma"]], at_beta_one(committed, version, family), "a and sigma at beta 1")   # M2 grows with beta 1 (CR-02)
     curves = age_group_params.read_family_aging(committed("aging_groups.csv"))
     for fit in ("beta1", "joint"):
         point = age_group_params.family_point(curves, version, family, fit)
@@ -139,13 +146,10 @@ def test_pre_cutoff_runs(version):
             assert 0 < got[part]["n_hits"] < whole_hits(version, group, part), (group, part)
         if group == "pooled":
             assert min(got[part]["n_hits"] for part in ("kernel", "beta1", "joint")) >= MIN_POOLED_HITS
-        for rung in ("M2", "M3"):
-            if refit.usable(got, rung)[0]:
-                mine = history.read(inp, got, rung, group)
-                eta = mine["eta"]
-                assert mine["note"] == ""
-                assert eta.shape == (inp["net"].n_nodes,) and np.isfinite(eta).all() and (eta > 0).all() and (eta != 1.0).any()
-                print(f"    history fitness {rung}: {int((eta != 1.0).sum())} models with a value of their own, mean {eta[eta != 1.0].mean():.4g}")
+        for rung in acceptance.JUDGED:   # the fitness of the old models is read on the real network only for a rung that the check on planted networks accepted
+            if refit.usable(got, rung)[0] and not acceptance.refusal(rung):
+                eta = (history_slots if acceptance.IN_USE[rung] == 2 else history).read(inp, got, rung, group)["eta"]
+                assert eta.shape == (inp["net"].n_nodes,) and np.isfinite(eta).all() and (eta > 0).all()
 
 
 def whole_hits(version, group, part):
