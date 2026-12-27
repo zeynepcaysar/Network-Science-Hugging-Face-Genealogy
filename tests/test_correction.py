@@ -82,3 +82,11 @@ def test_the_committed_file_is_that_of_the_commit():
     got = pd.read_csv(io.StringIO(git_history.text_of("show", "HEAD:results/rq2/before_correction.csv")), dtype=str, keep_default_na=False)
     pd.testing.assert_frame_equal(got, want)
     assert len(got) == 30 + 120 + 36 + 45
+
+
+def test_the_closing_statement_admits_the_correction():
+    """All notes of the phase end with what was known before the rule was closed. Parameters were changed after the first score, so the statement may not deny it."""
+    from rq2lib import score_table
+    text = score_table.PHASE8_KNEW
+    assert "no rule, step or seed was changed after the first score" in text and "no rule, parameter" not in text
+    assert "2026-12-27" in text and all(part in text for part in ("offset a of M1 and M2", "spread of M2", "M2 and M3 in the forecast", "ladder_table.md"))
