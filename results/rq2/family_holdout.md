@@ -85,11 +85,17 @@ The rule is the one of the ladder: a rung fails a counted statistic when the rea
 
 The share is the links of the family's own network over the links of the four-family network; a link between two models that both belong to the same two families counts for each of them. A model of the left-out family is out of training with all its links, whatever its other families are.
 
-Qwen is the hardest case on `full`: its own network holds 57% of the `full` links of the four families, the largest share of the four, so leaving it out takes the most data away from the fits and asks them to carry over to the most links.
+Leaving out Qwen takes the most data away from the fits on `full`: its own network holds 57% of the `full` links of the four families, the largest share of the four, so the fits have the fewest links to learn from and are asked to carry over to the most.
 
-Qwen is the hardest case on `no_swarm`: its own network holds 54% of the `no_swarm` links of the four families, the largest share of the four, so leaving it out takes the most data away from the fits and asks them to carry over to the most links.
+On `full` the scores below hold the most fails for Mistral (fails among the scored comparisons of a rung on a counted statistic: Llama 19 of 25, Mistral 24 of 25, Qwen 20 of 25, Gemma 16 of 25).
 
-Qwen is the hardest case on `quant_collapsed`: its own network holds 58% of the `quant_collapsed` links of the four families, the largest share of the four, so leaving it out takes the most data away from the fits and asks them to carry over to the most links.
+Leaving out Qwen takes the most data away from the fits on `no_swarm`: its own network holds 54% of the `no_swarm` links of the four families, the largest share of the four, so the fits have the fewest links to learn from and are asked to carry over to the most.
+
+On `no_swarm` the scores below hold the most fails for Mistral (fails among the scored comparisons of a rung on a counted statistic: Llama 18 of 25, Mistral 21 of 25, Qwen 19 of 25, Gemma 19 of 25).
+
+Leaving out Qwen takes the most data away from the fits on `quant_collapsed`: its own network holds 58% of the `quant_collapsed` links of the four families, the largest share of the four, so the fits have the fewest links to learn from and are asked to carry over to the most.
+
+On `quant_collapsed` the scores below hold the most fails for Mistral (fails among the scored comparisons of a rung on a counted statistic: Llama 17 of 25, Mistral 23 of 25, Qwen 17 of 25, Gemma 20 of 25).
 
 ## Refitted parameters beside the family's own
 
@@ -639,7 +645,7 @@ The four matched base models, Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Gemma-2-9
 
 ## Simulator step
 
-The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check and its figures are in ladder_step.md.
+The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check took the mean of the monthly top-20 overlaps and the scores take their median; with the median M3 on no_swarm would not pass at the step it is grown at (ratio 0.392, tolerance 0.25). The check and its figures are in ladder_step.md.
 
 The check of plan 08-06 grew networks with the parameters of the ladder (the pooled network and each family's own), none with the parameters of a family hold-out.
 

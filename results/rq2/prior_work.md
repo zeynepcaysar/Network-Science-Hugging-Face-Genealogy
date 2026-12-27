@@ -94,7 +94,7 @@ The text of the paper gives a total and a percentage for its ten largest cluster
 The three networks are not the same object, and this comparison cannot separate the reasons:
 
 - growth: the snapshots are of 25 June 2025 (Chen et al.), 3 February 2026 (Wei et al.) and 5 November 2026 (ours), and models are added and deleted every day;
-- cleaning: each study repairs and removes links by its own rules (Wei et al. remove links that they call anomalous; ours are in `data/README.md`), and only our `full` version keeps every model: `no_swarm` leaves out automated adapter uploads and `quant_collapsed` leaves out quantised copies, on purpose, so their counts are smaller by construction;
+- cleaning: each study repairs and removes links by its own rules (Wei et al. remove links that they call anomalous; ours are in `data/README.md`), and only our `full` version keeps every model: `no_swarm` leaves out automated adapter uploads and `quant_collapsed` leaves out quantised copies, on purpose, so they hold fewer models and links by construction;
 - method: the exponent depends on x_min, the share of the largest component on whether models without a link are counted, and the tree sizes on how models below two roots are counted.
 
 A number close to a paper's therefore does not show that both studies measured the same thing, and a distant one does not show that either is wrong.

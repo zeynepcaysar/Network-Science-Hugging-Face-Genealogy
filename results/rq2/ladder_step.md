@@ -1,6 +1,6 @@
 # The simulator step of the ladder (plan 08-06)
 
-The batch-size check of Phase 3 was run again under the measured parameters of the ladder. Every rung was grown at the default step (0.000625) divided by 1, 2, 4, ... (the rungs with an age curve up to 32, the others up to 4), pooled and per family, on no_swarm. A step passes a statistic when the shift of its median from the next finer step and from the finest one is strictly below a quarter of the 2.5 to 97.5% band of the finer ensemble, for every rung of its class and every counted statistic (degree shape, leaf share, top-10 share, top-20 overlap, depth). The step is then compared with the next finer one on full and quant_collapsed as well. The step follows from the rule in `choose()`, which was committed before the run; it was not picked by hand and not after a score.
+The batch-size check of Phase 3 was run again under the measured parameters of the ladder. Every rung was grown at the default step (0.000625) divided by 1, 2, 4, ... (the rungs with an age curve up to 32, the others up to 4), pooled and per family, on no_swarm. A step passes a statistic when the shift of its median from the next finer step and from the finest one is strictly below a quarter of the 2.5 to 97.5% band of the finer ensemble, for every rung of its class and every counted statistic (degree shape, leaf share, top-10 share, mean of the monthly top-20 overlaps, depth). The step is then compared with the next finer one on full and quant_collapsed as well. The step follows from the rule in `choose()`, which was committed before the run; it was not picked by hand and not after a score.
 
 ## Chosen steps
 
@@ -79,6 +79,15 @@ Ratio of the shift to the finer band; the rule needs every counted ratio below 0
 | quant_collapsed | aging_free | M2 | 1/2 | 1/4 | 0.167 | degree_shape |
 | quant_collapsed | aging_free | gamma | 1/1 | 1/2 | 0.0394 | leaf_share |
 | quant_collapsed | aging_free | gamma | 1/2 | 1/4 | 0.136 | degree_shape |
+
+## The overlap: the mean here, the median in the scores
+
+The top-20 overlap of a network enters this check as the mean of the monthly overlaps, because their median moves on a coarse grid. The validation table and the two hold-out tests score the median. In ladder_step.csv the median is shown and not counted (top20_overlap_median). Its rows that do not pass (tolerance 0.25):
+
+- no_swarm M3: step 1/1 against 1/2, ratio 0.392 (shift 0.025)
+- no_swarm M3: step 1/2 against 1/4, ratio 0.323 (shift 0.025)
+
+So with the median in place of the mean, the rungs with aging would not have passed at the committed step 1/1. This was seen after the scores; the step was not changed and no network was grown again because of it.
 
 ## What this table is and is not
 

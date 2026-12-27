@@ -293,11 +293,11 @@ Of the links inside the subtree of each matched base model and its instruct mode
 
 ## Months without links
 
-A month without links has no share: its cell is empty, the figure skips it, and no mean holds it. Such months, of 34: full: Gemma 1, Llama-3.1-8B 6, Qwen2.5-7B 8, Gemma-2-9B 5; no_swarm: Gemma 1, Llama-3.1-8B 6, Qwen2.5-7B 8, Gemma-2-9B 5; quant_collapsed: Gemma 1, Llama-3.1-8B 6, Qwen2.5-7B 8, Gemma-2-9B 5. In a month with at most ten links the top 10 share is 1 whatever the rule, and the top 1 share can never be below one over the number of links, so early months of a small family say little. Months with one to ten links: quant_collapsed: Gemma-2-9B 1.
+A month without links has no share: its cell is empty, the figure skips it, and no mean holds it. Such months, of 34: full: Gemma 1, Llama-3.1-8B 6, Qwen2.5-7B 8, Gemma-2-9B 5; no_swarm: Gemma 1, Llama-3.1-8B 6, Qwen2.5-7B 8, Gemma-2-9B 5; quant_collapsed: Gemma 1, Llama-3.1-8B 6, Qwen2.5-7B 8, Gemma-2-9B 5. In a month with at most ten links the top 10 share is 1 whatever the rule, and the top 1 share can never be below one over the number of links. Months with one to ten links: quant_collapsed: Gemma-2-9B 1.
 
 ## Simulator step
 
-The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check and its figures are in ladder_step.md.
+The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check took the mean of the monthly top-20 overlaps and the scores take their median; with the median M3 on no_swarm would not pass at the step it is grown at (ratio 0.392, tolerance 0.25). The check and its figures are in ladder_step.md.
 
 ## Held out
 

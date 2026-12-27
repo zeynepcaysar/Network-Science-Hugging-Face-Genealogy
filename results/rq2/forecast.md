@@ -55,7 +55,7 @@ M3's spread of a family takes its month factors from all four families, so it is
 
 ## The rungs
 
-M1′ at the measured beta is not run here because it is M1 in all but name.
+M1′ is not run here: the two hold-out tests carry the rungs M0, M1, M2, M3 and the joint fit, for which the refits on part of the data are made, and M1′ and fitness without popularity are not among them. What M1′ gives on the whole window is in ladder_table.md.
 
 ## Refitted parameters
 
@@ -297,7 +297,7 @@ The four matched base models have real rows only: a simulated network has no mat
 
 ## The matched base models
 
-The four matched base models, Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Gemma-2-9B, have real rows for the links after the cutoff on every version that was run. Their simulated cells read n/a: a simulated network has no matched-base subtrees: which model a slot attaches to is drawn. k_max over N is that of the whole subtree.
+The four matched base models, Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Gemma-2-9B, have real rows for the links after the cutoff on every version that was run. Their simulated cells read n/a: a simulated network has no matched-base subtrees: which model a slot attaches to is drawn. The columns models and k_max over N are those of the whole subtree, history included; the other columns read what came after the cutoff.
 
 | version | base model | models | links | leaf share | top-10 edge share | mean depth | k_max over N | simulated |
 |---|---|---:|---:|---:|---:|---:|---:|---|
@@ -316,13 +316,13 @@ The four matched base models, Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Gemma-2-9
 
 ## Simulator step
 
-The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check and its figures are in ladder_step.md.
+The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check took the mean of the monthly top-20 overlaps and the scores take their median; with the median M3 on no_swarm would not pass at the step it is grown at (ratio 0.392, tolerance 0.25). The check and its figures are in ladder_step.md.
 
 The steps were not checked on forecast networks: the check of plan 08-06 grew networks with the parameters of the ladder and none of the forecast.
 
 ## What the runs did
 
-Fallback slots. In 2 of the 7,500 networks that were read, 2 slots could not draw as many distinct parents as they asked for from the models with positive weight and took the fallback of load.simulate. No slot was capped and no edge was short in any network (counted: 0 capped slots, 0 short edges).
+Fallback slots. In 2 of the 7,500 networks that were read, 2 slots could not draw as many distinct parents as they asked for from the models with positive weight and took the fallback of forward_sim.simulate_forward. No slot was capped and no edge was short in any network (counted: 0 capped slots, 0 short edges).
 The fallback is confined to quant_collapsed Gemma joint (2 networks, 2 slots). load.simulate documents the fallback as reached when a slot asks for more distinct parents than it has models with positive weight; the cause of these cells was not traced.
 Networks without a tail slope. 1,413 of the 7,500 networks have no tail slope, because fewer than 50 models have 5 or more children (the fit of tail_fit needs that many): no_swarm Llama M0 100 of 100; no_swarm Mistral M0 100 of 100; no_swarm Gemma M0 81 of 100; full pooled M0 33 of 100; full Llama M0 100 of 100; full Mistral M0 100 of 100; full Gemma M0 100 of 100; full Gemma joint 100 of 100; quant_collapsed pooled M0 100 of 100; quant_collapsed Llama M0 100 of 100; quant_collapsed Mistral M0 100 of 100; quant_collapsed Mistral joint 100 of 100; quant_collapsed Qwen M0 99 of 100; quant_collapsed Gemma M0 100 of 100; quant_collapsed Gemma joint 100 of 100. The tail slope is a diagnostic and is never scored, so a missing slope changes no fail and no vote; a pooled row with such networks names their number.
 
