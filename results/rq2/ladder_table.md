@@ -381,7 +381,7 @@ The bands leave out parameter uncertainty (D-10): every rung is grown from the p
 
 The run of M1′ at the upper 95% limit of its beta (D-03) was not made: it is second on the cut list of D-02 (plan 08-18 has not run), so M1′ appears at the measured beta only.
 
-The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was not made: it is first on the cut list of D-02 (plan 08-19 has not run), so nothing is said here about how far a verdict moves with the parameters.
+The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was not made: it is first on the cut list of D-02 and the owner cut it on 2026-12-27 as a known limitation (plan 08-19), so it is not known whether a verdict changes at the ends of that interval.
 
 ## Findings of the run
 
@@ -400,6 +400,8 @@ Every row of the table has a score; no network, family or rung is missing.
 The four matched base models have real rows only: a simulated network has no matched-base subtrees: which model a slot attaches to is drawn.
 
 ## Held out
+
+The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 

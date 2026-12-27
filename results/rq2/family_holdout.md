@@ -258,6 +258,8 @@ The refits are point estimates without intervals (D-13): the 95% band is the spr
 
 ## Held out
 
+The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
+
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 
 What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of plan 08-05 was closed (D-07), and no rule, parameter, step or seed was changed after the first score of the validation table.

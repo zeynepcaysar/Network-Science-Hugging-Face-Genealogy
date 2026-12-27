@@ -188,13 +188,15 @@ Table: real exponents of the four matched base models; the fit is proposed, not 
 
 ## Simulator step
 
-All networks were grown at the step 0.00015625, the committed step of the rungs without aging (ladder_step.md). RQ1's sim_alpha used the default step 0.000625 and its own seeds; tests/test_alpha_real.py sets its committed runs beside the bands with a = 1.
+All networks were grown at the step 0.00015625, the committed step of the rungs without aging; the step is not checked against a finer one, it is the finest step that was run (ladder_step.md). RQ1's sim_alpha used the default step 0.000625 and its own seeds; tests/test_alpha_real.py sets its committed runs beside the bands with a = 1.
 
 ## What the bands leave out (D-10)
 
 A band is the spread of the networks of one parameter value; it holds no uncertainty of a.
 
 ## Held out
+
+The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 

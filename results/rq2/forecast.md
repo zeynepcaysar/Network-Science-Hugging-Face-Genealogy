@@ -326,7 +326,13 @@ Fallback slots. In 2 of the 7,500 networks that were read, 2 slots could not dra
 The fallback is confined to quant_collapsed Gemma joint (2 networks, 2 slots). load.simulate documents the fallback as reached when a slot asks for more distinct parents than it has models with positive weight; the cause of these cells was not traced.
 Networks without a tail slope. 1,413 of the 7,500 networks have no tail slope, because fewer than 50 models have 5 or more children (the fit of tail_fit needs that many): no_swarm Llama M0 100 of 100; no_swarm Mistral M0 100 of 100; no_swarm Gemma M0 81 of 100; full pooled M0 33 of 100; full Llama M0 100 of 100; full Mistral M0 100 of 100; full Gemma M0 100 of 100; full Gemma joint 100 of 100; quant_collapsed pooled M0 100 of 100; quant_collapsed Llama M0 100 of 100; quant_collapsed Mistral M0 100 of 100; quant_collapsed Mistral joint 100 of 100; quant_collapsed Qwen M0 99 of 100; quant_collapsed Gemma M0 100 of 100; quant_collapsed Gemma joint 100 of 100. The tail slope is a diagnostic and is never scored, so a missing slope changes no fail and no vote; a pooled row with such networks names their number.
 
+## What the bands leave out
+
+The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of 100 networks of one parameter set. A real value outside a band says it is outside what these point values give; it does not say what the parameters could give.
+
 ## Held out
+
+The declaration of Phase 7, word for word; "this phase" in it is Phase 7:
 
 Held-out data already seen: while this phase was discussed on 10 Dec 2026 the top-1 and top-10 shares of the real network and of four aging networks (beta 1 with lognormal sigma 0.5 and 0.75; beta 1.15 and 1.26 without fitness) were printed by accident. They were not used for a decision, and Phase 8 declares the same. No stage of this phase computes the top-20 overlap, the top-10 share or the young share for a network grown with aging: turnover and young share are compared with the aging-free networks of D-04 and D-09 only, and no parameter is chosen from them.
 
