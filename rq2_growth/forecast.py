@@ -675,7 +675,11 @@ def stats_figure(frame, monthly, versions):
             ax.set_ylabel("top-10 share of all links so far", fontsize=8)
     handles, labels = axes[len(counted)][0].get_legend_handles_labels()
     lines = [f"{ladder_table.names(where)} {short[rung]}, {ladder_table.names(ladder_table.LABELS[s] for s in statistics)}: {status} ({reason})"
-             for (rung, status, reason), (where, statistics) in gaps.items()]
+             for (rung, status, reason), (where, statistics) in gaps.items() if "forecast_check.md" not in reason]
+    refused = list(dict.fromkeys(short[rung] for rung, _, reason in gaps if "forecast_check.md" in reason))
+    if refused:   # one line in the figure; the note gives the numbers of the check
+        lines = [f"{ladder_table.names(refused)}: no estimate on any version, because the fitness of the models at the cutoff did not pass the check on planted networks "
+                 "(forecast_check.md)."] + lines
     wrapped = [textwrap.fill(line, width=int(55 * len(versions)) + 30) for line in lines]
     height = fig.get_figheight()
     below = (0.16 * sum(w.count("\n") + 1 for w in wrapped)) / height
