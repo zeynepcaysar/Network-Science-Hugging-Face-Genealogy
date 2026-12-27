@@ -754,14 +754,16 @@ def test_provisional_run_says_why(world, args, skip, said, unsaid):
 
 # ---------------------------------------------------------------- the optional rung is not dropped in silence (WR-03)
 def test_optional_rung_is_not_dropped(world, capsys):
-    """With ladder_params.csv the rung is in the default request; a request without it does not replace a table that holds it."""
+    """With its rows in ladder_params.csv the rung is in the default request; a request without it does not replace a table that holds it."""
     _, ladder_table = lazy()
     from rq2lib import ladder, score_table
     folder = world / "results" / "rq2"
     write_world(VERSIONS, RUNGS, N_SEEDS)
     assert ladder.default_rungs() == RUNGS
     assert ladder_table.main([]) == 0
-    (folder / "ladder_params.csv").write_text("version,group\n", encoding="utf-8")
+    (folder / "ladder_params.csv").write_text("version,group,row\nfull,pooled,m1_m2\n", encoding="utf-8")
+    assert ladder.default_rungs() == RUNGS   # the file belongs to M1 and M2 as well: without the rows of the rung it is not there
+    (folder / "ladder_params.csv").write_text("version,group,row\nfull,pooled,m1p_upper\n", encoding="utf-8")
     assert ladder.default_rungs() == RUNGS + ("M1p_upper",)
     capsys.readouterr()
     assert ladder_table.main([]) == 1 and "M1p_upper" in capsys.readouterr().err   # asked for by default, and its networks are not there

@@ -19,7 +19,7 @@ import sim_helpers
 
 FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
 VERSION = "no_swarm"  # the fixture's label: a family's age grid is read from the committed group file under it
-NEEDS_A_REFIT = {"kernel": ("M1", "M2"), "m2": ("M2",), "beta1": ("M3",), "joint": ("joint",)}
+NEEDS_A_REFIT = {"kernel": (), "kernel1": ("M1", "M2"), "m2": ("M2",), "beta1": ("M3",), "joint": ("joint",)}
 RUNGS = ("M0", "M1", "M2", "M3", "joint")
 
 
@@ -137,7 +137,7 @@ def changed(which, how, seed):
 
 def numbers(got):
     """Every number bundle() returns that a forecast would use, as text, so that two are equal only to the last digit."""
-    values = [got["kernel"]["a"], got["kernel"]["beta"], got["m2"]["sigma"], got["beta1"]["a"], got["beta1"]["sigma"], got["joint"]["a"],
+    values = [got["kernel"]["a"], got["kernel"]["beta"], got["kernel1"]["a"], got["m2"]["sigma"], got["beta1"]["a"], got["beta1"]["sigma"], got["joint"]["a"],
               got["joint"]["beta"]]
     for part in ("beta1", "joint"):
         values += list(got[part]["spec"][2]) if got[part]["spec"] is not None else []
@@ -250,6 +250,7 @@ def test_history_eta():
     s = 1.0 / phi
     fine = {"a": 1.0, "beta": 1.0, "note": ""}
     got = {"kernel": dict(fine), "m2": {"sigma": float(np.sqrt(np.log1p(phi))), "phi": phi, "note": ""},
+           "kernel1": dict(fine),
            "beta1": {"a": 1.0, "spec": ("piecewise", (0.0, 5.0), (1.0, 1.0)), "sigma": float(np.sqrt(np.log1p(phi))), "phi": phi, "note": ""}}
     # (k + a) x days: A 1 x 10 + 2 x 10 + 3 x 11 = 63, B 31, c1 21, c2 11; two hits, so E = 2 w / 126, one cohort with ratio 1
     mu = np.array([2 * 63 / 126, 2 * 31 / 126, 2 * 21 / 126, 2 * 11 / 126])
@@ -293,6 +294,25 @@ def test_family_history_eta_follows_its_spread():
     assert np.allclose(refit.history_eta(inp, got, "M3", "Gemma"), want, rtol=1e-12, atol=0.0)
 
 
+# ---------------------------------------------------------------- the offset of M1 and M2 (CR-02 of the Phase 8 review)
+def test_the_offset_belongs_to_the_beta_that_is_grown():
+    """The a of M1 and M2 maximises the likelihood of the same hits at beta 1, and M2's spread is the one read under that kernel."""
+    from rq2lib import bootstrap, groups, holdout, kernel, refit
+    inp = original()
+    pre = holdout.cutoff_masks(inp["ctx"], refit.FORECAST_CUTOFF)[0]
+    for group in ("pooled", "Gemma"):
+        got = pre_original(group)
+        members = None if group == "pooled" else groups.family_mask(inp["net"], group)
+        p = bootstrap.row_data(inp["ctx"], node_mask=members, truncate=True, month_mask=pre, k_min=0)["p_fit"]
+        best = kernel._loglik(p, got["kernel1"]["a"], 1.0)
+        for other in (0.98 * got["kernel1"]["a"], 1.02 * got["kernel1"]["a"], got["kernel"]["a"]):
+            assert kernel._loglik(p, other, 1.0) < best
+        assert got["kernel1"]["n_hits"] == got["kernel"]["n_hits"]
+        read = None if group == "pooled" else inp["cohort_family"] == FAMILIES.index(group)
+        assert refit.spread_under(inp, got["kernel1"]["a"], 1.0, read, pre) == (got["m2"]["phi"], "")
+        assert refit.spread_under(inp, got["kernel"]["a"], got["kernel"]["beta"], read, pre)[0] != got["m2"]["phi"]
+
+
 # ---------------------------------------------------------------- settings and refits that are not usable
 def test_settings_from():
     from rq2lib import ladder, refit
@@ -304,17 +324,19 @@ def test_settings_from():
         net = ladder.grow(schedule, spec, ("test_refit", rung), step=0.05)
         assert net.n_edges > 0, rung
     assert specs["M0"]["a"] is None and specs["M0"]["eta"] is None
-    assert specs["M1"]["a"] == got["kernel"]["a"] and specs["M1"]["eta"] is None
+    assert specs["M1"]["a"] == specs["M2"]["a"] == got["kernel1"]["a"] != got["kernel"]["a"] and specs["M1"]["eta"] is None
+    assert specs["M1"]["beta"] == specs["M2"]["beta"] == got["kernel1"]["beta"] == 1.0
     assert specs["M2"]["eta"] == ("lognormal", got["m2"]["sigma"]) and specs["M2"]["aging"] is None
-    assert specs["M3"]["beta"] == 1.0 and specs["M3"]["a"] == got["beta1"]["a"] != got["kernel"]["a"]
+    assert specs["M3"]["beta"] == 1.0 and specs["M3"]["a"] == got["beta1"]["a"] != got["kernel1"]["a"]
     assert specs["M3"]["aging"] == got["beta1"]["spec"] and specs["M3"]["eta"] == ("lognormal", got["beta1"]["sigma"])
     assert specs["joint"]["eta"] is None and specs["joint"]["aging"] == got["joint"]["spec"]
     assert specs["joint"]["a"] == got["joint"]["a"] and specs["joint"]["beta"] == got["joint"]["beta"]
 
 
 @pytest.mark.parametrize("part, note, sigma", [
-    ("kernel", "no hits", None),
-    ("kernel", "kernel point fit not converged", None),
+    ("kernel1", "no hits", None),
+    ("kernel1", "a is on a bound of the kernel fit", None),
+    ("kernel", "kernel point fit not converged", None),   # no rung of the hold-out tests grows with the free beta without aging
     ("joint", "fit did not converge", None),
     ("beta1", "no hit in the reference bin", None),
     ("m2", "", 0.049),
@@ -351,7 +373,7 @@ def test_a_pool_without_a_hit_has_no_estimate():
     from rq2lib import refit
     got = refit.bundle(original(), node_mask=np.zeros(original()["net"].n_nodes, bool))
     assert all(got[part]["note"] for part in NEEDS_A_REFIT)
-    assert np.isnan(got["kernel"]["a"]) and np.isnan(got["joint"]["a"]) and np.isnan(got["beta1"]["sigma"]) and got["joint"]["spec"] is None
+    assert np.isnan(got["kernel"]["a"]) and np.isnan(got["kernel1"]["a"]) and np.isnan(got["joint"]["a"]) and np.isnan(got["beta1"]["sigma"]) and got["joint"]["spec"] is None
     assert refit.usable(got, "M0") == (True, "")
     for rung in ("M1", "M2", "M3", "joint"):
         ok, reason = refit.usable(got, rung)

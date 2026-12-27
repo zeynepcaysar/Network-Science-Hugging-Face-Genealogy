@@ -48,6 +48,23 @@ def kernel_value(version, group):
     return 0.2 + 0.05 * gi + 0.01 * vi, 1.03 + 0.02 * gi + 0.005 * vi
 
 
+def beta_one_value(version, group):
+    """(a, phi) of the fixture's row for the rungs that grow at beta 1 with popularity (M1, M2): neither is the value of the free-beta kernel row."""
+    a, _ = kernel_value(version, group)
+    return round(0.8 * a - 0.001 * GROUPS.index(group), 6), round(fitness_phi(version, group) + 0.0125, 6)
+
+
+def beta_one_rows():
+    """The rows of ladder_params.csv that M1 and M2 are grown from."""
+    out = []
+    for v in VERSIONS:
+        for g in GROUPS:
+            a, phi = beta_one_value(v, g)
+            out.append({"version": v, "group": g, "row": "m1_m2", "beta": 1.0, "a": a, "a_at_bound": False, "beta_source": "held at 1, the beta that M1 and M2 grow with",
+                        "n_hits": 1000, "k_trunc": 40, "phi": phi, "sigma": float(format(math.sqrt(math.log1p(phi)), ".8g")), "note": "", "sigma_note": "", "provisional": False})
+    return out
+
+
 def fitness_phi(version, group):
     return 0.04 + 0.01 * VERSIONS.index(version) + 0.005 * (GROUPS.index(group) if group in GROUPS else 0)
 
@@ -73,6 +90,7 @@ def write_results(results):
     folder = Path(results) / "rq2"
     groups.groups_frame().to_csv(folder / "aging_groups.csv", index=False, lineterminator="\n")
     groups.spread_frame().to_csv(folder / "aging_spread_families.csv", index=False, lineterminator="\n")
+    pd.DataFrame(beta_one_rows()).to_csv(folder / "ladder_params.csv", index=False, lineterminator="\n")
 
 
 @pytest.fixture(scope="module")
@@ -93,16 +111,17 @@ def env(results, monkeypatch):
 def expected(version, group, rung):
     """What the Design table says a rung takes from the fixture files, as a dict of the settings values."""
     a_k, beta_k = kernel_value(version, group)
-    sigma_f = math.sqrt(math.log1p(fitness_phi(version, group)))
+    a_one, phi_one = beta_one_value(version, group)
+    sigma_one = math.sqrt(math.log1p(phi_one))
     want = {"rung": rung, "rule": rung, "a": None, "beta": None, "eta": None, "aging": None, "sigma": None}
     if rung == "M0":
         want.update(beta=0.0)
     elif rung == "M1":
-        want.update(a=a_k, beta=1.0)
+        want.update(a=a_one, beta=1.0)
     elif rung == "M1p":
         want.update(a=a_k, beta=beta_k)
     elif rung == "M2":
-        want.update(a=a_k, beta=1.0, eta=("lognormal", sigma_f), sigma=sigma_f)
+        want.update(a=a_one, beta=1.0, eta=("lognormal", sigma_one), sigma=sigma_one)
     elif rung == "gamma":
         want.update(rule=None, a=a_k, beta=0.0, eta=("gamma", a_k))
     elif group == "pooled":
@@ -149,10 +168,10 @@ def test_settings_come_from_the_files(env, version, group, rung):
     text = " ".join(str(v) for v in got["source"].values())
     if rung == "M0":
         assert got["source"] == {}
-    if rung in ("M1", "M1p", "M2", "gamma"):
+    if rung in ("M1p", "gamma"):
         assert f"params_{version}.csv" in text and (group == "pooled" or group in text)
-    if rung == "M2":
-        assert f"fitness_params_{version}.csv" in text
+    if rung in ("M1", "M2"):   # the offset belongs to the beta that is grown (CR-02 of the Phase 8 review)
+        assert "ladder_params.csv" in text and f"{version} {group}" in text and "beta" in text and f"params_{version}.csv" not in text
     if rung in AGED and group == "pooled":
         assert f"aging_params_{version}.csv" in text
         assert (f"aging_fitness.csv" in text) == (rung == "M3")
@@ -320,7 +339,7 @@ def test_constants():
     from rq2lib import ladder
     assert tuple(ladder.RUNGS) == RUNGS and tuple(ladder.AGED_RUNGS) == AGED and ladder.GROUPS == GROUPS
     assert set(ladder.RUNG_LABELS) == set(RUNGS) | {"M1p_upper"} and all(isinstance(t, str) and t for t in ladder.RUNG_LABELS.values())
-    assert len(ladder.PARAM_FILES) == 7 and len(set(ladder.PARAM_FILES)) == 7   # six for the seven rungs, one for the optional rung (plan 08-18)
+    assert len(ladder.PARAM_FILES) == 7 and len(set(ladder.PARAM_FILES)) == 7   # the file of M1, M2 and the optional rung is the seventh
 
 
 def test_seed_ranges_are_disjoint():
@@ -380,12 +399,12 @@ def test_committed_parameters(tmp_path, monkeypatch):
     folder = tmp_path / "results" / "rq2"
     folder.mkdir(parents=True)
     names = []
-    for name in ladder.PARAM_FILES[:6]:   # the seven rungs do not need the file of the optional one
+    for name in ladder.PARAM_FILES:
         for version in VERSIONS if "{version}" in name else (None,):
             real = name.format(version=version) if version else name
             (folder / real).write_bytes(blob(real))
             names.append(real)
-    assert len(set(names)) == 3 * 3 + 3
+    assert len(set(names)) == 3 * 3 + 4
     monkeypatch.setenv("HFG_RESULTS", str(tmp_path / "results"))
     for version in VERSIONS:
         table = pd.read_csv(folder / f"params_{version}.csv", dtype=str, keep_default_na=False)

@@ -25,7 +25,7 @@ from test_ladder_params import GROUPS, RUNGS, VERSIONS, kernel_value
 UPPER = "M1p_upper"
 EIGHT = RUNGS + (UPPER,)
 JOINT_BETA = 1.26   # the joint-fit beta of the fixture's pooled group (tests/test_ladder_params.py)
-COLUMNS = ["version", "group", "row", "beta", "a", "a_at_bound", "beta_source", "n_hits", "k_trunc", "note", "provisional"]
+COLUMNS = ["version", "group", "row", "beta", "a", "a_at_bound", "beta_source", "n_hits", "k_trunc", "phi", "sigma", "note", "sigma_note", "provisional"]
 
 
 # ---------------------------------------------------------------- the refit
@@ -76,9 +76,11 @@ def upper_a(version, group):
 
 
 def param_rows():
-    """The rows of ladder_params.csv that belong to the fixture's kernel rows."""
-    return [{"version": v, "group": g, "row": "m1p_upper", "beta": upper_beta(v, g), "a": upper_a(v, g), "a_at_bound": False,
-             "beta_source": f"params_{v}.csv, column beta_hi", "n_hits": 1000, "k_trunc": 40, "note": "", "provisional": False} for v in VERSIONS for g in GROUPS]
+    """The rows of ladder_params.csv that belong to the fixture's kernel rows: those of M1 and M2 and those of M1' at the upper limit."""
+    upper = [{"version": v, "group": g, "row": "m1p_upper", "beta": upper_beta(v, g), "a": upper_a(v, g), "a_at_bound": False,
+              "beta_source": f"params_{v}.csv, column beta_hi", "n_hits": 1000, "k_trunc": 40, "phi": np.nan, "sigma": np.nan, "note": "", "sigma_note": "", "provisional": False}
+             for v in VERSIONS for g in GROUPS]
+    return [row for pair in zip(test_ladder_params.beta_one_rows(), upper) for row in pair]
 
 
 def write_limits(results):
@@ -101,7 +103,7 @@ def with_file(tmp_path_factory):
         mp.setenv("HFG_RESULTS", str(folder))
         test_ladder_params.write_results(folder)
         write_limits(folder)
-        pd.DataFrame(param_rows()).to_csv(folder / "rq2" / "ladder_params.csv", index=False, lineterminator="\n")
+        pd.DataFrame(param_rows()).to_csv(folder / "rq2" / "ladder_params.csv", index=False, lineterminator="\n", float_format="%.8g")
     return folder
 
 
@@ -115,12 +117,12 @@ def test_reader_round_trip(env, tmp_path, monkeypatch):
     """The writer gives the bytes of the fixture's file whatever the order of its rows. The file has the columns of the Design in one row per version and group, typed; row_of gives one of them and names what it has not."""
     from rq2lib import ladder_params
     raw = pd.read_csv(env / "rq2" / "ladder_params.csv", dtype=str, keep_default_na=False)
-    assert list(raw.columns) == COLUMNS == list(ladder_params.COLUMNS) and len(raw) == 15
+    assert list(raw.columns) == COLUMNS == list(ladder_params.COLUMNS) and len(raw) == 30
     frame = ladder_params.read_ladder_params()
     mine = copy_of(env, tmp_path, monkeypatch)
     ladder_params.write_ladder_params(param_rows()[::-1])
     assert (mine / "rq2" / "ladder_params.csv").read_bytes() == (env / "rq2" / "ladder_params.csv").read_bytes()
-    assert list(zip(frame["version"], frame["group"])) == [(v, g) for v in VERSIONS for g in GROUPS]
+    assert list(zip(frame["version"], frame["group"], frame["row"])) == [(v, g, r) for v in VERSIONS for g in GROUPS for r in ("m1_m2", "m1p_upper")]
     got = ladder_params.row_of(frame, "no_swarm", "Qwen", "m1p_upper")
     assert got["beta"] == upper_beta("no_swarm", "Qwen") and got["a"] == upper_a("no_swarm", "Qwen") and not got["a_at_bound"] and got["n_hits"] == 1000
     for bad in (("no_swarm", "Qwen", "m9"), ("no_swarm", "Falcon", "m1p_upper")):
@@ -131,9 +133,20 @@ def test_reader_round_trip(env, tmp_path, monkeypatch):
 def spoiled(case):
     """(rows of the file with one thing wrong, words of the message)."""
     frame = pd.DataFrame(param_rows())
-    at = (frame["version"] == "no_swarm") & (frame["group"] == "Mistral")
+    at = (frame["version"] == "no_swarm") & (frame["group"] == "Mistral") & (frame["row"] == ("m1_m2" if case.startswith("M1") else "m1p_upper"))
+    if case == "M1 a missing":
+        frame.loc[at, "a"] = np.nan
+        return frame, "no_swarm Mistral m1_m2.*a = nan"
+    if case == "M1 beta is not 1":
+        frame.loc[at, "beta"] = 1.01
+        return frame, "no_swarm Mistral m1_m2.*beta = 1.01"
+    if case == "M1 row missing":
+        return frame[~at], "no_swarm Mistral m1_m2"
+    if case == "M1 sigma is not that of phi":
+        frame.loc[at, "sigma"] = 0.5
+        return frame, "no_swarm Mistral m1_m2.*sigma"
     if case == "unknown column":
-        return frame.assign(sigma=0.2), "sigma"
+        return frame.assign(colour=0.2), "colour"
     if case == "missing column":
         return frame.drop(columns="k_trunc"), "k_trunc"
     if case == "missing row":
@@ -141,7 +154,7 @@ def spoiled(case):
     if case == "row twice":
         return pd.concat([frame, frame[at]]), "twice"
     if case == "unknown row":
-        return frame.assign(row="m3_upper"), "m3_upper"
+        return frame.assign(row=frame["row"].replace("m1p_upper", "m3_upper")), "m3_upper"
     if case == "a not positive":
         frame.loc[at, "a"] = 0.0
         return frame, "no_swarm Mistral.*a = 0"
@@ -159,7 +172,7 @@ def spoiled(case):
     raise AssertionError(case)
 
 
-@pytest.mark.parametrize("case", ["unknown column", "missing column", "missing row", "row twice", "unknown row", "a not positive", "a missing",
+@pytest.mark.parametrize("case", ["M1 a missing", "M1 beta is not 1", "M1 row missing", "M1 sigma is not that of phi", "unknown column", "missing column", "missing row", "row twice", "unknown row", "a not positive", "a missing",
                                   "beta not above the measured one", "another beta than the limit", "provisional"])
 def test_reader_refuses(env, tmp_path, case):
     from rq2lib import ladder_params
@@ -199,17 +212,18 @@ def test_upper_rung_settings(env, version, group):
 
 
 def test_joint_beta_is_refused(with_file, tmp_path, monkeypatch):
-    """The joint-fit beta is not the upper limit of the measured one, so a file that holds it stops the rung; the seven others do not read the file (D-03)."""
+    """The joint-fit beta is not the upper limit of the measured one, so a file that holds it stops the rung, and M1 and M2 with it, because the file is read whole (D-03)."""
     from rq2lib import ladder
     mine = copy_of(with_file, tmp_path, monkeypatch)
     frame = pd.DataFrame(param_rows())
-    frame.loc[(frame["version"] == "no_swarm") & (frame["group"] == "pooled"), "beta"] = JOINT_BETA
+    frame.loc[(frame["version"] == "no_swarm") & (frame["group"] == "pooled") & (frame["row"] == "m1p_upper"), "beta"] = JOINT_BETA
     frame.to_csv(mine / "rq2" / "ladder_params.csv", index=False)
     assert ladder.settings("no_swarm", "pooled", "joint")["beta"] == pytest.approx(JOINT_BETA)
     with pytest.raises(ValueError, match="joint fit"):
         ladder.settings("no_swarm", "pooled", UPPER)
     for rung in RUNGS:
-        ladder.settings("no_swarm", "pooled", rung)
+        if rung not in ("M1", "M2"):
+            ladder.settings("no_swarm", "pooled", rung)
 
 
 def test_an_a_on_its_bound_grows_nothing(with_file, tmp_path, monkeypatch):
@@ -217,7 +231,7 @@ def test_an_a_on_its_bound_grows_nothing(with_file, tmp_path, monkeypatch):
     from rq2lib import kernel, ladder
     mine = copy_of(with_file, tmp_path, monkeypatch)
     frame = pd.DataFrame(param_rows())
-    at = (frame["version"] == "full") & (frame["group"] == "Gemma")
+    at = (frame["version"] == "full") & (frame["group"] == "Gemma") & (frame["row"] == "m1p_upper")
     frame.loc[at, ["a", "a_at_bound", "note"]] = [kernel.A_MIN, True, "a is on a bound of the kernel fit"]
     frame.to_csv(mine / "rq2" / "ladder_params.csv", index=False)
     with pytest.raises(ValueError, match="full Gemma.*on a bound"):
@@ -271,7 +285,7 @@ def test_required_rows_of_the_networks_table(tmp_path, monkeypatch, capsys):
     assert ladder_run.main([*args, *small]) == 0
     before = table.read_text(encoding="utf-8").splitlines()
     capsys.readouterr()
-    assert ladder_run.main([*args, *small, UPPER]) == 1 and "ladder_fixed_beta.py" in capsys.readouterr().err   # no parameter file yet
+    assert ladder_run.main([*args, *small, UPPER]) == 1 and "m1p_upper" in capsys.readouterr().err   # no parameters of the rung yet
     write_limits(results)
     ladder_params.write_ladder_params(param_rows())
     assert ladder_run.main([*args, UPPER]) == 0
@@ -283,13 +297,60 @@ def test_required_rows_of_the_networks_table(tmp_path, monkeypatch, capsys):
     assert ladder.RUNGS == RUNGS
 
 
+def test_the_rung_is_there_when_its_rows_are(env, tmp_path, monkeypatch):
+    """ladder_params.csv is a file of M1 and M2 as well, so the optional rung is in the default request only when the file has its rows."""
+    from rq2lib import ladder, ladder_params
+    mine = copy_of(env, tmp_path, monkeypatch)
+    assert ladder_params.has_upper() and ladder.default_rungs() == EIGHT
+    ladder_params.write_ladder_params(test_ladder_params.beta_one_rows())
+    assert not ladder_params.has_upper() and ladder.default_rungs() == RUNGS
+    ladder.settings("full", "Qwen", "M1")
+    with pytest.raises(ValueError, match="m1p_upper"):
+        ladder.settings("full", "Qwen", UPPER)
+    ladder_params.write_ladder_params(param_rows()[:-1])   # some of its rows: a broken file, not a missing rung
+    with pytest.raises(ValueError, match="quant_collapsed Gemma m1p_upper"):
+        ladder_params.read_ladder_params()
+    (mine / "rq2" / "ladder_params.csv").unlink()
+    assert not ladder_params.has_upper() and ladder.default_rungs() == RUNGS
+    with pytest.raises(FileNotFoundError, match="ladder_fixed_beta.py"):
+        ladder.settings("full", "Qwen", "M2")
+
+
+def test_a_spread_without_an_estimate_stops_m2_only(env, tmp_path, monkeypatch):
+    """A spread under (a, 1) that is no estimate keeps M1 and refuses M2 with its reason."""
+    from rq2lib import ladder, ladder_params
+    copy_of(env, tmp_path, monkeypatch)
+    rows = param_rows()
+    rows[0].update(phi=np.nan, sigma=np.nan, sigma_note="phi fit did not converge")
+    ladder_params.write_ladder_params(rows)
+    ladder.settings("full", "pooled", "M1")
+    with pytest.raises(ValueError, match="full pooled.*phi fit did not converge"):
+        ladder.settings("full", "pooled", "M2")
+
+
+def test_the_step_check_keeps_the_settings_it_ran_with(env):
+    """earlier_settings gives M1 and M2 the offset and the spread of the free-beta kernel, as they were when the step check was made; every other rung is the one of settings()."""
+    import ladder_step
+    from rq2lib import ladder
+    for group in GROUPS:
+        a, _ = kernel_value("no_swarm", group)
+        one, two = (ladder.earlier_settings("no_swarm", group, rung) for rung in ("M1", "M2"))
+        assert one["a"] == two["a"] == pytest.approx(a, rel=1e-7) and one["beta"] == two["beta"] == 1.0
+        assert two["sigma"] == pytest.approx(np.sqrt(np.log1p(test_ladder_params.fitness_phi("no_swarm", group))), rel=1e-7) and two["eta"] == ("lognormal", two["sigma"])
+        assert one["source"]["a"].endswith("(column a), beta fixed at 1") and "params_no_swarm.csv" in one["source"]["a"] and "fitness_params_no_swarm.csv" in two["source"]["sigma"]
+        for rung in RUNGS:
+            assert (ladder.earlier_settings("no_swarm", group, rung) == ladder.settings("no_swarm", group, rung)) == (rung not in ("M1", "M2")), rung
+            task = ladder_step.step_tasks("no_swarm", (rung,), (1,), (1401,), groups=(group,))[0]
+            assert task["spec"] == ladder.earlier_settings("no_swarm", group, rung)
+
+
 # ---------------------------------------------------------------- the stage
 def test_stage_writes_the_refit(tmp_path, monkeypatch, capsys):
     """ladder_fixed_beta.py on a simulated network: one row per version and group at the upper limit, the same bytes for any worker count, and a refit that does not
     give back the measured a at the measured beta stops the stage before anything is written."""
     import ladder_fixed_beta
     import test_refit
-    from rq2lib import bootstrap, groups, kernel, ladder_params, params, refit
+    from rq2lib import bootstrap, fitness_params, groups, kernel, ladder_params, params, refit
     monkeypatch.setenv("HFG_RESULTS", str(tmp_path / "results"))
     test_ladder_params.write_results(tmp_path / "results")
     inp = test_refit.original()
@@ -305,6 +366,11 @@ def test_stage_writes_the_refit(tmp_path, monkeypatch, capsys):
             frame.loc[mine, ["a", "beta", "beta_hi"]] = [float(format(x, ".8g")) for x in (fit["a"], fit["beta"], fit["beta"] + 0.08)]
             frame.loc[mine, ["n_hits", "k_trunc"]] = [int(rd["n_hits"]), int(rd["k_trunc"])]
         params.write_params(frame, version)
+        spreads = fitness_params.read_fitness_params(version)
+        for group, (fit, rd) in fits.items():
+            phi, _ = refit.spread_under(inp, float(format(fit["a"], ".8g")), float(format(fit["beta"], ".8g")), inp["cohort_family"] == params.FAMILIES.index(group) if group != "pooled" else None)
+            spreads.loc[spreads["group"] == group, ["phi", "gamma_shape", "lognormal_sigma"]] = [phi, 1 / phi, np.sqrt(np.log1p(phi))]
+        fitness_params.write_fitness_params(spreads, version)
     assert ladder_fixed_beta.main([]) == 0
     folder = tmp_path / "results" / "rq2"
     first = [(folder / n).read_bytes() for n in ("ladder_params.csv", "numbers_ladder_fixed_beta.csv")]
@@ -314,8 +380,19 @@ def test_stage_writes_the_refit(tmp_path, monkeypatch, capsys):
         row = ladder_params.row_of(got, "full", group, "m1p_upper")
         assert row["a"] == pytest.approx(refit.fit_a_at_beta(rd["p_fit"], row["beta"])["a"], rel=1e-7) and row["a"] > fit["a"]
         assert row["n_hits"] == rd["n_hits"] and row["k_trunc"] == rd["k_trunc"]
-        value = numbers[(numbers["version"] == "full") & (numbers["family"] == group)].set_index("name")["value"].astype(float)
+        one = ladder_params.row_of(got, "full", group, "m1_m2")
+        best = refit.fit_a_at_beta(rd["p_fit"], 1.0)
+        assert one["beta"] == 1.0 and one["a"] == pytest.approx(best["a"], rel=1e-7) and one["n_hits"] == rd["n_hits"]
+        assert all(kernel._loglik(rd["p_fit"], best["a"] * step, 1.0) < best["loglik"] for step in (0.99, 1.01, fit["a"] / best["a"]))   # the maximum at the beta that is grown
+        read = inp["cohort_family"] == params.FAMILIES.index(group) if group != "pooled" else None
+        phi, note = refit.spread_under(inp, best["a"], 1.0, read)
+        assert note == one["sigma_note"] == "" and one["phi"] == pytest.approx(phi, rel=1e-7) and one["sigma"] == pytest.approx(np.sqrt(np.log1p(phi)), rel=1e-7)
+        value = numbers[(numbers["version"] == "full") & (numbers["family"] == group) & (numbers["series"] == "m1p_upper")].set_index("name")["value"].astype(float)
         assert value["a_refit_at_measured_beta"] == pytest.approx(value["a_measured"], rel=1e-5) and value["a_upper"] == pytest.approx(row["a"], rel=1e-7)
+        assert float(numbers[(numbers["version"] == "full") & (numbers["family"] == group) & (numbers["name"] == "loglik_gain")]["value"].iloc[0]) > 0
+    assert ladder_fixed_beta.main(["--rows", "m1_m2"]) == 2 and "m1p_upper" in capsys.readouterr().err   # the rows of the optional rung are not dropped in silence
+    (folder / "ladder_params.csv").unlink()
+    assert ladder_fixed_beta.main(["--rows", "m1_m2"]) == 0 and not ladder_params.has_upper()
     assert ladder_fixed_beta.main(["--provisional"]) == 0
     with pytest.raises(ValueError, match="provisional"):
         ladder_params.read_ladder_params()

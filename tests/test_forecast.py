@@ -217,7 +217,7 @@ def broken(mp, group, change, version=None):
 
 
 def no_kernel(got):
-    got["kernel"].update(note="no hits", a=float("nan"), beta=float("nan"))
+    got["kernel1"].update(note="no hits", a=float("nan"))
     got["m2"].update(note="no kernel: no hits", sigma=float("nan"), phi=float("nan"))
 
 
@@ -493,7 +493,7 @@ def test_only_documented_absences(base, tmp_path, capsys):
     data, results = copy_of(source, tmp_path / "c", cache=True)
     params = read(results, "forecast_params.csv")
     cell = (params["version"] == "full") & (params["group"] == "Qwen") & (params["rung"] == "M2")
-    params.loc[cell, ["status", "reason"]] = ["no estimate", "no estimate: kernel: no hits"]
+    params.loc[cell, ["status", "reason"]] = ["no estimate", "no estimate: kernel with beta held at 1: no hits"]
     params.to_csv(results / "rq2" / "forecast_params.csv", index=False, lineterminator="\n")
     with pointed(data, results):
         assert forecast.main(["--status"]) == 1

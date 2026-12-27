@@ -23,6 +23,7 @@ import pytest
 import fitness_fixture
 import hubs_fixture
 import sim_helpers
+import test_ladder_params
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / "rq2_growth" / "ladder_run.py"
@@ -41,6 +42,7 @@ OTHER_STAGE_SEEDS = (set(range(1, 21)) | set(range(101, 111)) | set(range(201, 2
 def built(tmp_path_factory):
     base = tmp_path_factory.mktemp("ladder_tracer")
     data, results, expected = hubs_fixture.build(base)
+    pd.DataFrame(test_ladder_params.beta_one_rows()).to_csv(Path(results) / "rq2" / "ladder_params.csv", index=False, lineterminator="\n")
     return base, data, results, expected
 
 
@@ -164,11 +166,12 @@ def test_constants_and_seeds():
 
 @pytest.mark.parametrize("rung,control", [("M0", "M0"), ("M1", "M1"), ("M2", "M2_measured")])
 def test_rungs_match_the_phase7_controls(env, rung, control):
-    """With the labels of control_nets, ladder.grow gives the arrays of simulate_control, so a rung is the Phase 7 control (D-04)."""
+    """With the labels of control_nets, ladder.grow gives the arrays of simulate_control, so a rung is the Phase 7 control (D-04).
+    The controls of Phase 7 took the a of the free-beta kernel row at beta 1, as M1 and M2 did before their correction, hence earlier_settings."""
     import load
     from rq2lib import control_nets, ladder, params
     schedule = load.arrivals_like(load.load_net("no_swarm", families=params.FAMILIES))
-    spec = ladder.settings("no_swarm", "pooled", rung)
+    spec = ladder.earlier_settings("no_swarm", "pooled", rung)
     labels = ("aging_control", "no_swarm", control, 701)
     got = ladder.grow(schedule, spec, labels)
     want = control_nets.simulate_control(schedule, control, "no_swarm", 701)
@@ -179,9 +182,11 @@ def test_rungs_match_the_phase7_controls(env, rung, control):
 
 
 def test_settings_come_from_the_parameter_files(env):
-    """M0 has no parameter, M1 and M2 the primary a with beta 1, M2 the pooled lognormal sigma; each value says where it came from."""
+    """M0 has no parameter, M1 and M2 the a that was fitted at beta 1, M2 the spread under that kernel; each value says where it came from."""
     from rq2lib import ladder
-    a, sigma = env["primary_a"]["no_swarm"], env["sigma"]["no_swarm"]
+    a, phi = test_ladder_params.beta_one_value("no_swarm", "pooled")
+    sigma = float(np.sqrt(np.log1p(phi)))
+    assert a != env["primary_a"]["no_swarm"] and sigma != env["sigma"]["no_swarm"]
     m0, m1, m2 = (ladder.settings("no_swarm", "pooled", rung) for rung in RUNGS)
     keys = {"rung", "rule", "a", "beta", "eta", "aging", "sigma", "source"}
     assert set(m0) == set(m1) == set(m2) == keys
@@ -190,7 +195,7 @@ def test_settings_come_from_the_parameter_files(env):
     assert m1["a"] == pytest.approx(a, rel=1e-7) and m1["beta"] == 1.0 and m1["eta"] is None and m1["aging"] is None
     assert m2["a"] == pytest.approx(a, rel=1e-7) and m2["beta"] == 1.0 and m2["aging"] is None
     assert m2["sigma"] == pytest.approx(sigma, rel=1e-6) and m2["eta"][0] == "lognormal" and m2["eta"][1] == m2["sigma"]
-    assert "params_no_swarm" in str(m1["source"]) and "fitness_params_no_swarm" in str(m2["source"])
+    assert all("ladder_params.csv" in str(m["source"]) and "no_swarm pooled m1_m2" in str(m["source"]) for m in (m1, m2))
     for bad in (("no_swarm", "pooled", "M9"), ("no_swarm", "Falcon", "M1"), ("everything", "pooled", "M1")):
         with pytest.raises(ValueError):
             ladder.settings(*bad)

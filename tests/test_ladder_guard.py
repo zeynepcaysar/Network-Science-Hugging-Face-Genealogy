@@ -28,7 +28,7 @@ FORBIDDEN = ("validation", "validation_rule", "ladder_runs", "turnover", "sim_st
 REQUIRED = ("control_nets", "aging_sim", "holdout", "age_group_params")   # holdout is allowed: the refit helpers need it
 SIX = ("params_{version}.csv", "fitness_params_{version}.csv", "aging_params_{version}.csv", "aging_fitness.csv", "aging_groups.csv",
        "aging_spread_families.csv")
-OPTIONAL = "ladder_params.csv"   # the file of the optional rung M1p_upper; no required rung opens it
+OPTIONAL = "ladder_params.csv"   # the file of M1 and M2 (a and the spread at beta 1) and of the optional rung M1p_upper
 
 
 # ---------------------------------------------------------------- layer 1: the import walk
@@ -133,7 +133,7 @@ class Recorder:
 
 
 def allowed_names():
-    return {name.format(version=v) for name in SIX for v in VERSIONS}
+    return {name.format(version=v) for name in SIX + (OPTIONAL,) for v in VERSIONS}
 
 
 def test_param_files_are_the_six_and_the_optional_one():
@@ -155,28 +155,34 @@ def test_the_recorder_sees_a_stray_open(tmp_path):
 
 
 def test_ladder_opens_only_parameter_files(env):
-    """settings() for all versions, groups and required rungs opens the six kinds of files only, and every one of the six is used."""
+    """settings() for all versions, groups and required rungs opens the parameter files only, and every one of the seven is used; fitness_params only for the settings
+    that the step check ran with (earlier_settings)."""
     from rq2lib import ladder
     with Recorder() as rec:
         for version in VERSIONS:
             for group in GROUPS:
                 for rung in RUNGS:
                     ladder.settings(version, group, rung)
-    seen = set(rec.names)
+    assert not [name for name in rec.names if name.startswith("fitness_params")]
+    with Recorder() as earlier:
+        for version in VERSIONS:
+            ladder.earlier_settings(version, "pooled", "M2")
+    assert set(earlier.names) <= allowed_names()
+    seen = set(rec.names) | set(earlier.names)
     assert seen and seen <= allowed_names(), sorted(seen - allowed_names())
-    for template in SIX:
+    for template in SIX + (OPTIONAL,):
         assert any(name in seen for name in {template.format(version=v) for v in VERSIONS}), template
 
 
 def test_guard_follows(env, tmp_path, monkeypatch):
-    """The optional rung opens ladder_params.csv and the kernel files it is checked against, nothing else; without the file it names its stage and the seven work."""
+    """The optional rung opens ladder_params.csv and the kernel files it is checked against, nothing else; without its rows it is refused and the seven work."""
     import shutil
     import test_ladder_fixed_beta as fixed
     from rq2lib import ladder, ladder_params
     mine = tmp_path / "results"
     shutil.copytree(env, mine)
     monkeypatch.setenv("HFG_RESULTS", str(mine))
-    with pytest.raises(FileNotFoundError, match="ladder_fixed_beta.py"):
+    with pytest.raises(ValueError, match="m1p_upper"):
         ladder.settings("no_swarm", "pooled", "M1p_upper")
     for rung in RUNGS:
         ladder.settings("no_swarm", "pooled", rung)
