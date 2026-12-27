@@ -25,6 +25,7 @@ QUANTILE = 0.975
 MAX_ERROR = 0.10
 IN_USE = {"M2": 2, "M3": 1}      # the attempt of forecast_check.ATTEMPTS that the forecast of a rung would take. For M2 that is the last one. The second attempt for M3 reads its a and its
 #                                  age curve again, and the correction brief of 2026-12-27 does not let the parameters of M3 change. No attempt was accepted, so neither rung is forecast
+CONTROL_ATTEMPT = 1              # the controls have no fitness, so the revision did not touch them: they were planted once
 
 
 def limit_of(control_fails, trials, n):
@@ -82,6 +83,71 @@ def attempts_text(rung):
         got = outcome(rung, attempt)
         out.append(f"attempt {attempt}: {got['fails']} of {got['trials']} comparisons fail, at most {got['limit']} may: " + ("accepted" if got["accepted"] else f"not accepted ({got['why']})"))
     return ", ".join(out)
+
+
+def _numbers(frame=None):
+    """The committed numbers of the check, or the ones that the check is about to write; None when it has not run or only a test run is there."""
+    if frame is None:
+        if not path_of_file().is_file():
+            return None
+        frame = pd.read_csv(path_of_file(), dtype=str, keep_default_na=False)
+    return None if set(frame.loc[frame["name"] == "provisional", "value"].astype(str)) != {"False"} else frame
+
+
+def _of(frame, rung, attempt):
+    """{name: value} of one attempt of one rung."""
+    mine = frame[(frame["series"] == rung) & (frame["family"] == f"attempt {attempt}")]
+    return dict(zip(mine["name"], mine["value"]))
+
+
+def control_fails():
+    """{control: (fails, comparisons)}: how often networks that were grown by a rung without fitness miss their own forecast. ValueError when the file does not have them."""
+    path = path_of_file()
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} not found - run {STAGE}")
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    got = {rung: _of(frame, rung, CONTROL_ATTEMPT) for rung in CONTROLS}
+    if not all({"fails", "trials"} <= set(value) for value in got.values()):
+        raise ValueError(f"{path} has no fails of the controls {CONTROLS}; run {STAGE}")
+    return {rung: (int(value["fails"]), int(value["trials"])) for rung, value in got.items()}
+
+
+def planted_a(rung="M3", attempt=1):
+    """{"planted", "mean", "lo", "hi", "networks"} of the offset a of a rung in the check: what the networks were grown with and what the refit gave back; None without the file.
+
+    In attempt 1 the a of M3 is that of the age curve with beta fixed at 1, which is fitted without fitness, as in every table of the ladder.
+    """
+    frame = _numbers()
+    got = {} if frame is None else _of(frame, rung, attempt)
+    values = [float(value) for name, value in got.items() if name.startswith("refit_a_")]
+    if not values or "planted_a" not in got:
+        return None
+    return {"planted": float(got["planted_a"]), "mean": float(np.mean(values)), "lo": min(values), "hi": max(values), "networks": len(values)}
+
+
+def closed_text(frame=None):
+    """Both reasons why M3 has no forecast: attempt 2 was not accepted, and it was not open to the forecast whatever its outcome; "" when attempt 2 is not in the numbers.
+
+    frame: the numbers that forecast_check.py is about to write; None for the committed ones.
+    """
+    if frame is None:
+        frame = _numbers()
+    used, last = ({}, {}) if frame is None else (_of(frame, "M3", IN_USE["M3"]), _of(frame, "M3", 2))
+    if "accepted" not in used or "accepted" not in last or IN_USE["M3"] == 2 or str(used["accepted"]) == "True":
+        return ""
+    fails = lambda got: f"{got['fails']} of {got['trials']} comparisons fail, at most {got['limit']} may"  # noqa: E731
+    lost = [name for name in last if name.startswith("refit_note_")]
+    if str(last["accepted"]) == "True":
+        first = f"was accepted ({fails(last)})"
+    elif int(last["fails"]) <= int(last["limit"]) and lost:
+        first = (f"was not accepted: {fails(last)}, but the refit of {len(lost)} of its {N_NETWORKS} planted networks did not converge, so the mean error of the top-10 share, which the "
+                 "acceptance needs, was not formed")
+    else:
+        first = f"was not accepted: {fails(last)}"
+    also = "But it" if str(last["accepted"]) == "True" else "And it"
+    return (f"M3 has no forecast although its revised reading was tried. The forecast would take attempt {IN_USE['M3']} for M3, which was not accepted ({fails(used)}). Attempt 2 {first}. "
+            f"{also} could not have been used in any case: it reads the a and the age curve of M3 again, which changes the parameters of M3, and the decision of 2026-12-27 on the correction did "
+            "not allow that. For M3 attempt 2 was a test of the method only.")
 
 
 def refusal(rung):

@@ -312,6 +312,10 @@ def typed_table(text):
 
 
 # ---------------------------------------------------------------- the note
+LOW_A_HERE = ("The a of M3 here comes from that fit on the three training families and is not corrected. Whether the scores of M3 above are better or worse for it is not known, and neither is the "
+              "direction in which it moves the votes between M3 and the joint fit in ladder_table.md.")
+
+
 def statistic_label(statistic, family):
     """The label of a statistic of one family (depth is the family's own, not the mean over the four)."""
     return ladder_table.LABELS[f"depth:{family}" if statistic == "depth" else statistic]
@@ -462,6 +466,8 @@ def render_note(table, param_table, numbers, ctx):
     lines += ["## What the bands leave out", "",
               f"The refits are point estimates without intervals (D-13): the 95% band is the spread of {n} networks of one parameter set and holds no uncertainty of "
               "the refits. A real value outside a band says it is outside what these point values give.", ""]
+    low = ladder_table.low_a_text(LOW_A_HERE)
+    lines += [low, ""] if low else []
     lines += score_table.held_out_section()
     lines += ["## Wording", "", "Results are what the networks are consistent with under these comparisons, not statements about why models gain children.", "",
               "## Run", "", f"`python rq2_growth/family_holdout.py --versions {' '.join(versions)}`", ""]

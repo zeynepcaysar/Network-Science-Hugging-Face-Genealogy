@@ -9,7 +9,8 @@ Run:   python rq2_growth/ladder_table.py [--versions full no_swarm quant_collaps
 Input: the replicate files of rq2_growth/ladder_run.py (data/.cache/ladder, through rq2lib.ladder_runs, read at ladder_runs.chosen_step of each rung; a file of
        another stamp is not read, and a network with aging stored under another rule than the code's validation_rule.rule_stamp() stops the stage); the frozen
        network through load.py for the real values (the pooled four-family network of each version and the network of each family); results/rq2/
-       numbers_ladder_step.csv for the step; before_correction.csv for the scores from before the correction of 2026-12-27. HFG_DATA replaces data/, HFG_RESULTS replaces results/.
+       numbers_ladder_step.csv for the step; before_correction.csv for the scores from before the correction of 2026-12-27; numbers_forecast_check.csv for one sentence on the
+       a of M3 (forecast_check.py runs later in the order of the stages: without its file the sentence is left out and the run says so). HFG_DATA replaces data/, HFG_RESULTS replaces results/.
 Steps: per version the real network is measured by the code that measured the simulated ones (rq2lib.ladder_runs.measure on the pooled network, over the window of
        fitness_real.window() and the date supplement; validation.mean_depth on the network of each family); per version and rung the five counted statistics
        (degree shape, leaf share, top-10 edge share, month-to-month top-20 overlap, depth as the mean over the four families seed by seed), the shown ones (young
@@ -38,7 +39,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import load  # noqa: E402
-from rq2lib import correction, fitness_real, ladder, ladder_runs, note, params, score_table, validation, validation_rule  # noqa: E402
+from rq2lib import acceptance, correction, fitness_real, ladder, ladder_runs, note, params, refit, score_table, validation, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "ladder_table"
@@ -499,6 +500,39 @@ def count_text(counts):
     return str(NUMBER_WORDS.get(counts[0], counts[0])) if len(counts) == 1 else f"{counts[0]} to {counts[-1]}"
 
 
+def low_a_text(here):
+    """The paragraph on the a of M3, which is fitted without fitness and came out too low on planted networks (rq2lib.acceptance.planted_a); "" when the check has not run or did not find that.
+
+    here says what the a of M3 is in the note that prints it and what is not known because of it.
+    """
+    got = acceptance.planted_a()
+    if got is None or not got["hi"] < got["planted"]:
+        return ""
+    return ("M3's a came out too low on planted networks. It is the a of the age curve with beta fixed at 1, which is fitted without fitness, although M3 grows with fitness. In the check on "
+            f"planted networks (forecast_check.md) {got['networks']} networks were grown by M3 on the arrivals of the pooled no_swarm network with a = {g3(got['planted'])}, and that fit on their "
+            f"links before {refit.FORECAST_CUTOFF[:10]} gave {g3(got['mean'])} on average ({g3(got['lo'])} to {g3(got['hi'])}). {here}")
+
+
+def request_size(rungs):
+    """The number of networks that ladder_run.py grows for these rungs: the pooled and the family seeds on every version."""
+    return len(rungs) * len(load.VERSIONS) * sum(len(ladder.POOLED_SEEDS if group == GROUP else ladder.FAMILY_SEEDS) for group in ladder.GROUPS)
+
+
+def ccdf_text(shape, versions):
+    """Why ladder_ccdf.png has no curve of M1′, from ladder_shape.csv; "" when one of the two rungs is not there. Close means closer to M1 than the curve of any other rung."""
+    gaps = {}
+    for version in versions:
+        curves = shape[shape["version"] == version].pivot(index="x", columns="rung", values="median")
+        if not {"M1", "M1p"} <= set(curves.columns):
+            return ""
+        gaps[version] = curves.drop(columns="M1").sub(curves["M1"], axis=0).abs().max()
+    closest = all(gap["M1p"] == gap.min() for gap in gaps.values())
+    said = ", ".join(f"{g3(gap['M1p'])} on {version}" for version, gap in gaps.items())
+    return ("ladder_ccdf.png shows no curve of M1′, "
+            + (f"because it lies close to that of M1: the largest gap between the two median curves is {said}, on every version smaller than the gap between M1 and any other rung"
+               if closest else f"to keep the panels readable; the largest gap between its median curve and that of M1 is {said}") + ". Its curve and band are in ladder_shape.csv.")
+
+
 def parameter_text(count):
     """What the bands leave out (D-10); count is the number of networks of a rung, as count_text() writes it."""
     return (f"The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of {count} networks of one "
@@ -565,10 +599,13 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
                   "The width of a band never enters.", ""] + vote_table(frame, votes, versions)
         lines += ["", "Wins per version: " + "; ".join(f"{v} M3 {w['M3']}, joint {w['joint']}, tie {w['tie']}" for v, w in verdict["wins"].items()) + ".", ""]
         lines += firmness_lines(ctx["stability"], verdict, votes)
+    low = low_a_text("The a of M3 in this table was measured by that fit on the real links and is not corrected. In which direction this moves the votes between M3 and the joint fit is not known.")
+    lines += [low, ""] if low else []
     lines += ctx["corrected"]
     lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(frame, versions, ctx["betas"]), ""]
     if "M1p_upper" in rungs:
         lines += [upper_text(ctx["upper_betas"]), ""]
+    lines += [ctx["ccdf"], ""] if ctx.get("ccdf") else []
     more = "" if tuple(rungs) in (ladder.RUNGS, ladder.default_rungs()) else " --rungs " + " ".join(rungs)   # the request that gives these files again
     lines += ["## Results", "", "Every row of the table, one version at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
     lines += result_tables(frame, versions, rungs)
@@ -582,7 +619,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
     lines += ["## Findings of the run", ""] + [f"- {text}" for text in run_findings(ctx["counters"])] + [""]
     lines += ctx["steps"] + score_table.absence_section(frame.to_dict("records")) + score_table.held_out_section()
     lines += ["## Wording", "", "Results are what the networks are consistent with under these comparisons, not statements about why models gain children.", "",
-              "## Run", "", f"`python rq2_growth/ladder_run.py{more}` (all {'12,000' if extra else '10,500'} networks), then `python rq2_growth/ladder_table.py{more}`.", ""]
+              "## Run", "", f"`python rq2_growth/ladder_run.py{more}` (all {request_size(rungs):,} networks), then `python rq2_growth/ladder_table.py{more}`.", ""]
     return "\n".join(lines)
 
 
@@ -742,7 +779,9 @@ def main(argv=None):
     for column in ("real", "median", "lo", "hi"):
         shape[column] = shape[column].astype(float).map(lambda v: float(format(v, ".8g")))
     corrected = correction.section("ladder_table", frame, SHORT, lambda statistic, group: LABELS[statistic])
-    ctx = {"corrected": corrected, "provisional": provisional_reason(versions, rungs, missing) if provisional else "", "reference": reference_values(real, versions), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text, "stability": stability}
+    if not acceptance.path_of_file().is_file():
+        print(f"note: {acceptance.NAME}.csv is not there, so the note says nothing on the a of M3; run {acceptance.STAGE} and this stage again", flush=True)
+    ctx = {"corrected": corrected, "ccdf": ccdf_text(shape, versions), "provisional": provisional_reason(versions, rungs, missing) if provisional else "", "reference": reference_values(real, versions), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text, "stability": stability}
     text = render_note(frame, verdict, votes, versions, rungs, ctx)
 
     # (c) everything is there: write

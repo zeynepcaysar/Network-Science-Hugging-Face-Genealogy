@@ -2,8 +2,8 @@
 
 Run:   python rq2_growth/forecast.py [--versions no_swarm full quant_collapsed] [--groups pooled Llama Mistral Qwen Gemma] [--seeds 100] [--max-workers 20]
        [--pilot | --status] [--provisional]
-       The defaults are all three versions, all five groups and 100 seeds: 3 x 5 x 5 cells x 100 = 7,500 networks, no_swarm first and its pooled network
-       before the families. A table needs all five groups; a run of fewer versions or seeds writes one only with --provisional. There is no argument that
+       The defaults are all three versions, all five groups and 100 seeds: 3 x 5 x 5 cells x 100 = 7,500 networks, and 4,500 of them while M2 and M3 are not
+       accepted by forecast_check.py; no_swarm first and its pooled network before the families. A table needs all five groups; a run of fewer versions or seeds writes one only with --provisional. There is no argument that
        sets the cutoff, the window, a parameter, a step, the scale of new fitness or a statistic.
 Input: the frozen network through load.py (HFG_DATA replaces data/); results/rq2/aging_groups.csv for the age grid of a family; results/rq2/
        numbers_ladder_step.csv for the step of each class of rungs; results/rq2/numbers_forecast_check.csv for the rungs with fitness that may be grown;
@@ -12,7 +12,7 @@ Steps: per version and group, the kernel, the beta = 1 age curve, the joint fit 
        (rq2lib.refit.pre_cutoff). The network is put back to that second (rq2lib.forward_sim.start_state) and grown on the arrivals observed in the
        twelve months after it, 100 times per rung (seeds 1201 to 1300) for M0, M1, M2, M3 and the joint fit, at the committed step of the rung, one
        replicate file per network (data/.cache/ladder, block "forecast"). Models that exist at the cutoff keep the fitness learned from their own links
-       before it, new models draw theirs with mean 1 from the spread that is read together with it (D-12, rq2lib.history_slots). M2 and M3 are grown only when
+       before it, new models draw theirs with mean 1 from the spread that is read together with it (D-12; rq2lib.history_slots for M2, rq2lib.history for M3). M2 and M3 are grown only when
        rq2_growth/forecast_check.py has accepted them on planted networks (rq2lib.acceptance, results/rq2/numbers_forecast_check.csv). A rung whose refit is not usable has no network and reads "no
        estimate" with its reason; no other refit takes its place. The observed network cut to the same models and links is read by the same functions,
        and the two are scored by rq2lib.score_table through rq2lib.validation_rule (D-06, D-07, D-09): degree shape of the children received after the
@@ -48,7 +48,7 @@ import family_holdout  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import acceptance, correction, forward_sim, history, history_slots, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
+from rq2lib import acceptance, correction, forward_sim, groups, history, history_slots, ladder, ladder_runs, note, official, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "forecast"
@@ -64,11 +64,12 @@ PARAM_COLUMNS = ("version", "group", "rung", "a", "beta", "sigma", "curve_id", "
 PARAM_TEXT = ("version", "group", "rung", "curve_id", "status", "reason")
 MONTHLY = "top10_so_far"  # the concentration path under the five statistics
 NOT_GROWN = "no estimate"
+LABEL_ROOM = 0.36        # the part of a panel that a "no estimate" label takes at its bottom; where the line of the real network lies there, the label goes to the top
 
 D12_TEXT = ("D-12: a model that exists at the cutoff keeps the fitness learned from its own links before it, shrunk towards the average (M2 and M3 only; "
             "the other rungs have no fitness). A model that appears after the cutoff draws its fitness from the lognormal distribution with mean 1. The values of the old models, the "
             "spread of the new ones, the month factors and, for M2, the offset a are read together from one likelihood of the links before the cutoff, in which the fitness of a "
-            "model has mean 1 over the models (`rq2lib/history_slots.py`). This is not circular: neither the "
+            "model has mean 1 over the models (`rq2lib/history_slots.py` for M2; for M3 `rq2lib/history.py`, which keeps the a and the age curve that are refitted without fitness). This is not circular: neither the "
             "values nor the spread use any link of the twelve months that are scored. Everywhere else in this project fitness is only drawn and never "
             "read from a model.")
 SCALE_TEXT = ("**The fitness of the models at the cutoff (M2 and M3).** An old model was given its hits over its expected hits, and the expected hits had been scaled to the hits of its own cohort. "
@@ -434,9 +435,15 @@ def _gap_text(gap):
     return "; and ".join(f"has no score on {ladder_table.names(labels)} ({reason})" for reason, labels in by.items())
 
 
-def finding(frame, versions, absent, provisional):
+def control_text():
+    """How often networks that were grown by the rungs without fitness miss their own forecast, from numbers_forecast_check.csv."""
+    got = acceptance.control_fails()
+    return " and ".join(f"those grown by {name} in {got[rung][0]} of {got[rung][1]}" for rung, name in (("joint", "the joint fit"), ("M1", "M1")))
+
+
+def finding(frame, versions, absent, provisional, controls=""):
     """The first paragraph: for every version and rung the counted statistics that fail, then those that have no score with their reason, and the cells
-    that were not grown; one sentence per line. provisional is the reason why the run is provisional (provisional_reason), empty for a final one."""
+    that were not grown; one sentence per line. A rung that the check on planted networks kept out has its reason once, in the last lines. controls is control_text(). provisional is the reason why the run is provisional (provisional_reason), empty for a final one."""
     counted = frame[frame["role"] == "counted"]
     words = ladder_table.NUMBER_WORDS
     lines = []
@@ -446,6 +453,10 @@ def finding(frame, versions, absent, provisional):
     gaps = int((counted["status"] != "scored").sum())
     lines.append(f"Of {len(counted)} comparisons of a rung with the observed network after the cutoff on a counted statistic (version, rung and statistic), "
                  f"{failed} {'fails' if failed == 1 else 'fail'}" + (f" and {gaps} {'has' if gaps == 1 else 'have'} no score." if gaps else "."))
+    if controls:
+        lines.append(f"A fail of the joint fit is weak evidence here: in the check on planted networks (forecast_check.md), networks miss their own forecast in many comparisons, {controls}, "
+                     "because the bands hold no uncertainty of the refitted parameters.")
+    refused = refused_in(absent)
     for version in versions:
         for rung in RUNGS_HERE:
             part = counted[(counted["version"] == version) & (counted["rung"] == rung)].to_dict("records")
@@ -455,6 +466,9 @@ def finding(frame, versions, absent, provisional):
             gap = [r for r in part if r["status"] != "scored"]
             failing = [r for r in part if r["status"] == "scored" and r["fails"] == True]  # noqa: E712
             have = len(part) - len(gap)
+            if not have and rung in refused:
+                lines.append(f"{head}has no score on any counted statistic: it was not grown, for the reason at the end of this paragraph.")
+                continue
             if not have:
                 reasons = {r["note"] or r["status"] for r in gap}
                 why = next(iter(reasons)) if len(reasons) == 1 else "; ".join(f"{ladder_table.LABELS[r['statistic']]}: {r['note']}" for r in gap)
@@ -469,8 +483,8 @@ def finding(frame, versions, absent, provisional):
             else:
                 text = f"{head}fails no counted statistic"
             lines.append(text + ".")
-        lines += [f"Not grown on {v}: {group}, {ladder.RUNG_LABELS[rung]}: {reason}." for (v, group, rung), reason in absent.items() if v == version and rung not in refused_in(absent)]
-    lines += [f"{ladder.RUNG_LABELS[rung]} was grown on no version and for no family: {reason}." for rung, reason in refused_in(absent).items()]
+        lines += [f"Not grown on {v}: {group}, {ladder.RUNG_LABELS[rung]}: {reason}." for (v, group, rung), reason in absent.items() if v == version and rung not in refused]
+    lines += [f"{ladder.RUNG_LABELS[rung]} was grown on no version and for no family: {reason}." for rung, reason in refused.items()]
     return "\n".join(lines)
 
 
@@ -500,8 +514,10 @@ def outcome_text(refused):
 def check_lines():
     """What the check on planted networks said of M2 and M3 (forecast_check.py), from its numbers file."""
     out = [f"{ladder_table.SHORT[rung]}, {acceptance.attempts_text(rung)}" for rung in acceptance.JUDGED]
-    return ["Whether a rung may be forecast this way was decided on planted networks before any forecast of the real network was grown with it (forecast_check.md). Compared were five statistics of "
-            "twelve planted networks per attempt with their own forecasts. " + "; ".join(out) + ". A rung that does not pass has no estimate here.", ""]
+    closed = acceptance.closed_text()
+    return ["Whether a rung may be forecast this way was decided on planted networks before any forecast of the real network was grown with the corrected reading (forecast_check.md); the first "
+            f"forecasts, with the faulty scale, had been scored before (commit {correction.COMMIT}). Compared were five statistics of "
+            "twelve planted networks per attempt with their own forecasts. " + "; ".join(out) + ". A rung that does not pass has no estimate here.", ""] + ([closed, ""] if closed else [])
 
 
 def provisional_reason(versions, n_seeds):
@@ -509,6 +525,35 @@ def provisional_reason(versions, n_seeds):
     full, lost = len(ladder.FORECAST_SEEDS), [v for v in load.VERSIONS if v not in versions]
     parts = ([f"{n_seeds} of {full} networks per rung"] if n_seeds < full else []) + ([f"without the versions {ladder_table.names(lost)}"] if lost else [])
     return "; ".join(parts) or "nothing is missing, the flag --provisional was given"
+
+
+def late_labels(version):
+    """{family: {"models", "links", "family_links"}} of the models that were in the network at the cutoff and got their own parent after it: a family label is inherited from the
+    parents, so theirs comes from that later link alone. links: how many links they have as a parent before the cutoff in the family; family_links: all links of the family before it.
+
+    A model of one of the four organisations has its label from its owner and is left out, and so is a family without such a model.
+    """
+    net, start = start_of(version, "pooled")
+    old = np.zeros(net.n_nodes, bool)
+    old[net.index_of(start["schedule"].root_ids[:start["counts"]["history_models"]])] = True
+    late = np.unique(net.child[(net.t >= start["cutoff_sec"]) & (net.t < start["end_sec"]) & old[net.child]])
+    late = late[[str(net.ids[i]).split("/")[0] not in official.ORG.values() for i in late]] if len(late) else late
+    before, out = net.t < start["cutoff_sec"], {}
+    for family in FAMILIES:
+        member = groups.family_mask(net, family)
+        mine = late[member[late]]
+        links = before & member[net.parent] & member[net.child]
+        if len(mine):
+            out[family] = {"models": len(mine), "links": int((links & np.isin(net.parent, mine)).sum()), "family_links": int(links.sum())}
+    return out
+
+
+def label_lines(labels, versions):
+    """What late_labels means for the refits, with its counts; [] when no version has such a model."""
+    said = [f"{v}, {family}: {got['models']} model{'' if got['models'] == 1 else 's'} with {got['links']:,} of the {got['family_links']:,} links of the family before the cutoff"
+            for v in versions for family, got in labels.get(v, {}).items()]
+    return [] if not said else ["A model that got its own parent after the cutoff has its family label only from that later link, because a family is inherited from the parents and the labels are those of the whole "
+                                f"snapshot. So its links as a parent before the cutoff enter the refit of that family, although the label was not known at the cutoff. Counted: {'; '.join(said)}.", ""]
 
 
 def start_lines(numbers, versions):
@@ -549,7 +594,8 @@ def render_note(table, param_table, numbers, absent, ctx):
     def count(version, name):
         return f"{int(float(family_holdout.number(numbers, version, 'pooled', name))):,}"
 
-    lines = [finding(table, versions, absent, provisional), "",
+    controls = control_text()
+    lines = [finding(table, versions, absent, provisional, controls), "",
              "# The network at the cutoff grown twelve months forward (MODEL-04, D-11, D-12)", "",
              f"Cutoff {cutoff}, fixed before any forecast was run. Every parameter is refitted on the links before it: the attachment kernel (a and beta), the "
              "age curve with beta fixed at 1, the joint fit of popularity and aging, and the lognormal fitness spreads of M2 and M3, for the pooled four-family "
@@ -573,6 +619,7 @@ def render_note(table, param_table, numbers, absent, ctx):
              "after the cutoff: " + ", ".join(f"{v} {count(v, 'history_child_later_links')}" for v in versions) + ". Links onto undated children are left out "
              "as well: " + ", ".join(f"{v} {count(v, 'undated_links')}" for v in versions) + ". The observed side is cut in the same way, so it holds "
              + ", ".join(f"{v} {count(v, 'slot_links')}" for v in versions) + " links after the cutoff on the pooled network.", ""]
+    lines += label_lines(ctx["labels"], versions)
     lines += start_lines(numbers, versions)
     lines += ["## Fitness", "", D12_TEXT, "", *check_lines(),
               "The age grid of a family (12 or "
@@ -607,7 +654,10 @@ def render_note(table, param_table, numbers, absent, ctx):
     lines += ["The steps were not checked on forecast networks: the check of plan 08-06 grew networks with the parameters of the ladder and none of the forecast.", ""]
     if ctx["counters"]:
         lines += ["## What the runs did", "", *ladder_table.run_findings(ctx["counters"], "forward_sim.simulate_forward"), ""]
-    lines += ["## What the bands leave out", "", ladder_table.parameter_text(ladder_table.count_text([n])), ""] + score_table.held_out_section()
+    lines += ["## What the bands leave out", "", ladder_table.parameter_text(ladder_table.count_text([n])), "",
+              f"What that costs was seen in the check on planted networks (forecast_check.md, the pooled no_swarm network): networks that a rung grew itself miss a forecast made by the same steps, {controls} "
+              "counted comparisons. Bands that held the uncertainty of the refitted parameters would be missed in about 5% of them. So a fail of the joint fit in this note is weak evidence "
+              "against it.", ""] + score_table.held_out_section()
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -631,12 +681,13 @@ def stats_figure(frame, monthly, versions):
         for j, version in enumerate(versions):
             ax = axes[i][j]
             mine = frame[(frame["version"] == version) & (frame["statistic"] == statistic) & frame["rung"].isin(rungs)].set_index("rung")
+            absent = []   # written when the panel has its limits, away from the line of the real network
             for x, rung in enumerate(rungs):
                 if rung not in mine.index:
                     continue
                 row = mine.loc[rung]
                 if row["status"] != "scored":
-                    ax.text(x, 0.5, row["status"], rotation=90, ha="center", va="center", fontsize=7, color=colors[rung], transform=ax.get_xaxis_transform())
+                    absent.append((x, rung, row["status"]))
                     where = gaps.setdefault((rung, row["status"], row["note"]), ({}, {}))   # versions and statistics, in the order in which they come
                     where[0][version] = where[1][statistic] = None
                     continue
@@ -649,6 +700,11 @@ def stats_figure(frame, monthly, versions):
                 ax.hlines(real.to_numpy(float), at - 0.35, at + 0.35, color="black", linewidth=1.4, zorder=4, label="real network")
             elif len(real):
                 ax.axhline(float(real.iloc[0]), color="black", linewidth=1.4, zorder=1, label="real network")
+            low, high = ax.get_ylim()
+            at_bottom = statistic == "degree_shape" or not len(real) or (float(real.iloc[0]) - low) / (high - low) > LABEL_ROOM
+            for x, rung, status in absent:
+                ax.text(x, 0.03 if at_bottom else 0.97, status, rotation=90, ha="center", va="bottom" if at_bottom else "top", fontsize=7, color=colors[rung],
+                        transform=ax.get_xaxis_transform())
             ax.set_xlim(-0.6, len(rungs) - 0.4)
             ax.set_xticks(range(len(rungs)))
             ax.set_xticklabels([short[r] for r in rungs], fontsize=8)
@@ -709,7 +765,7 @@ def outputs(versions, tasks, absent, n_seeds, provisional):
     param_table = family_holdout.typed(text["forecast_params"], [c for c in PARAM_COLUMNS if c not in PARAM_TEXT])
     corrected = correction.section("forecast", table, ladder_table.SHORT, lambda statistic, group: ladder_table.LABELS[statistic], extra=(SCALE_TEXT, outcome_text(refused_in(absent))))
     ctx = {"corrected": corrected, "versions": present, "provisional": provisional_reason(present, n_seeds) if provisional else "", "votes": votes, "reading": reading["text"], "counters": ladder_table.counters_of(cells),
-           "steps": score_table.step_section()}
+           "labels": {version: late_labels(version) for version in present}, "steps": score_table.step_section()}
     return text, render_note(table, param_table, text["numbers_forecast"], absent, ctx), stats_figure(table, monthly, present)
 
 

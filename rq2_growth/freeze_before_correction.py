@@ -1,9 +1,10 @@
-"""Freeze the scores from before the correction of 2026-12-27 for the three notes that print them beside the present ones (MODEL-03, MODEL-04).
+"""Freeze the values from before the correction of 2026-12-27 for the notes that print them beside the present ones (MODEL-03 to MODEL-06).
 
 Run once:   python rq2_growth/freeze_before_correction.py
-Input:  results/rq2/ladder_table.csv, family_holdout.csv and forecast.csv as they stood in commit rq2lib.correction.COMMIT, read with `git show`: the repository with its history
+Input:  results/rq2/ladder_table.csv, family_holdout.csv, forecast.csv, alpha_diag.csv and numbers_condensation.csv as they stood in commit rq2lib.correction.COMMIT, read with `git show`: the repository with its history
         is needed for this one script and for no other stage. No data file and no replicate file is read.
-Output: results/rq2/before_correction.csv (rq2lib.correction: the counted rows that the correction could change, every cell as the text it was). A second run gives the same
+Output: results/rq2/before_correction.csv (rq2lib.correction: the counted rows that the correction could change, then the readings of the two notes without a
+        score, every cell as the text it was). A second run gives the same
         bytes. HFG_RESULTS replaces results/.
 Exit codes: 0 done; 1 the commit or one of the files is not in the history.
 """
@@ -33,7 +34,8 @@ def table_at(name, commit=correction.COMMIT):
 
 def main():
     try:
-        rows = correction.frozen_rows({name: table_at(name) for name in correction.CHANGED})
+        rows = pd.concat([correction.frozen_rows({name: table_at(name) for name in correction.CHANGED}),
+                          correction.frozen_readings(table_at("alpha_diag"), table_at("numbers_condensation"))], ignore_index=True)
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

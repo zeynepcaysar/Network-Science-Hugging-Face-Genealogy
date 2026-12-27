@@ -18,7 +18,7 @@ Steps: (a) every rung, grown at load.SIM_STEP divided by 1, 2, 4, ... for the ru
        (c) choose(): per class the coarsest step whose shifts to the next finer and to the finest step pass for every rung of its class and every
        counted statistic on no_swarm, and whose shift to the next finer step passes on full and quant_collapsed too (only those two steps are grown
        there, and only for the candidate that is being tried); when no step passes, the finest one that was run, and the note says that no finer one
-       stands beside it. One step per class holds for all three versions, the hold-out tests and the diagnostics.
+       stands beside it. One step per class is used for all three versions, the hold-out tests and the diagnostics.
 Output: results/rq2/ladder_step.csv (version, class, rung, statistic, counted, divisor, against, shift, band, ratio, tolerance, passes), results/rq2/
        numbers_ladder_step.csv (chosen_divisor_{class}, chosen_step_{class}, checked_on_{class}, n_seeds, tolerance, rule_stamp, provisional, and per
        version and class the divisors that were run and the largest ratio), results/rq2/ladder_step.md; load.save_table, 8 significant digits, no date
@@ -402,7 +402,7 @@ def offset_lines():
     return ["## Which offset M1 and M2 had here", "",
             "M1 and M2 were grown for this check with the offset a of the headline kernel row, which was fitted together with a free beta, and M2 with the fitness spread read under that kernel. On "
             "2026-12-27, after the scores, both were corrected to the a that is fitted at beta 1, the beta they grow with (ladder_params.csv). The check was not run again: its networks and its "
-            "tables are those of the earlier offset, and the step it chose holds for the corrected rungs without a check of their own.", ""]
+            "tables are those of the earlier offset, and the step it chose is used for the corrected rungs without a check of their own.", ""]
 
 
 def render_note(frame, decided, n_seeds, provisional):
@@ -449,7 +449,7 @@ def render_note(frame, decided, n_seeds, provisional):
               "reads the real network that would define them. The step is checked on the pooled network and on the four family networks.",
               "- A step that is chosen because it is the finest one that was run has no finer one beside it; the note above says when that happened. "
               "A class that passes at a coarser step shows convergence against the next finer step and against the finest one.",
-              "- One step per class holds for all three versions, the hold-out tests and the diagnostics; the hold-out networks get no check of their own.",
+              "- One step per class is used for all three versions, the hold-out tests and the diagnostics; the hold-out networks get no check of their own.",
               f"- Rule stamp of the closed degree-shape rule: {validation_rule.rule_stamp()}.", ""]
     return "\n".join(lines)
 

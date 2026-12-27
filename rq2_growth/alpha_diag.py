@@ -5,7 +5,7 @@ Run:   python rq2_growth/alpha_diag.py [--versions full no_swarm quant_collapsed
        row is marked provisional. There is no argument that sets a parameter, a step, a seed range or an x_min.
 Input: the replicate files of the rung M1 of rq2_growth/ladder_run.py (data/.cache/ladder, block "ladder"; they are read here and never grown); the frozen
        network through load.py for the real values and for the arrival schedules (HFG_DATA replaces data/); ladder_params.csv for the measured a (at beta 1) and
-       numbers_ladder_step.csv for the step, in results/rq2/ (HFG_RESULTS replaces results/).
+       numbers_ladder_step.csv for the step, in results/rq2/ (HFG_RESULTS replaces results/); before_correction.csv for the exponents from before the correction.
 Steps: per version the pooled four-family network and each family on its own roots and arrivals are grown 100 times under popularity alone (M1, beta 1): with
        the measured a (the networks of the ladder: the answer, D-16) and with a = 1 (block "alpha", seeds 1601 to 1700: the link to RQ1's sim_alpha, which used
        that value). The shared fixed-x_min fit (rq2lib.tail_fit, RQ1's method, D-14) is made on the child counts of every network at x_min 5 and, for the
@@ -35,7 +35,7 @@ import pandas as pd  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import groups, ladder, ladder_runs, note, params, score_table, tail_fit, validation, validation_rule  # noqa: E402
+from rq2lib import correction, groups, ladder, ladder_runs, note, params, score_table, tail_fit, validation, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "alpha_diag"
@@ -327,11 +327,29 @@ def whole_lines(frame, numbers, versions):
             "## The parameter a", "", f"The measured a of each group, fitted with beta held at 1, the beta that M1 grows with (ladder_params.csv; until 2026-12-27 it was the a of the fit with a free beta): {measured_a}. The value a = 1 is a setting of this diagnostic and was not measured.", ""]
 
 
+def corrected(frame, versions):
+    """(lines, sentence) of correction.reading_section for the exponents of M1 at the measured a, with the answer of the first line as it was before."""
+    old = correction.read("alpha_diag")
+    extra = []
+    if old is not None:
+        mine = old[(old["group"] == POOLED) & (old["statistic"] == f"alpha_xmin{tail_fit.XMIN}") & old["version"].isin(versions)]
+        held = {r["version"]: correction.place(NEAR, r["lo"], r["hi"]) == "inside" for r in mine.to_dict("records")}
+        now = {v: side(NEAR, pick(frame, v, POOLED, MEASURED, tail_fit.XMIN)) == "inside" for v in held}
+        said = lambda which: f"on {ladder_table.names(v for v, inside in which.items() if inside)}" if any(which.values()) else "on no version"  # noqa: E731
+        extra = [f"The answer of the first line, that the 95% band of the {POOLED} at x_min {tail_fit.XMIN} holds {NEAR:g} {said(now)}, "
+                 + ("is the same as before." if held == now else f"was another one: before the correction it held {NEAR:g} {said(held)}."),
+                 "The a of every group before the correction was that of its headline kernel row, fitted together with a free beta (params_full.csv, params_no_swarm.csv and "
+                 "params_quant_collapsed.csv); the present one is under \"The parameter a\"."]
+    text = frame.assign(**{c: frame[c].map(lambda v: "" if pd.isna(v) else repr(float(v))) for c in ("alpha", "lo", "hi")}, x_min=frame["x_min"].astype(int).astype(str))
+    return correction.reading_section("alpha_diag", correction.alpha_rows(text), {"M1": "M1"}, lambda statistic: f"exponent, x_min {statistic.removeprefix('alpha_xmin')}", extra)
+
+
 def render_note(frame, numbers, ctx):
     """The text of alpha_diag.md (LF line ends, final newline) from the typed table, the numbers table and ctx: versions, provisional, n_seeds and step."""
     versions, n = ctx["versions"], ctx["n_seeds"]
     first = ["Provisional run: fewer networks or versions than the full run has, so this is not the committed result."] if ctx["provisional"] else []
-    lines = ["\n".join(first + answer(frame, versions)), "",
+    section, said = corrected(frame, versions)
+    lines = ["\n".join(first + answer(frame, versions) + ([said] if said else [])), "",
              "# The apparent exponent of popularity alone (MODEL-05, a diagnostic)", "",
              f"Popularity alone is the rung M1 of the ladder: a new model links to a model with weight k + a, k being its children so far. {n} networks per version and "
              "population are grown on the observed arrivals (the pooled four-family network, and each family on its own roots and arrivals), once with the measured a and "
@@ -345,6 +363,7 @@ def render_note(frame, numbers, ctx):
              "## Results", ""]
     for version in versions:
         lines += [f"### {version}", ""] + table_lines(frame, version)
+    lines += section
     lines += whole_lines(frame, numbers, versions)
     lines += ["## The matched base models", "",
               f"Each row is the subtree of a base model and its paired instruct model in the four-family network. The simulated cells read n/a: {score_table.BASE_REASON}.", ""]

@@ -53,7 +53,7 @@ PHASE8_KNEW = ("What Phase 8 knew before its rule was closed: the real network's
                "plan 08-05 was closed (D-07), and no rule, step or seed was changed after the first score of the validation table. Parameters were: on 2026-12-27, after the "
                "scores had been read, the offset a of M1 and M2, the fitness spread of M2 and the fitness of the old models of M2 and M3 in the forecast were corrected, and so was the order of "
                "ties in the real monthly top-20 lists. What was wrong and the scores before and after are in the section \"Corrected after the first score\" of ladder_table.md, "
-               "family_holdout.md and forecast.md.")
+               "family_holdout.md and forecast.md; what changed in the readings of alpha_diag.md and condensation.md is in the section of that name there.")
 DECLARATION_OF = "The declaration of Phase 7, word for word; \"this phase\" in it is Phase 7:"   # the stages of Phase 8 do compute these statistics
 CUT_UPPER = ("The run of M1′ at the upper 95% limit of its beta (D-03) was not made: it is second on the cut list of D-02 (plan 08-18 has not run), so "
              "M1′ appears at the measured beta only.")
