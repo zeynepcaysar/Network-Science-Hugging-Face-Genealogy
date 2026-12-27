@@ -89,7 +89,7 @@ def collect(tasks):
     rule = validation_rule.rule_stamp()
     for task in tasks:
         for seed in task["seeds"]:
-            got = ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed))
+            got = ladder_runs.read_of(task, seed)
             if got is None or (task["spec"]["aging"] is not None and str(got.get("rule_stamp")) != rule):
                 lost.append((task, seed))
                 continue
@@ -109,7 +109,8 @@ def real_side(inp):
     real, sizes = {}, {}
     for family in FAMILIES:
         net = load.load_net(version, families=(family,))
-        got = ladder_runs.measure(net, window, load.supplement_sec(net))
+        ordered, sec = ladder_runs.in_arrival_order(net, load.supplement_sec(net))   # ties of the monthly lists as in a grown network (WR-03)
+        got = ladder_runs.measure(ordered, window, sec)
         real[family] = {"hist": (got["hist_k"], got["hist_n"]), "leaf_share": float(got["leaf_share"]), "top10_share": float(got["top10_share"]),
                         "top20_overlap": score_table.value_of(got, "top20_overlap"), "young_share": score_table.value_of(got, "young_share"),
                         "tail_slope": float(got["alpha5"]), "depth": validation.mean_depth(net)}

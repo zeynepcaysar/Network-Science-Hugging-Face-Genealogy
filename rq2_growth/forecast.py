@@ -287,7 +287,7 @@ def collect(tasks):
     rule = validation_rule.rule_stamp()
     for task in tasks:
         for seed in task["seeds"]:
-            got = ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed))
+            got = ladder_runs.read_of(task, seed, replicate)
             if got is None or (task["spec"]["aging"] is not None and str(got.get("rule_stamp")) != rule):
                 lost.append((task, seed))
                 continue
@@ -700,7 +700,7 @@ def main(argv=None):
         if conflicts:
             print("error: " + "; ".join(conflicts), file=sys.stderr)
             return 1
-        return ladder_run.status(tasks)
+        return ladder_run.status(tasks, replicate)
     if args.pilot:
         pilot(tasks, args.max_workers)
         return 0

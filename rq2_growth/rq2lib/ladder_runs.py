@@ -13,15 +13,20 @@ os.replace()s it onto the final name, so a killed run leaves at most a temp file
 whose file is missing, unreadable or written under another stamp, so a repeated run grows nothing and a killed one grows what is left.
 
 The stamp (md5) covers the settings, the labels, the step, the numpy version, validation.STATS_VERSION and the fixed x_min and minimum tail of the
-tail fit: a network whose parameters, step or statistics code changed counts as missing. read() uses np.load(allow_pickle=False), so a file can hold arrays and nothing that
+tail fit: a network whose parameters or step changed counts as missing, and one whose statistics changed when STATS_VERSION was raised with them. read() uses np.load(allow_pickle=False), so a file can hold arrays and nothing that
 could run code (T-08-01), and it checks the stamp before it returns anything.
+
+The origin (since 2026-12-27, WR-04 of the Phase 8 review). The stamp does not cover the arrival schedule, the simulator or the code of measure(). Every file written since then
+therefore also holds origin_of(): the md5 of the code that grew and measured it (docstrings and comments left out) and of the arrivals it was grown on. read_of() and
+missing_seeds() treat a file whose origin is not the present one as missing. A file without an origin is from before the guard and is read as it was: the frozen data and that
+code had not changed, and no network was grown again for the guard. The stamps are what they were.
 
 Ordering (MODEL-02). Nothing here depends on which worker finishes first: every network has its own file and the table stage reads the
 files by key in seed order, so the table has the same bytes whatever --max-workers is.
 
     task = ladder_runs.make_task("ladder", "no_swarm", "pooled", "M1", ladder.POOLED_SEEDS)
     ladder_runs.run([task], max_workers=4)          # prints counts and seconds, never a statistic
-    arrays = ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed))     # None when missing or stale
+    arrays = ladder_runs.read_of(task, seed)        # None when missing or stale
 
 The simulator step (plan 08-06). run() refuses, before it grows anything, a task whose step is not the committed one of its class: the rungs with an
 age curve (M3, the joint fit) take the step in results/rq2/numbers_ladder_step.csv under chosen_divisor_aged, the others the one under
@@ -31,11 +36,14 @@ network per task kind without measuring it.
 """
 import gc
 import hashlib
+import inspect
 import json
 import math
 import os
 import re
+import textwrap
 import time
+import types
 import zipfile
 import zlib
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -45,7 +53,7 @@ import numpy as np
 import pandas as pd
 
 import load
-from rq2lib import events, ladder, stagekit, tail_fit, turnover, validation, validation_rule
+from rq2lib import events, forward_sim, ladder, stagekit, tail_fit, turnover, validation, validation_rule
 
 KEY = re.compile(r"[A-Za-z0-9_-]+")     # what a block, version, group or rung may be made of: nothing that is a path
 CHUNK = 10                              # networks per work item: the schedule is built once per item and the worker process is then renewed
@@ -98,6 +106,71 @@ def stamp_of(spec, labels, step):
     payload = {"spec": spec, "labels": list(labels), "step": float(step), "numpy": np.__version__, "statistics": validation.STATS_VERSION,
                "tail": [tail_fit.XMIN, tail_fit.MIN_TAIL]}
     return hashlib.md5(json.dumps(payload, sort_keys=True, default=_plain).encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------- the origin: what the stamp leaves out (WR-04)
+ORIGIN = "origin"        # the name under which a replicate file holds it
+IN_THE_SPEC = "in the spec"   # the arrivals of a task whose spec names its start state by an md5 (the forecast)
+_code, _arrivals = {}, {}
+
+
+def _ours(value):
+    """True for a module or function of this repository (load.py, rq2lib, a stage): not for a package."""
+    try:
+        path = Path(inspect.getsourcefile(value) or "").resolve()
+    except TypeError:
+        return False
+    return Path(load.__file__).resolve().parent in path.parents and "site-packages" not in path.parts
+
+
+def _names_of(code):
+    """Every global and attribute name that a code object uses, nested functions included."""
+    out = set(code.co_names)
+    for const in code.co_consts:
+        if isinstance(const, types.CodeType):
+            out |= _names_of(const)
+    return out
+
+
+def code_md5(*functions):
+    """md5 over the source of these functions and of every function of this repository that they call, docstrings and comments left out, with the plain constants they read."""
+    key = tuple(functions)
+    if key not in _code:
+        seen, todo = {}, list(functions)
+        while todo:
+            f = inspect.unwrap(todo.pop())
+            name = f"{f.__module__}.{f.__qualname__}"
+            if name in seen:
+                continue
+            names, scope = _names_of(f.__code__), f.__globals__
+            modules = [scope[n] for n in names if isinstance(scope.get(n), types.ModuleType) and _ours(scope[n])]
+            found = [value for n in sorted(names) for value in [scope.get(n)] + [getattr(m, n, None) for m in modules] if value is not None]
+            constants = sorted(repr(v) for v in found if isinstance(v, (int, float, str, tuple)) and not isinstance(v, bool))
+            seen[name] = validation_rule.rule_stamp(textwrap.dedent(inspect.getsource(f))) + repr(constants)
+            todo += [v for v in found if isinstance(v, types.FunctionType) and _ours(v)]
+        _code[key] = hashlib.md5("\n".join(f"{n} {seen[n]}" for n in sorted(seen)).encode("utf-8"), usedforsecurity=False).hexdigest()
+    return _code[key]
+
+
+def arrivals_md5(schedule):
+    """md5 over the arrivals of a schedule: the entry second and the id of every root, the second and the number of parents of every slot."""
+    digest = hashlib.md5(usedforsecurity=False)
+    for values in (schedule.root_sec, schedule.slot_sec, schedule.slot_m):
+        digest.update(np.ascontiguousarray(values, np.int64).tobytes())
+    digest.update("\n".join(map(str, schedule.root_ids if schedule.root_ids is not None else ())).encode("utf-8"))
+    return digest.hexdigest()
+
+
+def origin_of(task, replicate=None, schedule=None):
+    """"<md5 of the code> <md5 of the arrivals>" of the networks of a task: the simulator and measure(), or replicate(), the function of a stage that grows its own way."""
+    if replicate is not None:
+        return f"{code_md5(replicate, forward_sim.simulate_forward, measure)} {IN_THE_SPEC}"
+    key = (str(load.DATA), task["version"], task["group"])
+    if schedule is not None:
+        _arrivals[key] = arrivals_md5(schedule)
+    elif key not in _arrivals:
+        _arrivals[key] = arrivals_md5(ladder.schedule_of(task["version"], task["group"]))
+    return f"{code_md5(load.simulate, ladder.grow, measure)} {_arrivals[key]}"
 
 
 def write(path, arrays, stamp):
@@ -173,6 +246,22 @@ def measure(net, window=None, node_sec=None, since=None):
     return {name: np.asarray(value) for name, value in arrays.items()}
 
 
+def in_arrival_order(net, node_sec):
+    """(the network, its node seconds) with the models in the order of load.arrivals_like: roots by entry second, then the others by their second (WR-03).
+
+    A tie in a monthly top-20 list goes to the smaller node index. In a grown network that is the older model; in a loaded one it is the first id. The real side is put
+    into the order of the grown side before measure() reads it, so that both follow one rule. No other statistic depends on the order.
+    """
+    entry, _ = load.pool_entry(net)
+    root = np.bincount(net.child, minlength=net.n_nodes) == 0
+    roots, others = np.flatnonzero(root), np.flatnonzero(~root)
+    order = np.concatenate([roots[np.lexsort((roots, entry[roots]))], others[np.lexsort((others, net.node_sec[others]))]])
+    place = np.empty(net.n_nodes, np.int64)
+    place[order] = np.arange(net.n_nodes)
+    nodes = None if net.nodes is None else net.nodes.iloc[order].reset_index(drop=True)
+    return load.Net(net.ids[order], net.node_sec[order], place[net.parent], place[net.child], net.rel, nodes, net.meta), np.asarray(node_sec)[order]
+
+
 # ---------------------------------------------------------------- tasks
 def make_task(block, version, group, rung, seeds, spec=None, step=load.SIM_STEP):
     """The dict run() takes: one (block, version, group, rung) with its seeds, the spec that is grown and the step.
@@ -235,9 +324,17 @@ def dropped_text(name, dropped):
             "rung is to go")
 
 
-def missing_seeds(task):
-    """The seeds of a task whose file is absent, unreadable or written under another stamp, in the order of the task."""
-    return [seed for seed in task["seeds"] if read(path_for(task, seed), stamp_for(task, seed)) is None]
+def read_of(task, seed, replicate=None):
+    """read() of one network of a task, None also when the file names another origin than the present one (origin_of); a file without an origin is from before that guard."""
+    got = read(path_for(task, seed), stamp_for(task, seed))
+    if got is not None and ORIGIN in got and str(got[ORIGIN]) != origin_of(task, replicate):
+        return None
+    return got
+
+
+def missing_seeds(task, replicate=None):
+    """The seeds of a task whose file is absent, unreadable or written under another stamp or origin, in the order of the task."""
+    return [seed for seed in task["seeds"] if read_of(task, seed, replicate) is None]
 
 
 def key_text(task, seeds):
@@ -374,7 +471,7 @@ def _work(task, seeds, replicate):
             arrays = replicate(task, seed)
         if task["spec"]["aging"] is not None:
             arrays = {**arrays, "rule_stamp": np.array(validation_rule.rule_stamp())}   # the rule that was closed when this network was read (plan 08-05)
-        write(path_for(task, seed), arrays, stamp_for(task, seed))
+        write(path_for(task, seed), {**arrays, ORIGIN: np.array(origin_of(task, replicate, schedule))}, stamp_for(task, seed))
         gc.collect()
     return {"seconds": time.time() - start, "peak_mb": stagekit.peak_memory_mb()}
 
@@ -390,7 +487,7 @@ def run(tasks, max_workers, replicate=None, chunk=None):
         check_step(task)
     items, complete = [], 0
     for task in tasks:
-        missing = missing_seeds(task)
+        missing = missing_seeds(task, replicate)
         complete += len(task["seeds"]) - len(missing)
         size = chunk_size(chunk, task)
         items += [(task, tuple(missing[i:i + size])) for i in range(0, len(missing), size)]

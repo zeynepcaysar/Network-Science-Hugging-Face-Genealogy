@@ -151,7 +151,7 @@ def collect(keys, provisional=False):
     rule = validation_rule.rule_stamp()
     for task in tasks_of(keys):
         for seed in task["seeds"]:
-            got = ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed))
+            got = ladder_runs.read_of(task, seed)
             if got is None or (task["spec"]["aging"] is not None and str(got.get("rule_stamp")) != rule):
                 lost.append((task, seed))
             else:
@@ -184,11 +184,11 @@ def build_parser():
     return ap
 
 
-def status(tasks):
+def status(tasks, replicate=None):
     """Print the complete and missing networks per cell and in all; 0 when none is missing, 3 otherwise. Nothing is grown."""
     total = missing_total = 0
     for task in tasks:
-        n, lost = len(task["seeds"]), len(ladder_runs.missing_seeds(task))
+        n, lost = len(task["seeds"]), len(ladder_runs.missing_seeds(task, replicate))
         total, missing_total = total + n, missing_total + lost
         print(f"status: {task['version']} {task['group']} {task['rung']}: {n - lost} complete, {lost} missing", flush=True)
     print(f"status: {total - missing_total} of {total} networks complete, {missing_total} missing", flush=True)

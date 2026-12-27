@@ -106,7 +106,7 @@ def check_tasks(cls, divisor, finer, seeds):
 def read_group(version, group, rung, divisor, seeds):
     """The replicate arrays of one (version, group, rung, divisor) in seed order; Missing when a file is absent or stale."""
     task = step_tasks(version, (rung,), (divisor,), seeds, groups=(group,))[0]
-    found = [ladder_runs.read(ladder_runs.path_for(task, s), ladder_runs.stamp_for(task, s)) for s in task["seeds"]]
+    found = [ladder_runs.read_of(task, s) for s in task["seeds"]]
     lost = [s for s, got in zip(task["seeds"], found) if got is None]
     if lost:
         raise Missing(f"{len(lost)} replicate file(s) missing for {ladder_runs.key_text(task, lost)} at step {task['step']:g}: run rq2_growth/ladder_step.py again")

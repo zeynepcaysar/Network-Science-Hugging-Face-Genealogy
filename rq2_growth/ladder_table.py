@@ -93,7 +93,7 @@ def read_cell(version, group, rung):
     rule = validation_rule.rule_stamp()
     found = {}
     for index, seed in enumerate(task["seeds"]):
-        got = ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed))
+        got = ladder_runs.read_of(task, seed)
         if got is None:
             continue
         if task["spec"]["aging"] is not None and str(got.get("rule_stamp")) != rule:
@@ -112,7 +112,8 @@ def real_values(version):
     """The real network of a version as the scoring reads it: the pooled four-family statistics and the depth of each family's own network."""
     net = load.load_net(version, families=params.FAMILIES)
     sec = load.supplement_sec(net)
-    got = ladder_runs.measure(net, _window(), sec)
+    ordered, seconds = ladder_runs.in_arrival_order(net, sec)   # ties of the monthly lists as in a grown network (WR-03)
+    got = ladder_runs.measure(ordered, _window(), seconds)
     depth, size = {}, {}
     for family in params.FAMILIES:
         part = load.load_net(version, families=(family,))

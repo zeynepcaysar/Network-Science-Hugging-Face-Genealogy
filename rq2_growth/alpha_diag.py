@@ -78,7 +78,7 @@ def collect(tasks):
     """{(version, group): [arrays in seed order]} of tasks whose files are all there; ladder_run.Missing otherwise."""
     out = {}
     for task in tasks:
-        nets = [ladder_runs.read(ladder_runs.path_for(task, seed), ladder_runs.stamp_for(task, seed)) for seed in task["seeds"]]
+        nets = [ladder_runs.read_of(task, seed) for seed in task["seeds"]]
         if any(got is None for got in nets):
             raise ladder_run.Missing(f"{sum(got is None for got in nets)} networks are missing or stale: {ladder_runs.key_text(task, task['seeds'])}")
         out[(task["version"], task["group"])] = nets
