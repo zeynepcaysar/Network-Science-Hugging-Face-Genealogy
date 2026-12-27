@@ -29,7 +29,7 @@ NOTES = ("ladder_step", "ladder_table", "forecast", "family_holdout", "alpha_dia
 SIMULATED = ("ladder_table", "forecast", "family_holdout", "alpha_diag", "condensation")   # the notes that report simulated networks beside the real one
 SCORED = ("ladder_table", "forecast", "family_holdout")                                    # their tables have the columns of a score row
 AGED = ("M3", "joint")                                                                     # every other rung has no age curve
-STAGES = ("ladder_step", "ladder_run", "ladder_table", "family_holdout", "forecast", "alpha_diag", "condensation", "prior_work")   # the run order
+STAGES = ("ladder_step", "ladder_run", "ladder_table", "family_holdout", "forecast", "alpha_diag", "condensation", "prior_work", "ladder_fixed_beta")   # the run order
 BEFORE_PHASE = "docs(07): checkpoint2_qa.md says that it describes the state of the session of 14 Dec 2026"   # f269dfb, the commit that Phase 8 was cut from
 FROZEN = ("load.py", "rq2_growth/rq2lib/heldout.py", "rq2_growth/rq2lib/turnover.py", "rq2_growth/rq2lib/sim_stats.py", "rq2_growth/rq2lib/fitness_rule.py",
           "tests/test_aging_guard.py")   # beside every file that results/rq2/ held at that commit
@@ -307,7 +307,7 @@ def test_readme_lists_the_stages():
     for stage in STAGES:
         assert re.search(rf"^\| `{stage}\.py` \|", text, re.M), stage
     for command in re.findall(r"rq2_growth/(\w+)\.py", text):
-        assert (ROOT / "rq2_growth" / f"{command}.py").is_file() or command == "ladder_fixed_beta", command   # plan 08-18 writes that stage
+        assert (ROOT / "rq2_growth" / f"{command}.py").is_file(), command
     assert "ladder_limits.py" not in text
     limitation = one_sentence(phase, "parameter uncertainty")
     assert "beta interval" in limitation and "not known" in limitation and "cut" in limitation
