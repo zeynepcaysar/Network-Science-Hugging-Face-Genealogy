@@ -2,7 +2,8 @@
 
 Run:   python rq2_growth/family_holdout.py [--versions no_swarm full quant_collapsed] [--seeds 100] [--max-workers 20] [--pilot | --status] [--provisional]
        The default is --versions no_swarm. A run is complete for a version with four families x five rungs x 100 networks, so a run of one version is not
-       provisional; the rows of the versions already in the committed networks table are kept when another version is run, byte for byte. There is no
+       provisional; the rows of the versions already in the committed networks table are kept when another version is run, byte for byte, and the run stops (exit 1) when
+       their step, statistics code, rule or parameters are not the present ones. There is no
        argument that sets a parameter, a step, a seed range or a rule: a rung that fails is a result (D-07).
 Input: the frozen network through load.py (HFG_DATA replaces data/), in the window and with the date supplement of the fitness stages; the committed
        parameter files of rq2lib.ladder.settings for the left-out family's own measured values, shown beside the refits and never grown from here;
@@ -59,6 +60,7 @@ PARAM_CELLS = (("kernel a", "M1", "a"), ("kernel beta", "M1", "kernel_beta"), ("
 SCORE_NUMBERS = (("real", "real"), ("sim_median", "median"), ("sim_lo", "lo"), ("sim_hi", "hi"), ("miss", "miss"), ("miss_rel", "miss_rel"),
                  ("closeness", "closeness"), ("step", "step"))
 COUNTER_NAMES = ("networks", "with_fallback", "fallback_slots", "capped", "short", "no_tail_slope")  # ladder_table.counters_of
+HEADLINE = "no_swarm"  # D-02: this version stays; the two others are robustness
 MARKERS = {"no_swarm": "o", "full": "s", "quant_collapsed": "^"}
 NO_ESTIMATE = "no estimate: "  # the prefix of the reasons of refit.usable
 
@@ -243,6 +245,41 @@ def kept_versions(versions):
     return [] if old is None else [v for v in load.VERSIONS if v not in versions and (old["version"] == v).any()]
 
 
+def stale_reasons(kept):
+    """Why the committed rows of the kept versions are not those of the present code and parameters, one clause each; [] when they are (WR-04 of the Phase 8 review).
+
+    Compared are the simulator step of every rung, the rule of D-07, the family's own measured parameters, and the stamps of the M0 networks: M0 has no parameter, so its
+    stamp needs no refit and covers the statistics code, the labels, the step and the numpy version, which all rungs share.
+    """
+    networks, numbers, params_ = (committed(name) for name in ("family_holdout_networks", "numbers_family_holdout", "family_holdout_params"))
+    if numbers is None or params_ is None:
+        return ["a table of the kept versions is missing"]
+    out = []
+    rule = set(numbers.loc[(numbers["version"] == "") & (numbers["name"] == "rule_stamp"), "value"])
+    if rule != {validation_rule.rule_stamp()}:
+        out.append("the rule of D-07 is another one than that of the table")
+    text = lambda value: "" if value is None else format(float(value), ".8g")  # noqa: E731
+    for version in kept:
+        mine = networks[networks["version"] == version]
+        for rung in RUNGS_HERE:
+            steps = {format(float(s), ".8g") for s in mine.loc[mine["rung"] == rung, "step"]}
+            if steps - {text(ladder_runs.chosen_step(rung))}:
+                out.append(f"{version} {rung}: the simulator step was {', '.join(sorted(steps))} and is {text(ladder_runs.chosen_step(rung))}")
+        for family in FAMILIES:
+            rows = mine[(mine["group"] == family) & (mine["rung"] == "M0")]
+            spec = {"rung": "M0", "rule": ladder.RUNG_ROWS["M0"]["rule"], "a": None, "beta": ladder.RUNG_ROWS["M0"]["beta"], "eta": None, "aging": None, "sigma": None, "source": {}}
+            task = ladder_runs.make_task(STAGE, version, family, "M0", tuple(rows["seed"].astype(int)), spec=spec, step=ladder_runs.chosen_step("M0"))
+            if list(rows["stamp"]) != [ladder_runs.stamp_for(task, seed) for seed in task["seeds"]]:
+                out.append(f"{version} {family}: the stamp of the networks is not the present one (the statistics code, the step or numpy changed)")
+            for rung in RUNGS_HERE:
+                row = params_[(params_["version"] == version) & (params_["left_out"] == family) & (params_["rung"] == rung)]
+                own, _ = own_settings(version, family, rung)
+                want = ["", "", ""] if own is None else [text(own[name]) for name in ("a", "beta", "sigma")]
+                if len(row) != 1 or [text(v) if v else "" for v in row.iloc[0][["own_a", "own_beta", "own_sigma"]]] != want:
+                    out.append(f"{version} {family} {rung}: the family's own measured parameters are not those of the table")
+    return out
+
+
 def merged(name, frame, kept):
     """The text table to write: the new rows and the committed rows of the kept versions, as they stand, in load.VERSIONS order."""
     new = as_text(frame)
@@ -325,8 +362,8 @@ def provisional_reason(numbers, versions):
     return "; ".join(f"{v} has {n} of {full} networks per rung" for v, n in short) or "nothing is missing, the flag --provisional was given"
 
 
-def cut_lines(numbers, versions):
-    """What each left-out family takes out of the training data, and the family that takes the most."""
+def cut_lines(numbers, table, versions):
+    """What each left-out family takes out of the training data, the family that takes the most, and the family with the most fails, which need not be the same one."""
     lines = ["| version | family left out | models left out | of them in two or more families | links cut from training | of them onto training parents "
              "| models of its own network | links of its own network | share of the links of the four families |", "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     worst = []
@@ -338,8 +375,13 @@ def cut_lines(numbers, versions):
             shares[family] = float(number(numbers, version, family, "link_share"))
             lines.append(f"| {version} | {family} | " + " | ".join(cells) + f" | {shares[family]:.1%} |")
         top = max(shares, key=shares.get)
-        worst.append(f"{top} is the hardest case on `{version}`: its own network holds {shares[top]:.0%} of the `{version}` links of the four families, the largest "
-                     f"share of the four, so leaving it out takes the most data away from the fits and asks them to carry over to the most links.")
+        text = (f"Leaving out {top} takes the most data away from the fits on `{version}`: its own network holds {shares[top]:.0%} of the `{version}` links of the four families, "
+                "the largest share of the four, so the fits have the fewest links to learn from and are asked to carry over to the most.")
+        counted = table[(table["version"] == version) & (table["role"] == "counted") & (table["status"] == "scored")]
+        fails = {family: int((counted[counted["group"] == family]["fails"] == True).sum()) for family in FAMILIES}  # noqa: E712
+        most = [family for family in FAMILIES if fails[family] == max(fails.values())]
+        worst += [text, f"On `{version}` the scores below hold the most fails for {ladder_table.names(most)} (fails among the scored comparisons of a rung on a counted statistic: "
+                        + ", ".join(f"{family} {fails[family]} of {int((counted['group'] == family).sum())}" for family in FAMILIES) + ")."]
     lines += ["", "The share is the links of the family's own network over the links of the four-family network; a link between two models that both belong to the "
               "same two families counts for each of them. A model of the left-out family is out of training with all its links, whatever its other families are.", ""]
     return lines + [line for text in worst for line in (text, "")]
@@ -368,6 +410,9 @@ def parameter_lines(table, numbers, versions):
 def version_lines(versions):
     lines = ["## Versions (D-02)", ""]
     for version in load.VERSIONS:
+        if version == HEADLINE and version not in versions:   # never on the cut list
+            lines.append(f"- `{version}`: not run. It is the headline version and required, so this result is not complete: run rq2_growth/family_holdout.py --versions {version}.")
+            continue
         lines.append(f"- `{version}`: run" if version in versions else
                      f"- `{version}`: not run. It is cut from this result: the family test on `full` and `quant_collapsed` is third on the cut list of D-02 (plan 08-17).")
     return lines + [""]
@@ -390,7 +435,7 @@ def render_note(table, param_table, numbers, ctx):
              "share, the month-to-month top-20 overlap and the depth of the family's own network; the young share is shown and the tail slope is a diagnostic. "
              "A rung whose refit is not an estimate, or whose spread is too small to plant, reads \"no estimate\" and no other refit takes its place.", "",
              "## What was left out of training", ""]
-    lines += cut_lines(numbers, versions)
+    lines += cut_lines(numbers, table, versions)
     lines += ["## Refitted parameters beside the family's own", ""] + parameter_lines(param_table, numbers, versions)
     lines += ["## Results", "", "Every row, one left-out family at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
     for version in versions:
@@ -541,6 +586,12 @@ def main(argv=None):
     if args.pilot:
         ladder_runs.pilot(tasks, args.max_workers, chunk=ladder_runs.ladder_chunk)
         return 0
+    kept = kept_versions(versions) if n_seeds == full or args.provisional else []   # the committed rows that this run would write again as they stand
+    stale = stale_reasons(kept) if kept else []
+    if stale:
+        print(f"error: the committed rows of {', '.join(kept)} would be kept, and they are not current: {'; '.join(stale[:3])}{'; ...' if len(stale) > 3 else ''}: "
+              "run these versions again (name them in --versions)", file=sys.stderr)
+        return 1
     try:
         done = ladder_runs.run(tasks, args.max_workers, chunk=ladder_runs.ladder_chunk)
     except ladder_runs.TaskFailed as e:
