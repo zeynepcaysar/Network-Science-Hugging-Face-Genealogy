@@ -524,7 +524,7 @@ def render_note(table, param_table, numbers, absent, ctx):
     lines += ["The steps were not checked on forecast networks: the check of plan 08-06 grew networks with the parameters of the ladder and none of the forecast.", ""]
     if ctx["counters"]:
         lines += ["## What the runs did", "", *ladder_table.run_findings(ctx["counters"]), ""]
-    lines += score_table.held_out_section()
+    lines += ["## What the bands leave out", "", ladder_table.PARAMETER_TEXT, ""] + score_table.held_out_section()
     return "\n".join(lines).rstrip("\n") + "\n"
 
 

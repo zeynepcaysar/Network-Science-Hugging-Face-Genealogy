@@ -350,7 +350,8 @@ def render_note(frame, numbers, ctx):
               f"Each row is the subtree of a base model and its paired instruct model in the four-family network. The simulated cells read n/a: {score_table.BASE_REASON}.", ""]
     lines += real_only_lines(frame, versions, BASES, "real exponents of the four matched base models", ("simulated", "n/a"))
     lines += ["## Findings of the run", ""] + fit_findings(numbers, versions, n)
-    lines += ["## Simulator step", "", f"All networks were grown at the step {ctx['step']:g}, the committed step of the rungs without aging (ladder_step.md). RQ1's sim_alpha used the "
+    checked = f"; {ctx['checked']}" if ctx["checked"] else ""
+    lines += ["## Simulator step", "", f"All networks were grown at the step {ctx['step']:g}, the committed step of the rungs without aging{checked} (ladder_step.md). RQ1's sim_alpha used the "
               f"default step {load.SIM_STEP:g} and its own seeds; tests/test_alpha_real.py sets its committed runs beside the bands with a = 1.", "",
               "## What the bands leave out (D-10)", "", "A band is the spread of the networks of one parameter value; it holds no uncertainty of a.", ""]
     lines += score_table.held_out_section()
@@ -465,7 +466,8 @@ def main(argv=None):
                   {"lo": r["lo"], "hi": r["hi"], "n_networks": int(r["n_networks"]), "share_at_or_below_real": r["share_at_or_below_real"]})}
         extra += [(r["version"], r["population"], r["source"], f"{name}_xmin{r['x_min']}", value) for name, value in fields.items()]
     numbers = numbers_frame([(STAGE, *row) for row in extra])
-    text = render_note(frame, numbers, {"versions": versions, "provisional": provisional, "n_seeds": n_seeds, "step": ladder_runs.chosen_step("M1")})
+    text = render_note(frame, numbers, {"versions": versions, "provisional": provisional, "n_seeds": n_seeds, "step": ladder_runs.chosen_step("M1"),
+                                       "checked": score_table.checked_on_free()})
     drawn = figure(frame, versions)
     print(f"wrote {load.save_table(frame, 'alpha_diag', RQ, float_format=params.FLOAT_FORMAT)}")
     print(f"wrote {load.save_table(numbers, 'numbers_alpha_diag', RQ, float_format=params.FLOAT_FORMAT)}")

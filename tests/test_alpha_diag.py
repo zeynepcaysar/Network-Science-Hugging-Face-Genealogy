@@ -251,6 +251,7 @@ def test_no_verdict(base):
     assert "no rung is judged by it" in note
     from rq2lib import heldout
     assert heldout.HELD_OUT_DECLARATION in note
+    assert "the committed step of the rungs without aging; the step is not checked against a finer one, it is the finest step that was run (ladder_step.md)" in note
     assert stage.STAGE == "alpha_diag" and stage.XMINS == (5, 20)
 
 

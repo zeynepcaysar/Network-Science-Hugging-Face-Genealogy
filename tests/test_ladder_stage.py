@@ -48,12 +48,13 @@ def built(tmp_path_factory):
 
 
 def put_steps(results, aged=DIVISORS["aged"], free=DIVISORS["aging_free"]):
-    """results/rq2/numbers_ladder_step.csv with the chosen divisors, written as rq2_growth/ladder_step.py writes them."""
+    """results/rq2/numbers_ladder_step.csv with the chosen divisors and what they were checked on, written as rq2_growth/ladder_step.py writes them."""
     import load
     from rq2lib.numbers import numbers_frame
-    rows = []
+    rows, checked = [], {"aged": "no_swarm, full, quant_collapsed", "aging_free": "not checked: the finest step that was run"}
     for cls, divisor in (("aged", aged), ("aging_free", free)):
-        rows += [("ladder_step", "", "", "", f"chosen_divisor_{cls}", divisor), ("ladder_step", "", "", "", f"chosen_step_{cls}", load.SIM_STEP / divisor)]
+        rows += [("ladder_step", "", "", "", f"chosen_divisor_{cls}", divisor), ("ladder_step", "", "", "", f"chosen_step_{cls}", load.SIM_STEP / divisor),
+                 ("ladder_step", "", "", "", f"checked_on_{cls}", checked[cls])]
     frame = numbers_frame(rows)
     frame.to_csv(Path(results) / "rq2" / "numbers_ladder_step.csv", index=False, lineterminator="\n")
 

@@ -49,11 +49,12 @@ TAIL_NOTE = (f"diagnostic (D-15): x_min {tail_fit.XMIN}, the pooled four-family 
 PHASE8_KNEW = ("What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the "
                "controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of "
                "plan 08-05 was closed (D-07), and no rule, parameter, step or seed was changed after the first score of the validation table.")
+DECLARATION_OF = "The declaration of Phase 7, word for word; \"this phase\" in it is Phase 7:"   # the stages of Phase 8 do compute these statistics
 CUT_UPPER = ("The run of M1′ at the upper 95% limit of its beta (D-03) was not made: it is second on the cut list of D-02 (plan 08-18 has not run), so "
              "M1′ appears at the measured beta only.")
 CUT_LIMITS = ("The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was not made: it is first on the cut list of D-02 "
-              "(plan 08-19 has not run), so nothing is said here about how far a verdict moves with the parameters.")
-DONE_UPPER = "The run of M1′ at the upper 95% limit of its beta (D-03) was made; see ladder_params.csv and the note of plan 08-18."
+              "and the owner cut it on 2026-12-27 as a known limitation (plan 08-19), so it is not known whether a verdict changes at the ends of that interval.")
+DONE_UPPER = "The run of M1′ at the upper 95% limit of its beta (D-03) was made; see ladder_params.csv and the rows of M1p_upper in the table above."
 DONE_LIMITS = "The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was made; see ladder_limits.md."
 PRESENT = ("upper_limit", "beta_limits")
 
@@ -370,8 +371,8 @@ def base_rows(net, window, node_sec, since=None, version=""):
 
 # ---------------------------------------------------------------- fixed sentences of the notes
 def held_out_section():
-    """The lines of the section "Held out": the declaration of Phase 7 word for word, and what Phase 8 knew before its rule."""
-    return ["## Held out", "", heldout.HELD_OUT_DECLARATION, "", PHASE8_KNEW, ""]
+    """The lines of the section "Held out": the declaration of Phase 7 word for word, said to be that of Phase 7, and what Phase 8 knew before its rule."""
+    return ["## Held out", "", DECLARATION_OF, "", heldout.HELD_OUT_DECLARATION, "", PHASE8_KNEW, ""]
 
 
 def cut_section(present=()):
@@ -399,6 +400,17 @@ def absence_section(rows):
     return lines
 
 
+def checked_on_free(path=None):
+    """What the step of the rungs without aging was checked on, as a clause (numbers_ladder_step.csv); empty without the file, when the default step is used."""
+    path = load.results_dir("rq2") / "numbers_ladder_step.csv" if path is None else path
+    if not path.is_file():
+        return ""
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    checked = frame.loc[(frame["version"] == "") & (frame["name"] == "checked_on_aging_free"), "value"].iloc[0]
+    return ("the step is not checked against a finer one, it is the finest step that was run" if checked.startswith("not checked")
+            else f"the choice was checked on {checked}")
+
+
 def step_section(path=None):
     """The lines that give the step of the rungs with and without aging and the versions it was checked on, from numbers_ladder_step.csv (plan 08-06)."""
     path = load.results_dir("rq2") / "numbers_ladder_step.csv" if path is None else path
@@ -407,11 +419,8 @@ def step_section(path=None):
                 f"{load.SIM_STEP:g}.", ""]
     frame = pd.read_csv(path, dtype=str, keep_default_na=False)
     value = dict(zip(frame.loc[frame["version"] == "", "name"], frame.loc[frame["version"] == "", "value"]))
-    free_checked = value["checked_on_aging_free"]
-    free_text = (f"the step is not checked against a finer one, it is the finest step that was run" if free_checked.startswith("not checked")
-                 else f"the choice was checked on {free_checked}")
     text = (f"The rungs with aging (M3 and the joint fit) were grown at the step {float(value['chosen_step_aged']):g}, the default step divided by "
             f"{value['chosen_divisor_aged']}; the choice was checked on {value['checked_on_aged']}. The other rungs were grown at the step "
-            f"{float(value['chosen_step_aging_free']):g}, the default step divided by {value['chosen_divisor_aging_free']}; {free_text}. "
+            f"{float(value['chosen_step_aging_free']):g}, the default step divided by {value['chosen_divisor_aging_free']}; {checked_on_free(path)}. "
             "The check and its figures are in ladder_step.md.")
     return ["## Simulator step", "", text, ""]
