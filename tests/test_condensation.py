@@ -138,10 +138,10 @@ def arrays_of(version, group, rung, index):
     """The monthly arrays of one simulated network, the names of ladder_runs.measure: the links of the real group, and drawn counts for the tops."""
     rng = rng_of("net", version, group, rung, index)
     links = monthly_links(group)
-    top1 = np.floor(links * rng.uniform(0.1, 0.5, 34)).astype(np.int64)
+    top1 = np.maximum(np.minimum(links, 1), np.floor(links * rng.uniform(0.1, 0.5, 34)).astype(np.int64))   # a month with a link has a top model
     top10 = np.floor(top1 + (links - top1) * rng.uniform(0.3, 0.9, 34)).astype(np.int64)
     so_far = rng.uniform(0.05, 0.4, 34)
-    begun = np.cumsum(links) > 0
+    begun = np.array([counted(group, "so_far", 1, m)[1] for m in MONTHS]) > 0
     return {"links": links, "top1_new": top1, "top10_new": top10, "top1_so_far": np.where(begun, so_far, np.nan),
             "top10_so_far": np.where(begun, so_far + 0.3, np.nan), "kmax_over_n": np.array(0.02 + 0.05 * rng.random())}
 
@@ -315,9 +315,9 @@ def test_bands_from_replicates(out):
                     there = has
                 else:
                     matrix = np.array([a[f"top{top}_so_far"] for a in nets])
-                    there = np.cumsum(nets[0]["links"]) > 0
+                    there = np.isfinite(matrix[0])
                 rows = pick(ran.table, version, group, rung, reading, top)
-                real = pick(ran.table, version, group, "real", reading, top)["share"].to_numpy(float)
+                real = np.array([counted(group, reading, top, m)[0] for m in MONTHS])   # not the written share, which is cut to 8 digits: a share on a limit is inside
                 for column, wanted in (("share", np.median(matrix[:, there], axis=0)), ("lo", np.percentile(matrix[:, there], 2.5, axis=0)), ("hi", np.percentile(matrix[:, there], 97.5, axis=0))):
                     np.testing.assert_allclose(rows[column].to_numpy(float)[there], wanted, rtol=1e-7)
                     assert rows[column][~there].isna().all()
@@ -332,7 +332,7 @@ def test_bands_from_replicates(out):
                 truth = np.nanmean(real[-12:])
                 assert number(ran.numbers, version, group, rung, f"{name}_last12_real") == ("above" if truth > hi else "below" if truth < lo else "inside")
                 low, high = np.percentile(matrix[:, there], [2.5, 97.5], axis=0)
-                months = {"above": int((real[there] > high * (1 + 1e-9)).sum()), "below": int((real[there] < low * (1 - 1e-9)).sum())}
+                months = {"above": int((real[there] > high).sum()), "below": int((real[there] < low).sum())}
                 assert {k: int(number(ran.numbers, version, group, rung, f"{name}_months_{k}")) for k in months} == months
                 assert int(number(ran.numbers, version, group, rung, f"{name}_months_inside")) == int(there.sum()) - sum(months.values())
         k = [float(a["kmax_over_n"]) for a in nets]
