@@ -1,4 +1,4 @@
-Of 105 comparisons of a rung with the real network on a counted statistic (version, rung and statistic), 96 fail.
+Of 120 comparisons of a rung with the real network on a counted statistic (version, rung and statistic), 110 fail.
 On full, M0 uniform fails all five counted statistics: degree shape (largest gap of the CCDFs 0.108 against a limit of 0.0015 and a median of 0.000888; the real tail is heavier than the median curve; miss 0.107); leaf share (real 0.939, simulated median 0.492, 95% band 0.491 to 0.492; the real value lies above the band; miss 0.447); top-10 edge share (real 0.316, simulated median 0.000374, 95% band 0.000345 to 0.000399; the real value lies above the band; miss 0.316); month-to-month top-20 overlap (real 0.6, simulated median 0, 95% band 0 to 0; the real value lies above the band; miss 0.6); depth (mean over the four families) (real 1.91, simulated median 9.23, 95% band 8.92 to 9.67; the real value lies below the band; miss -7.32).
 On full, M1 Price fails four of five counted statistics: degree shape (largest gap of the CCDFs 0.0996 against a limit of 0.00925 and a median of 0.0041; the real tail is heavier than the median curve; miss 0.0955); leaf share (real 0.939, simulated median 0.95, 95% band 0.95 to 0.951; the real value lies below the band; miss -0.0117); top-10 edge share (real 0.316, simulated median 0.647, 95% band 0.611 to 0.677; the real value lies below the band; miss -0.331); month-to-month top-20 overlap (real 0.6, simulated median 0.9, 95% band 0.824 to 0.95; the real value lies below the band; miss -0.3).
 On full, M1' superlinear fails all five counted statistics: degree shape (largest gap of the CCDFs 0.12 against a limit of 0.00859 and a median of 0.00446; the real tail is heavier than the median curve; miss 0.115); leaf share (real 0.939, simulated median 0.956, 95% band 0.955 to 0.957; the real value lies below the band; miss -0.0173); top-10 edge share (real 0.316, simulated median 0.737, 95% band 0.705 to 0.766; the real value lies below the band; miss -0.42); month-to-month top-20 overlap (real 0.6, simulated median 0.85, 95% band 0.8 to 0.95; the real value lies below the band; miss -0.25); depth (mean over the four families) (real 1.91, simulated median 1.33, 95% band 1.26 to 1.63; the real value lies above the band; miss 0.586).
@@ -6,6 +6,7 @@ On full, M2 fitness fails four of five counted statistics: degree shape (largest
 On full, M3 fitness + aging fails all five counted statistics: degree shape (largest gap of the CCDFs 0.0663 against a limit of 0.0547 and a median of 0.0187; the real tail is heavier than the median curve; miss 0.0475); leaf share (real 0.939, simulated median 0.973, 95% band 0.968 to 0.979; the real value lies below the band; miss -0.0341); top-10 edge share (real 0.316, simulated median 0.66, 95% band 0.419 to 0.849; the real value lies below the band; miss -0.343); month-to-month top-20 overlap (real 0.6, simulated median 0.9, 95% band 0.8 to 0.95; the real value lies below the band; miss -0.3); depth (mean over the four families) (real 1.91, simulated median 5.61, 95% band 4.48 to 6.91; the real value lies below the band; miss -3.7).
 On full, joint fit (popularity + aging) fails all five counted statistics: degree shape (largest gap of the CCDFs 0.236 against a limit of 0.0456 and a median of 0.0225; the real tail is heavier than the median curve; miss 0.213); leaf share (real 0.939, simulated median 0.97, 95% band 0.964 to 0.972; the real value lies below the band; miss -0.0312); top-10 edge share (real 0.316, simulated median 0.878, 95% band 0.772 to 0.924; the real value lies below the band; miss -0.562); month-to-month top-20 overlap (real 0.6, simulated median 0.8, 95% band 0.65 to 0.9; the real value lies below the band; miss -0.2); depth (mean over the four families) (real 1.91, simulated median 3.88, 95% band 2.64 to 5.57; the real value lies below the band; miss -1.97).
 On full, fitness without popularity fails all five counted statistics: degree shape (largest gap of the CCDFs 0.206 against a limit of 0.00498 and a median of 0.00258; the real tail is lighter than the median curve; miss 0.203); leaf share (real 0.939, simulated median 0.873, 95% band 0.872 to 0.874; the real value lies above the band; miss 0.0656); top-10 edge share (real 0.316, simulated median 0.00823, 95% band 0.00689 to 0.00971; the real value lies above the band; miss 0.308); month-to-month top-20 overlap (real 0.6, simulated median 0.15, 95% band 0.1 to 0.226; the real value lies above the band; miss 0.45); depth (mean over the four families) (real 1.91, simulated median 9.18, 95% band 8.03 to 10.5; the real value lies below the band; miss -7.27).
+On full, M1' at the upper limit of beta fails all five counted statistics: degree shape (largest gap of the CCDFs 0.266 against a limit of 0.0184 and a median of 0.00585; the real tail is heavier than the median curve; miss 0.26); leaf share (real 0.939, simulated median 0.965, 95% band 0.962 to 0.967; the real value lies below the band; miss -0.0267); top-10 edge share (real 0.316, simulated median 0.92, 95% band 0.905 to 0.927; the real value lies below the band; miss -0.604); month-to-month top-20 overlap (real 0.6, simulated median 0.75, 95% band 0.65 to 0.9; the real value lies below the band; miss -0.15); depth (mean over the four families) (real 1.91, simulated median 1.05, 95% band 1.03 to 1.4; the real value lies above the band; miss 0.857).
 On no_swarm, M0 uniform fails all five counted statistics: degree shape (largest gap of the CCDFs 0.104 against a limit of 0.00198 and a median of 0.000983; the real tail is heavier than the median curve; miss 0.103); leaf share (real 0.919, simulated median 0.492, 95% band 0.491 to 0.493; the real value lies above the band; miss 0.427); top-10 edge share (real 0.163, simulated median 0.000487, 95% band 0.000455 to 0.000521; the real value lies above the band; miss 0.162); month-to-month top-20 overlap (real 0.6, simulated median 0, 95% band 0 to 0; the real value lies above the band; miss 0.6); depth (mean over the four families) (real 2.14, simulated median 8.87, 95% band 8.55 to 9.38; the real value lies below the band; miss -6.73).
 On no_swarm, M1 Price fails four of five counted statistics: degree shape (largest gap of the CCDFs 0.102 against a limit of 0.00759 and a median of 0.0035; the real tail is heavier than the median curve; miss 0.0988); leaf share (real 0.919, simulated median 0.916, 95% band 0.915 to 0.917; the real value lies above the band; miss 0.00275); top-10 edge share (real 0.163, simulated median 0.47, 95% band 0.422 to 0.499; the real value lies below the band; miss -0.307); month-to-month top-20 overlap (real 0.6, simulated median 0.9, 95% band 0.824 to 0.95; the real value lies below the band; miss -0.3).
 On no_swarm, M1' superlinear fails all five counted statistics: degree shape (largest gap of the CCDFs 0.114 against a limit of 0.00752 and a median of 0.00372; the real tail is heavier than the median curve; miss 0.11); leaf share (real 0.919, simulated median 0.921, 95% band 0.92 to 0.922; the real value lies below the band; miss -0.00226); top-10 edge share (real 0.163, simulated median 0.531, 95% band 0.495 to 0.569; the real value lies below the band; miss -0.368); month-to-month top-20 overlap (real 0.6, simulated median 0.9, 95% band 0.8 to 0.95; the real value lies below the band; miss -0.3); depth (mean over the four families) (real 2.14, simulated median 1.53, 95% band 1.41 to 1.82; the real value lies above the band; miss 0.607).
@@ -13,6 +14,7 @@ On no_swarm, M2 fitness fails four of five counted statistics: degree shape (lar
 On no_swarm, M3 fitness + aging fails all five counted statistics: degree shape (largest gap of the CCDFs 0.1 against a limit of 0.0636 and a median of 0.0162; the real tail is lighter than the median curve; miss 0.0842); leaf share (real 0.919, simulated median 0.946, 95% band 0.942 to 0.958; the real value lies below the band; miss -0.0271); top-10 edge share (real 0.163, simulated median 0.432, 95% band 0.264 to 0.721; the real value lies below the band; miss -0.269); month-to-month top-20 overlap (real 0.6, simulated median 0.9, 95% band 0.75 to 0.9; the real value lies below the band; miss -0.3); depth (mean over the four families) (real 2.14, simulated median 5.99, 95% band 4.83 to 7.3; the real value lies below the band; miss -3.85).
 On no_swarm, joint fit (popularity + aging) fails four of five counted statistics: degree shape (largest gap of the CCDFs 0.123 against a limit of 0.0538 and a median of 0.023; the real tail is heavier than the median curve; miss 0.0997); top-10 edge share (real 0.163, simulated median 0.662, 95% band 0.465 to 0.792; the real value lies below the band; miss -0.499); month-to-month top-20 overlap (real 0.6, simulated median 0.85, 95% band 0.7 to 0.9; the real value lies below the band; miss -0.25); depth (mean over the four families) (real 2.14, simulated median 4.18, 95% band 2.95 to 6.1; the real value lies below the band; miss -2.04).
 On no_swarm, fitness without popularity fails all five counted statistics: degree shape (largest gap of the CCDFs 0.145 against a limit of 0.00417 and a median of 0.00247; the real tail is lighter than the median curve; miss 0.143); leaf share (real 0.919, simulated median 0.818, 95% band 0.816 to 0.819; the real value lies above the band; miss 0.101); top-10 edge share (real 0.163, simulated median 0.00648, 95% band 0.00561 to 0.00774; the real value lies above the band; miss 0.156); month-to-month top-20 overlap (real 0.6, simulated median 0.15, 95% band 0.1 to 0.25; the real value lies above the band; miss 0.45); depth (mean over the four families) (real 2.14, simulated median 8.86, 95% band 7.67 to 10.1; the real value lies below the band; miss -6.72).
+On no_swarm, M1' at the upper limit of beta fails all five counted statistics: degree shape (largest gap of the CCDFs 0.239 against a limit of 0.0099 and a median of 0.00382; the real tail is heavier than the median curve; miss 0.236); leaf share (real 0.919, simulated median 0.936, 95% band 0.934 to 0.937; the real value lies below the band; miss -0.0174); top-10 edge share (real 0.163, simulated median 0.829, 95% band 0.803 to 0.846; the real value lies below the band; miss -0.666); month-to-month top-20 overlap (real 0.6, simulated median 0.85, 95% band 0.7 to 0.95; the real value lies below the band; miss -0.25); depth (mean over the four families) (real 2.14, simulated median 1.12, 95% band 1.06 to 1.55; the real value lies above the band; miss 1.02).
 On quant_collapsed, M0 uniform fails all five counted statistics: degree shape (largest gap of the CCDFs 0.126 against a limit of 0.00206 and a median of 0.00112; the real tail is heavier than the median curve; miss 0.125); leaf share (real 0.967, simulated median 0.489, 95% band 0.488 to 0.49; the real value lies above the band; miss 0.478); top-10 edge share (real 0.396, simulated median 0.000459, 95% band 0.000424 to 0.000486; the real value lies above the band; miss 0.396); month-to-month top-20 overlap (real 0.65, simulated median 0, 95% band 0 to 0; the real value lies above the band; miss 0.65); depth (mean over the four families) (real 1.59, simulated median 8.92, 95% band 8.58 to 9.29; the real value lies below the band; miss -7.34).
 On quant_collapsed, M1 Price fails four of five counted statistics: degree shape (largest gap of the CCDFs 0.0535 against a limit of 0.014 and a median of 0.0074; the real tail is lighter than the median curve; miss 0.0461); leaf share (real 0.967, simulated median 0.976, 95% band 0.976 to 0.977; the real value lies below the band; miss -0.00951); top-10 edge share (real 0.396, simulated median 0.816, 95% band 0.766 to 0.845; the real value lies below the band; miss -0.419); month-to-month top-20 overlap (real 0.65, simulated median 0.85, 95% band 0.8 to 0.95; the real value lies below the band; miss -0.2).
 On quant_collapsed, M1' superlinear fails all five counted statistics: degree shape (largest gap of the CCDFs 0.0523 against a limit of 0.0158 and a median of 0.00788; the real tail is lighter than the median curve; miss 0.0444); leaf share (real 0.967, simulated median 0.977, 95% band 0.976 to 0.978; the real value lies below the band; miss -0.00975); top-10 edge share (real 0.396, simulated median 0.817, 95% band 0.768 to 0.85; the real value lies below the band; miss -0.421); month-to-month top-20 overlap (real 0.65, simulated median 0.85, 95% band 0.8 to 0.926; the real value lies below the band; miss -0.2); depth (mean over the four families) (real 1.59, simulated median 1.17, 95% band 1.11 to 1.42; the real value lies above the band; miss 0.419).
@@ -20,16 +22,17 @@ On quant_collapsed, M2 fitness fails three of five counted statistics: leaf shar
 On quant_collapsed, M3 fitness + aging fails all five counted statistics: degree shape (largest gap of the CCDFs 0.0786 against a limit of 0.0626 and a median of 0.0253; the real tail is lighter than the median curve; miss 0.0533); leaf share (real 0.967, simulated median 0.989, 95% band 0.987 to 0.991; the real value lies below the band; miss -0.0218); top-10 edge share (real 0.396, simulated median 0.821, 95% band 0.581 to 0.927; the real value lies below the band; miss -0.425); month-to-month top-20 overlap (real 0.65, simulated median 0.9, 95% band 0.8 to 0.95; the real value lies below the band; miss -0.25); depth (mean over the four families) (real 1.59, simulated median 4.21, 95% band 3.36 to 5.26; the real value lies below the band; miss -2.62).
 On quant_collapsed, joint fit (popularity + aging) fails four of five counted statistics: leaf share (real 0.967, simulated median 0.981, 95% band 0.979 to 0.982; the real value lies below the band; miss -0.014); top-10 edge share (real 0.396, simulated median 0.887, 95% band 0.767 to 0.927; the real value lies below the band; miss -0.491); month-to-month top-20 overlap (real 0.65, simulated median 0.85, 95% band 0.7 to 0.926; the real value lies below the band; miss -0.2); depth (mean over the four families) (real 1.59, simulated median 2.63, 95% band 1.89 to 3.48; the real value lies below the band; miss -1.04).
 On quant_collapsed, fitness without popularity fails all five counted statistics: degree shape (largest gap of the CCDFs 0.304 against a limit of 0.00724 and a median of 0.00408; the real tail is lighter than the median curve; miss 0.299); leaf share (real 0.967, simulated median 0.927, 95% band 0.926 to 0.928; the real value lies above the band; miss 0.04); top-10 edge share (real 0.396, simulated median 0.0187, 95% band 0.0154 to 0.023; the real value lies above the band; miss 0.377); month-to-month top-20 overlap (real 0.65, simulated median 0.3, 95% band 0.25 to 0.4; the real value lies above the band; miss 0.35); depth (mean over the four families) (real 1.59, simulated median 8.87, 95% band 7.7 to 10.4; the real value lies below the band; miss -7.28).
+On quant_collapsed, M1' at the upper limit of beta fails four of five counted statistics: degree shape (largest gap of the CCDFs 0.0607 against a limit of 0.0215 and a median of 0.00888; the real tail is heavier than the median curve; miss 0.0518); leaf share (real 0.967, simulated median 0.978, 95% band 0.977 to 0.98; the real value lies below the band; miss -0.0116); top-10 edge share (real 0.396, simulated median 0.924, 95% band 0.899 to 0.935; the real value lies below the band; miss -0.528); depth (mean over the four families) (real 1.59, simulated median 1.04, 95% band 1.03 to 1.3; the real value lies above the band; miss 0.545).
 
 # The ladder against the real network: where each rule fails (MODEL-03)
 
-Each rung is grown 100 times per version on the arrival schedule of the real network (the pooled four-family network, and each family on its own roots and arrivals for the depth), from parameters measured in Phases 5 to 7, and set against the real network on the five counted statistics. Generated by `rq2_growth/ladder_table.py` from the frozen v1 data and the replicate files of `rq2_growth/ladder_run.py`; nothing in it depends on when it was made.
+Each rung is grown 100 times per version on the arrival schedule of the real network (the pooled four-family network, and each family on its own roots and arrivals for the depth), from parameters measured in Phases 5 to 7 (M1′ upper excepted: its a was fitted in Phase 8), and set against the real network on the five counted statistics. Generated by `rq2_growth/ladder_table.py` from the frozen v1 data and the replicate files of `rq2_growth/ladder_run.py`; nothing in it depends on when it was made.
 
 ## The rule
 
-A rung fails a counted statistic when the real value lies outside the central 95% of its simulated networks, from the 2.5 to the 97.5 percentile; a value on a limit is inside (D-06). The table also gives the direction and the size of the miss against the median, so that rungs can be compared when all of them fail. Degree shape is a distance between CCDFs and has its own reading: 2026-12-20, the owner: a rung fails on degree shape when the largest gap of the real network's CCDF to the median of the rung's own networks is larger than that of 95% of its simulated networks (the owner was asked "Should a model fail on degree shape when the real network is further from its median curve than 95% of its own simulations?" and answered "yes to all"). Five statistics count (D-08): degree shape, leaf share, top-10 edge share, the month-to-month top-20 overlap (children received in the month, 34 months) and depth averaged over the four families, seed by seed. Shown and not counted: the share of new links to young models, because the fitted age curve nearly fixes it, and the depth of each family. The tail slope is a diagnostic (D-15), with no fail and no vote. The rule, the steps, the seeds and every parameter were fixed in code and committed before the first network with aging was read, and nothing was changed after the first score (D-07).
+A rung fails a counted statistic when the real value lies outside the central 95% of its simulated networks, from the 2.5 to the 97.5 percentile; a value on a limit is inside (D-06). The table also gives the direction and the size of the miss against the median, so that rungs can be compared when all of them fail. Degree shape is a distance between CCDFs and has its own reading: 2026-12-20, the owner: a rung fails on degree shape when the largest gap of the real network's CCDF to the median of the rung's own networks is larger than that of 95% of its simulated networks (the owner was asked "Should a model fail on degree shape when the real network is further from its median curve than 95% of its own simulations?" and answered "yes to all"). Five statistics count (D-08): degree shape, leaf share, top-10 edge share, the month-to-month top-20 overlap (children received in the month, 34 months) and depth averaged over the four families, seed by seed. Shown and not counted: the share of new links to young models, because the fitted age curve nearly fixes it, and the depth of each family. The tail slope is a diagnostic (D-15), with no fail and no vote. The rule, the steps, the seeds and every parameter of the seven required rungs were fixed in code and committed before the first network with aging was read, and nothing of them was changed after the first score (D-07). The optional rung M1′ upper was added after the first score: the run was planned before it, its a was fitted and its networks were grown after it, and it has no part in the verdict.
 
-Depth is the mean breadth-first distance of a model to the nearest model without a parent, by the same code for the real network of a family and for the network grown for it; it is not the generation column restricted to the family. Depth is compared with networks grown from the observed roots and arrivals of the family. ln n and half ln n stand only as reference values beside depth, as the mean over the four families' node counts (below); they enter no score.
+Depth is the mean breadth-first distance of a model to the nearest model without a parent, by the same code for the real network of a family and for the network grown for it; it is not the generation column restricted to the family. Depth is compared with networks grown from the observed roots and arrivals of the family. ln n and half ln n stand only as reference values beside depth, as the mean over the four families' node counts: full 11.3 and 5.65; no_swarm 11.1 and 5.53; quant_collapsed 11 and 5.51; they enter no score.
 
 ## M3 against the joint fit (D-07)
 
@@ -57,6 +60,26 @@ One rung is called closer only if it is closer to the real value, by |real - med
 
 Wins per version: full M3 2, joint 3, tie 0; no_swarm M3 2, joint 3, tie 0; quant_collapsed M3 1, joint 4, tie 0.
 
+How firm this is. This is a reading beside the rule: it was added after the scores were seen, and it changes no vote and not the verdict. The networks of each of the two rungs are drawn again 5,000 times with replacement, as many as there are, and the votes are read again from their medians. On full the joint fit has 3 wins, exactly the 3 that the rule needs, and has at least 3 in 100% of the draws; on no_swarm the joint fit has 3 wins, exactly the 3 that the rule needs, and has at least 3 in 71.1% of the draws; on quant_collapsed the joint fit has 4 wins, 1 above the 3 that the rule needs, and has at least 3 in 100% of the draws. In 71.1% of the draws the verdict stays as it is; in 28.9% it would read "the held-out data do not separate them". The draws hold the randomness of the networks only, not the uncertainty of the parameters.
+
+| version | statistic | vote | the vote stays | M3 closer | the joint fit closer | tie |
+|---|---|---|---:|---:|---:|---:|
+| full | degree shape | M3 | 100% | 100% | 0% | 0% |
+| full | leaf share | the joint fit | 100% | 0% | 100% | 0% |
+| full | top-10 edge share | M3 | 100% | 100% | 0% | 0% |
+| full | month-to-month top-20 overlap | the joint fit | 100% | 0% | 100% | 0% |
+| full | depth (mean over the four families) | the joint fit | 100% | 0% | 100% | 0% |
+| no_swarm | degree shape | M3 | 100% | 100% | 0% | 0% |
+| no_swarm | leaf share | the joint fit | 100% | 0% | 100% | 0% |
+| no_swarm | top-10 edge share | M3 | 100% | 100% | 0% | 0% |
+| no_swarm | month-to-month top-20 overlap | the joint fit | 71.1% | 0% | 71.1% | 28.9% |
+| no_swarm | depth (mean over the four families) | the joint fit | 100% | 0% | 100% | 0% |
+| quant_collapsed | degree shape | the joint fit | 100% | 0% | 100% | 0% |
+| quant_collapsed | leaf share | the joint fit | 100% | 0% | 100% | 0% |
+| quant_collapsed | top-10 edge share | M3 | 100% | 100% | 0% | 0% |
+| quant_collapsed | month-to-month top-20 overlap | the joint fit | 100% | 0% | 100% | 0% |
+| quant_collapsed | depth (mean over the four families) | the joint fit | 100% | 0% | 100% | 0% |
+
 ## The rungs
 
 - M0: M0 uniform
@@ -66,8 +89,11 @@ Wins per version: full M3 2, joint 3, tie 0; no_swarm M3 2, joint 3, tie 0; quan
 - M3: M3 fitness + aging
 - joint: joint fit (popularity + aging)
 - gamma: fitness without popularity
+- M1′ upper: M1' at the upper limit of beta
 
-M1′ at the measured beta is M1 in all but name: its exponent is the measured headline beta of each group (full 1.01, no_swarm 1.01, quant_collapsed 1 on the pooled network), which is so close to 1 that the two rungs are nearly the same network, and the table gives them separate rows only so that this can be seen. A difference between their rows is the difference between beta = 1 and the measured beta, and the random draws of 100 networks each, nothing more.
+M1′ is grown with the measured headline beta of each group as its exponent, M1 with 1. On the pooled network it is close to 1 (full 1.01, no_swarm 1.01, quant_collapsed 1.00); the family networks, which give the depth, are grown with the exponent of each family: full 1.02 to 1.09 (furthest from 1: Gemma); no_swarm 1.02 to 1.09 (furthest from 1: Gemma); quant_collapsed 0.99 to 1.21 (furthest from 1: Gemma). Both take the same offset a, so they differ in two things: the exponent, and that a was fitted together with the measured exponent and so belongs to M1′; M1 keeps it at the exponent 1. By the counted statistics the two rungs are not the same network. On full, M1′ fails depth (mean over the four families) and M1 does not (the real value lies above the band). On no_swarm, both fail leaf share, M1 with the real value above the band and M1′ with it below; M1′ fails depth (mean over the four families) and M1 does not (the real value lies above the band). On quant_collapsed, M1′ fails depth (mean over the four families) and M1 does not (the real value lies above the band).
+
+M1′ upper is the same rule at the largest exponent that the data allow: beta is the upper end of the 95% interval of the measured beta of each group (full 1.09, no_swarm 1.09, quant_collapsed 1.06 on the pooled network), and a is fitted again at that beta (ladder_params.csv). The run was planned before the first score (D-03); its a was fitted after it, on the links of the headline fit and on no statistic of this table. It has no part in the comparison of M3 with the joint fit.
 
 ## Results
 
@@ -154,6 +180,17 @@ Every row of the table, one version at a time. A shown row has no fail: its dire
 | gamma | depth of Qwen | shown | 1.62 | 8.78 | 7.17 to 11.5 | below |  | -7.16 | 4.42 | 100 | 0.000156 |
 | gamma | depth of Gemma | shown | 1.81 | 9.68 | 7.09 to 13.1 | below |  | -7.87 | 4.35 | 100 | 0.000156 |
 | gamma | tail slope | diagnostic | 1.94 | 1.97 | 1.96 to 1.97 | below |  | -0.0279 | n/a | 100 | 0.000156 |
+| M1′ upper | degree shape | counted | 0.266 | 0.00585 | up to 0.0184 | real tail heavier | yes | 0.26 | 0.266 | 100 | 0.000156 |
+| M1′ upper | leaf share | counted | 0.939 | 0.965 | 0.962 to 0.967 | below | yes | -0.0267 | 0.0284 | 100 | 0.000156 |
+| M1′ upper | top-10 edge share | counted | 0.316 | 0.92 | 0.905 to 0.927 | below | yes | -0.604 | 1.91 | 100 | 0.000156 |
+| M1′ upper | month-to-month top-20 overlap | counted | 0.6 | 0.75 | 0.65 to 0.9 | below | yes | -0.15 | 0.25 | 100 | 0.000156 |
+| M1′ upper | depth (mean over the four families) | counted | 1.91 | 1.05 | 1.03 to 1.4 | above | yes | 0.857 | 0.448 | 100 | 0.000156 |
+| M1′ upper | young share | shown | 0.276 | 0.00368 | 0.00338 to 0.00405 | above |  | 0.273 | 0.987 | 100 | 0.000156 |
+| M1′ upper | depth of Llama | shown | 1.99 | 1.06 | 1.04 to 1.97 | above |  | 0.93 | 0.467 | 100 | 0.000156 |
+| M1′ upper | depth of Mistral | shown | 2.22 | 1.04 | 1.03 to 1.92 | above |  | 1.18 | 0.531 | 100 | 0.000156 |
+| M1′ upper | depth of Qwen | shown | 1.62 | 1.03 | 1.03 to 1.29 | above |  | 0.586 | 0.362 | 100 | 0.000156 |
+| M1′ upper | depth of Gemma | shown | 1.81 | 1.01 | 1.01 to 2 | inside |  | 0.804 | 0.444 | 100 | 0.000156 |
+| M1′ upper | tail slope | diagnostic | 1.94 | 2.33 | 2.24 to 2.41 | below |  | -0.386 | n/a | 100 | 0.000156 |
 
 **no_swarm**
 
@@ -236,6 +273,17 @@ Every row of the table, one version at a time. A shown row has no fail: its dire
 | gamma | depth of Qwen | shown | 1.87 | 8.55 | 7.28 to 10.3 | below |  | -6.68 | 3.58 | 100 | 0.000156 |
 | gamma | depth of Gemma | shown | 2.47 | 8.59 | 6.92 to 11.6 | below |  | -6.12 | 2.48 | 100 | 0.000156 |
 | gamma | tail slope | diagnostic | 1.95 | 2.15 | 2.14 to 2.16 | below |  | -0.206 | n/a | 100 | 0.000156 |
+| M1′ upper | degree shape | counted | 0.239 | 0.00382 | up to 0.0099 | real tail heavier | yes | 0.236 | 0.239 | 100 | 0.000156 |
+| M1′ upper | leaf share | counted | 0.919 | 0.936 | 0.934 to 0.937 | below | yes | -0.0174 | 0.0189 | 100 | 0.000156 |
+| M1′ upper | top-10 edge share | counted | 0.163 | 0.829 | 0.803 to 0.846 | below | yes | -0.666 | 4.1 | 100 | 0.000156 |
+| M1′ upper | month-to-month top-20 overlap | counted | 0.6 | 0.85 | 0.7 to 0.95 | below | yes | -0.25 | 0.417 | 100 | 0.000156 |
+| M1′ upper | depth (mean over the four families) | counted | 2.14 | 1.12 | 1.06 to 1.55 | above | yes | 1.02 | 0.476 | 100 | 0.000156 |
+| M1′ upper | young share | shown | 0.277 | 0.0104 | 0.00976 to 0.0109 | above |  | 0.267 | 0.963 | 100 | 0.000156 |
+| M1′ upper | depth of Llama | shown | 1.99 | 1.05 | 1.04 to 1.98 | above |  | 0.939 | 0.471 | 100 | 0.000156 |
+| M1′ upper | depth of Mistral | shown | 2.22 | 1.04 | 1.03 to 2.16 | above |  | 1.18 | 0.532 | 100 | 0.000156 |
+| M1′ upper | depth of Qwen | shown | 1.87 | 1.19 | 1.11 to 1.89 | inside |  | 0.682 | 0.365 | 100 | 0.000156 |
+| M1′ upper | depth of Gemma | shown | 2.47 | 1.04 | 1.03 to 2.51 | inside |  | 1.42 | 0.577 | 100 | 0.000156 |
+| M1′ upper | tail slope | diagnostic | 1.95 | 2.28 | 2.22 to 2.35 | below |  | -0.337 | n/a | 100 | 0.000156 |
 
 **quant_collapsed**
 
@@ -318,12 +366,23 @@ Every row of the table, one version at a time. A shown row has no fail: its dire
 | gamma | depth of Qwen | shown | 1.47 | 8.78 | 6.27 to 12.7 | below |  | -7.31 | 4.98 | 100 | 0.000156 |
 | gamma | depth of Gemma | shown | 1.51 | 9.33 | 7.33 to 12.8 | below |  | -7.82 | 5.19 | 100 | 0.000156 |
 | gamma | tail slope | diagnostic | 1.77 | 1.77 | 1.76 to 1.78 | inside |  | -0.00242 | n/a | 100 | 0.000156 |
+| M1′ upper | degree shape | counted | 0.0607 | 0.00888 | up to 0.0215 | real tail heavier | yes | 0.0518 | 0.0607 | 100 | 0.000156 |
+| M1′ upper | leaf share | counted | 0.967 | 0.978 | 0.977 to 0.98 | below | yes | -0.0116 | 0.012 | 100 | 0.000156 |
+| M1′ upper | top-10 edge share | counted | 0.396 | 0.924 | 0.899 to 0.935 | below | yes | -0.528 | 1.33 | 100 | 0.000156 |
+| M1′ upper | month-to-month top-20 overlap | counted | 0.65 | 0.8 | 0.65 to 0.876 | inside | no | -0.15 | 0.231 | 100 | 0.000156 |
+| M1′ upper | depth (mean over the four families) | counted | 1.59 | 1.04 | 1.03 to 1.3 | above | yes | 0.545 | 0.344 | 100 | 0.000156 |
+| M1′ upper | young share | shown | 0.145 | 0.00205 | 0.00178 to 0.00234 | above |  | 0.143 | 0.986 | 100 | 0.000156 |
+| M1′ upper | depth of Llama | shown | 1.64 | 1.05 | 1.03 to 1.9 | inside |  | 0.592 | 0.361 | 100 | 0.000156 |
+| M1′ upper | depth of Mistral | shown | 1.73 | 1.04 | 1.03 to 1.99 | inside |  | 0.688 | 0.398 | 100 | 0.000156 |
+| M1′ upper | depth of Qwen | shown | 1.47 | 1.05 | 1.03 to 1.24 | above |  | 0.42 | 0.286 | 100 | 0.000156 |
+| M1′ upper | depth of Gemma | shown | 1.51 | 1 | 1 to 1.61 | inside |  | 0.506 | 0.336 | 100 | 0.000156 |
+| M1′ upper | tail slope | diagnostic | 1.77 | 2.09 | 2.01 to 2.18 | below |  | -0.325 | n/a | 100 | 0.000156 |
 
 ## Fitness without popularity (D-05)
 
 On full, fitness without popularity fails five of the five counted statistics: degree shape (rungs with popularity that do not fail it: none); leaf share (rungs with popularity that do not fail it: none); top-10 edge share (rungs with popularity that do not fail it: none); month-to-month top-20 overlap (rungs with popularity that do not fail it: none); depth (mean over the four families) (rungs with popularity that do not fail it: M1 and M2).
 On no_swarm, fitness without popularity fails five of the five counted statistics: degree shape (rungs with popularity that do not fail it: none); leaf share (rungs with popularity that do not fail it: joint); top-10 edge share (rungs with popularity that do not fail it: none); month-to-month top-20 overlap (rungs with popularity that do not fail it: none); depth (mean over the four families) (rungs with popularity that do not fail it: M1 and M2).
-On quant_collapsed, fitness without popularity fails five of the five counted statistics: degree shape (rungs with popularity that do not fail it: M2 and joint); leaf share (rungs with popularity that do not fail it: none); top-10 edge share (rungs with popularity that do not fail it: none); month-to-month top-20 overlap (rungs with popularity that do not fail it: none); depth (mean over the four families) (rungs with popularity that do not fail it: M1 and M2).
+On quant_collapsed, fitness without popularity fails five of the five counted statistics: degree shape (rungs with popularity that do not fail it: M2 and joint); leaf share (rungs with popularity that do not fail it: none); top-10 edge share (rungs with popularity that do not fail it: none); month-to-month top-20 overlap (rungs with popularity that do not fail it: M1′ upper); depth (mean over the four families) (rungs with popularity that do not fail it: M1 and M2).
 A statistic that this rung misses and some rung with popularity does not miss is consistent with popularity being needed for it; a statistic that every rung misses says nothing about popularity.
 
 ## The tail slope (diagnostic, D-15)
@@ -339,6 +398,7 @@ diagnostic (D-15): x_min 5, the pooled four-family network, models with at least
 | full | M3 | 1.94 | 1.84 | 1.79 to 1.93 | above | 0 |
 | full | joint | 1.94 | 2 | 1.9 to 2.16 | inside | 0 |
 | full | gamma | 1.94 | 1.97 | 1.96 to 1.97 | below | 0 |
+| full | M1′ upper | 1.94 | 2.33 | 2.24 to 2.41 | below | 0 |
 | no_swarm | M0 | 1.95 | 3 | 3 to 3 | below | 0 |
 | no_swarm | M1 | 1.95 | 2 | 1.98 to 2.02 | below | 0 |
 | no_swarm | M1′ | 1.95 | 2.01 | 1.99 to 2.04 | below | 0 |
@@ -346,6 +406,7 @@ diagnostic (D-15): x_min 5, the pooled four-family network, models with at least
 | no_swarm | M3 | 1.95 | 1.92 | 1.87 to 2.07 | inside | 0 |
 | no_swarm | joint | 1.95 | 2.12 | 2.01 to 2.31 | below | 0 |
 | no_swarm | gamma | 1.95 | 2.15 | 2.14 to 2.16 | below | 0 |
+| no_swarm | M1′ upper | 1.95 | 2.28 | 2.22 to 2.35 | below | 0 |
 | quant_collapsed | M0 | 1.77 | 3 | 3 to 3 | below | 0 |
 | quant_collapsed | M1 | 1.77 | 1.9 | 1.85 to 1.95 | below | 0 |
 | quant_collapsed | M1′ | 1.77 | 1.9 | 1.85 to 1.95 | below | 0 |
@@ -353,6 +414,7 @@ diagnostic (D-15): x_min 5, the pooled four-family network, models with at least
 | quant_collapsed | M3 | 1.77 | 1.74 | 1.66 to 1.87 | inside | 0 |
 | quant_collapsed | joint | 1.77 | 1.94 | 1.82 to 2.1 | below | 0 |
 | quant_collapsed | gamma | 1.77 | 1.77 | 1.76 to 1.78 | inside | 0 |
+| quant_collapsed | M1′ upper | 1.77 | 2.09 | 2.01 to 2.18 | below | 0 |
 
 ## The matched base models
 
@@ -379,19 +441,19 @@ The bands leave out parameter uncertainty (D-10): every rung is grown from the p
 
 ## What was cut
 
-The run of M1′ at the upper 95% limit of its beta (D-03) was not made: it is second on the cut list of D-02 (plan 08-18 has not run), so M1′ appears at the measured beta only.
+The run of M1′ at the upper 95% limit of its beta (D-03) was made; see ladder_params.csv and the rows of M1′ upper in the tables above (M1p_upper in the csv files).
 
 The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was not made: it is first on the cut list of D-02 and the owner cut it on 2026-12-27 as a known limitation (plan 08-19), so it is not known whether a verdict changes at the ends of that interval.
 
 ## Findings of the run
 
-- Fallback slots. In 189 of the 10,500 networks that were read, 1,007 slots could not draw as many distinct parents as they asked for from the models with positive weight and took the fallback of load.simulate. No slot was capped and no edge was short in any network (counted: 0 capped slots, 0 short edges).
-- The fallback is confined to full Qwen joint (23 networks, 58 slots); quant_collapsed Gemma M1′ (100 networks, 771 slots); quant_collapsed Qwen M3 (1 network, 3 slots); quant_collapsed Qwen joint (44 networks, 127 slots); quant_collapsed Gemma joint (20 networks, 47 slots); quant_collapsed Qwen gamma (1 network, 1 slot). load.simulate documents the fallback as reached when a slot asks for more distinct parents than it has models with positive weight; the cause of these cells was not traced.
-- Networks without a tail slope. 58 of the 10,500 networks have no tail slope, because fewer than 50 models have 5 or more children (the fit of tail_fit needs that many): quant_collapsed Gemma M1′ 55 of 100; quant_collapsed Gemma joint 3 of 100. The tail slope is a diagnostic and is never scored, so a missing slope changes no fail and no vote; a pooled row with such networks names their number.
+- Fallback slots. In 381 of the 12,000 networks that were read, 30,735 slots could not draw as many distinct parents as they asked for from the models with positive weight and took the fallback of load.simulate. No slot was capped and no edge was short in any network (counted: 0 capped slots, 0 short edges).
+- The fallback is confined to full Qwen joint (23 networks, 58 slots); full Gemma M1′ upper (92 networks, 295 slots); quant_collapsed Gemma M1′ (100 networks, 771 slots); quant_collapsed Qwen M3 (1 network, 3 slots); quant_collapsed Qwen joint (44 networks, 127 slots); quant_collapsed Gemma joint (20 networks, 47 slots); quant_collapsed Qwen gamma (1 network, 1 slot); quant_collapsed Gemma M1′ upper (100 networks, 29,433 slots). load.simulate documents the fallback as reached when a slot asks for more distinct parents than it has models with positive weight; the cause of these cells was not traced.
+- Networks without a tail slope. 321 of the 12,000 networks have no tail slope, because fewer than 50 models have 5 or more children (the fit of tail_fit needs that many): full Gemma M1′ upper 100 of 100; no_swarm Mistral M1′ upper 2 of 100; no_swarm Gemma M1′ upper 61 of 100; quant_collapsed Gemma M1′ 55 of 100; quant_collapsed Gemma joint 3 of 100; quant_collapsed Gemma M1′ upper 100 of 100. The tail slope is a diagnostic and is never scored, so a missing slope changes no fail and no vote; a pooled row with such networks names their number.
 
 ## Simulator step
 
-The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check and its figures are in ladder_step.md.
+The rungs with aging (M3 and the joint fit) were grown at the step 0.000625, the default step divided by 1; the choice was checked on no_swarm, full, quant_collapsed. The other rungs were grown at the step 0.00015625, the default step divided by 4; the step is not checked against a finer one, it is the finest step that was run. The check took the mean of the monthly top-20 overlaps and the scores take their median; with the median M3 on no_swarm would not pass at the step it is grown at (ratio 0.392, tolerance 0.25). The check and its figures are in ladder_step.md.
 
 ## What has no score
 
@@ -413,4 +475,4 @@ Results are what the networks are consistent with under these comparisons, not s
 
 ## Run
 
-`python rq2_growth/ladder_run.py` (all 10,500 networks), then `python rq2_growth/ladder_table.py`.
+`python rq2_growth/ladder_run.py` (all 12,000 networks), then `python rq2_growth/ladder_table.py`.
