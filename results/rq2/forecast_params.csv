@@ -1,76 +1,76 @@
 version,group,rung,a,beta,sigma,curve_id,status,reason
 full,pooled,M0,,0,,,estimate,
-full,pooled,M1,0.040609938,1,,,estimate,
-full,pooled,M2,0.040609938,1,0.25178282,,estimate,
-full,pooled,M3,0.017460693,1,0.48554219,fb2a6394dae6a7b94be65496f271bf7a,estimate,
+full,pooled,M1,0.041744682,1,,,estimate,
+full,pooled,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+full,pooled,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 full,pooled,joint,0.087718537,1.3243837,,1748bd60bc259096a041f627638e6da8,estimate,
 full,Llama,M0,,0,,,estimate,
-full,Llama,M1,0.1047031,1,,,estimate,
-full,Llama,M2,0.1047031,1,0.24406774,,estimate,
-full,Llama,M3,0.038699494,1,0.54328405,1d120714dd4d05bd2e7d99d36b0f5a65,estimate,
+full,Llama,M1,0.081593445,1,,,estimate,
+full,Llama,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+full,Llama,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 full,Llama,joint,0.16243496,1.3646638,,9bf5fde7647ed6c66656bd8c27992692,estimate,
 full,Mistral,M0,,0,,,estimate,
-full,Mistral,M1,0.12410901,1,,,estimate,
-full,Mistral,M2,0.12410901,1,0.20641081,,estimate,
-full,Mistral,M3,0.084004535,1,0.47210921,4bc4b4227fc75f01af80f09f7b24fa89,estimate,
+full,Mistral,M1,0.11788786,1,,,estimate,
+full,Mistral,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+full,Mistral,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 full,Mistral,joint,0.21523448,1.2575448,,e0ad805cfd37bf78f3b33b12db6486a1,estimate,
 full,Qwen,M0,,0,,,estimate,
-full,Qwen,M1,0.018521506,1,,,estimate,
-full,Qwen,M2,0.018521506,1,0.23186851,,estimate,
-full,Qwen,M3,0.0099718069,1,0.46074442,4f41d4e678dd397003ab017d36696ac1,estimate,
+full,Qwen,M1,0.017766574,1,,,estimate,
+full,Qwen,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+full,Qwen,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 full,Qwen,joint,0.073999848,1.3873203,,be1d873385bf80c2abcbc7e1672a70e1,estimate,
 full,Gemma,M0,,0,,,estimate,
-full,Gemma,M1,0.050938716,1,,,estimate,
-full,Gemma,M2,0.050938716,1,0.19716712,,estimate,
-full,Gemma,M3,0.026081489,1,0.57842634,53deacc39648b551c0206024edee63d6,estimate,
+full,Gemma,M1,0.020373065,1,,,estimate,
+full,Gemma,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+full,Gemma,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 full,Gemma,joint,0.15075879,1.4094181,,ae3c4003b80a40e4d552a5edd5cd113f,estimate,
 no_swarm,pooled,M0,,0,,,estimate,
-no_swarm,pooled,M1,0.091653392,1,,,estimate,
-no_swarm,pooled,M2,0.091653392,1,0.23689399,,estimate,
-no_swarm,pooled,M3,0.035259613,1,0.40913395,772cf5b883a3a3e88fd95b36d116526f,estimate,
+no_swarm,pooled,M1,0.10159392,1,,,estimate,
+no_swarm,pooled,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+no_swarm,pooled,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 no_swarm,pooled,joint,0.14784812,1.3405491,,8b3cd3918969e95d98f1b86a3dcc055e,estimate,
 no_swarm,Llama,M0,,0,,,estimate,
-no_swarm,Llama,M1,0.1047031,1,,,estimate,
-no_swarm,Llama,M2,0.1047031,1,0.24406774,,estimate,
-no_swarm,Llama,M3,0.038699494,1,0.43570645,1d120714dd4d05bd2e7d99d36b0f5a65,estimate,
+no_swarm,Llama,M1,0.081593445,1,,,estimate,
+no_swarm,Llama,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+no_swarm,Llama,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 no_swarm,Llama,joint,0.16243496,1.3646638,,9bf5fde7647ed6c66656bd8c27992692,estimate,
 no_swarm,Mistral,M0,,0,,,estimate,
-no_swarm,Mistral,M1,0.12410901,1,,,estimate,
-no_swarm,Mistral,M2,0.12410901,1,0.20641081,,estimate,
-no_swarm,Mistral,M3,0.084004535,1,0.44994156,4bc4b4227fc75f01af80f09f7b24fa89,estimate,
+no_swarm,Mistral,M1,0.11788786,1,,,estimate,
+no_swarm,Mistral,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+no_swarm,Mistral,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 no_swarm,Mistral,joint,0.21523448,1.2575448,,e0ad805cfd37bf78f3b33b12db6486a1,estimate,
 no_swarm,Qwen,M0,,0,,,estimate,
-no_swarm,Qwen,M1,0.095613839,1,,,estimate,
-no_swarm,Qwen,M2,0.095613839,1,0.25374246,,estimate,
-no_swarm,Qwen,M3,0.031245218,1,0.4136794,03d2532fc99213641030db285e2bebf5,estimate,
+no_swarm,Qwen,M1,0.093503015,1,,,estimate,
+no_swarm,Qwen,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+no_swarm,Qwen,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 no_swarm,Qwen,joint,0.14492545,1.3760606,,d36306da311fb0c69cbc438edb7b5634,estimate,
 no_swarm,Gemma,M0,,0,,,estimate,
-no_swarm,Gemma,M1,0.26945202,1,,,estimate,
-no_swarm,Gemma,M2,0.26945202,1,0.15152777,,estimate,
-no_swarm,Gemma,M3,0.078927561,1,0.43326973,df44306df3315ab7fb6524ff7e3ea4d4,estimate,
+no_swarm,Gemma,M1,0.13045886,1,,,estimate,
+no_swarm,Gemma,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+no_swarm,Gemma,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 no_swarm,Gemma,joint,0.39015188,1.4564907,,5fde7e836d659a52c09ca39420f39c27,estimate,
 quant_collapsed,pooled,M0,,0,,,estimate,
-quant_collapsed,pooled,M1,0.021873438,1,,,estimate,
-quant_collapsed,pooled,M2,0.021873438,1,0.31308743,,estimate,
-quant_collapsed,pooled,M3,0.0074873705,1,0.5517686,2f91d6e56d804c9ba65bf7747adde818,estimate,
+quant_collapsed,pooled,M1,0.019154631,1,,,estimate,
+quant_collapsed,pooled,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+quant_collapsed,pooled,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 quant_collapsed,pooled,joint,0.04149345,1.2863741,,486b0c0e52660eee8d7a5c0ef54a3a51,estimate,
 quant_collapsed,Llama,M0,,0,,,estimate,
-quant_collapsed,Llama,M1,0.078232388,1,,,estimate,
-quant_collapsed,Llama,M2,0.078232388,1,0.2999029,,estimate,
-quant_collapsed,Llama,M3,0.021378249,1,0.62354799,bc1fe6f33762ccbc0be6a90a0f3c1718,estimate,
+quant_collapsed,Llama,M1,0.043817944,1,,,estimate,
+quant_collapsed,Llama,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+quant_collapsed,Llama,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 quant_collapsed,Llama,joint,0.12482865,1.4173353,,e458fa063625367eca1b5a77f9a162a8,estimate,
 quant_collapsed,Mistral,M0,,0,,,estimate,
-quant_collapsed,Mistral,M1,0.14606673,1,,,estimate,
-quant_collapsed,Mistral,M2,0.14606673,1,0.21015874,,estimate,
-quant_collapsed,Mistral,M3,0.055508262,1,0.62729868,9d4e8db7f899d830dee5101388ef963d,estimate,
+quant_collapsed,Mistral,M1,0.078071257,1,,,estimate,
+quant_collapsed,Mistral,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+quant_collapsed,Mistral,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 quant_collapsed,Mistral,joint,0.2210181,1.402456,,0982fa431c0d5a079246b7ffe0aad57c,estimate,
 quant_collapsed,Qwen,M0,,0,,,estimate,
-quant_collapsed,Qwen,M1,0.0051297951,1,,,estimate,
-quant_collapsed,Qwen,M2,0.0051297951,1,0.34063084,,estimate,
-quant_collapsed,Qwen,M3,0.0024550005,1,0.49775699,9c2ab10174653ad9b287cf469411ff32,estimate,
+quant_collapsed,Qwen,M1,0.005994492,1,,,estimate,
+quant_collapsed,Qwen,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+quant_collapsed,Qwen,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 quant_collapsed,Qwen,joint,0.017163053,1.2945961,,cb1a14e966f862f068b74ec38cfec4a7,estimate,
 quant_collapsed,Gemma,M0,,0,,,estimate,
-quant_collapsed,Gemma,M1,0.055539235,1,,,estimate,
-quant_collapsed,Gemma,M2,0.055539235,1,0.4066915,,estimate,
-quant_collapsed,Gemma,M3,0.020575393,1,0.85732705,d5f3ae77fa46aa530b876ff21da811cd,estimate,
+quant_collapsed,Gemma,M1,0.015073193,1,,,estimate,
+quant_collapsed,Gemma,M2,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (34 fails are more than 26), attempt 2: 27 of 60 comparisons fail, at most 26 may: not accepted (27 fails are more than 26), forecast_check.md)"
+quant_collapsed,Gemma,M3,,,,,no estimate,"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks (attempt 1: 45 of 60 comparisons fail, at most 26 may: not accepted (45 fails are more than 26), attempt 2: 16 of 60 comparisons fail, at most 26 may: not accepted (the mean error of the top-10 share cannot be formed, because a planted network has no estimate), forecast_check.md)"
 quant_collapsed,Gemma,joint,0.16684502,1.5601143,,3a6105adf05abb6ecf2fd9341a3aee57,estimate,
