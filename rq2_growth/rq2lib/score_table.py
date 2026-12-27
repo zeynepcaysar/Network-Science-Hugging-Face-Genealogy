@@ -411,6 +411,22 @@ def checked_on_free(path=None):
             else f"the choice was checked on {checked}")
 
 
+def median_clause(value, path):
+    """The sentence that the step check read the mean of the monthly overlaps and the scores their median, with the rungs of which the median would not pass at the step that is
+    used (ladder_step.csv beside the numbers file); empty without that table or without such a rung."""
+    table = path.with_name("ladder_step.csv")
+    if not table.is_file():
+        return ""
+    frame = pd.read_csv(table, dtype=str, keep_default_na=False)
+    frame = frame[(frame["statistic"] == "top20_overlap_median") & (frame["passes"] == "False")]
+    lost = [r for r in frame.to_dict("records") if r["divisor"] == value[f"chosen_divisor_{r['class']}"]]
+    if not lost:
+        return ""
+    return ("The check took the mean of the monthly top-20 overlaps and the scores take their median; with the median "
+            + ", ".join(f"{r['rung']} on {r['version']}" for r in lost) + f" would not pass at the step it is grown at (ratio {', '.join(format(float(r['ratio']), '.3g') for r in lost)}, tolerance "
+            f"{float(lost[0]['tolerance']):g}). ")
+
+
 def step_section(path=None):
     """The lines that give the step of the rungs with and without aging and the versions it was checked on, from numbers_ladder_step.csv (plan 08-06)."""
     path = load.results_dir("rq2") / "numbers_ladder_step.csv" if path is None else path
@@ -422,5 +438,5 @@ def step_section(path=None):
     text = (f"The rungs with aging (M3 and the joint fit) were grown at the step {float(value['chosen_step_aged']):g}, the default step divided by "
             f"{value['chosen_divisor_aged']}; the choice was checked on {value['checked_on_aged']}. The other rungs were grown at the step "
             f"{float(value['chosen_step_aging_free']):g}, the default step divided by {value['chosen_divisor_aging_free']}; {checked_on_free(path)}. "
-            "The check and its figures are in ladder_step.md.")
+            f"{median_clause(value, path)}The check and its figures are in ladder_step.md.")
     return ["## Simulator step", "", text, ""]

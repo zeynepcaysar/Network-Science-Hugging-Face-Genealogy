@@ -380,6 +380,23 @@ def listing(frame, cls):
     return lines
 
 
+def overlap_lines(frame, decided):
+    """The section on the overlap: the criterion reads the mean of the monthly values, the scores their median; every shown row of the median that does not pass, from the table."""
+    rows = frame[frame["statistic"] == "top20_overlap_median"]
+    failed = rows[[not sim_stats.passes(r) for r in rows["ratio"]]]
+    lines = ["## The overlap: the mean here, the median in the scores", "",
+             "The top-20 overlap of a network enters this check as the mean of the monthly overlaps, because their median moves on a coarse grid. The validation table and the two "
+             f"hold-out tests score the median. In ladder_step.csv the median is shown and not counted (top20_overlap_median). Its rows that do not pass (tolerance {sim_stats.TOLERANCE:g}):", ""]
+    lines += [f"- {r['version']} {r['rung']}: step 1/{r['divisor']} against 1/{r['against']}, ratio {r['ratio']:.3g} (shift {r['shift']:.3g})" for _, r in failed.iterrows()] or ["- none"]
+    lines.append("")
+    for cls in CLASSES:
+        mine = failed[(failed["class"] == cls) & (failed["divisor"] == decided[cls]["divisor"])]
+        if len(mine):
+            lines += [f"So with the median in place of the mean, the {CLASS_LABELS[cls].split(' (')[0]} would not have passed at the committed step 1/{decided[cls]['divisor']}. This was seen "
+                      "after the scores; the step was not changed and no network was grown again because of it.", ""]
+    return lines
+
+
 def render_note(frame, decided, n_seeds, provisional):
     """The text of ladder_step.md, from the table only: which class needs which step and why, the largest ratios, the checks, the caveats."""
     lines = ["# The simulator step of the ladder (plan 08-06)", ""]
@@ -389,7 +406,7 @@ def render_note(frame, decided, n_seeds, provisional):
               f"({load.SIM_STEP:g}) divided by 1, 2, 4, ... (the rungs with an age curve up to 32, the others up to 4), pooled and per family, on no_swarm. "
               "A step passes a statistic when the shift of its median from the next finer step and from the finest one is strictly below a quarter of the "
               "2.5 to 97.5% band of the finer ensemble, for every rung of its class and every counted statistic (degree shape, leaf share, top-10 share, "
-              "top-20 overlap, depth). The step is then compared with the next finer one on full and quant_collapsed as well. The step follows from the "
+              "mean of the monthly top-20 overlaps, depth). The step is then compared with the next finer one on full and quant_collapsed as well. The step follows from the "
               "rule in `choose()`, which was committed before the run; it was not picked by hand and not after a score.", ""]
     lines += ["## Chosen steps", "", "| class | divisor | step | checked on |", "|---|---|---|---|"]
     for cls in CLASSES:
@@ -414,7 +431,7 @@ def render_note(frame, decided, n_seeds, provisional):
     for (version, cls, rung, divisor, against), rows in counted.groupby(["version", "class", "rung", "divisor", "against"], sort=False):
         top = rows.loc[rows["ratio"].fillna(float("inf")).idxmax()]
         lines.append(f"| {version} | {cls} | {rung} | 1/{divisor} | 1/{against} | {top['ratio']:.3g} | {top['statistic']} |")
-    lines += ["", "## What this table is and is not", "",
+    lines += [""] + overlap_lines(frame, decided) + ["## What this table is and is not", "",
               "- The design is 30 seeds per step (1401 to 1430). They calibrate the simulator and report no rung, so this stage does not claim the 100-seed "
               "requirement: 30 are enough for a shift criterion, because the random error of the difference between two medians of 30 networks is about 9% "
               "of the band while the tolerance is 25%, and a chance fail can only choose a finer step. No result of the run is reported as an ensemble."
