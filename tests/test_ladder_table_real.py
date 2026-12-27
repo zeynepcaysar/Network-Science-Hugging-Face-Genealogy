@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import shape_by_hand
+
 pytestmark = pytest.mark.data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -316,3 +318,13 @@ def test_band_recomputed_from_the_replicate_files(table):
     if not checked:
         pytest.skip("no complete set of replicate files in data/.cache/ladder")
     assert checked == 3 * len(VERSIONS) * len(RUNGS)
+
+
+@pytest.mark.parametrize("version,rung", [("no_swarm", "M3"), ("full", "joint"), ("quant_collapsed", "M1p")])
+def test_degree_shape_recomputed(table, version, rung):
+    """The distance of the real network, the median and the limit of the degree shape, from the histograms of the replicate files and the child counts of the tables."""
+    import load
+    nodes, edges = load.load_tables(version, families=FAMILIES)
+    children = np.bincount(pd.Series(np.arange(len(nodes)), index=nodes["id"].to_numpy(object))[edges["parent"]].to_numpy(), minlength=len(nodes))
+    row = table[(table["version"] == version) & (table["rung"] == rung) & (table["statistic"] == "degree_shape")].iloc[0]
+    shape_by_hand.check(row, shape_by_hand.recomputed(load.DATA, "ladder", version, "pooled", rung, range(1001, 1101), children))

@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import shape_by_hand
+
 pytestmark = pytest.mark.data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -220,3 +222,33 @@ def test_first_paragraph_and_cuts():
     assert heldout.HELD_OUT_DECLARATION in note
     subject = subprocess.run(["git", "log", "-1", "--format=%s", "--", "results/rq2/family_holdout.csv"], capture_output=True, text=True, cwd=ROOT).stdout
     assert subject.startswith(("feat(08-12)", "feat(08-17)")), subject
+
+
+@pytest.mark.parametrize("version,family,rung", [("no_swarm", "Qwen", "M3"), ("quant_collapsed", "Mistral", "M1"), ("full", "Gemma", "joint")])
+def test_degree_shape_recomputed(version, family, rung):
+    """The distance of the family's own network, the median and the limit of the degree shape, from the histograms of the replicate files and the child counts of the tables."""
+    import load
+    table = frame("family_holdout.csv")
+    if version not in versions_of(table):
+        pytest.skip(f"{version} is not in the committed table")
+    nodes, edges = load.load_tables(version, families=(family,))
+    children = np.bincount(pd.Series(np.arange(len(nodes)), index=nodes["id"].to_numpy(object))[edges["parent"]].to_numpy(), minlength=len(nodes))
+    row = table[(table["version"] == version) & (table["group"] == family) & (table["rung"] == rung) & (table["statistic"] == "degree_shape")].iloc[0]
+    shape_by_hand.check(row, shape_by_hand.recomputed(load.DATA, "family_holdout", version, family, rung, SEEDS, children))
+
+
+def test_real_overlap_recomputed():
+    """The real overlap of each family: the median over 34 months of the share of a month's top 20 that was in the top 20 of the month before, from the tables."""
+    import load
+    table = frame("family_holdout.csv")
+    months = pd.period_range("2024-01", "2026-10", freq="M")
+    for version in versions_of(table):
+        for family in FAMILIES:
+            net = load.load_net(version, families=(family,))
+            dated = net.t != load.NO_TIME
+            month = pd.to_datetime(net.t[dated], unit="s").to_period("M")
+            counts = pd.DataFrame({"month": month, "parent": net.parent[dated]}).value_counts().reset_index()
+            lists = {m: set(part.sort_values(["count", "parent"], ascending=[False, True])["parent"][:20]) for m, part in counts.groupby("month") if len(part) >= 20}
+            overlaps = [len(lists[m] & lists[m - 1]) / 20 for m in months[1:] if m in lists and m - 1 in lists]
+            real = set(table[(table["version"] == version) & (table["group"] == family) & (table["statistic"] == "top20_overlap")]["real"])
+            assert len(real) == 1 and float(real.pop()) == pytest.approx(np.median(overlaps), rel=1e-7), (version, family)

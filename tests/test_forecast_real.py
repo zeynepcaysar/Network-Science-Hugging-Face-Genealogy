@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import shape_by_hand
+
 pytestmark = pytest.mark.data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -285,3 +287,56 @@ def test_first_paragraph():
     assert heldout.HELD_OUT_DECLARATION in note
     subject = subprocess.run(["git", "log", "-1", "--format=%s", "--", "results/rq2/forecast.csv"], capture_output=True, text=True, cwd=ROOT).stdout
     assert subject.startswith("feat(08-11)"), subject
+
+
+def children_after(version):
+    """(children received by each model from the forecast's links, per model of the pooled network)."""
+    net = loaded(version, "pooled")
+    return np.bincount(net.parent[cut_of(net)[1]], minlength=net.n_nodes)
+
+
+@pytest.mark.parametrize("version,rung", [("no_swarm", "M2"), ("full", "joint"), ("quant_collapsed", "M1")])
+def test_degree_shape_recomputed(version, rung):
+    """The distance of the observed network, the median and the limit of the degree shape after the cutoff, from the histograms of the replicate files and a count of the links."""
+    import load
+    table = frame("forecast.csv")
+    row = table[(table["version"] == version) & (table["rung"] == rung) & (table["statistic"] == "degree_shape")].iloc[0]
+    shape_by_hand.check(row, shape_by_hand.recomputed(load.DATA, "forecast", version, "pooled", rung, SEEDS, children_after(version)))
+
+
+def test_real_overlap_and_depth_recomputed():
+    """The observed overlap over the twelve months (the first against October 2025) and the depth of the models that arrive after the cutoff, the mean of the four families."""
+    table = frame("forecast.csv")
+    months = pd.period_range("2025-10", "2026-10", freq="M")
+    for version in versions_of(table):
+        net = loaded(version, "pooled")
+        kept = cut_of(net)[1] | (net.t < CUT)
+        counts = pd.DataFrame({"month": pd.to_datetime(net.t[kept], unit="s").to_period("M"), "parent": net.parent[kept]}).value_counts().reset_index()
+        lists = {}
+        for m in months:
+            part = counts[counts["month"] == m].sort_values(["count", "parent"], ascending=[False, True])
+            assert len(part) >= 20, (version, m)
+            lists[m] = set(part["parent"][:20])
+        overlap = float(np.median([len(lists[m] & lists[m - 1]) / 20 for m in months[1:]]))
+        depth = {}
+        for family in FAMILIES:
+            mine = loaded(version, family)
+            _, slot_links, arrivals = cut_of(mine)
+            keep = slot_links | (mine.t < CUT)
+            parent, child = mine.parent[keep], mine.child[keep]
+            level = np.full(mine.n_nodes, -1)
+            has_parent = np.zeros(mine.n_nodes, bool)
+            has_parent[child] = True
+            level[~has_parent] = 0
+            for at in range(mine.n_nodes):
+                reached = child[(level[parent] == at) & (level[child] < 0)]
+                if not len(reached):
+                    break
+                level[reached] = at + 1
+            assert (level[arrivals] >= 0).all()
+            depth[family] = float(level[arrivals].mean())
+        rows = table[(table["version"] == version) & table["rung"].isin(RUNGS)]
+        want = {"top20_overlap": overlap, "depth": float(np.mean(list(depth.values()))), **{f"depth:{f}": depth[f] for f in FAMILIES}}
+        for statistic, value in want.items():
+            real = rows[rows["statistic"] == statistic]["real"].astype(float).to_numpy()
+            assert len(real) == len(RUNGS) and real == pytest.approx(value, rel=1e-7), (version, statistic)
