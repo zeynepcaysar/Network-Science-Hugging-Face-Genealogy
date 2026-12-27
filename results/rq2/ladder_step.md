@@ -89,6 +89,10 @@ The top-20 overlap of a network enters this check as the mean of the monthly ove
 
 So with the median in place of the mean, the rungs with aging would not have passed at the committed step 1/1. This was seen after the scores; the step was not changed and no network was grown again because of it.
 
+## Which offset M1 and M2 had here
+
+M1 and M2 were grown for this check with the offset a of the headline kernel row, which was fitted together with a free beta, and M2 with the fitness spread read under that kernel. On 2026-12-27, after the scores, both were corrected to the a that is fitted at beta 1, the beta they grow with (ladder_params.csv). The check was not run again: its networks and its tables are those of the earlier offset, and the step it chose holds for the corrected rungs without a check of their own.
+
 ## What this table is and is not
 
 - The design is 30 seeds per step (1401 to 1430). They calibrate the simulator and report no rung, so this stage does not claim the 100-seed requirement: 30 are enough for a shift criterion, because the random error of the difference between two medians of 30 networks is about 9% of the band while the tolerance is 25%, and a chance fail can only choose a finer step. No result of the run is reported as an ensemble. This run used 30 seeds.
