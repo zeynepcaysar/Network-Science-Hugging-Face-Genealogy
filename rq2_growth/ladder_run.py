@@ -8,6 +8,9 @@ Input: the frozen network through load.py (HFG_DATA replaces data/) for the arri
        rq2lib.ladder.settings (params_, fitness_params_, aging_params_{version}.csv, aging_fitness.csv, aging_groups.csv, aging_spread_families.csv);
        results/rq2/numbers_ladder_step.csv through rq2lib.ladder_runs.chosen_step; HFG_RESULTS replaces results/.
 Request: the default is the whole of D-03 to D-05: 3 versions x 5 groups (pooled, then the four families) x 7 rungs x 100 networks = 10,500 (REQUIRED).
+       The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18; it reads results/rq2/ladder_params.csv of rq2_growth/
+       ladder_fixed_beta.py) is grown only when --rungs names it. --rungs M1p_upper grows its 1,500 networks and writes no table; with the seven others in the
+       same request the table holds all eight, final and with the rows of the seven unchanged. A later request for the seven alone writes the table without it.
        Seeds: 1001 to 1100 for the pooled group, 1101 to 1200 for each family. Order of work: no_swarm (pooled, then the families), then full, then
        quant_collapsed, so that an early stop leaves the headline version complete. A work item is 10 networks without aging and 2 with aging.
 Gates (D-07): a request with M3 or the joint rung is refused, before anything is grown, while validation_rule.SHAPE_DECISION is empty (exit 1, names the
@@ -68,11 +71,11 @@ def seeds_of(group, n):
 
 
 def request_keys(versions, groups, rungs, n_seeds):
-    """[(version, group, rung, seed)] in the order of work: versions as VERSION_ORDER, then the groups of ladder.GROUPS, the rungs of ladder.RUNGS and the seeds."""
+    """[(version, group, rung, seed)] in the order of work: versions as VERSION_ORDER, then the groups of ladder.GROUPS, the rungs of ladder.ALL_RUNGS and the seeds."""
     return [(version, group, rung, seed)
             for version in VERSION_ORDER if version in versions
             for group in ladder.GROUPS if group in groups
-            for rung in ladder.RUNGS if rung in rungs
+            for rung in ladder.ALL_RUNGS if rung in rungs
             for seed in seeds_of(group, n_seeds)]
 
 
@@ -113,11 +116,11 @@ def row_of(task, seed, got):
 
 
 def table_frame(rows, provisional):
-    """ladder_networks.csv as a typed frame sorted by version, group, rung and seed (the order of load.VERSIONS, ladder.GROUPS and ladder.RUNGS)."""
+    """ladder_networks.csv as a typed frame sorted by version, group, rung and seed (the order of load.VERSIONS, ladder.GROUPS and ladder.ALL_RUNGS)."""
     frame = pd.DataFrame(rows).assign(provisional=bool(provisional))
     frame = frame.loc[:, list(COLUMNS)]
     order = pd.DataFrame({"v": frame["version"].map(load.VERSIONS.index), "g": frame["group"].map(ladder.GROUPS.index),
-                          "r": frame["rung"].map(ladder.RUNGS.index), "s": frame["seed"]})
+                          "r": frame["rung"].map(ladder.ALL_RUNGS.index), "s": frame["seed"]})
     frame = frame.loc[order.sort_values(["v", "g", "r", "s"], kind="stable").index].reset_index(drop=True)
     for column in COLUMNS:
         if column in INTEGERS:
@@ -169,7 +172,8 @@ def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
     ap.add_argument("--groups", nargs="+", choices=ladder.GROUPS, default=list(ladder.GROUPS), help="groups of the network (default: pooled and the four families)")
-    ap.add_argument("--rungs", nargs="+", choices=list(ladder.RUNGS), default=list(ladder.RUNGS), help="rungs of the ladder (default: all seven)")
+    ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=list(ladder.RUNGS),
+                    help="rungs of the ladder (default: the seven required ones; M1p_upper is optional)")
     ap.add_argument("--seeds", type=int, default=N_SEEDS,
                     help=f"networks per version, group and rung, the first N of the seeds of the group (default {N_SEEDS})")
     ap.add_argument("--max-workers", type=int, default=1, help=f"work items run at a time, each in its own process (1 to {MAX_WORKERS})")
@@ -200,7 +204,7 @@ def main(argv=None):
     if args.pilot and args.status:
         ap.error("--pilot and --status cannot be asked for together")
     keys = request_keys(args.versions, args.groups, args.rungs, args.seeds)
-    smaller = tuple(keys) != tuple(REQUIRED)
+    smaller = not set(REQUIRED) <= set(keys)   # the optional rung may be there as well
     try:  # both gates and every parameter file are read before the first network is grown
         gate(args.rungs)
         tasks = tasks_of(keys)

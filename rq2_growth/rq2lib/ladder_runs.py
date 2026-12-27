@@ -232,8 +232,8 @@ def key_text(task, seeds):
 
 # ---------------------------------------------------------------- the step (plan 08-06)
 def _class_of_rung(rung):
-    if rung not in ladder.RUNGS:
-        raise ValueError(f"rung {rung!r} is not defined in ladder.py; the rungs are {ladder.RUNGS}")
+    if rung not in ladder.ALL_RUNGS:
+        raise ValueError(f"rung {rung!r} is not defined in ladder.py; the rungs are {ladder.ALL_RUNGS}")
     return "aged" if rung in ladder.AGED_RUNGS else "aging_free"
 
 

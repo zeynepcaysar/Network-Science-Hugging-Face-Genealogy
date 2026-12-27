@@ -22,6 +22,8 @@ The training network of a left-out family holds the models that do not belong to
 own, so that hits, exposure, ages and degrees all come from it. A model of the left-out family is not in it, whatever its other
 families are. A model of two training families keeps its links as a child and is in no parent pool.
 
+fit_a_at_beta() is another refit, of a alone with beta held fixed, for M1' at the upper limit of the measured beta (D-03; rq2_growth/ladder_fixed_beta.py).
+
 A refit with no estimate, one that did not converge and a spread too small to plant read "no estimate" with their reason
 (usable, per rung). Nothing takes their place: not the pooled refit for a family, not another family's. settings_from() raises.
 
@@ -35,6 +37,7 @@ A refit with no estimate, one that did not converge and a spread too small to pl
 Run the tests from the repo root:  .venv/Scripts/python.exe -m pytest tests/test_refit.py  (and -m data tests/test_refit_real.py)
 """
 import numpy as np
+from scipy import optimize
 
 import load
 from rq2lib import (age_group_params, agefit, aging_fitness, aging_sim, bootstrap, events, exposure, fitness, fitness_real, groups,
@@ -47,6 +50,8 @@ RUNGS = ("M0", "M1", "M2", "M3", "joint")
 NEEDS = {"M0": (), "M1": ("kernel",), "M2": ("kernel", "m2"), "M3": ("beta1",), "joint": ("joint",)}  # the refits a rung reads
 SPREAD_PART = {"M2": "m2", "M3": "beta1"}  # the refit whose sigma a rung draws its fitness with
 PART_NAMES = {"kernel": "kernel", "m2": "fitness spread under the kernel", "beta1": "beta = 1 age fit", "joint": "joint fit"}
+LOG_A_BOUND_TOL = 1e-6  # an a this close to a bound of the kernel fit, in log a, is on it
+LOG_A_STEP = 1e-3  # half the width of the bracket, in log a, in which fit_a_at_beta sharpens its a
 BETA_BOUND_TOL = 1e-6  # a joint beta this close to a bound of the kernel fit is not an estimate (as in aging_groups.py and aging_spread.py)
 
 
@@ -90,6 +95,24 @@ def training_inputs(inp, family):
 
 
 # ---------------------------------------------------------------- the fits
+def fit_a_at_beta(p, beta):
+    """{"a", "loglik", "a_at_bound"}: the a that maximises the Phase 5 likelihood of a prepared table (kernel.prepare) with beta held fixed.
+
+    The month factors are profiled as in the headline fit, so at the fitted beta it gives back the fitted a. a_at_bound says that a lies on a bound of
+    the kernel fit (kernel.A_MIN or kernel.A_MAX) and is no interior maximum.
+    """
+    def slope(log_a):
+        return kernel._loglik_grad(p, log_a, beta)[1][0]
+
+    _, log_a = kernel._best_log_a(lambda a: kernel._loglik(p, a, beta))
+    at_bound = min(log_a - np.log(kernel.A_MIN), np.log(kernel.A_MAX) - log_a) <= LOG_A_BOUND_TOL
+    lo, hi = log_a - LOG_A_STEP, log_a + LOG_A_STEP
+    if not at_bound and slope(lo) > 0 > slope(hi):  # the likelihood is flat at its top, so the search is good to 5 digits; the root of the slope to all 8 that are written
+        log_a = optimize.brentq(slope, lo, hi, xtol=kernel.BRENT_XTOL)
+    a = float(np.exp(log_a))
+    return {"a": a, "loglik": kernel._loglik(p, a, beta), "a_at_bound": bool(at_bound)}
+
+
 def _spread(est, read_mask=None):
     """(phi, note) of the NB2 overdispersion over the pool of an estimate, or over the part of the pool in read_mask."""
     pool = est["in_pool"] if read_mask is None else est["in_pool"] & read_mask

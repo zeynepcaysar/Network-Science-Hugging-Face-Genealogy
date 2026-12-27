@@ -2,8 +2,9 @@
 
 Run:   python rq2_growth/ladder_table.py [--versions full no_swarm quant_collapsed] [--rungs M0 M1 M1p M2 M3 joint gamma] [--provisional]
        A --versions or --rungs subset needs --provisional: the run then marks every row provisional and forms no verdict; without it the run exits 2 and
-       writes nothing. There is no argument that sets a parameter, a step or a rule: a rung that fails a statistic is a result, and nothing is changed
-       because of it (D-07).
+       writes nothing. The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18) is scored when --rungs names it beside the seven and all of its
+       networks are there: its rows are added, those of the seven and the verdict stay as they are. A run without it writes files without it.
+       There is no argument that sets a parameter, a step or a rule: a rung that fails a statistic is a result, and nothing is changed because of it (D-07).
 Input: the replicate files of rq2_growth/ladder_run.py (data/.cache/ladder, through rq2lib.ladder_runs, read at ladder_runs.chosen_step of each rung; a file of
        another stamp is not read, and a network with aging stored under another rule than the code's validation_rule.rule_stamp() stops the stage); the frozen
        network through load.py for the real values (the pooled four-family network of each version and the network of each family); results/rq2/
@@ -45,9 +46,10 @@ OUTCOME_CODES = {"inside": 0, "above": 1, "below": -1, "none": 2, "": 3, "equal"
 LABELS = {"degree_shape": "degree shape", "leaf_share": "leaf share", "top10_share": "top-10 edge share", "top20_overlap": "month-to-month top-20 overlap",
           "depth": "depth (mean over the four families)", "young_share": "young share", "tail_slope": "tail slope",
           **{f"depth:{f}": f"depth of {f}" for f in params.FAMILIES}}
-SHORT = {"M0": "M0", "M1": "M1", "M1p": "M1′", "M2": "M2", "M3": "M3", "joint": "joint", "gamma": "gamma"}
-RUNG_COLORS = {"M0": "#E69F00", "M1": "#56B4E9", "M1p": "#0072B2", "M2": "#009E73", "M3": "#D55E00", "joint": "#CC79A7", "gamma": "#7F7F7F"}  # Okabe-Ito; black is the real network
-CCDF_RUNGS = ("M0", "M1", "M2", "M3", "joint", "gamma")   # M1′ lies on M1 and is left out of the curves
+SHORT = {"M0": "M0", "M1": "M1", "M1p": "M1′", "M2": "M2", "M3": "M3", "joint": "joint", "gamma": "gamma", "M1p_upper": "M1′ upper"}
+RUNG_COLORS = {"M0": "#E69F00", "M1": "#56B4E9", "M1p": "#0072B2", "M2": "#009E73", "M3": "#D55E00", "joint": "#CC79A7", "gamma": "#7F7F7F",
+               "M1p_upper": "#332288"}  # Okabe-Ito, and a dark blue for the optional rung; black is the real network
+CCDF_RUNGS = ("M0", "M1", "M2", "M3", "joint", "gamma", "M1p_upper")   # M1′ lies on M1 and is left out of the curves
 NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
 
@@ -60,7 +62,8 @@ def build_parser():
     """The argument parser: what to score and whether a subset may be written, and nothing that could move a parameter, a step or a rule."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
-    ap.add_argument("--rungs", nargs="+", choices=list(ladder.RUNGS), default=list(ladder.RUNGS), help="rungs of the ladder (default: all seven)")
+    ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=list(ladder.RUNGS),
+                    help="rungs of the ladder (default: the seven required ones; M1p_upper is optional)")
     ap.add_argument("--provisional", action="store_true", help="mark every row provisional; required for a subset of versions or rungs, forms no verdict")
     return ap
 
@@ -141,7 +144,7 @@ def number_rows(frame, votes, verdict, counters, real, replicate_rule, provision
                              ("outcome", OUTCOME_CODES[r["direction"]]), ("miss", r["miss"]), ("miss_rel", r["miss_rel"]), ("closeness", r["closeness"]),
                              ("step", r["step"])):
             out.append((r["version"], r["group"], r["rung"], f"{name}_{field}", value))
-    scored = frame[frame["rung"].isin(ladder.RUNGS)]
+    scored = frame[frame["rung"].isin(ladder.ALL_RUNGS)]
     for (version, rung), part in scored.groupby(["version", "rung"], sort=False):
         counted = part[part["role"] == "counted"]
         out += [(version, "", rung, "n_counted_scored", int((counted["status"] == "scored").sum())), (version, "", rung, "n_counted_fail", int((counted["fails"] == True).sum()))]  # noqa: E712
@@ -250,7 +253,7 @@ def vote_table(frame, votes, versions):
 
 def gamma_lines(frame, versions):
     """D-05: per version the counted statistics that fitness without popularity misses, and the rungs with popularity that do not miss them."""
-    popular = [r for r in ("M1", "M1p", "M2", "M3", "joint") if r in set(frame["rung"])]
+    popular = [r for r in ("M1", "M1p", "M2", "M3", "joint", "M1p_upper") if r in set(frame["rung"])]
     if "gamma" not in set(frame["rung"]):
         return ["Fitness without popularity was not part of this run."]
     lines = []
@@ -324,6 +327,14 @@ def m1p_text(betas):
             "only so that this can be seen. A difference between their rows is the difference between beta = 1 and the measured beta, and the random draws of 100 networks each, nothing more.")
 
 
+def upper_text(betas):
+    """The sentence on the optional rung (D-03): M1′ at the largest exponent that the data allow."""
+    values = f" ({', '.join(f'{v} {g3(b)}' for v, b in betas.items())} on the pooled network)" if betas else ""
+    return (f"M1′ upper is the same rule at the largest exponent that the data allow: beta is the upper end of the 95% interval of the measured beta of each group{values}, and a is "
+            "fitted again at that beta (ladder_params.csv). The run was planned before the first score (D-03); its a was fitted after it, on the links of the headline fit and on no "
+            "statistic of this table. It has no part in the comparison of M3 with the joint fit.")
+
+
 PARAMETER_TEXT = ("The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of 100 networks of one "
                   "parameter set. A real value outside a band says it is outside what these point values give; it does not say what the parameters could give.")
 
@@ -356,8 +367,11 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
                   f"{validation_rule.MIN_WINS} of the five counted statistics on all three versions; two values equal to {validation_rule.TIE_DIGITS} significant digits are a tie. "
                   "The width of a band never enters.", ""] + vote_table(frame, votes, versions)
         lines += ["", "Wins per version: " + "; ".join(f"{v} M3 {w['M3']}, joint {w['joint']}, tie {w['tie']}" for v, w in verdict["wins"].items()) + ".", ""]
-    lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(ctx["betas"]), "",
-              "## Results", "", "Every row of the table, one version at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
+    lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in rungs), "", m1p_text(ctx["betas"]), ""]
+    if "M1p_upper" in rungs:
+        lines += [upper_text(ctx["upper_betas"]), ""]
+    more = " --rungs " + " ".join(rungs) if "M1p_upper" in rungs else ""   # the request that gives these files again
+    lines += ["## Results", "", "Every row of the table, one version at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
     lines += result_tables(frame, versions, rungs)
     lines += ["## Fitness without popularity (D-05)", ""] + gamma_lines(frame, versions) + [""]
     lines += ["## The tail slope (diagnostic, D-15)", "", score_table.TAIL_NOTE + ".", ""] + tail_lines(frame, versions, rungs, ctx["counters"]) + [""]
@@ -369,7 +383,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
     lines += ["## Findings of the run", ""] + [f"- {text}" for text in run_findings(ctx["counters"])] + [""]
     lines += ctx["steps"] + score_table.absence_section(frame.to_dict("records")) + score_table.held_out_section()
     lines += ["## Wording", "", "Results are what the networks are consistent with under these comparisons, not statements about why models gain children.", "",
-              "## Run", "", "`python rq2_growth/ladder_run.py` (all 10,500 networks), then `python rq2_growth/ladder_table.py`.", ""]
+              "## Run", "", f"`python rq2_growth/ladder_run.py{more}` (all {'12,000' if more else '10,500'} networks), then `python rq2_growth/ladder_table.py{more}`.", ""]
     return "\n".join(lines)
 
 
@@ -443,18 +457,17 @@ def ccdf_figure(shape, versions, rungs):
 
 
 # ---------------------------------------------------------------- the stage
-def m1p_betas(versions):
-    """{version: measured beta of M1′ on the pooled network}, empty when the parameter files are not there (a fixture)."""
+def m1p_betas(versions, rung="M1p"):
+    """{version: beta of M1′, or of M1′ at the upper limit, on the pooled network}, empty when the parameter files are not there (a fixture)."""
     try:
-        return {v: ladder.settings(v, GROUP, "M1p")["beta"] for v in versions}
+        return {v: ladder.settings(v, GROUP, rung)["beta"] for v in versions}
     except (FileNotFoundError, ValueError):
         return {}
 
 
-def present_items():
-    """The items of the cut list of D-02 that were run: their numbers files are in the results folder."""
-    folder = load.results_dir(RQ)
-    return {name for name, file in (("upper_limit", "numbers_ladder_fixed_beta.csv"), ("beta_limits", "numbers_ladder_limits.csv")) if (folder / file).is_file()}
+def present_items(rungs):
+    """The items of the cut list of D-02 that were run: the optional rung is scored here (its parameter file alone is no run), the numbers file of the check exists."""
+    return ({"upper_limit"} if "M1p_upper" in rungs else set()) | ({"beta_limits"} if (load.results_dir(RQ) / "numbers_ladder_limits.csv").is_file() else set())
 
 
 def read_all(versions, rungs, provisional):
@@ -482,8 +495,8 @@ def read_all(versions, rungs, provisional):
 def main(argv=None):
     args = build_parser().parse_args(argv)
     versions = [v for v in load.VERSIONS if v in args.versions]
-    rungs = [r for r in ladder.RUNGS if r in args.rungs]
-    partial = set(versions) != set(load.VERSIONS) or set(rungs) != set(ladder.RUNGS)
+    rungs = [r for r in ladder.ALL_RUNGS if r in args.rungs]
+    partial = set(versions) != set(load.VERSIONS) or not set(ladder.RUNGS) <= set(rungs)
     provisional = bool(args.provisional)
     if partial and not provisional:
         print("error: a --versions or --rungs subset would write a final-looking table; pass --provisional", file=sys.stderr)
@@ -500,7 +513,8 @@ def main(argv=None):
             return 1
         real = {v: real_values(v) for v in versions}
         steps = chosen_steps(rungs)
-        betas, present, steps_text = m1p_betas(versions), present_items(), score_table.step_section()
+        betas, present, steps_text = m1p_betas(versions), present_items(rungs), score_table.step_section()
+        upper_betas = m1p_betas(versions, "M1p_upper") if "M1p_upper" in rungs else {}
     except StampMismatch as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -521,7 +535,7 @@ def main(argv=None):
     shape = pd.DataFrame(score_table.shape_rows(real, cells, rungs=rungs, versions=versions), columns=["version", "rung", "x", "real", "median", "lo", "hi"])
     for column in ("real", "median", "lo", "hi"):
         shape[column] = shape[column].astype(float).map(lambda v: float(format(v, ".8g")))
-    ctx = {"provisional": provisional, "n_networks": len(ladder.POOLED_SEEDS), "counters": counters, "betas": betas, "present": present, "steps": steps_text}
+    ctx = {"provisional": provisional, "n_networks": len(ladder.POOLED_SEEDS), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text}
     text = render_note(frame, verdict, votes, versions, rungs, ctx)
 
     # (c) everything is there: write

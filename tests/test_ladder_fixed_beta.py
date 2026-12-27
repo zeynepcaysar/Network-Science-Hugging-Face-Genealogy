@@ -37,7 +37,7 @@ def fitted(a, beta):
     return p, kernel.fit_prepared(p)
 
 
-@pytest.mark.parametrize("a,beta", [(0.05, 1.01), (1.0, 1.0), (0.3, 1.2)])
+@pytest.mark.parametrize("a,beta", [(0.1, 1.01), (1.0, 1.0), (0.3, 1.2)])
 def test_point_beta_gives_point_a(a, beta):
     """At the fitted beta the refit gives the fitted a; at another beta the likelihood is lower, and no value of a on a grid beats the one that is returned."""
     from rq2lib import kernel, refit
@@ -59,8 +59,8 @@ def test_point_beta_gives_point_a(a, beta):
 def test_bound_is_flagged():
     """Cells whose childless models never get a child push a to its lower bound: the value is the bound and it is flagged."""
     from rq2lib import kernel, refit
-    cells = test_kernel_fit.poisson_cells(8, 60, 1.0, 1.0, seed=818)
-    cells.loc[cells["k"] == 0, "hits"] = 0
+    cells = test_kernel_fit.poisson_cells(8, 60, 0.0, 1.0, seed=818)
+    assert (cells.loc[cells["k"] == 0, "hits"] == 0).all() and (cells.loc[cells["k"] == 0, "exposure_s"] > 0).all()
     got = refit.fit_a_at_beta(kernel.prepare(cells, test_kernel_fit.identity_classes(60)), 1.0)
     assert got["a_at_bound"] is True and got["a"] == pytest.approx(kernel.A_MIN, rel=1e-6)
 
@@ -303,6 +303,7 @@ def test_stage_writes_the_refit(tmp_path, monkeypatch, capsys):
         for group, (fit, rd) in fits.items():
             mine = (frame["group"] == group) & (frame["series"] == "all") & (frame["fit"] == "headline") & (frame["window"] == "family")
             frame.loc[mine, ["a", "beta", "beta_hi"]] = [float(format(x, ".8g")) for x in (fit["a"], fit["beta"], fit["beta"] + 0.08)]
+            frame.loc[mine, ["n_hits", "k_trunc"]] = [int(rd["n_hits"]), int(rd["k_trunc"])]
         params.write_params(frame, version)
     assert ladder_fixed_beta.main([]) == 0
     folder = tmp_path / "results" / "rq2"

@@ -54,7 +54,7 @@ CUT_UPPER = ("The run of M1′ at the upper 95% limit of its beta (D-03) was not
              "M1′ appears at the measured beta only.")
 CUT_LIMITS = ("The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was not made: it is first on the cut list of D-02 "
               "and the owner cut it on 2026-12-27 as a known limitation (plan 08-19), so it is not known whether a verdict changes at the ends of that interval.")
-DONE_UPPER = "The run of M1′ at the upper 95% limit of its beta (D-03) was made; see ladder_params.csv and the rows of M1p_upper in the table above."
+DONE_UPPER = "The run of M1′ at the upper 95% limit of its beta (D-03) was made; see ladder_params.csv and the rows of M1′ upper in the tables above (M1p_upper in the csv files)."
 DONE_LIMITS = "The check that reruns M3 and the joint fit at the ends of the interval of beta (D-10) was made; see ladder_limits.md."
 PRESENT = ("upper_limit", "beta_limits")
 

@@ -5,11 +5,15 @@ A rung is a rule of load.simulate with the parameters that were measured on the 
     M0      uniform attachment, no parameter
     M1      popularity only (Price: weight k + a, beta = 1), a = the offset of the group's kernel row
     M1p     M1' (D-03): weight (k + a)^beta at the measured headline beta of that row (about 1.01, so it nearly equals M1), with the row's own a;
-            the second run at the upper 95% limit of beta is plan 08-18 (second on the cut list), and the joint-fit beta is never used without its curve
+            the joint-fit beta is never used without its curve
     M2      popularity plus fitness: weight eta (k + a), eta lognormal with the group's sigma of fitness_params
     M3      M2 times aging: the beta = 1 fit of the aging files (a, 12- or 5-step curve) with the lognormal sigma of its fitness spread
     joint   the joint fit: its own a and beta (about 1.31 in the pooled group) with its curve, no fitness
     gamma   fitness without popularity (D-05): beta = 0, gamma fitness of shape a (mean 1), the Polya-Lundberg process of control_nets
+
+One optional rung (OPTIONAL_RUNGS) stands beside them: M1p_upper, M1' at the upper 95% limit of the group's measured beta with a fitted again at that beta
+(ladder_params.csv, written by rq2_growth/ladder_fixed_beta.py; plan 08-18, D-03). It is on the cut list of D-02: no required rung reads its file, it is grown and scored
+only when it is asked for by name, and it has no part in the verdict of D-07.
 
 Groups (GROUPS, D-04): "pooled" is the four-family network of a version with the pooled parameters; each family is grown on its own real roots and
 arrivals with its own kernel row, its own fitness spread and its own age curve on the grid that was measured for it (12 bins for Llama and Qwen,
@@ -25,7 +29,7 @@ arrivals with its own kernel row, its own fitness spread and its own age curve o
     gamma   primary row a, beta 0                            family row a, beta 0
 
 What the ladder may know: the arrival schedule of a group (the entry second of each root, the second, number of parents, author, swarm flag and type
-codes of each slot: load.arrivals_like) and the six committed parameter files of PARAM_FILES. It may not know a validation statistic, a real degree,
+codes of each slot: load.arrivals_like) and the committed parameter files of PARAM_FILES (six for the seven rungs, ladder_params.csv for the optional one). It may not know a validation statistic, a real degree,
 a per-model fitness, a replicate file or a score: this module imports none of rq2lib.validation, validation_rule, ladder_runs, turnover, sim_stats,
 heldout, hubs or first_movers (tests/test_ladder_guard.py walks the imports, records every file that settings() opens and checks that two networks that
 differ only in who the parents are give the same networks). The one thing a schedule takes from the links is the entry second of a delayed root: a
@@ -43,26 +47,28 @@ This module grows networks and knows no replicate file, so a rung cannot be chos
 import numpy as np
 
 import load
-from rq2lib import age_group_params, aging_sim, control_nets, fitness_params, fitness_sim, params
+from rq2lib import age_group_params, aging_sim, control_nets, fitness_params, fitness_sim, ladder_params, params
 
 RUNG_ROWS = {"M0": {"rule": "M0", "beta": 0.0, "popularity": False, "fitness": False},   # the rungs that take their rule from a named shortcut
              "M1": {"rule": "M1", "beta": 1.0, "popularity": True, "fitness": False},
              "M2": {"rule": "M2", "beta": 1.0, "popularity": True, "fitness": True}}
 RUNGS = ("M0", "M1", "M1p", "M2", "M3", "joint", "gamma")
+OPTIONAL_RUNGS = ("M1p_upper",)                    # plan 08-18: grown and scored only on request, never required (D-02, D-03)
+ALL_RUNGS = RUNGS + OPTIONAL_RUNGS
 AGED_RUNGS = ("M3", "joint")                       # the rungs grown with aging: they are held to the decision of plan 08-05 (D-07)
 RUNG_LABELS = {"M0": "M0 uniform", "M1": "M1 Price", "M1p": "M1' superlinear", "M2": "M2 fitness", "M3": "M3 fitness + aging",
-               "joint": "joint fit (popularity + aging)", "gamma": "fitness without popularity"}
+               "joint": "joint fit (popularity + aging)", "gamma": "fitness without popularity", "M1p_upper": "M1' at the upper limit of beta"}
 GROUPS = ("pooled",) + params.FAMILIES            # D-04: one pooled four-family network per seed, and one run per family
 TRACER_RUNGS = ("M0", "M1", "M2")                  # what the stages of plan 08-01 grow and score by default; plans 08-06 and 08-08 widen them to RUNGS
 TRACER_GROUPS = ("pooled",)
 PARAM_FILES = ("params_{version}.csv", "fitness_params_{version}.csv", "aging_params_{version}.csv", "aging_fitness.csv", "aging_groups.csv",
-               "aging_spread_families.csv")       # the only files that settings() opens; {version} stands for each of load.VERSIONS
+               "aging_spread_families.csv", "ladder_params.csv")   # the only files that settings() opens, the last one for M1p_upper alone; {version}: each of load.VERSIONS
 POOLED_SEEDS = tuple(range(1001, 1101))            # 100 networks per rung and version; disjoint from every range of Phases 3 to 7 (1 to 720)
 FAMILY_SEEDS = tuple(range(1101, 1201))            # the family groups
 FORECAST_SEEDS = tuple(range(1201, 1301))          # the forecast of the hold-out (plan 08-11)
 HOLDOUT_SEEDS = tuple(range(1301, 1401))          # the fixed-time hold-out
 STEP_SEEDS = tuple(range(1401, 1431))              # the batch-size check
-LIMIT_SEEDS = tuple(range(1501, 1601))             # the upper-limit run of M1'
+LIMIT_SEEDS = tuple(range(1501, 1601))             # reserved for the check at the ends of the interval of beta, which was cut (plan 08-19); M1p_upper takes the seeds of its groups
 ALPHA_SEEDS = tuple(range(1601, 1701))             # the tail diagnostics
 PILOT_SEEDS = tuple(range(1901, 1907))             # the pilot runs that time a stage
 STREAM = "ladder"                                  # first label of every stream of this phase; no earlier stage uses it
@@ -72,14 +78,7 @@ GENERAL_RULES = (None, "M1p")                      # the rules of load.simulate 
 
 def _kernel(version, group):
     """(a, beta, where) of the free-beta headline kernel row of a group: the primary row (pooled) or the (group, all, headline, family) row."""
-    if group == "pooled":
-        row, where = params.primary_row(version), f"params_{version}.csv, the primary row"
-    else:
-        frame = params.read_params(version)
-        rows = frame[(frame["group"] == group) & (frame["series"] == "all") & (frame["fit"] == "headline") & (frame["window"] == "family")]
-        if len(rows) != 1:
-            raise ValueError(f"params_{version}.csv has {len(rows)} rows for {group}/all/headline/family, expected exactly 1")
-        row, where = rows.iloc[0], f"params_{version}.csv, row {group}/all/headline/family"
+    row, where = ladder_params.kernel_row(version, group)
     a, beta = float(row["a"]), float(row["beta"])
     if not (bool(row["converged"]) and np.isfinite(a) and a > 0 and np.isfinite(beta)):
         raise ValueError(f"{where}: the {group} kernel needs a converged fit with a > 0 and a finite beta, got a = {a}, beta = {beta}, "
@@ -135,8 +134,8 @@ def settings(version, group, rung):
         raise ValueError(f"version must be one of {load.VERSIONS}, not {version!r}")
     if group not in GROUPS:
         raise ValueError(f"group must be one of {GROUPS}, not {group!r}")
-    if rung not in RUNGS:
-        raise ValueError(f"rung {rung!r} is not defined in ladder.py; the rungs are {RUNGS}")
+    if rung not in ALL_RUNGS:
+        raise ValueError(f"rung {rung!r} is not defined in ladder.py; the rungs are {ALL_RUNGS}")
     spec = {"rung": rung, "rule": None, "a": None, "beta": None, "eta": None, "aging": None, "sigma": None, "source": {}}
     if rung in AGED_RUNGS:
         point, sigma, spec["source"] = _aging(version, group, rung)
@@ -147,6 +146,11 @@ def settings(version, group, rung):
         row = RUNG_ROWS[rung]
         spec.update(rule=row["rule"], beta=row["beta"])
     if rung == "M0":
+        return spec
+    if rung == "M1p_upper":
+        a, beta, where = ladder_params.upper_row(version, group)
+        spec.update(rule="M1p", a=a, beta=beta)
+        spec["source"].update(a=f"{where} (column a, fitted again at that beta)", beta=f"{where} (column beta, the upper 95% limit of the measured headline beta)")
         return spec
     a, beta, where = _kernel(version, group)
     spec["a"] = a
