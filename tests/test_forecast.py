@@ -153,7 +153,19 @@ def world(tmp_path_factory):
         mp.setenv("HFG_RESULTS", str(results))
         test_ladder_params.write_results(results)
         test_family_holdout.put_steps(results)
+        put_check(results)
     return data, results
+
+
+def put_check(results, **accepted):
+    """The numbers file of forecast_check.py as far as the forecast reads it; both rungs with fitness are accepted unless the call says otherwise."""
+    rows = [("", "", "", "provisional", "False")]
+    for rung in ("M2", "M3"):
+        ok = accepted.get(rung, True)
+        rows += [("no_swarm", "attempt 1", rung, name, value) for name, value in (("fails", "3" if ok else "30"), ("trials", "60"), ("limit", "7"), ("top10_error", "0.01"),
+                                                                                  ("accepted", str(ok)), ("why", "" if ok else "30 fails are more than 7"))]
+    pd.DataFrame([("forecast_check", *row) for row in rows], columns=["stage", "version", "family", "series", "name", "value"]).to_csv(
+        Path(results) / "rq2" / "numbers_forecast_check.csv", index=False, lineterminator="\n")
 
 
 def copy_of(source, folder, cache=False):
@@ -229,10 +241,6 @@ def no_beta1(got):
     got["beta1"].update(note="fit did not converge", spec=None, a=float("nan"), sigma=float("nan"), phi=float("nan"))
 
 
-def small_spread(got):
-    got["beta1"].update(sigma=0.01)
-
-
 @pytest.fixture(scope="module")
 def base(world, tmp_path_factory):
     """One complete request (75 cells, two seeds), and what it asked of the simulator."""
@@ -280,7 +288,7 @@ def test_required_request(world, tmp_path):
 def test_fitness_of_a_run(world, tmp_path, group):
     """History models carry the refitted value (by model id), new models draw with mean 1 and the refitted spread; M1 and the joint fit have none."""
     forecast, refit = lazy()
-    from rq2lib import forward_sim
+    from rq2lib import forward_sim, history
     data, results = copy_of(world, tmp_path)
     seen = {}
     with pointed(data, results) as mp:
@@ -297,7 +305,8 @@ def test_fitness_of_a_run(world, tmp_path, group):
         inp = refit.inputs("no_swarm")
         got = refit.pre_cutoff(inp, group)
         for rung in ("M2", "M3"):
-            value = dict(zip(inp["net"].ids, refit.history_eta(inp, got, rung, group)))
+            mine = history.read(inp, got, rung, group)
+            value = dict(zip(inp["net"].ids, mine["eta"]))
             schedule, eta = seen[rung]
             start = forecast.start_of("no_swarm", group)[1]
             n_history, sigma = start["counts"]["history_models"], tasks[rung]["spec"]["sigma"]
@@ -307,7 +316,8 @@ def test_fitness_of_a_run(world, tmp_path, group):
             n = len(new)
             assert n > 500 and abs(new.mean() - 1) < 4 * np.sqrt(np.expm1(sigma ** 2) / n)
             assert abs(np.log(new).std() - sigma) < 4 * sigma / np.sqrt(2 * n)
-            assert sigma == got[refit.SPREAD_PART[rung]]["sigma"]
+            assert sigma == mine["sigma"] and tasks[rung]["spec"]["a"] == mine["a"]   # the spread and a belong to the values of the old models
+            assert (mine["a"] == got["beta1"]["a"]) == (rung == "M3")
     assert seen["M1"][1] is None and seen["joint"][1] is None
 
 
@@ -387,12 +397,32 @@ def test_statistics_after_the_cutoff(world):
     assert forecast.forecast_months() == [turnover.month_label(m) for m in range(november, november + 12)]
 
 
+# ---------------------------------------------------------------- the check on planted networks comes first (CR-01)
+def test_a_rung_that_was_not_accepted_is_not_forecast(world, tmp_path, capsys):
+    """Without the check nothing is grown; a rung that did not pass it reads no estimate with its figures in every group, and the other rungs are as they were."""
+    forecast, _ = lazy()
+    data, results = copy_of(world, tmp_path)
+    args = ["--versions", "no_swarm", "--groups", "pooled", "Llama"]
+    with pointed(data, results):
+        (results / "rq2" / "numbers_forecast_check.csv").unlink()
+        assert forecast.main(args) == 1 and "forecast_check.py" in capsys.readouterr().err and not files_of(data)
+        put_check(results, M3=False)
+        tasks, absent = forecast.request(refits_on(("no_swarm",), ("pooled", "Llama")))
+        assert {t["rung"] for t in tasks} == {"M0", "M1", "M2", "joint"} and set(absent) == {("no_swarm", g, "M3") for g in ("pooled", "Llama")}
+        assert all(why.startswith("no estimate: ") and "30 of 60" in why and "at most 7" in why and "forecast_check.md" in why for why in absent.values())
+        frame = pd.read_csv(results / "rq2" / "numbers_forecast_check.csv", dtype=str, keep_default_na=False)
+        frame.loc[frame["name"] == "provisional", "value"] = "True"
+        frame.to_csv(results / "rq2" / "numbers_forecast_check.csv", index=False)
+        with pytest.raises(ValueError, match="test run"):
+            forecast.request(refits_on(("no_swarm",), ("Llama",)))
+
+
 # ---------------------------------------------------------------- refits that are not usable
 @pytest.mark.parametrize("change, rungs, words", [
     (no_kernel, ("M1", "M2"), "no hits"),
     (no_joint, ("joint",), "fit did not converge"),
-    (small_spread, ("M3",), "too small to plant"),
-], ids=["no kernel", "joint fit not converged", "spread too small"])
+    (no_beta1, ("M3",), "fit did not converge"),
+], ids=["no kernel", "joint fit not converged", "no age fit"])
 def test_no_substitute_for_a_family(world, tmp_path, change, rungs, words):
     """The rungs that need the refit have no network and no number of anyone else's; the other rungs of the family, M0 among them, are grown."""
     forecast, _ = lazy()

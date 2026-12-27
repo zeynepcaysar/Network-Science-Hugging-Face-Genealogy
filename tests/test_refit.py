@@ -167,8 +167,6 @@ def test_no_later_link_reaches_a_fit(how):
         was = pre_original(group)
         assert estimated(was), (group, {part: was[part]["note"] for part in NEEDS_A_REFIT})
         assert numbers(refit.pre_cutoff(inp, group)) == numbers(was), group
-        for rung in ("M2", "M3"):  # the history's fitness is a fit on earlier links too (D-12)
-            assert np.array_equal(refit.history_eta(inp, was, rung, group), refit.history_eta(original(), was, rung, group)), (group, rung)
     assert numbers(refit.bundle(inp)) != numbers(refit.bundle(original()))  # the change does move a fit that may see these links
 
 
@@ -227,71 +225,13 @@ def test_training_network(family):
 
 
 def test_cutoff_is_fixed():
-    from rq2lib import events, fitness_rule, holdout, refit
+    from rq2lib import events, fitness_rule, history, holdout, refit
     assert refit.FORECAST_CUTOFF == "2025-11-01T00:00:00Z" and refit.FORECAST_END == events.WINDOW_END
     pre, post = holdout.cutoff_masks(original()["ctx"], refit.FORECAST_CUTOFF)  # refuses a second that is not a month bound
     assert pre.sum() == 34 and post.sum() == 12
     assert fitness_rule.CUTOFF == "2026-05-01T00:00:00Z" != refit.FORECAST_CUTOFF
-    for function in (refit.pre_cutoff, refit.history_eta):
+    for function in (refit.pre_cutoff, history.read):
         assert not any("cutoff" in name for name in inspect.signature(function).parameters)  # no argument moves it
-
-
-# ---------------------------------------------------------------- the history's fitness
-def test_history_eta():
-    """A case by hand: October is the only month before the cutoff, A gets children on 11 and 21 October, B none."""
-    from rq2lib import refit
-    day = lambda d: sec(2025, 10, d)  # noqa: E731
-    nodes = [("A", day(1), "Llama", "u", False), ("B", day(1), "Llama", "u", False), ("c1", day(11), "Llama", "u", False),
-             ("c2", day(21), "Llama", "u", False), ("d", sec(2025, 11, 5), "Llama", "u", False), ("e", sec(2025, 11, 9), "Llama", "u", False)]
-    links = [("A", "c1", "finetune"), ("A", "c2", "finetune"), ("B", "d", "finetune"), ("B", "e", "finetune")]  # B's children come later
-    net = sim_helpers.make_net(nodes, links)
-    inp = refit.net_inputs(net, VERSION, day(1), sec(2025, 12), net.node_sec)
-    phi = 0.5
-    s = 1.0 / phi
-    fine = {"a": 1.0, "beta": 1.0, "note": ""}
-    got = {"kernel": dict(fine), "m2": {"sigma": float(np.sqrt(np.log1p(phi))), "phi": phi, "note": ""},
-           "kernel1": dict(fine),
-           "beta1": {"a": 1.0, "spec": ("piecewise", (0.0, 5.0), (1.0, 1.0)), "sigma": float(np.sqrt(np.log1p(phi))), "phi": phi, "note": ""}}
-    # (k + a) x days: A 1 x 10 + 2 x 10 + 3 x 11 = 63, B 31, c1 21, c2 11; two hits, so E = 2 w / 126, one cohort with ratio 1
-    mu = np.array([2 * 63 / 126, 2 * 31 / 126, 2 * 21 / 126, 2 * 11 / 126])
-    want = (np.array([2, 0, 0, 0]) + s) / (mu + s)
-    for rung in ("M2", "M3"):  # a flat age curve gives the plain estimate
-        eta = refit.history_eta(inp, got, rung, "pooled")
-        assert np.allclose(eta[:4], want, rtol=1e-12), rung
-        assert np.array_equal(eta[4:], [1.0, 1.0])  # no exposure before the cutoff
-    with pytest.raises(ValueError, match="M1"):
-        refit.history_eta(inp, got, "M1", "pooled")
-
-
-@pytest.mark.parametrize("group", ["pooled", "Gemma"])
-def test_history_eta_of_every_model(group):
-    from rq2lib import groups, refit
-    inp = original()
-    got = pre_original(group)
-    for rung in ("M2", "M3"):
-        eta = refit.history_eta(inp, got, rung, group)
-        assert eta.shape == (inp["net"].n_nodes,) and np.isfinite(eta).all() and (eta > 0).all()
-        absent = inp["rep"]["entry_sec"] >= CUT  # not in the pool before the cutoff
-        if group != "pooled":
-            absent |= ~groups.family_mask(inp["net"], group)
-        assert (eta[absent] == 1.0).all() and len(np.unique(eta)) > 100
-    assert not np.array_equal(refit.history_eta(inp, got, "M2", group), refit.history_eta(inp, got, "M3", group))
-
-
-def test_family_history_eta_follows_its_spread():
-    """Old models are read as the spread that new models draw from: under the age curve the month factors come from every model."""
-    from rq2lib import agefit, aging_fitness, fitness, groups, holdout, refit
-    inp = original()
-    got = pre_original("Gemma")
-    spec = got["beta1"]["spec"]
-    _, ages = agefit.age_context(inp["net"], inp["rep"], inp["bounds"], inp["months"], VERSION, "t", edges_days=spec[1][1:])
-    pre = holdout.cutoff_masks(inp["ctx"], refit.FORECAST_CUTOFF)[0]
-    est = fitness.estimate_eta(aging_fitness.aged_ctx(inp["ctx"], ages, spec[2]), got["beta1"]["a"], 1.0, month_mask=pre,
-                               cohort_family=inp["cohort_family"])
-    read = est["in_pool"] & (inp["cohort_family"] == FAMILIES.index("Gemma"))
-    assert fitness.fit_phi(est["n"][read], est["mu"][read])["phi"] == got["beta1"]["phi"]  # this is the reading of the spread
-    want = np.where(groups.family_mask(inp["net"], "Gemma"), fitness.shrink(est["n"], est["mu"], got["beta1"]["phi"]), 1.0)
-    assert np.allclose(refit.history_eta(inp, got, "M3", "Gemma"), want, rtol=1e-12, atol=0.0)
 
 
 # ---------------------------------------------------------------- the offset of M1 and M2 (CR-02 of the Phase 8 review)

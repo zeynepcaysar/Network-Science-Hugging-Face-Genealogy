@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 import load
-from rq2lib import age_group_params, aging_fitness, aging_params, fitness_params, groups, params, refit
+from rq2lib import age_group_params, aging_fitness, aging_params, fitness_params, groups, history, params, refit
 
 pytestmark = pytest.mark.data
 
@@ -141,7 +141,9 @@ def test_pre_cutoff_runs(version):
             assert min(got[part]["n_hits"] for part in ("kernel", "beta1", "joint")) >= MIN_POOLED_HITS
         for rung in ("M2", "M3"):
             if refit.usable(got, rung)[0]:
-                eta = refit.history_eta(inp, got, rung, group)
+                mine = history.read(inp, got, rung, group)
+                eta = mine["eta"]
+                assert mine["note"] == ""
                 assert eta.shape == (inp["net"].n_nodes,) and np.isfinite(eta).all() and (eta > 0).all() and (eta != 1.0).any()
                 print(f"    history fitness {rung}: {int((eta != 1.0).sum())} models with a value of their own, mean {eta[eta != 1.0].mean():.4g}")
 

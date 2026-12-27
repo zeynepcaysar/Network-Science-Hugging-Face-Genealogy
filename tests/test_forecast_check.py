@@ -1,0 +1,120 @@
+"""The acceptance test of the forecast of M2 and M3 (rq2_growth/forecast_check.py, rq2lib/acceptance.py; CR-01 and WR-01 of the Phase 8 review).
+
+The rule was fixed before any code; its numbers are written out here a second time. The stage runs on the small network of tests/test_forecast.py with two planted networks a
+rung and five forecasts each: what is grown, what is scored, that a killed run goes on, and that a changed method grows everything again.
+
+Run from the repo root after activating the venv:  python -m pytest tests/test_forecast_check.py -m "not data and not slow"
+"""
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import load
+import test_forecast
+from test_forecast import world  # noqa: F401  (the fixture)
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNGS = ("M2", "M3", "M1", "joint")
+COUNTED = ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "depth")
+
+
+def lazy():
+    for folder in (ROOT, ROOT / "rq2_growth"):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+    import forecast_check
+    from rq2lib import acceptance
+    return forecast_check, acceptance
+
+
+# ---------------------------------------------------------------- the rule
+def test_the_rule_is_the_one_of_the_brief():
+    """12 networks, 40 forecasts, 60 comparisons, the 97.5% point of a binomial with the pooled rate of the two controls, at least 5%, and 10% for the top-10 share."""
+    stage, acceptance = lazy()
+    assert (acceptance.N_NETWORKS, acceptance.N_FORECASTS, acceptance.MIN_RATE, acceptance.QUANTILE, acceptance.MAX_ERROR) == (12, 40, 0.05, 0.975, 0.10)
+    assert acceptance.JUDGED == ("M2", "M3") and acceptance.CONTROLS == ("M1", "joint") and stage.COUNTED == COUNTED
+    assert acceptance.limit_of(0, 120, 60) == (0.05, 7) and acceptance.limit_of(6, 120, 60) == (0.05, 7)   # P(X <= 7 | 60, 0.05) is the first at 0.975 or more
+    rate, limit = acceptance.limit_of(24, 120, 60)
+    assert rate == 0.2 and limit == 18
+    draws = np.random.default_rng(1).binomial(60, 0.2, 200_000)
+    assert (draws <= limit).mean() >= 0.975 > (draws <= limit - 1).mean()
+    assert acceptance.accept(7, 7, 0.10) == (True, "") and acceptance.accept(7, 7, -0.10) == (True, "")
+    assert not acceptance.accept(8, 7, 0.0)[0] and not acceptance.accept(0, 7, 0.1001)[0] and not acceptance.accept(0, 7, float("nan"))[0]
+
+
+def test_no_option_moves_the_rule():
+    stage, _ = lazy()
+    options = {a for action in stage.build_parser()._actions for a in action.option_strings}
+    assert options == {"-h", "--help", "--max-workers", "--networks", "--forecasts", "--pilot", "--status", "--provisional"}
+    seeds = [s for entry in stage.ATTEMPTS.values() for s in entry["seeds"]]
+    assert len(stage.ATTEMPTS) <= 2 and len(set(seeds)) == len(seeds) and min(seeds) >= 1701 and max(seeds) <= 1800   # one method, one revision, new networks for it
+    assert all(len(entry["seeds"]) == 12 for entry in stage.ATTEMPTS.values()) and all(entry.get("reason") for attempt, entry in stage.ATTEMPTS.items() if attempt > 1)
+
+
+# ---------------------------------------------------------------- the stage
+def test_stage(world, tmp_path, monkeypatch, capsys):  # noqa: F811
+    stage, acceptance = lazy()
+    from rq2lib import history, ladder, ladder_runs
+    import forecast
+    data, results = test_forecast.copy_of(world, tmp_path)
+    folder = results / "rq2"
+    (folder / "numbers_forecast_check.csv").unlink()
+    monkeypatch.setattr(stage, "ATTEMPTS", {1: dict(stage.ATTEMPTS[1])})
+    small = ["--networks", "2", "--forecasts", "5"]
+    with test_forecast.pointed(data, results):
+        with pytest.raises(SystemExit):
+            stage.main(small)   # a smaller run has to say that it is one
+        assert stage.main([*small, "--status"]) == 3 and "attempt 1 M2: 2 planted networks and 10 forecasts missing" in capsys.readouterr().out
+        assert stage.main([*small, "--provisional"]) == 0
+        table = pd.read_csv(folder / "forecast_check.csv")
+        assert list(table.columns) == ["attempt", "rung", "seed", "statistic", "planted", "median", "lo", "hi", "direction", "fails", "networks", "step"]
+        assert len(table) == 4 * 2 * 5 and set(table["networks"]) == {5} and tuple(table["rung"].unique()) == RUNGS and tuple(table["statistic"].unique()) == COUNTED
+        assert stage.main([*small, "--status"]) == 0
+        capsys.readouterr()
+
+        # the planted side is the network itself after the cutoff, grown by the settings of the rung, and the forecasts are those of forecast.py
+        key = (1, "M2", 1701)
+        net = ladder.grow(ladder.schedule_of("no_swarm", "pooled"), ladder.settings("no_swarm", "pooled", "M2"), stage.labels_of(key), ladder_runs.chosen_step("M2"))
+        inside = (net.t >= test_forecast.CUT) & (net.t < test_forecast.END)
+        row = table[(table["rung"] == "M2") & (table["seed"] == 1701)].set_index("statistic")
+        late = np.sort(np.bincount(net.parent[inside], minlength=net.n_nodes))[::-1]
+        assert row.loc["top10_share", "planted"] == pytest.approx(late[:10].sum() / late.sum(), rel=0.01)   # a history model with a later own parent is left out of both sides
+        stored = [np.load(p) for p in sorted((data / ".cache" / "forecast_check").glob("check_1_M2_1701_0*.npz"))]
+        assert len(stored) == 5 and row.loc["top10_share", "median"] == pytest.approx(np.median([float(a["top10_share"]) for a in stored]), rel=1e-7)
+
+        # nothing of a test run is accepted by the forecast
+        with pytest.raises(ValueError, match="test run"):
+            acceptance.outcome("M2")
+        numbers = pd.read_csv(folder / "numbers_forecast_check.csv", dtype=str, keep_default_na=False)
+        numbers.loc[numbers["name"] == "provisional", "value"] = "False"
+        numbers.to_csv(folder / "numbers_forecast_check.csv", index=False)
+        got = acceptance.outcome("M2")
+        mine = table[table["rung"] == "M2"]
+        controls = table[table["rung"].isin(["M1", "joint"])]
+        assert got["fails"] == mine["fails"].sum() and got["trials"] == 10 and got["limit"] == acceptance.limit_of(int(controls["fails"].sum()), 20, 10)[1]
+        top = mine[mine["statistic"] == "top10_share"]
+        assert got["error"] == pytest.approx(((top["planted"] - top["median"]) / top["planted"]).mean(), rel=1e-5)
+        assert (acceptance.refusal("M2") == "") == got["accepted"] == (got["fails"] <= got["limit"] and abs(got["error"]) <= 0.10)
+        note = (folder / "forecast_check.md").read_text(encoding="utf-8")
+        assert note.startswith("Provisional run") and "written down before any code" in note and all(f"| 1 | {name} |" in note for name in ("M1", "M2", "M3", "joint"))
+        assert not re.search(r"\bnan\b", note)
+
+        # a killed run goes on where it stopped, with the same bytes; a changed method makes the rungs with fitness stale and no other
+        first = (folder / "forecast_check.csv").read_bytes()
+        gone = data / ".cache" / "forecast_check" / "check_1_M3_1702_03.npz"
+        gone.unlink()
+        grown = []
+        real = forecast.grow_on
+        monkeypatch.setattr(forecast, "grow_on", lambda *args: grown.append(args[3]) or real(*args))
+        assert stage.main([*small, "--provisional"]) == 0
+        assert len(grown) == 1 and grown[0][4:] == ("M3", 1702, "forward", 1, 3) and gone.is_file() and (folder / "forecast_check.csv").read_bytes() == first
+        monkeypatch.setattr(stage, "method_stamp", lambda: "another method")
+        capsys.readouterr()
+        assert stage.main([*small, "--status"]) == 3
+        said = capsys.readouterr().out
+        assert "M2: 2 planted networks and 10" in said and "M3: 2 planted networks and 10" in said and "M1: 0 planted networks and 0" in said
+    assert history.RUNGS == acceptance.JUDGED and load.NO_TIME
