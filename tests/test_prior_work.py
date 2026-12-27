@@ -44,6 +44,7 @@ CHEN_FIGURES = {"trees": 25_184, "tree_mean": 29, "tree_largest": 32_554, "trees
                 "trees_at_most_10_share": 0.884, "trees_above_1000": 117}
 LEFT_OUT = ("173,593", "173593", "173 593")   # the total that the text of Chen et al. gives for its ten largest clusters: it is not the sum of the paper's own table
 LEFT_OUT_SHARE = ("30.7%", "30.7 %", "0.307")   # and the percentage that goes with it
+TABLE5 = (32_554, 32_325, 30_617, 23_872, 13_725, 11_187, 9_932, 9_871, 9_510, 9_261)   # the ten rows of Table 5 of Chen et al., read in the paper
 
 
 def lazy():
@@ -249,6 +250,8 @@ def test_chen_inconsistent_total_is_left_out(out):
     assert not [v for v in chen["value"] if v.startswith("0.307") or v.startswith("30.7")]
     paragraph = [p for p in ran.text.split("\n\n") if "182,854" in p]
     assert len(paragraph) == 1 and "disagree" in paragraph[0] and "Table 5" in paragraph[0] and "left out" in paragraph[0]
+    assert sum(TABLE5) == lazy().TABLE5_SUM and f"{sum(TABLE5[:9]):,}" == LEFT_OUT[0]   # the total of the text is the sum of nine rows, not of ten
+    assert "first nine rows" in paragraph[0] and "cannot be told" not in paragraph[0]
     source = (ROOT / "rq2_growth" / "prior_work.py").read_text(encoding="utf-8")
     assert not [x for x in ("173,593", "173593", "173_593", "30.7") if x in source]
 
