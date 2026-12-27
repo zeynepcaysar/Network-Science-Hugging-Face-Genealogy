@@ -46,6 +46,8 @@ BASE_STATISTICS = ("models", "links", "leaf_share", "top10_share", "mean_depth",
 BASE_REASON = "a simulated network has no matched-base subtrees: which model a slot attaches to is drawn"
 TAIL_NOTE = (f"diagnostic (D-15): x_min {tail_fit.XMIN}, the pooled four-family network, models with at least {tail_fit.XMIN} children, "
              f"at least {tail_fit.MIN_TAIL} of them needed for a fit; no fail and no vote")
+TAIL_BOUND = ("The fit looks for an exponent of at most 3 (the range of the powerlaw package), so a tail slope of 3 reads \"3 or steeper\" and is no estimate: every M0 network ends there, "
+              "and the distance of the real value to it is a lower limit.")
 PHASE8_KNEW = ("What Phase 8 knew before its rule was closed: the real network's top-20 overlap and young share, and those of M0, M1, M2 and gamma, the "
                "controls without aging of Phase 7, were published in hubs.md and first_movers.md. No network with aging was read before the rule of "
                "plan 08-05 was closed (D-07), and no rule, parameter, step or seed was changed after the first score of the validation table.")
@@ -441,5 +443,6 @@ def step_section(path=None):
     text = (f"The rungs with aging (M3 and the joint fit) were grown at the step {float(value['chosen_step_aged']):g}, the default step divided by "
             f"{value['chosen_divisor_aged']}; the choice was checked on {value['checked_on_aged']}. The other rungs were grown at the step "
             f"{float(value['chosen_step_aging_free']):g}, the default step divided by {value['chosen_divisor_aging_free']}; {checked_on_free(path)}. "
-            f"{median_clause(value, path)}The check and its figures are in ladder_step.md.")
+            f"{median_clause(value, path)}The check grew M1 and M2 with the offset a that they had before the correction of 2026-12-27 and was not run again afterwards. "
+            "The check and its figures are in ladder_step.md.")
     return ["## Simulator step", "", text, ""]

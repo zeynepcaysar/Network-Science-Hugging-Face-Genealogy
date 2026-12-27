@@ -397,6 +397,14 @@ def overlap_lines(frame, decided):
     return lines
 
 
+def offset_lines():
+    """The section that says with which a M1 and M2 were grown here (ladder.earlier_settings)."""
+    return ["## Which offset M1 and M2 had here", "",
+            "M1 and M2 were grown for this check with the offset a of the headline kernel row, which was fitted together with a free beta, and M2 with the fitness spread read under that kernel. On "
+            "2026-12-27, after the scores, both were corrected to the a that is fitted at beta 1, the beta they grow with (ladder_params.csv). The check was not run again: its networks and its "
+            "tables are those of the earlier offset, and the step it chose holds for the corrected rungs without a check of their own.", ""]
+
+
 def render_note(frame, decided, n_seeds, provisional):
     """The text of ladder_step.md, from the table only: which class needs which step and why, the largest ratios, the checks, the caveats."""
     lines = ["# The simulator step of the ladder (plan 08-06)", ""]
@@ -431,7 +439,7 @@ def render_note(frame, decided, n_seeds, provisional):
     for (version, cls, rung, divisor, against), rows in counted.groupby(["version", "class", "rung", "divisor", "against"], sort=False):
         top = rows.loc[rows["ratio"].fillna(float("inf")).idxmax()]
         lines.append(f"| {version} | {cls} | {rung} | 1/{divisor} | 1/{against} | {top['ratio']:.3g} | {top['statistic']} |")
-    lines += [""] + overlap_lines(frame, decided) + ["## What this table is and is not", "",
+    lines += [""] + overlap_lines(frame, decided) + offset_lines() + ["## What this table is and is not", "",
               "- The design is 30 seeds per step (1401 to 1430). They calibrate the simulator and report no rung, so this stage does not claim the 100-seed "
               "requirement: 30 are enough for a shift criterion, because the random error of the difference between two medians of 30 networks is about 9% "
               "of the band while the tolerance is 25%, and a chance fail can only choose a finer step. No result of the run is reported as an ensemble."

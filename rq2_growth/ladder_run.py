@@ -5,11 +5,12 @@ Run:   python rq2_growth/ladder_run.py [--versions full no_swarm quant_collapsed
        There is no argument that sets a parameter, a step, a seed range or a rule: the rungs come from the committed parameter files, the step of each
        class of rungs from results/rq2/numbers_ladder_step.csv (plan 08-06), and a miss is a result, not a reason to change one (D-14 of Phase 7, D-07 here).
 Input: the frozen network through load.py (HFG_DATA replaces data/) for the arrival schedule of each version and group; the parameter files of
-       rq2lib.ladder.settings (params_, fitness_params_, aging_params_{version}.csv, aging_fitness.csv, aging_groups.csv, aging_spread_families.csv);
+       rq2lib.ladder.settings (params_, aging_params_{version}.csv, aging_fitness.csv, aging_groups.csv, aging_spread_families.csv, and ladder_params.csv of
+       rq2_growth/ladder_fixed_beta.py for a and the spread of M1 and M2 at beta 1);
        results/rq2/numbers_ladder_step.csv through rq2lib.ladder_runs.chosen_step; HFG_RESULTS replaces results/.
 Request: the default is the whole of D-03 to D-05: 3 versions x 5 groups (pooled, then the four families) x 7 rungs x 100 networks = 10,500 (REQUIRED).
-       The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18; its parameters are in results/rq2/ladder_params.csv of rq2_growth/
-       ladder_fixed_beta.py) belongs to the default request as soon as that file is there: 12,000 networks, a final table, the rows of the seven unchanged. --rungs M1p_upper
+       The optional rung M1p_upper (M1' at the upper limit of the measured beta, plan 08-18; its parameters are the rows m1p_upper of results/rq2/ladder_params.csv)
+       belongs to the default request as soon as those rows are there: 12,000 networks, a final table, the rows of the seven unchanged. --rungs M1p_upper
        grows its 1,500 networks and writes no table. A request without it does not replace a table that holds it (exit 2).
        Seeds: 1001 to 1100 for the pooled group, 1101 to 1200 for each family. Order of work: no_swarm (pooled, then the families), then full, then
        quant_collapsed, so that an early stop leaves the headline version complete. A work item is 10 networks without aging and 2 with aging.
@@ -174,7 +175,7 @@ def build_parser():
     ap.add_argument("--versions", nargs="+", choices=load.VERSIONS, default=list(load.VERSIONS), help="network versions (default: all three)")
     ap.add_argument("--groups", nargs="+", choices=ladder.GROUPS, default=list(ladder.GROUPS), help="groups of the network (default: pooled and the four families)")
     ap.add_argument("--rungs", nargs="+", choices=list(ladder.ALL_RUNGS), default=None,
-                    help="rungs of the ladder (default: the seven required ones, and the optional M1p_upper when results/rq2/ladder_params.csv is there)")
+                    help="rungs of the ladder (default: the seven required ones, and the optional M1p_upper when results/rq2/ladder_params.csv has its rows)")
     ap.add_argument("--seeds", type=int, default=N_SEEDS,
                     help=f"networks per version, group and rung, the first N of the seeds of the group (default {N_SEEDS})")
     ap.add_argument("--max-workers", type=int, default=1, help=f"work items run at a time, each in its own process (1 to {MAX_WORKERS})")

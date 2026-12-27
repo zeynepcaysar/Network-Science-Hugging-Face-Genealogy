@@ -6,12 +6,14 @@ Run:   python rq2_growth/forecast.py [--versions no_swarm full quant_collapsed] 
        before the families. A table needs all five groups; a run of fewer versions or seeds writes one only with --provisional. There is no argument that
        sets the cutoff, the window, a parameter, a step, the scale of new fitness or a statistic.
 Input: the frozen network through load.py (HFG_DATA replaces data/); results/rq2/aging_groups.csv for the age grid of a family; results/rq2/
-       numbers_ladder_step.csv for the step of each class of rungs. HFG_RESULTS replaces results/.
+       numbers_ladder_step.csv for the step of each class of rungs; results/rq2/numbers_forecast_check.csv for the rungs with fitness that may be grown;
+       before_correction.csv for the scores from before the correction of 2026-12-27. HFG_RESULTS replaces results/.
 Steps: per version and group, the kernel, the beta = 1 age curve, the joint fit and the two fitness spreads are refitted on the links before 2025-11-01
        (rq2lib.refit.pre_cutoff). The network is put back to that second (rq2lib.forward_sim.start_state) and grown on the arrivals observed in the
        twelve months after it, 100 times per rung (seeds 1201 to 1300) for M0, M1, M2, M3 and the joint fit, at the committed step of the rung, one
        replicate file per network (data/.cache/ladder, block "forecast"). Models that exist at the cutoff keep the fitness learned from their own links
-       before it, new models draw theirs from the refitted spread with mean 1 (D-12). A rung whose refit is not usable has no network and reads "no
+       before it, new models draw theirs with mean 1 from the spread that is read together with it (D-12, rq2lib.history). M2 and M3 are grown only when
+       rq2_growth/forecast_check.py has accepted them on planted networks (rq2lib.acceptance, results/rq2/numbers_forecast_check.csv). A rung whose refit is not usable has no network and reads "no
        estimate" with its reason; no other refit takes its place. The observed network cut to the same models and links is read by the same functions,
        and the two are scored by rq2lib.score_table through rq2lib.validation_rule (D-06, D-07, D-09): degree shape of the children received after the
        cutoff, leaf share of the models that arrive after it, top-10 share of the links after it, overlap of the monthly top-20 lists over the twelve
@@ -46,7 +48,7 @@ import family_holdout  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import acceptance, forward_sim, history, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
+from rq2lib import acceptance, correction, forward_sim, history, ladder, ladder_runs, note, params, refit, score_table, stagekit, turnover, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "forecast"
@@ -64,10 +66,15 @@ MONTHLY = "top10_so_far"  # the concentration path under the five statistics
 NOT_GROWN = "no estimate"
 
 D12_TEXT = ("D-12: a model that exists at the cutoff keeps the fitness learned from its own links before it, shrunk towards the average (M2 and M3 only; "
-            "the other rungs have no fitness). A model that appears after the cutoff draws its fitness from the lognormal distribution with the spread "
-            "refitted on the links before the cutoff, scaled to mean 1, so that old and new models are on one scale. This is not circular: neither the "
+            "the other rungs have no fitness). A model that appears after the cutoff draws its fitness from the lognormal distribution with mean 1. The values of the old models, the "
+            "spread of the new ones, the month factors and, for M2, the offset a are read together from one likelihood of the links before the cutoff, in which the fitness of a "
+            "model has mean 1 over the models (`rq2lib/history.py`). This is not circular: neither the "
             "values nor the spread use any link of the twelve months that are scored. Everywhere else in this project fitness is only drawn and never "
             "read from a model.")
+SCALE_TEXT = ("**The fitness of the models at the cutoff (M2 and M3).** An old model was given its hits over its expected hits, and the expected hits had been scaled to the hits of its own cohort. "
+              "That is its fitness relative to a mean weighted by exposure, which the hubs dominate, while a new model drew with an unweighted mean of 1. So the old models were too weak against "
+              "the new ones, and a network grown by M2 or M3 itself missed its own forecast. The scores of these two rungs from before the correction therefore said nothing about the real network.")
+PARAM_CELLS = (("M1 a", "M1", "a"), ("M2 a", "M2", "a"), ("M2 sigma", "M2", "sigma"), ("M3 a", "M3", "a"), ("M3 sigma", "M3", "sigma"), ("joint a", "joint", "a"), ("joint beta", "joint", "beta"))
 
 
 # ---------------------------------------------------------------- the window
@@ -375,8 +382,11 @@ def param_frame(rows):
     return frame
 
 
-def reading_of(rows):
-    """validation_rule.second_reading of M3 and the joint fit on the forecast rows; not formed when the table lacks a version."""
+def reading_of(rows, refused=()):
+    """validation_rule.second_reading of M3 and the joint fit on the forecast rows; not formed when the table lacks a version or when M3 was not accepted by the check on
+    planted networks (refused: the rungs that were not)."""
+    if "M3" in refused:
+        return {"winner": None, "text": "Not formed: M3 has no forecast, because its fitness of the models at the cutoff did not pass the check on planted networks (forecast_check.md)."}
     missing = [v for v in validation_rule.VERSIONS if not any(r["version"] == v and r["rung"] in validation_rule.RUNGS for r in rows)]
     if missing:
         return {"winner": None, "text": f"Not formed: the second reading needs all three versions, and this table has no {ladder_table.names(missing)}."}
@@ -456,8 +466,25 @@ def finding(frame, versions, absent, provisional):
             else:
                 text = f"{head}fails no counted statistic"
             lines.append(text + ".")
-        lines += [f"Not grown on {v}: {group}, {ladder.RUNG_LABELS[rung]}: {reason}." for (v, group, rung), reason in absent.items() if v == version]
+        lines += [f"Not grown on {v}: {group}, {ladder.RUNG_LABELS[rung]}: {reason}." for (v, group, rung), reason in absent.items() if v == version and rung not in refused_in(absent)]
+    lines += [f"{ladder.RUNG_LABELS[rung]} was grown on no version and for no family: {reason}." for rung, reason in refused_in(absent).items()]
     return "\n".join(lines)
+
+
+def refused_in(absent):
+    """{rung: reason} of the rungs that the check on planted networks kept out of this run (acceptance.refusal), from the absent cells."""
+    return {rung: reason for (_, _, rung), reason in absent.items() if rung in acceptance.JUDGED and "forecast_check.md" in reason}
+
+
+def check_lines():
+    """What the check on planted networks said of M2 and M3 (forecast_check.py), from its numbers file."""
+    out = []
+    for rung in acceptance.JUDGED:
+        got = acceptance.outcome(rung)
+        out.append(f"{ladder_table.SHORT[rung]} {'passed' if got['accepted'] else 'did not pass'}: {got['fails']} of {got['trials']} comparisons of a planted network with its own forecast fail, at "
+                   f"most {got['limit']} may, and the top-10 share is off by {got['error']:+.1%} on average, at most {acceptance.MAX_ERROR:.0%} either way")
+    return ["Whether a rung may be forecast this way was decided on planted networks before any forecast of the real network was grown with it (forecast_check.md): " + "; ".join(out)
+            + ". A rung that does not pass has no estimate here.", ""]
 
 
 def provisional_reason(versions, n_seeds):
@@ -482,7 +509,7 @@ def start_lines(numbers, versions):
 
 
 def parameter_lines(table, versions):
-    cells = tuple((label, rung, column) for label, rung, column in family_holdout.PARAM_CELLS if column != "kernel_beta")
+    cells = PARAM_CELLS
     g4 = lambda v: "n/a" if pd.isna(v) else format(float(v), ".4g")  # noqa: E731
     lines = ["| version | group | " + " | ".join(label for label, _, _ in cells) + " |", "|---|---|" + "---:|" * len(cells)]
     for version in versions:
@@ -495,7 +522,7 @@ def parameter_lines(table, versions):
 
 def render_note(table, param_table, numbers, absent, ctx):
     """The text of forecast.md (LF line ends, final newline) from the typed tables, the numbers table, the absent cells and ctx: versions, provisional,
-    votes, reading, counters and steps (the lines of score_table.step_section)."""
+    corrected (the lines of correction.section), votes, reading, counters and steps (the lines of score_table.step_section)."""
     versions, provisional = ctx["versions"], ctx["provisional"]
     n = int(float(family_holdout.number(numbers, versions[0], "", "n_seeds")))
     cutoff, end = refit.FORECAST_CUTOFF[:10], refit.FORECAST_END[:10]
@@ -518,7 +545,8 @@ def render_note(table, param_table, numbers, absent, ctx):
              f"networks. Degree shape is a distance between CCDFs: {validation_rule.SHAPE_DECISION} Counted are the degree shape of the children received after "
              "the cutoff, the leaf share of the models that arrive after it, the top-10 share of the links after it, the overlap of the monthly top-20 lists over "
              f"the twelve months (the first against the observed list of {before}) and the depth of the models that arrive after it, the mean "
-             "over the four family forecasts seed by seed. The pooled network gives the other four; the young share is shown and the tail slope is a diagnostic.", "",
+             "over the four family forecasts seed by seed. The pooled network gives the other four; the young share is shown and the tail slope is a diagnostic. "
+             + score_table.TAIL_BOUND, "",
              "## The start state and what is left out", "",
              f"The start state holds the links before the cutoff and no other. Roots that appear after the cutoff are part of the observed arrivals: on the pooled "
              "network " + "; ".join(f"{v}: {count(v, 'new_roots')} new roots, {count(v, 'new_roots_at_first_child')} of which enter at their first child's second"
@@ -529,13 +557,14 @@ def render_note(table, param_table, numbers, absent, ctx):
              "as well: " + ", ".join(f"{v} {count(v, 'undated_links')}" for v in versions) + ". The observed side is cut in the same way, so it holds "
              + ", ".join(f"{v} {count(v, 'slot_links')}" for v in versions) + " links after the cutoff on the pooled network.", ""]
     lines += start_lines(numbers, versions)
-    lines += ["## Fitness", "", D12_TEXT, "",
-              "M3's spread of a family takes its month factors from all four families, so it is not a reading of that family alone. The age grid of a family (12 or "
+    lines += ["## Fitness", "", D12_TEXT, "", *check_lines(),
+              "The age grid of a family (12 or "
               "5 bins) comes from aging_groups.csv, which was chosen from hit counts of the whole window, the held-out months included.", "",
               "## The rungs", "", "M1′ is not run here: the two hold-out tests carry the rungs M0, M1, M2, M3 and the joint fit, for which the refits on part of the data are made, and M1′ and "
               "fitness without popularity are not among them. What M1′ gives on the whole window is in ladder_table.md.", "",
               "## Refitted parameters", "",
-              "M1 and M2 grow with the refitted a and beta fixed at 1; M3's a belongs to the age curve with beta fixed at 1; the age curves are named by their id "
+              "M1 grows with the a that is fitted with beta held at 1. M2 grows with beta 1 as well; its a is read together with the fitness and so is not that of M1: a kernel without fitness "
+              "reads part of the fitness of the hubs into the degree. M3's a belongs to the age curve with beta fixed at 1 and was fitted without fitness. The age curves are named by their id "
               "in forecast_params.csv.", ""]
     lines += parameter_lines(param_table, versions)
     lines += ["## Results", "", "Every row. A shown row has no fail: its direction says whether the real value lies outside the band. The families have rows for "
@@ -543,11 +572,14 @@ def render_note(table, param_table, numbers, absent, ctx):
               "over the twelve months.", ""]
     for version in versions:
         lines += ladder_table.result_tables(table, [version], RUNGS_HERE)
+    lines += ctx["corrected"]
     lines += ["## M3 against the joint fit: a second reading", ""]
     lines += ladder_table.vote_table(table, ctx["votes"], versions)
     lines += ["", ctx["reading"], "",
-              "The verdict of D-07 is the one of the validation table (ladder_table.md). This is a second reading of the same rule on the forecast: it needs three "
-              "wins on every version also when fewer than five statistics were scored, and it does not replace that verdict.", ""]
+              "The verdict of D-07 is the one of the validation table (ladder_table.md). "
+              + ("The second reading would apply the same rule to the forecast; it is made only of rungs that passed the check on planted networks." if "M3" in refused_in(absent) else
+                 "This is a second reading of the same rule on the forecast: it needs three wins on every version also when fewer than five statistics were scored, and it does not replace that "
+                 "verdict."), ""]
     lines += score_table.absence_section(table.to_dict("records"))
     lines += ["## The matched base models", "",
               f"The four matched base models, {', '.join(params.BASE_LABELS[:-1])} and {params.BASE_LABELS[-1]}, have real rows for the links after the cutoff on "
@@ -646,14 +678,15 @@ def outputs(versions, tasks, absent, n_seeds, provisional):
     steps = {rung: ladder_runs.chosen_step(rung) for rung in RUNGS_HERE}
     rows = score_table.score_rows(real, cells, steps, rungs=RUNGS_HERE, versions=present, absent=absent, provisional=provisional)
     rows += [dict(row, provisional=provisional) for version in present for row in bases[version]]
-    reading, votes = reading_of(rows), score_table.votes_of(rows)
+    reading, votes = reading_of(rows, refused_in(absent)), score_table.votes_of(rows)
     frame = score_table.table_frame(rows)
     numbers = numbers_frame([(STAGE, *row) for row in number_rows(present, counts, frame, cells, monthly, reading, steps, n_seeds, provisional)])
     text = {name: family_holdout.as_text(value) for name, value in (("forecast_params", param_frame(param_rows(tasks, absent))),
             ("forecast_networks", ladder_run.table_frame(rows_networks, provisional)), ("forecast", frame), ("numbers_forecast", numbers))}
     table = family_holdout.typed_table(text["forecast"])
     param_table = family_holdout.typed(text["forecast_params"], [c for c in PARAM_COLUMNS if c not in PARAM_TEXT])
-    ctx = {"versions": present, "provisional": provisional_reason(present, n_seeds) if provisional else "", "votes": votes, "reading": reading["text"], "counters": ladder_table.counters_of(cells),
+    corrected = correction.section("forecast", table, ladder_table.SHORT, lambda statistic, group: ladder_table.LABELS[statistic], extra=(SCALE_TEXT,))
+    ctx = {"corrected": corrected, "versions": present, "provisional": provisional_reason(present, n_seeds) if provisional else "", "votes": votes, "reading": reading["text"], "counters": ladder_table.counters_of(cells),
            "steps": score_table.step_section()}
     return text, render_note(table, param_table, text["numbers_forecast"], absent, ctx), stats_figure(table, monthly, present)
 

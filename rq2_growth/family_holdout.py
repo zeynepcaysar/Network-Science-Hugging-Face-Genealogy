@@ -41,7 +41,7 @@ import pandas as pd  # noqa: E402
 import ladder_run  # noqa: E402
 import ladder_table  # noqa: E402
 import load  # noqa: E402
-from rq2lib import aging_params, ladder, ladder_runs, note, params, refit, score_table, validation, validation_rule  # noqa: E402
+from rq2lib import aging_params, correction, ladder, ladder_runs, note, params, refit, score_table, validation, validation_rule  # noqa: E402
 from rq2lib.numbers import numbers_frame  # noqa: E402
 
 STAGE = "family_holdout"
@@ -55,13 +55,15 @@ PARAM_COLUMNS = ("version", "left_out", "rung") + FITTED + ("status", "reason", 
                                                            "own_kernel_beta", "own_reason")
 PARAM_TEXT = ("version", "left_out", "rung", "curve_id", "status", "reason", "own_curve_id", "own_reason")
 HIT_PART = {"M1": "kernel", "M2": "kernel", "M3": "beta1", "joint": "joint"}  # the refit whose hits a rung's row counts
-PARAM_CELLS = (("kernel a", "M1", "a"), ("kernel beta", "M1", "kernel_beta"), ("M2 sigma", "M2", "sigma"), ("M3 a", "M3", "a"),
+PARAM_CELLS = (("M1 and M2 a", "M1", "a"), ("free beta of the kernel", "M1", "kernel_beta"), ("M2 sigma", "M2", "sigma"), ("M3 a", "M3", "a"),
                ("M3 sigma", "M3", "sigma"), ("joint a", "joint", "a"), ("joint beta", "joint", "beta"))  # the columns of the note's parameter table
 SCORE_NUMBERS = (("real", "real"), ("sim_median", "median"), ("sim_lo", "lo"), ("sim_hi", "hi"), ("miss", "miss"), ("miss_rel", "miss_rel"),
                  ("closeness", "closeness"), ("step", "step"))
 COUNTER_NAMES = ("networks", "with_fallback", "fallback_slots", "capped", "short", "no_tail_slope")  # ladder_table.counters_of
 HEADLINE = "no_swarm"  # D-02: this version stays; the two others are robustness
 MARKERS = {"no_swarm": "o", "full": "s", "quant_collapsed": "^"}
+TIES_TEXT = ("**The order of ties.** Two models with the same number of new children can share the last place of a monthly top-20 list. In a grown network the older one is taken; in the real network "
+             "it was the first one by name. The real side now follows the grown side, which moves the real overlap of some families and of nothing else.")
 NO_ESTIMATE = "no estimate: "  # the prefix of the reasons of refit.usable
 
 
@@ -401,7 +403,7 @@ def parameter_lines(table, numbers, versions):
             lines += [f"| {version} | {family} | the other three | " + " | ".join(refitted) + " |",
                       f"| {version} | {family} | {family} itself | " + " | ".join(own) + " |"]
     grids = "; ".join(f"{version}: " + ", ".join(f"{family} {number(numbers, version, family, 'own_age_grid')}" for family in FAMILIES) for version in versions)
-    lines += ["", "M1 and M2 grow with beta 1; the free beta of the kernel is shown and not used by them. M3's a belongs to the age curve with beta fixed at 1. The "
+    lines += ["", "M1 and M2 grow with beta 1 and the a that is fitted with beta held at 1; the free beta of the kernel is shown and used by neither. M3's a belongs to the age curve with beta fixed at 1. The "
               "age curves are not in this table: family_holdout_params.csv names each by its id. The refits of the age curves are on the 12-bin grid. The family's "
               f"own curves were measured on these grids ({grids}), and a family's own M3 sigma takes its month factors from all four families, so it is not a "
               "reading of that family alone.", ""]
@@ -421,7 +423,7 @@ def version_lines(versions):
 
 def render_note(table, param_table, numbers, ctx):
     """The text of family_holdout.md (LF line ends, final newline) from the typed score and parameter tables, the numbers table and ctx: versions,
-    provisional and steps (the lines of score_table.step_section)."""
+    provisional, corrected (the lines of correction.section) and steps (the lines of score_table.step_section)."""
     versions, provisional = ctx["versions"], ctx["provisional"]
     n = ladder_table.count_text(float(number(numbers, v, "", "n_seeds")) for v in versions)
     lines = [finding(table, versions, provisional), "",
@@ -434,9 +436,11 @@ def render_note(table, param_table, numbers, ctx):
              "The rule is the one of the ladder: a rung fails a counted statistic when the real value lies outside the central 95% of its simulated networks "
              f"(D-06). Degree shape is a distance between CCDFs: {validation_rule.SHAPE_DECISION} Counted per family are degree shape, leaf share, top-10 edge "
              "share, the month-to-month top-20 overlap and the depth of the family's own network; the young share is shown and the tail slope is a diagnostic. "
+             f"{score_table.TAIL_BOUND} "
              "A rung whose refit is not an estimate, or whose spread is too small to plant, reads \"no estimate\" and no other refit takes its place.", "",
              "## What was left out of training", ""]
     lines += cut_lines(numbers, table, versions)
+    lines += ctx["corrected"]
     lines += ["## Refitted parameters beside the family's own", ""] + parameter_lines(param_table, numbers, versions)
     lines += ["## Results", "", "Every row, one left-out family at a time. A shown row has no fail: its direction says whether the real value lies outside the band.", ""]
     for version in versions:
@@ -553,7 +557,8 @@ def outputs(versions, planned, n_seeds, provisional):
     table = typed_table(text["family_holdout"])
     present = [v for v in load.VERSIONS if (table["version"] == v).any()]
     param_table = typed(text["family_holdout_params"], [c for c in PARAM_COLUMNS if c not in PARAM_TEXT])
-    ctx = {"versions": present, "provisional": provisional_reason(text["numbers_family_holdout"], present), "steps": score_table.step_section()}
+    corrected = correction.section("family_holdout", table, ladder_table.SHORT, statistic_label, extra=(TIES_TEXT,))
+    ctx = {"corrected": corrected, "versions": present, "provisional": provisional_reason(text["numbers_family_holdout"], present), "steps": score_table.step_section()}
     return text, render_note(table, param_table, text["numbers_family_holdout"], ctx), stats_figure(table, present)
 
 

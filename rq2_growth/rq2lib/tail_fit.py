@@ -3,7 +3,8 @@
 A discrete power law is fitted to the counts of children of at least 1 with x_min fixed (powerlaw.Fit(k, discrete=True, xmin=xmin), no search for
 x_min), as rq1_structure/xmin_sensitivity.py does, and the exponent, its standard error and the number of models in the tail (k >= x_min, so a count
 equal to x_min is in it) are returned. A tail of fewer than MIN_TAIL models gives NaN and the tail size, never a number (RQ1's rule, so the fits are
-the same set). tests/test_tail_fit.py reproduces RQ1's committed exponents at x_min 5 and 20 to six digits.
+the same set). powerlaw looks for the exponent between 1 and 3 and no further: a steeper tail comes back as 3 with a finite standard error (WR-02 of the
+Phase 8 review), and the notes say so (score_table.TAIL_BOUND). The stored slopes were not computed again, because the slope is a diagnostic. tests/test_tail_fit.py reproduces RQ1's committed exponents at x_min 5 and 20 to six digits.
 
 The slope is a diagnostic row of the validation table (D-15): it is stored with every network and has no part in the rule that scores a rung, no
 fail and no vote. The label of the shared fit stays AGREEMENT until Person A has agreed to it (D-17); the notes read that one constant.

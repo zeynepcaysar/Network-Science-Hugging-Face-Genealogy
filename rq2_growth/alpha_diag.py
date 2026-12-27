@@ -4,7 +4,7 @@ Run:   python rq2_growth/alpha_diag.py [--versions full no_swarm quant_collapsed
        The full run is the three versions with 100 networks per cell. A smaller one grows its networks and writes no table without --provisional; with it every
        row is marked provisional. There is no argument that sets a parameter, a step, a seed range or an x_min.
 Input: the replicate files of the rung M1 of rq2_growth/ladder_run.py (data/.cache/ladder, block "ladder"; they are read here and never grown); the frozen
-       network through load.py for the real values and for the arrival schedules (HFG_DATA replaces data/); params_{version}.csv for the measured a and
+       network through load.py for the real values and for the arrival schedules (HFG_DATA replaces data/); ladder_params.csv for the measured a (at beta 1) and
        numbers_ladder_step.csv for the step, in results/rq2/ (HFG_RESULTS replaces results/).
 Steps: per version the pooled four-family network and each family on its own roots and arrivals are grown 100 times under popularity alone (M1, beta 1): with
        the measured a (the networks of the ladder: the answer, D-16) and with a = 1 (block "alpha", seeds 1601 to 1700: the link to RQ1's sim_alpha, which used
@@ -324,7 +324,7 @@ def whole_lines(frame, numbers, versions):
             f"It is a real value and no simulated network stands beside it: the networks are grown on the arrivals of the four families, and of the models of the {WHOLE} "
             f"that have {x} or more children, {ladder_table.names(outside)} lie outside the four families. The pooled value is compared with the pooled networks and each "
             "family with its own networks, never across.", ""] + real_only_lines(frame, versions, (WHOLE,), "real exponents of the whole network") + [
-            "## The parameter a", "", f"The measured a (params_{{version}}.csv) of each group: {measured_a}. The value a = 1 is a setting of this diagnostic and was not measured.", ""]
+            "## The parameter a", "", f"The measured a of each group, fitted with beta held at 1, the beta that M1 grows with (ladder_params.csv; until 2026-12-27 it was the a of the fit with a free beta): {measured_a}. The value a = 1 is a setting of this diagnostic and was not measured.", ""]
 
 
 def render_note(frame, numbers, ctx):
