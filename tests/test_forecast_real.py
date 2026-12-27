@@ -196,7 +196,8 @@ def test_counts():
 
 
 def test_models_whose_label_came_later():
-    """The one Mistral model with a parent after the cutoff: it has no other parent and no label of its own, and its links before the cutoff are among the hits of the refit."""
+    """The one Mistral model with a parent after the cutoff: it has no other parent and no label of its own, and both of its links before the cutoff reach the refit."""
+    import load
     from rq2lib import groups, refit
     note = blob("forecast.md")
     for version in versions_of(frame("forecast.csv")):
@@ -213,7 +214,8 @@ def test_models_whose_label_came_later():
         mine = int((links & (net.parent == model)).sum())
         assert f"{version}, Mistral: 1 model with {mine} of the {int(links.sum()):,} links of the family before the cutoff" in note, version
         ctx = refit.inputs(version)["ctx"]
-        assert mine == 2 and int(((ctx["hit_parent"] == model) & (ctx["hit_t"] < CUT)).sum()) == mine, version
+        entry = int(ctx["entry_sec"][model])   # it is dated after its children: the first of the two links puts it in the pool and counts in its degree, the second is a hit
+        assert mine == 2 and entry == net.t[net.parent == model].min() < CUT and int(((ctx["hit_parent"] == model) & (ctx["hit_t"] < CUT)).sum()) == mine - 1, version
 
 
 def test_params_before_cutoff():
