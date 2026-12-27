@@ -344,3 +344,84 @@ def test_bad_arguments_exit_2(built, tmp_path):
         out = stage(*args, data=data, results=results, cwd=elsewhere)
         assert out.returncode == 2, (args, out.stderr)
     assert rep_files(data) == []
+
+
+# ---------------------------------------------------------------- what the stamp leaves out (WR-04) and the order of ties (WR-03)
+def test_a_file_of_another_code_or_schedule_is_missing(inproc, monkeypatch):
+    """A file names the code and the arrivals it was grown with: when either differs it counts as missing; a file from before the guard, without that name, is read as it is, and
+    the stamp of no file is touched."""
+    import load
+    from rq2lib import ladder_runs
+    ladder_runs._code.clear(), ladder_runs._arrivals.clear()
+    task = ladder_runs.make_task("ladder", "no_swarm", "pooled", "M1", (1001, 1002))
+    serial_run()([task], 1)
+    path, stamp = ladder_runs.path_for(task, 1001), ladder_runs.stamp_for(task, 1001)
+    got = ladder_runs.read(path, stamp)
+    assert str(got[ladder_runs.ORIGIN]) == ladder_runs.origin_of(task) and ladder_runs.missing_seeds(task) == []
+    real = load.simulate
+
+    def simulate(*args, **kwargs):   # another simulator with the same settings
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(load, "simulate", simulate)
+    assert ladder_runs.missing_seeds(task) == [1001, 1002] and ladder_runs.stamp_for(task, 1001) == stamp
+    monkeypatch.setattr(load, "simulate", real)
+    assert ladder_runs.missing_seeds(task) == []
+    schedule = ladder_runs.ladder.schedule_of("no_swarm", "pooled")
+    schedule.slot_sec[0] -= 1
+    monkeypatch.setattr(ladder_runs.ladder, "schedule_of", lambda version, group: schedule)
+    ladder_runs._arrivals.clear()
+    assert ladder_runs.missing_seeds(task) == [1001, 1002]
+    ladder_runs.write(path, {name: value for name, value in got.items() if name != ladder_runs.ORIGIN}, stamp)
+    assert ladder_runs.missing_seeds(task) == [1002]   # written before the guard: nothing says that it is another one
+    ladder_runs._code.clear(), ladder_runs._arrivals.clear()
+
+
+def test_the_origin_sees_code_and_not_words(monkeypatch):
+    """The md5 of the code covers what measure calls in other modules and the constants it reads, and is the same whatever a docstring or a comment says."""
+    from rq2lib import ladder_runs, validation
+    ladder_runs._code.clear()
+    first = ladder_runs.code_md5(ladder_runs.measure)
+    real = validation.leaf_share
+
+    def leaf_share(net, since=None, node_sec=None):
+        return real(net, since, node_sec) + 0.0
+
+    monkeypatch.setattr(validation, "leaf_share", leaf_share)
+    ladder_runs._code.clear()
+    assert ladder_runs.code_md5(ladder_runs.measure) != first
+    monkeypatch.setattr(validation, "leaf_share", real)
+    monkeypatch.setattr(validation, "TOP_LIST", 21)
+    ladder_runs._code.clear()
+    assert ladder_runs.code_md5(ladder_runs.measure) != first
+    monkeypatch.undo()
+    ladder_runs._code.clear()
+    assert ladder_runs.code_md5(ladder_runs.measure) == first
+
+
+def test_the_real_side_is_in_the_order_of_a_grown_network():
+    """Two models tied at the last place of a monthly list: the older one is in it, as in a grown network, whatever the ids are; every other statistic stays the same (WR-03)."""
+    import load
+    import sim_helpers
+    from rq2lib import ladder_runs, turnover, validation
+    month = [int(s) for s in load.month_start_sec(np.array([turnover.month_index("2024-01"), turnover.month_index("2024-02")]))]
+    ids = [f"m{i:02d}" for i in range(20)]   # the tied pair: the id order and the age order of the tied pair are opposite
+    nodes = [(name, 1000 + i, "Llama", "u", False) for i, name in enumerate(ids)] + [("aa-young", 3000, "Llama", "u", False), ("zz-old", 2000, "Llama", "u", False)]
+    links = []
+    for m, start in enumerate(month):
+        tied = ("zz-old", "aa-young") if m == 0 else ("zz-old",)
+        for name in [*ids[:19] * 2, *tied]:
+            child = f"c{m}-{len(links):03d}"
+            nodes.append((child, start + 100 + len(links), "Llama", "u", False))
+            links.append((name, child, "finetune"))
+    net = sim_helpers.make_net(nodes, links)
+    sec = net.node_sec.copy()
+    ordered, moved = ladder_runs.in_arrival_order(net, sec)
+    schedule = load.arrivals_like(net)
+    assert list(ordered.ids[:schedule.n_roots]) == list(schedule.root_ids) and np.array_equal(moved, ordered.node_sec)
+    assert {(a, b) for a, b in zip(net.ids[net.parent], net.ids[net.child])} == {(a, b) for a, b in zip(ordered.ids[ordered.parent], ordered.ids[ordered.child])}
+    months = np.array([turnover.month_index("2024-01"), turnover.month_index("2024-02")])
+    assert validation.top20_overlap(ordered, months)["median"] > validation.top20_overlap(net, months)["median"]   # the older one stays in the list
+    one, two = ladder_runs.measure(net), ladder_runs.measure(ordered)
+    for name in set(one) - {"overlap_new", "overlap_total"}:
+        assert np.array_equal(one[name], two[name], equal_nan=True), name
