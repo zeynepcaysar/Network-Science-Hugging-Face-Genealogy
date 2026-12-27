@@ -313,7 +313,7 @@ def children_after(version):
     return np.bincount(net.parent[cut_of(net)[1]], minlength=net.n_nodes)
 
 
-@pytest.mark.parametrize("version,rung", [("no_swarm", "M2"), ("full", "joint"), ("quant_collapsed", "M1")])
+@pytest.mark.parametrize("version,rung", [("no_swarm", "M1"), ("full", "joint"), ("quant_collapsed", "M1")])
 def test_degree_shape_recomputed(version, rung):
     """The distance of the observed network, the median and the limit of the degree shape after the cutoff, from the histograms of the replicate files and a count of the links."""
     import load

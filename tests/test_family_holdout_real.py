@@ -249,7 +249,8 @@ def test_degree_shape_recomputed(version, family, rung):
 
 
 def test_real_overlap_recomputed():
-    """The real overlap of each family: the median over 34 months of the share of a month's top 20 that was in the top 20 of the month before, from the tables."""
+    """The real overlap of each family: the median over 34 months of the share of a month's top 20 that was in the top 20 of the month before, from the tables.
+    A tie goes to the model that came first, as in a grown network: the roots by the second they enter, then the others by their upload second (WR-03)."""
     import load
     table = frame("family_holdout.csv")
     months = pd.period_range("2024-01", "2026-10", freq="M")
@@ -258,8 +259,13 @@ def test_real_overlap_recomputed():
             net = load.load_net(version, families=(family,))
             dated = net.t != load.NO_TIME
             month = pd.to_datetime(net.t[dated], unit="s").to_period("M")
+            entry, _ = load.pool_entry(net)
+            is_child = pd.Series(range(net.n_nodes)).isin(net.child)
+            came = pd.DataFrame({"is_child": is_child, "second": np.where(is_child, net.node_sec, entry)}).sort_values(["is_child", "second"], kind="stable")
+            place = pd.Series(range(net.n_nodes), index=came.index)
             counts = pd.DataFrame({"month": month, "parent": net.parent[dated]}).value_counts().reset_index()
-            lists = {m: set(part.sort_values(["count", "parent"], ascending=[False, True])["parent"][:20]) for m, part in counts.groupby("month") if len(part) >= 20}
+            counts["place"] = counts["parent"].map(place)
+            lists = {m: set(part.sort_values(["count", "place"], ascending=[False, True])["parent"][:20]) for m, part in counts.groupby("month") if len(part) >= 20}
             overlaps = [len(lists[m] & lists[m - 1]) / 20 for m in months[1:] if m in lists and m - 1 in lists]
             real = set(table[(table["version"] == version) & (table["group"] == family) & (table["statistic"] == "top20_overlap")]["real"])
             assert len(real) == 1 and float(real.pop()) == pytest.approx(np.median(overlaps), rel=1e-7), (version, family)
