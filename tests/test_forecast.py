@@ -684,7 +684,7 @@ def test_note(base):
     assert "M1′ is not run here" in note and "M0, M1, M2, M3 and the joint fit" in note.split("M1′ is not run here")[1].split("\n")[0]   # CR-01: the real reason
     assert "all but name" not in note and "ladder_table.md" in note.split("M1′ is not run here")[1].split("\n")[0]
     assert "the fallback of forward_sim.simulate_forward" in note and "the spread of two networks" in note
-    assert "models and k_max over N are those of the whole subtree" in note
+    assert "The columns models and k_max over N are those of the whole subtree, history included" in note
     assert "month factors from all four families" in note and "the held-out months included" in note
     with pointed(base["data"], results):
         for version in VERSIONS:

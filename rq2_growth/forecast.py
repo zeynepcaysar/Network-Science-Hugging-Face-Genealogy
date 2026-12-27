@@ -526,7 +526,8 @@ def render_note(table, param_table, numbers, absent, ctx):
     lines += score_table.absence_section(table.to_dict("records"))
     lines += ["## The matched base models", "",
               f"The four matched base models, {', '.join(params.BASE_LABELS[:-1])} and {params.BASE_LABELS[-1]}, have real rows for the links after the cutoff on "
-              f"every version that was run. Their simulated cells read n/a: {score_table.BASE_REASON}. k_max over N is that of the whole subtree.", ""]
+              f"every version that was run. Their simulated cells read n/a: {score_table.BASE_REASON}. The columns models and k_max over N are those of the whole subtree, "
+              "history included; the other columns read what came after the cutoff.", ""]
     lines += ladder_table.base_table(table, versions) + [""]
     lines += ctx["steps"]
     lines += ["The steps were not checked on forecast networks: the check of plan 08-06 grew networks with the parameters of the ladder and none of the forecast.", ""]

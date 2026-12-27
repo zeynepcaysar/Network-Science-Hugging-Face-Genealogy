@@ -277,6 +277,17 @@ def test_real_series(out):
     assert number(ran.numbers, "full", "Gemma", "real", "months_without_links") == "3" and number(ran.numbers, "full", "Llama", "real", "months_without_links") == "0"
     few = sum(0 < counted("Gemma", "month", 1, m)[1] <= 10 for m in MONTHS)
     assert few > 0 and number(ran.numbers, "full", "Gemma", "real", "months_at_most_10_links") == str(few)
+    assert "early months of a small family say little" in ran.text
+
+
+def test_small_families_are_named_only_where_there_are_some(out):
+    """The clause on small families stands only when a family has a month with one to ten links (IN-07 of the Phase 8 review)."""
+    condensation = sys.modules["condensation"]
+    ran = done(out)
+    numbers = ran.numbers.copy()
+    numbers.loc[(numbers["name"] == "months_at_most_10_links") & numbers["family"].isin(FAMILIES), "value"] = "0"
+    text = "\n".join(condensation.gap_lines(condensation.lookup(numbers), VERSIONS))
+    assert "small family" not in text and "In a month with at most ten links the top 10 share is 1 whatever the rule" in text
 
 
 def test_first_and_last_year(out):

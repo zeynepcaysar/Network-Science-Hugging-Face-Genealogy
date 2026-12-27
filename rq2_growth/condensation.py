@@ -232,8 +232,8 @@ TIES_TEXT = "Models with equal counts are ordered by node index, which decides w
 MEANS_TEXT = (f"To put 34 months into one number, the first {YEAR} (January to December 2024) and the last {YEAR} (November 2025 to October 2026) are averaged, each month with the same "
               f"weight and months without links left out. A share rises or falls when the two means differ by at least {100 * LEVEL:g} percentage points and stays level otherwise; "
               "this limit was fixed in code before the series were read, and it is a way of wording, not a test.")
-FEW_TEXT = ("In a month with at most ten links the top 10 share is 1 whatever the rule, and the top 1 share can never be below one over the number of links, so early months of a small "
-            "family say little.")
+FEW_TEXT = ("In a month with at most ten links the top 10 share is 1 whatever the rule, and the top 1 share can never be below one over the number of links")
+FEW_FAMILY_TEXT = ", so early months of a small family say little"   # only where a family has such a month
 NOT_CONDENSED_TEXT = ("No network is called condensed here. Condensation means that one model keeps a fixed part of all links while the network grows; one month, one family, one simulated "
                       "network or one value of k_max over N cannot show that, and these series describe one history of 34 months.")
 NO_VOTE_TEXT = ("This comparison is a description: it adds no vote to the comparison of M3 with the joint fit (D-07), ranks no rung, and no parameter or rung was chosen or changed "
@@ -335,8 +335,9 @@ def gap_lines(get, versions):
         return "; ".join(f"{version}: " + ", ".join(f"{group.removeprefix('base:')} {get(version, group, REAL, name)}" for group in ladder.GROUPS + BASE_GROUPS
                                                    if get(version, group, REAL, name) != "0") for version in versions
                          if any(get(version, group, REAL, name) != "0" for group in ladder.GROUPS + BASE_GROUPS)) or "none"
+    few = any(get(version, family, REAL, "months_at_most_10_links") != "0" for version in versions for family in params.FAMILIES)
     return ["## Months without links", "", "A month without links has no share: its cell is empty, the figure skips it, and no mean holds it. Such months, of 34: "
-            f"{counts('months_without_links')}. {FEW_TEXT} Months with one to ten links: {counts('months_at_most_10_links')}.", ""]
+            f"{counts('months_without_links')}. {FEW_TEXT}{FEW_FAMILY_TEXT if few else ''}. Months with one to ten links: {counts('months_at_most_10_links')}.", ""]
 
 
 def window_text(get, versions):

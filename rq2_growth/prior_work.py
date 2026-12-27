@@ -318,7 +318,7 @@ def render_note(table):
               "The three networks are not the same object, and this comparison cannot separate the reasons:", "",
               f"- growth: the snapshots are of {CHEN['snapshot']} (Chen et al.), {WEI['snapshot']} (Wei et al.) and {SNAPSHOT} (ours), and models are added and deleted every day;",
               "- cleaning: each study repairs and removes links by its own rules (Wei et al. remove links that they call anomalous; ours are in `data/README.md`), and only our `full` version keeps "
-              "every model: `no_swarm` leaves out automated adapter uploads and `quant_collapsed` leaves out quantised copies, on purpose, so their counts are smaller by construction;",
+              "every model: `no_swarm` leaves out automated adapter uploads and `quant_collapsed` leaves out quantised copies, on purpose, so they hold fewer models and links by construction;",
               "- method: the exponent depends on x_min, the share of the largest component on whether models without a link are counted, and the tree sizes on how models below two roots are "
               "counted.", "",
               "A number close to a paper's therefore does not show that both studies measured the same thing, and a distant one does not show that either is wrong.", "",
