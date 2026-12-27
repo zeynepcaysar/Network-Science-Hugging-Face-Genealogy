@@ -13,8 +13,8 @@ Output: results/rq2/prior_work.csv, one row per quantity, source, version, popul
        gives the same bytes.
 Exit codes: 0 done; 1 the frozen data are missing or a base model is not in them; 2 an argument was given.
 
-The text of Chen et al. gives a total and a percentage for its ten largest clusters that disagree with the ten rows of its Table 5. Neither figure stands in this file
-or in an output (TABLE5_SUM is the sum of the rows). The label of the shared fit is tail_fit.AGREEMENT; when it changes, run this stage again.
+The text of Chen et al. gives a total and a percentage for its ten largest clusters that disagree with the ten rows of its Table 5: the total is the sum of the first
+nine. Neither figure stands in this file or in an output (TABLE5_SUM is the sum of the ten rows). The label of the shared fit is tail_fit.AGREEMENT; when it changes, run this stage again.
 """
 import argparse
 import sys
@@ -312,7 +312,8 @@ def render_note(table):
               "How much of the new links goes to one model month by month stands in [condensation.md](condensation.md).", "",
               "## What is left out from Chen et al.", "",
               f"The text of the paper gives a total and a percentage for its ten largest clusters. The ten rows of its Table 5 add up to {TABLE5_SUM:,} models, and the total in the text is another "
-              "number, so text and table disagree. Which one is right cannot be told from the paper, so both the total and the percentage are left out here.", "",
+              "number, so text and table disagree. The total in the text equals the sum of the first nine rows, so it seems to miss the tenth, and the percentage rests on the same "
+              "total. Both are left out here, because they describe nine clusters and not ten.", "",
               "## What can explain a difference", "",
               "The three networks are not the same object, and this comparison cannot separate the reasons:", "",
               f"- growth: the snapshots are of {CHEN['snapshot']} (Chen et al.), {WEI['snapshot']} (Wei et al.) and {SNAPSHOT} (ours), and models are added and deleted every day;",
