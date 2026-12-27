@@ -169,7 +169,8 @@ def test_steps():
     want = steps()
     for data in (table[table["rung"].isin(RUNGS)], networks):
         assert len(data)
-        for rung in RUNGS:
+        grown = set(frame("forecast_params.csv").query("status == 'estimate'")["rung"])
+        for rung in [r for r in RUNGS if r in grown]:
             found = data[data["rung"] == rung]["step"].astype(float).to_numpy()
             assert len(found) and found == pytest.approx(want[rung], rel=1e-7), rung
 

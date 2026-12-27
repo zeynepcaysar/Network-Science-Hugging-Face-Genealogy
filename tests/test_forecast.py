@@ -13,6 +13,7 @@ Run from the repo root:  .venv/Scripts/python.exe -m pytest tests/test_forecast.
 """
 import contextlib
 import functools
+import re
 import hashlib
 import shutil
 import sys
@@ -42,6 +43,7 @@ AGED = ("M3", "joint")
 STATISTICS = ("degree_shape", "leaf_share", "top10_share", "top20_overlap", "depth", "young_share", "tail_slope")
 COUNTED = STATISTICS[:5]
 SEEDS = (1201, 1202)
+IN_USE = {"M2": 1, "M3": 1}   # the reading of the fitness that the fixture's forecasts take, as if it had been accepted; the committed check accepted none
 DIVISORS = test_family_holdout.DIVISORS  # aged 2, aging_free 4: both differ from load.SIM_STEP
 FILES = ("forecast_params.csv", "forecast_networks.csv", "forecast.csv", "numbers_forecast.csv", "forecast.md", "forecast.png")
 BASE_IDS = test_family_holdout.BASE_IDS
@@ -159,12 +161,10 @@ def world(tmp_path_factory):
 
 def put_check(results, **accepted):
     """The numbers file of forecast_check.py as far as the forecast reads it; both rungs with fitness are accepted unless the call says otherwise."""
-    lazy()
-    from rq2lib.acceptance import IN_USE as in_use
     rows = [("", "", "", "provisional", "False")]
-    for rung in ("M2", "M3"):
+    for rung, attempt in [(rung, attempt) for rung in ("M2", "M3") for attempt in (1, 2)]:   # both, because a stage in its own process reads the attempts that are in use
         ok = accepted.get(rung, True)
-        rows += [("no_swarm", f"attempt {in_use[rung]}", rung, name, value) for name, value in (("fails", "3" if ok else "30"), ("trials", "60"), ("limit", "7"), ("top10_error", "0.01"),
+        rows += [("no_swarm", f"attempt {attempt}", rung, name, value) for name, value in (("fails", "3" if ok else "30"), ("trials", "60"), ("limit", "7"), ("top10_error", "0.01"),
                                                                                   ("accepted", str(ok)), ("why", "" if ok else "30 fails are more than 7"))]
     pd.DataFrame([("forecast_check", *row) for row in rows], columns=["stage", "version", "family", "series", "name", "value"]).to_csv(
         Path(results) / "rq2" / "numbers_forecast_check.csv", index=False, lineterminator="\n")
@@ -181,13 +181,14 @@ def copy_of(source, folder, cache=False):
 def pointed(data, results, run=None, seeds=SEEDS):
     """This process reads `data` and writes `results`, `seeds` count as the full request and no worker process is started."""
     lazy()
-    from rq2lib import ladder, ladder_runs
+    from rq2lib import acceptance, ladder, ladder_runs
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(load, "DATA", Path(data))
         mp.setenv("HFG_DATA", str(data))
         mp.setenv("HFG_RESULTS", str(results))
         if seeds is not None:
             mp.setattr(ladder, "FORECAST_SEEDS", seeds)
+        mp.setattr(acceptance, "IN_USE", IN_USE)
         mp.setattr(ladder_runs, "run", test_ladder_stage.serial_run() if run is None else run)
         yield mp
 
@@ -253,6 +254,7 @@ def base(world, tmp_path_factory):
     with pointed(data, results) as mp:
         real = forward_sim.simulate_forward
 
+        @functools.wraps(real)   # a spy, not another simulator: the origin of the files reads the function behind it
         def simulate_forward(schedule, rule=None, **kwargs):
             net = real(schedule, rule, **kwargs)
             _, _, version, group, rung, seed = kwargs["seed"]
@@ -417,6 +419,28 @@ def test_a_rung_that_was_not_accepted_is_not_forecast(world, tmp_path, capsys):
         frame.to_csv(results / "rq2" / "numbers_forecast_check.csv", index=False)
         with pytest.raises(ValueError, match="test run"):
             forecast.request(refits_on(("no_swarm",), ("Llama",)))
+
+
+def test_note_without_the_rungs_with_fitness(base, tmp_path):
+    """With neither rung accepted the table keeps the other three as they are, M2 and M3 read no estimate everywhere, no second reading is formed and the note says all of it."""
+    forecast, _ = lazy()
+    data, results = copy_of((base["data"], base["results"]), tmp_path, cache=True)
+    put_check(results, M2=False, M3=False)
+    before = read(results, "forecast.csv")
+    with pointed(data, results):
+        assert forecast.main([]) == 0
+    table, params, note = read(results, "forecast.csv"), read(results, "forecast_params.csv"), note_of(results)
+    kept = lambda frame: frame[~frame["rung"].isin(("M2", "M3"))].reset_index(drop=True)  # noqa: E731
+    pd.testing.assert_frame_equal(kept(table), kept(before))
+    gone = table[table["rung"].isin(("M2", "M3"))]
+    assert len(gone) and set(gone["median"]) == {""} and set(gone["status"]) <= {"no estimate", "not scored"}
+    assert set(params[params["rung"].isin(("M2", "M3"))]["status"]) == {"no estimate"} and not set(read(results, "forecast_networks.csv")["rung"]) & {"M2", "M3"}
+    first = note.split("\n\n")[0]
+    assert "Not grown on" not in first and first.count("was grown on no version and for no family") == 2
+    assert "M0, M1 and the joint fit; M2 and M3 did not pass the check on planted networks and are not grown" in note
+    reading = note.split("## M3 against the joint fit")[1].split("\n## ")[0]
+    assert "Not formed" in reading and "held-out data" not in reading
+    assert "M2 grows with beta 1" not in note and "M2 did not pass: 30 of 60" in note
 
 
 # ---------------------------------------------------------------- refits that are not usable
@@ -646,7 +670,7 @@ def test_stage_fixture(world, tmp_path):
     assert done.returncode == 0 and "no table written" in done.stdout, done.stdout + done.stderr
     assert not [name for name in FILES if (first[1] / "rq2" / name).exists()]  # one version and 2 of 100 seeds
     done = stage(first, "--max-workers", 2, "--provisional")
-    assert done.returncode == 0 and "0 networks to grow (50 complete)" in done.stdout, done.stdout + done.stderr
+    assert done.returncode == 0 and re.search(r"0 networks to grow \((4[4-9]|50) complete\)", done.stdout), done.stdout + done.stderr   # 50 less the cells without an estimate
     wrote = {name: (first[1] / "rq2" / name).read_bytes() for name in FILES}
     table = read(first[1], "forecast.csv")
     assert set(table["provisional"]) == {"True"}

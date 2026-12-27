@@ -113,6 +113,15 @@ def test_stage(world, tmp_path, monkeypatch, capsys):  # noqa: F811
         monkeypatch.setattr(forecast, "grow_on", lambda *args: grown.append(args[3]) or real(*args))
         assert stage.main([*small, "--provisional"]) == 0
         assert len(grown) == 1 and grown[0][4:] == ("M3", 1702, "forward", 1, 3) and gone.is_file() and (folder / "forecast_check.csv").read_bytes() == first
+        # a planted network whose refit is no estimate is finished, counts as five fails, and no mean error is formed for its rung
+        path, stamp = data / ".cache" / "forecast_check" / "check_1_M3_1701_planted.npz", stage.stamp_of((1, "M3", 1701))
+        planted = ladder_runs.read(path, stamp)
+        ladder_runs.write(path, {**planted, "refit_note": "no estimate: did not converge"}, stamp)
+        assert stage.missing((1, "M3", 1701), 5) == (False, []) and stage.main([*small, "--provisional"]) == 0
+        table = pd.read_csv(folder / "forecast_check.csv")
+        assert table[(table["rung"] == "M3") & (table["seed"] == 1701)]["fails"].all()
+        note = (folder / "forecast_check.md").read_text(encoding="utf-8")
+        assert "cannot be formed" in note and "Attempt 1, M3, seed 1701: no estimate: did not converge" in note and not re.search(r"\bnan\b", note)
         monkeypatch.setattr(stage, "method_stamp", lambda attempt=1: "another method")
         capsys.readouterr()
         assert stage.main([*small, "--status"]) == 3

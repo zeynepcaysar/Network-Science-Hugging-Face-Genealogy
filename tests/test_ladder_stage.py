@@ -397,6 +397,9 @@ def test_the_origin_sees_code_and_not_words(monkeypatch):
     monkeypatch.undo()
     ladder_runs._code.clear()
     assert ladder_runs.code_md5(ladder_runs.measure) == first
+    monkeypatch.setattr(ladder_runs.measure, "__module__", "__mp_main__")   # what the module of a stage is called in a worker process
+    ladder_runs._code.clear()
+    assert ladder_runs.code_md5(ladder_runs.measure) == first
 
 
 def test_the_real_side_is_in_the_order_of_a_grown_network():
