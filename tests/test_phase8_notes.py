@@ -29,7 +29,7 @@ NOTES = ("ladder_step", "ladder_table", "forecast", "family_holdout", "alpha_dia
 SIMULATED = ("ladder_table", "forecast", "family_holdout", "alpha_diag", "condensation")   # the notes that report simulated networks beside the real one
 SCORED = ("ladder_table", "forecast", "family_holdout")                                    # their tables have the columns of a score row
 AGED = ("M3", "joint")                                                                     # every other rung has no age curve
-STAGES = ("ladder_step", "ladder_run", "ladder_table", "family_holdout", "forecast", "alpha_diag", "condensation", "prior_work", "ladder_fixed_beta")   # the run order
+STAGES = ("ladder_step", "ladder_fixed_beta", "ladder_run", "ladder_table", "family_holdout", "forecast_check", "forecast", "alpha_diag", "condensation", "prior_work")   # the run order
 BEFORE_PHASE = "docs(07): checkpoint2_qa.md says that it describes the state of the session of 14 Dec 2026"   # f269dfb, the commit that Phase 8 was cut from
 FROZEN = ("load.py", "rq2_growth/rq2lib/heldout.py", "rq2_growth/rq2lib/turnover.py", "rq2_growth/rq2lib/sim_stats.py", "rq2_growth/rq2lib/fitness_rule.py",
           "tests/test_aging_guard.py")   # beside every file that results/rq2/ held at that commit
@@ -108,7 +108,7 @@ def shared_quantities():
                 sizes["models"]["family_holdout"] = number("family_holdout", v, group, "", "n_nodes")
                 sizes["links"]["family_holdout"] = number("family_holdout", v, group, "", "n_links")
             out += [(f"{what} {v} {group}", values) for what, values in sizes.items()]
-            offset = {"params": cell(f"params_{v}", "a", group=group, series="all", fit="headline", window="family"),
+            offset = {"ladder_params": cell("ladder_params", "a", version=v, group=group, row="m1_m2"),
                       "alpha_diag": number("alpha_diag", v, "four families pooled" if group == "pooled" else group, "M1, measured a", "a")}
             if group in FAMILIES and v in holdout_versions():
                 offset["family_holdout"] = cell("family_holdout_params", "own_a", version=v, left_out=group, rung="M1")
@@ -309,5 +309,7 @@ def test_readme_lists_the_stages():
     for command in re.findall(r"rq2_growth/(\w+)\.py", text):
         assert (ROOT / "rq2_growth" / f"{command}.py").is_file(), command
     assert "ladder_limits.py" not in text
+    corrected = one_sentence(phase, "Corrected after the first score")
+    assert "45be1d0" in phase and "`before_correction.csv`" in phase and corrected   # what was changed after a score is said where the gates are
     limitation = one_sentence(phase, "parameter uncertainty")
     assert "beta interval" in limitation and "not known" in limitation and "cut" in limitation

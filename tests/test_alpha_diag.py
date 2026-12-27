@@ -7,6 +7,7 @@ tested on hand-made numbers. Nothing here reads the real data.
 
 Run from the repo root:  .venv/Scripts/python.exe -m pytest tests/test_alpha_diag.py -q -m "not data and not slow"
 """
+import functools
 import contextlib
 import re
 import shutil
@@ -100,6 +101,7 @@ def base(world, tmp_path_factory):
     with pointed(data, results) as mp:
         real_grow = ladder.grow
 
+        @functools.wraps(real_grow)   # a spy, not another simulator: the origin of the files reads the function behind it
         def grow(schedule, spec, labels, step=load.SIM_STEP):
             net = real_grow(schedule, spec, labels, step)
             grown.append({"labels": tuple(labels), "spec": spec, "step": net.meta["step"], "a": net.meta["a"]})

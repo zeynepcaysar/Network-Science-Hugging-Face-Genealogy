@@ -639,8 +639,8 @@ def test_m1p_sentence_follows_the_rows():
     assert "M1′ fails depth (mean over the four families) and M1 does not" in apart and "the real value lies above the band" in apart
     assert "leaf share" in apart and "M1 with the real value above the band and M1′ with it below" in apart and "top-10" not in apart
     assert "On full, " in apart
-    assert "they differ in two things" in text and "the exponent" in text and "a was fitted together with the measured exponent" in text   # M1 keeps the a of the free fit
-    assert "small change" not in text and "because" not in text   # which of the two a difference comes from is not known
+    assert "Each has the offset a that belongs to its exponent" in text and "beta held at 1" in text and "differ in nothing else" in text and "same offset" not in text   # CR-02 of the library review
+    assert "small change" not in text and "because" not in text
     same = ladder_table.m1p_text(pd.DataFrame(rung_rows("full", "M1") + rung_rows("full", "M1p")), ("full",), betas)
     assert "not the same network" not in same and "no counted statistic tells them apart on full" in same
     far = ladder_table.m1p_text(frame, ("full",), {"full": dict(betas["full"], pooled=1.3)})

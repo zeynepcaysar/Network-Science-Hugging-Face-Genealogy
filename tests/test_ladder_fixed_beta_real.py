@@ -69,21 +69,26 @@ def test_point_a_is_recovered(version):
     if str(ROOT / "rq2_growth") not in sys.path:
         sys.path.insert(0, str(ROOT / "rq2_growth"))
     import ladder_fixed_beta
-    done = {row["group"]: (row, {name: value for *_, name, value in rows}) for row, rows in ladder_fixed_beta.refit_version(version)}
+    done = {rows[1]["group"]: (rows[1], rows[0], {name: value for *_, name, value in numbers}) for rows, numbers in ladder_fixed_beta.refit_version(version)}
     assert tuple(done) == GROUPS
     table = frame("ladder_params.csv")
-    for group, (row, value) in done.items():
+    for group, (row, one, value) in done.items():
         measured = kernel_of(version, group)
         assert value["a_refit_at_measured_beta"] == pytest.approx(float(measured["a"]), rel=1e-5), group
         assert row["n_hits"] == int(measured["n_hits"]) and row["k_trunc"] == int(measured["k_trunc"]), group
-        mine = table[(table["version"] == version) & (table["group"] == group)]
-        assert len(mine) == 1 and float(mine["a"].iloc[0]) == pytest.approx(row["a"], rel=1e-6), group
+        for got in (row, one):
+            mine = table[(table["version"] == version) & (table["group"] == group) & (table["row"] == got["row"])]
+            assert len(mine) == 1 and float(mine["a"].iloc[0]) == pytest.approx(got["a"], rel=1e-6), group
+        spread = frame(f"fitness_params_{version}.csv").set_index("group").loc[group, "lognormal_sigma"]
+        assert value["sigma_refit_under_measured_kernel"] == pytest.approx(float(spread), rel=1e-5) and float(mine["sigma"].iloc[0]) == pytest.approx(one["sigma"], rel=1e-6), group
+        assert one["beta"] == 1.0 and value["loglik_gain"] > 0, group   # the measured a is not the best one at beta 1
 
 
 def test_beta_is_the_upper_limit():
-    """15 rows, each at the beta_hi of its own kernel row, above the measured beta and far below the joint fit's, with a larger a than the measured one and none on a bound."""
+    """15 rows of M1p_upper, each at the beta_hi of its own kernel row, above the measured beta and far below the joint fit's, with a larger a than the measured one and none on a bound."""
     table = frame("ladder_params.csv")
-    assert list(zip(table["version"], table["group"])) == [(v, g) for v in VERSIONS for g in GROUPS] and set(table["row"]) == {"m1p_upper"}
+    assert list(zip(table["version"], table["group"], table["row"])) == [(v, g, r) for v in VERSIONS for g in GROUPS for r in ("m1_m2", "m1p_upper")]
+    table = table[table["row"] == "m1p_upper"]
     assert set(table["provisional"]) == {"False"} and set(table["a_at_bound"]) == {"False"} and set(table["note"]) == {""}
     joint = {v: frame(f"aging_params_{v}.csv") for v in VERSIONS}
     for row in table.to_dict("records"):
@@ -93,7 +98,8 @@ def test_beta_is_the_upper_limit():
         if row["group"] == "pooled":
             other = joint[row["version"]]
             assert float(row["beta"]) < other.loc[other["fit"] == "joint", "beta"].astype(float).min() - 0.05, key
-    numbers = frame("numbers_ladder_fixed_beta.csv").set_index(["version", "family", "name"])["value"]
+    numbers = frame("numbers_ladder_fixed_beta.csv")
+    numbers = numbers[numbers["series"] == "m1p_upper"].set_index(["version", "family", "name"])["value"]
     for row in table.to_dict("records"):
         at = (row["version"], row["group"])
         assert float(numbers[(*at, "a_refit_at_measured_beta")]) == pytest.approx(float(numbers[(*at, "a_measured")]), rel=1e-5) and numbers[(*at, "a_upper")] == row["a"]
@@ -101,11 +107,13 @@ def test_beta_is_the_upper_limit():
 
 # ---------------------------------------------------------------- the ladder with eight rungs
 def test_required_rows_unchanged(eight):
-    """The rows of the seven required rungs are those of the commits of plans 08-07 and 08-08; the optional rung adds 11 rows a version and 500 networks a version."""
+    """The rows of the required rungs but M1 and M2, which were corrected after the first score, are those of the commits of plans 08-07 and 08-08; the optional rung adds 11 rows a
+    version and 500 networks a version."""
+    same = lambda lines: [line for line in lines if ",M1," not in line and ",M2," not in line]  # noqa: E731
     networks, table = git_history.require_commit(NETWORKS_COMMIT), git_history.require_commit(TABLE_COMMIT)
     for name, commit, added in (("ladder_networks.csv", networks, 1500), ("ladder_table.csv", table, 33), ("ladder_shape.csv", table, None)):
         now, then = text(name).splitlines(), text(name, commit).splitlines()
-        assert without(now) == then, name
+        assert same(without(now)) == same(then) and len(same(then)) < len(then), name
         assert len(now) - len(then) == added if added else len(now) > len(then), name
     ladder, nets = frame("ladder_table.csv"), frame("ladder_networks.csv")
     mine = ladder[ladder["rung"] == UPPER]

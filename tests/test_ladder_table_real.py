@@ -279,6 +279,9 @@ def test_declaration_word_for_word(note, networks, table):
     from rq2lib import heldout, validation_rule
     assert heldout.HELD_OUT_DECLARATION in note and validation_rule.SHAPE_DECISION in note
     assert "hubs.md and first_movers.md" in note and "all but name" not in note
+    assert "every parameter" not in note.split("## The rule")[1].split("\n## ")[0] and "The a of M1 and M2 and the spread of M2 were corrected after it" in note
+    section = note.split("## Corrected after the first score")[1].split("\n## ")[0]
+    assert "45be1d0" in section and all(f"| {version} | {rung} |" in section for version in VERSIONS for rung in ("M1", "M2")) and "| M3 |" not in section
     assert "The bands leave out parameter uncertainty (D-10)" in note
     assert ("was not made: it is second on the cut list of D-02" in note) == (OPTIONAL not in set(table["rung"]))
     assert ("The run of M1′ at the upper 95% limit of its beta (D-03) was made" in note) == (OPTIONAL in set(table["rung"]))
@@ -296,7 +299,7 @@ def test_declaration_word_for_word(note, networks, table):
 def test_m1p_sentence_is_that_of_the_rows(table, note):
     """What the note says of M1′ and M1 agrees with their rows (CR-01): every counted statistic on which they differ in a fail or a direction is named, and no other one."""
     said = [p for p in note.split("\n\n") if p.startswith("M1′ is grown with the measured headline beta of each group")]
-    assert len(said) == 1 and "they differ in two things" in said[0]
+    assert len(said) == 1 and "Each has the offset a that belongs to its exponent" in said[0] and "differ in nothing else" in said[0]
     mine = scored(table)
     apart = 0
     for version in VERSIONS:

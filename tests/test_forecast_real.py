@@ -12,6 +12,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_f
 """
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from functools import lru_cache
 from io import StringIO
@@ -67,10 +68,19 @@ def number(numbers, version, group, name):
 
 @lru_cache(maxsize=None)
 def refits(version):
-    """{group: the refits on the links before the cutoff}, made again here."""
-    from rq2lib import refit
-    inp = refit.inputs(version)
-    return {group: refit.pre_cutoff(inp, group) for group in GROUPS}
+    """{(group, rung): (spec, fitness of the old models, why there is none)} from the links before the cutoff, made again here, with the outcome of the check on planted networks."""
+    for folder in (ROOT, ROOT / "rq2_growth"):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+    import forecast
+    from rq2lib import acceptance, refit
+    inp, out = refit.inputs(version), {}
+    for group in GROUPS:
+        got = refit.pre_cutoff(inp, group)
+        for rung in RUNGS:
+            why = acceptance.refusal(rung) if rung in acceptance.JUDGED else ""
+            out[(group, rung)] = (None, None, why) if why else forecast.settings_of(inp, got, rung, group, "check")
+    return out
 
 
 @lru_cache(maxsize=None)
@@ -131,7 +141,6 @@ def test_rows_and_seeds():
 
 def test_absences_recomputed():
     """The cells without an estimate and their reasons are those of the refits; the counted depth of a rung with such a family reads "not scored"."""
-    from rq2lib import refit
     table, params = frame("forecast.csv"), frame("forecast_params.csv")
     versions = versions_of(params)
     assert versions
@@ -140,7 +149,8 @@ def test_absences_recomputed():
         for group in GROUPS:
             for rung in RUNGS:
                 row = params[(params["version"] == version) & (params["group"] == group) & (params["rung"] == rung)].iloc[0]
-                ok, reason = refit.usable(refits(version)[group], rung)
+                reason = refits(version)[(group, rung)][2]
+                ok = not reason
                 assert (row["status"], row["reason"]) == (("estimate", "") if ok else ("no estimate", reason)), (version, group, rung)
                 if not ok:
                     absent.add((group, rung))
@@ -186,14 +196,14 @@ def test_counts():
 
 def test_params_before_cutoff():
     """What was grown is what the refits on the links before the cutoff give, for the five groups."""
-    from rq2lib import refit
     params = frame("forecast_params.csv")
     checked = 0
     for version in versions_of(params):
         for row in params[params["version"] == version].to_dict("records"):
             if row["status"] != "estimate":
                 continue
-            spec = refit.settings_from(refits(version)[row["group"]], row["rung"], "check")
+            spec = refits(version)[(row["group"], row["rung"])][0]
+            assert row["rung"] != "M2" or spec["a"] != refits(version)[(row["group"], "M1")][0]["a"]   # M2's a is read together with its fitness
             for column in ("a", "beta", "sigma"):
                 value = spec[column]
                 if value is None or not np.isfinite(value):
@@ -281,12 +291,19 @@ def test_first_paragraph():
             assert "has no score on" in line[0] and (len(missing) == len(part) or LABELS[row["statistic"]] in line[0].split("has no score on", 1)[1])
             assert row["note"] in line[0], (version, rung, row["statistic"])
     for row in params[params["status"] == "no estimate"].to_dict("records"):
+        if "forecast_check.md" in row["reason"]:   # a rung that the check on planted networks kept out is said once
+            assert f"{RUNG_LABELS[row['rung']]} was grown on no version and for no family: {row['reason']}." in first, row
+            continue
         assert f"Not grown on {row['version']}: {row['group']}, {RUNG_LABELS[row['rung']]}: {row['reason']}." in first, row
     assert "2025-11-01" in note and "not a prediction of the future of the Hub" in note and "not circular" in note
     assert "M1′ is not run here: the two hold-out tests carry the rungs M0, M1, M2, M3 and the joint fit" in note and "The steps were not checked on forecast networks" in note
     assert heldout.HELD_OUT_DECLARATION in note
     subject = subprocess.run(["git", "log", "-1", "--format=%s", "--", "results/rq2/forecast.csv"], capture_output=True, text=True, cwd=ROOT).stdout
-    assert subject.startswith("feat(08-11)"), subject
+    assert subject.startswith(("feat(08-11)", "fix(08-fix)")), subject
+    section = note.split("## Corrected after the first score")[1].split("\n## ")[0]
+    assert "45be1d0" in section and all(f"| {version} | {rung} |" in section for version in versions_of(table) for rung in ("M1", "M2", "M3"))
+    formed = "Not formed" not in note.split("## M3 against the joint fit")[1].split("\n## ")[0]
+    assert formed == (not params[(params["rung"] == "M3")]["reason"].str.contains("forecast_check.md").any())   # the second reading is for an accepted rung only
 
 
 def children_after(version):

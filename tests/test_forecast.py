@@ -715,7 +715,8 @@ def test_note(base):
     assert "all but name" not in note and "ladder_table.md" in note.split("M1′ is not run here")[1].split("\n")[0]
     assert "the fallback of forward_sim.simulate_forward" in note and "the spread of two networks" in note
     assert "The columns models and k_max over N are those of the whole subtree, history included" in note
-    assert "month factors from all four families" in note and "the held-out months included" in note
+    assert "read together from one likelihood" in note and "the held-out months included" in note and "month factors from all four families" not in note
+    assert "forecast_check.md" in note and "M2 passed: 3 of 60 comparisons" in note and "that old and new models are on one scale" not in note
     with pointed(base["data"], results):
         for version in VERSIONS:
             counts = forecast.start_of(version, "pooled")[1]["counts"]
