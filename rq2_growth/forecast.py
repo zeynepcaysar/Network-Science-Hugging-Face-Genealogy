@@ -753,7 +753,7 @@ def main(argv=None):
     if args.status:
         conflicts = listing_conflicts(tasks, absent)
         if conflicts:
-            print("error: " + "; ".join(conflicts), file=sys.stderr)
+            print("error: " + "; ".join(conflicts[:2]) + (f"; and {len(conflicts) - 2} more" if len(conflicts) > 2 else ""), file=sys.stderr)
             return 1
         return ladder_run.status(tasks, replicate)
     if args.pilot:
