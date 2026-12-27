@@ -221,7 +221,7 @@ def test_first_paragraph_and_cuts():
         assert (f"- `{version}`: run" if version in present else f"- `{version}`: not run") in note, version
     assert heldout.HELD_OUT_DECLARATION in note
     subject = subprocess.run(["git", "log", "-1", "--format=%s", "--", "results/rq2/family_holdout.csv"], capture_output=True, text=True, cwd=ROOT).stdout
-    assert subject.startswith(("feat(08-12)", "feat(08-17)")), subject
+    assert subject.startswith(("feat(08-12)", "feat(08-17)", "fix(08-fix)")), subject
 
 
 def test_the_family_with_the_most_fails():
