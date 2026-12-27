@@ -278,11 +278,12 @@ def statistic_label(statistic, family):
 
 
 def finding(frame, versions, provisional):
-    """The first paragraph: for every version, left-out family and rung the counted statistics that fail or have no estimate, one sentence per line."""
+    """The first paragraph: for every version, left-out family and rung the counted statistics that fail or have no estimate, one sentence per line.
+    provisional is the reason why the table is provisional (provisional_reason), empty for a final one."""
     counted = frame[(frame["role"] == "counted") & frame["group"].isin(FAMILIES)]
     lines = []
     if provisional:
-        lines.append("Provisional run: fewer networks per rung than the full run has, so this is not the committed result.")
+        lines.append(f"Provisional run: {provisional}. This is not the committed result.")
     failed = int((counted["fails"] == True).sum())  # noqa: E712
     gaps = int((counted["status"] != "scored").sum())
     lines.append(f"Of {len(counted)} comparisons of a rung with the left-out family's own network on a counted statistic (version, family left out, rung and "
@@ -313,6 +314,15 @@ def finding(frame, versions, provisional):
                     text += ("; " if len(failing) else ", but ") + "has no estimate for " + ladder_table.names(statistic_label(s, family) for s in gap["statistic"])
                 lines.append(text + ".")
     return "\n".join(lines)
+
+
+def provisional_reason(numbers, versions):
+    """Why the table is provisional, as one clause, from the numbers table: the versions with fewer networks than the full run, or the flag alone; "" for a final table."""
+    if not any(number(numbers, v, "", "provisional") == "True" for v in versions):
+        return ""
+    full = len(ladder.HOLDOUT_SEEDS)
+    short = [(v, n) for v, n in ((v, int(float(number(numbers, v, "", "n_seeds")))) for v in versions) if n < full]
+    return "; ".join(f"{v} has {n} of {full} networks per rung" for v, n in short) or "nothing is missing, the flag --provisional was given"
 
 
 def cut_lines(numbers, versions):
@@ -367,7 +377,7 @@ def render_note(table, param_table, numbers, ctx):
     """The text of family_holdout.md (LF line ends, final newline) from the typed score and parameter tables, the numbers table and ctx: versions,
     provisional and steps (the lines of score_table.step_section)."""
     versions, provisional = ctx["versions"], ctx["provisional"]
-    n = int(float(number(numbers, versions[0], "", "n_seeds")))
+    n = ladder_table.count_text(float(number(numbers, v, "", "n_seeds")) for v in versions)
     lines = [finding(table, versions, provisional), "",
              "# Each family grown from the rules of the other three (MODEL-04, D-13)", "",
              "One family at a time is left out. Every parameter is fitted again on the training network, which holds the models that do not belong to that family and "
@@ -497,7 +507,7 @@ def outputs(versions, planned, n_seeds, provisional):
     table = typed_table(text["family_holdout"])
     present = [v for v in load.VERSIONS if (table["version"] == v).any()]
     param_table = typed(text["family_holdout_params"], [c for c in PARAM_COLUMNS if c not in PARAM_TEXT])
-    ctx = {"versions": present, "provisional": bool(table["provisional"].any()), "steps": score_table.step_section()}
+    ctx = {"versions": present, "provisional": provisional_reason(text["numbers_family_holdout"], present), "steps": score_table.step_section()}
     return text, render_note(table, param_table, text["numbers_family_holdout"], ctx), stats_figure(table, present)
 
 

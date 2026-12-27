@@ -358,7 +358,7 @@ def render_note(numbers, versions, ctx):
              "## What is counted", "", f"- {MONTH_TEXT}", f"- {SO_FAR_TEXT}", f"- {KMAX_TEXT} {window_text(get, versions)}", f"- {UNIVERSE_TEXT}", f"- {TIES_TEXT}", f"- {READING_TEXT}", "",
              "## How to read it", "", MEANS_TEXT, "", NOT_CONDENSED_TEXT, "", NO_VOTE_TEXT, "",
              f"A rung is shown by the median of its networks and, in brackets, their central 95% (2.5 to 97.5 percentile). The word after it says where the real value lies: above, inside or "
-             f"below that band. {ladder_table.PARAMETER_TEXT}", "",
+             f"below that band. {ladder_table.parameter_text(ctx['n_networks'])}", "",
              "## The real network", ""] + real_table(get, versions, ladder.GROUPS) + [""]
     lines += ["## The rungs", "", "- " + "\n- ".join(f"{SHORT[r]}: {ladder.RUNG_LABELS[r]}" for r in ladder.RUNGS), "",
               "### Mean of the last 12 months", ""] + rung_table(get, versions, SERIES, "last12")

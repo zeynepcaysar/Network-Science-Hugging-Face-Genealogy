@@ -157,10 +157,8 @@ def number_rows(frame, votes, verdict, counters, real, replicate_rule, provision
         out += [(v, "", "verdict", f"wins_{r}", n) for v, per in verdict["wins"].items() for r, n in per.items()]
     for (version, group, rung), c in counters.items():
         out += [(version, group, rung, f"count_{name}", value) for name, value in c.items()]
-    for version in versions:
-        if version in real and real[version].get("n_nodes_family"):
-            sizes = np.array([real[version]["n_nodes_family"][f] for f in params.FAMILIES], np.float64)
-            out += [(version, "families", "reference", "ln_n", float(np.mean(np.log(sizes)))), (version, "families", "reference", "half_ln_n", float(np.mean(np.log(sizes)) / 2))]
+    for version, (ln_n, half) in reference_values(real, versions).items():
+        out += [(version, "families", "reference", "ln_n", ln_n), (version, "families", "reference", "half_ln_n", half)]
     return out
 
 
@@ -196,11 +194,12 @@ def fail_clause(row):
 
 
 def finding(frame, versions, rungs, provisional):
-    """The first paragraph: for every version and rung the counted statistics that fail, each with its numbers, and the rungs that fail none; one sentence per line."""
+    """The first paragraph: for every version and rung the counted statistics that fail, each with its numbers, and the rungs that fail none; one sentence per line.
+    provisional is the reason why the run is provisional (provisional_reason), empty for a final one."""
     counted = frame[(frame["role"] == "counted") & frame["rung"].isin(rungs)]
     lines = []
     if provisional:
-        lines.append("Provisional run: a subset of versions or rungs, so this is not the committed result and no verdict is formed.")
+        lines.append(f"Provisional run: {provisional}. This is not the committed result and no verdict is formed.")
     total = len(counted)
     failed = int((counted["fails"] == True).sum())  # noqa: E712
     open_ = int((counted["status"] != "scored").sum())
@@ -299,16 +298,22 @@ def tail_lines(frame, versions, rungs, counters):
     return lines
 
 
-def run_findings(counters):
-    """Fallback slots and networks without a tail slope, stated plainly from the counters of the cells that were read."""
+def run_findings(counters, simulator="load.simulate"):
+    """Fallback slots, capped slots, short edges and networks without a tail slope, stated plainly from the counters of the cells that were read; simulator grew them."""
     total = sum(c["networks"] for c in counters.values())
     with_fb = sum(c["with_fallback"] for c in counters.values())
     slots = sum(c["fallback_slots"] for c in counters.values())
     cells = [(k, c) for k, c in counters.items() if c["fallback_slots"]]
     lost = [(k, c) for k, c in counters.items() if c["no_tail_slope"]]
+    capped, short = sum(c["capped"] for c in counters.values()), sum(c["short"] for c in counters.values())
+    if capped or short:
+        where = "; ".join(f"{v} {g} {SHORT.get(r, r)} ({c['capped']:,} capped, {c['short']:,} short)" for (v, g, r), c in counters.items() if c["capped"] or c["short"])
+        ends = (f"Warning: {capped:,} capped slots and {short:,} short edges were counted. A capped slot takes fewer parents than it asked for and a short edge is one that was not drawn, "
+                f"so networks of these cells can hold fewer links than the real one: {where}.")
+    else:
+        ends = "No slot was capped and no edge was short in any network (counted: 0 capped slots, 0 short edges)."
     lines = [f"Fallback slots. In {with_fb:,} of the {total:,} networks that were read, {slots:,} slots could not draw as many distinct parents as they asked for from the models "
-             "with positive weight and took the fallback of load.simulate. No slot was capped and no edge was short in any network "
-             f"(counted: {sum(c['capped'] for c in counters.values()):,} capped slots, {sum(c['short'] for c in counters.values()):,} short edges)."]
+             f"with positive weight and took the fallback of {simulator}. {ends}"]
     if cells:
         word = lambda n, one, many: f"{n:,} {one if n == 1 else many}"   # noqa: E731
         lines.append("The fallback is confined to " + "; ".join(f"{v} {g} {SHORT.get(r, r)} ({word(c['with_fallback'], 'network', 'networks')}, {word(c['fallback_slots'], 'slot', 'slots')})"
@@ -381,13 +386,46 @@ def upper_text(betas):
             "statistic of this table. It has no part in the comparison of M3 with the joint fit.")
 
 
-PARAMETER_TEXT = ("The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of 100 networks of one "
-                  "parameter set. A real value outside a band says it is outside what these point values give; it does not say what the parameters could give.")
+def count_text(counts):
+    """A number of networks as the notes write it: 'six', '100', or '5 to 6' when the cells differ (a provisional run); rows without networks are left out."""
+    counts = sorted({int(n) for n in counts if not pd.isna(n) and int(n) > 0})
+    if not counts:
+        return "no"
+    return str(NUMBER_WORDS.get(counts[0], counts[0])) if len(counts) == 1 else f"{counts[0]} to {counts[-1]}"
+
+
+def parameter_text(count):
+    """What the bands leave out (D-10); count is the number of networks of a rung, as count_text() writes it."""
+    return (f"The bands leave out parameter uncertainty (D-10): every rung is grown from the point values of its parameters, and the 95% band is the spread of {count} networks of one "
+            "parameter set. A real value outside a band says it is outside what these point values give; it does not say what the parameters could give.")
+
+
+def provisional_reason(versions, rungs, missing):
+    """Why this run is provisional, as one clause: the versions and rungs that were not asked for and the cells that lack networks; the flag alone when nothing is missing."""
+    parts = []
+    for what, lost in (("versions", [v for v in load.VERSIONS if v not in versions]), ("rungs", [SHORT[r] for r in ladder.RUNGS if r not in rungs])):
+        if lost:
+            parts.append(f"without the {what} {names(lost)}")
+    if missing:
+        parts.append(f"networks are missing in {len(missing)} cell{'' if len(missing) == 1 else 's'} (version, group and rung)")
+    return "; ".join(parts) or "nothing is missing, the flag --provisional was given"
+
+
+def reference_values(real, versions):
+    """{version: (ln n, half ln n)}, each the mean over the four families of the value for the family's number of models; empty for a version without the sizes."""
+    out = {}
+    for version in versions:
+        if version in real and real[version].get("n_nodes_family"):
+            sizes = np.array([real[version]["n_nodes_family"][f] for f in params.FAMILIES], np.float64)
+            out[version] = (float(np.mean(np.log(sizes))), float(np.mean(np.log(sizes)) / 2))
+    return out
 
 
 def render_note(frame, verdict, votes, versions, rungs, ctx):
-    """The text of ladder_table.md (LF line ends, final newline) from the typed table, the verdict and votes, and ctx: provisional, counters, betas, cut, steps, shape."""
+    """The text of ladder_table.md (LF line ends, final newline) from the typed table, the verdict and votes, and ctx: provisional (the reason, or ""), counters, betas and
+    upper_betas (m1p_betas), present, steps and reference (reference_values)."""
     provisional = ctx["provisional"]
+    grown = count_text(frame.loc[frame["rung"].isin(rungs), "n_networks"])
     extra = "M1p_upper" in rungs   # its a was fitted after the first score, so nothing that was fixed before is said of it (CR-02)
     measured = "parameters measured in Phases 5 to 7" + (" (M1′ upper excepted: its a was fitted in Phase 8)" if extra else "")
     fixed = ("The rule, the steps, the seeds and every parameter were fixed in code and committed before the first network with aging was read, and nothing was changed after the first "
@@ -397,7 +435,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
              "networks were grown after it, and it has no part in the verdict.")
     lines = [finding(frame, versions, rungs, provisional), "",
              "# The ladder against the real network: where each rule fails (MODEL-03)", "",
-             f"Each rung is grown {NUMBER_WORDS.get(ctx['n_networks'], ctx['n_networks'])} times per version on the arrival schedule of the real network (the pooled four-family network, "
+             f"Each rung is grown {grown} times per version on the arrival schedule of the real network (the pooled four-family network, "
              f"and each family on its own roots and arrivals for the depth), from {measured}, and set against the real network on the five counted "
              "statistics. Generated by `rq2_growth/ladder_table.py` from the frozen v1 data and the replicate files of `rq2_growth/ladder_run.py`; nothing in it depends "
              "on when it was made.", "",
@@ -410,9 +448,10 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
              f"the depth of each family. The tail slope is a diagnostic (D-15), with no fail and no vote. {fixed}", "",
              "Depth is the mean breadth-first distance of a model to the nearest model without a parent, by the same code for the real network of a family and for the network "
              "grown for it; it is not the generation column restricted to the family. Depth is compared with networks grown from the observed roots and arrivals of the family. "
-             "ln n and half ln n stand only as reference values beside depth, as the mean over the four families' node counts (below); they enter no score.", ""]
+             "ln n and half ln n stand only as reference values beside depth, as the mean over the four families' node counts"
+             + (": " + "; ".join(f"{v} {g3(ln)} and {g3(half)}" for v, (ln, half) in ctx["reference"].items()) if ctx["reference"] else "") + "; they enter no score.", ""]
     if verdict is None:
-        lines += ["## M3 against the joint fit (D-07)", "", "No verdict is formed in this run: it holds a subset of versions or rungs, and the verdict needs M3 and the joint fit on all three versions.", ""]
+        lines += ["## M3 against the joint fit (D-07)", "", f"No verdict is formed in this run, which is provisional: {provisional}. The verdict is read from a complete run only.", ""]
     else:
         lines += ["## M3 against the joint fit (D-07)", "", f"Verdict: {verdict['text']}", "",
                   "One rung is called closer only if it is closer to the real value, by |real - median| over the real value (the distance itself for degree shape), on at least "
@@ -431,7 +470,7 @@ def render_note(frame, verdict, votes, versions, rungs, ctx):
               f"The four matched base models, {', '.join(params.BASE_LABELS[:-1])} and {params.BASE_LABELS[-1]}, have real rows on every version. Their simulated cells read n/a: "
               f"{score_table.BASE_REASON}. Each row is the subtree of the base model and its paired instruct model, read by the code that reads a simulated network.", ""]
     lines += base_table(frame, versions) + [""]
-    lines += ["## What the bands leave out (D-10)", "", PARAMETER_TEXT, ""] + score_table.cut_section(ctx["present"])
+    lines += ["## What the bands leave out (D-10)", "", parameter_text(grown), ""] + score_table.cut_section(ctx["present"])
     lines += ["## Findings of the run", ""] + [f"- {text}" for text in run_findings(ctx["counters"])] + [""]
     lines += ctx["steps"] + score_table.absence_section(frame.to_dict("records")) + score_table.held_out_section()
     lines += ["## Wording", "", "Results are what the networks are consistent with under these comparisons, not statements about why models gain children.", "",
@@ -522,8 +561,8 @@ def present_items(rungs):
     return ({"upper_limit"} if "M1p_upper" in rungs else set()) | ({"beta_limits"} if (load.results_dir(RQ) / "numbers_ladder_limits.csv").is_file() else set())
 
 
-def read_all(versions, rungs, provisional):
-    """({(version, group, rung): [arrays in seed order]}, replicate rule stamp, missing cells) for every cell; nothing is written.
+def read_all(versions, rungs):
+    """({(version, group, rung): [arrays in seed order]}, missing cells) for every cell; nothing is written.
 
     The four families of a cell are cut to the seed indices that all four have, so that the depth is formed seed by seed (only a provisional run has fewer).
     """
@@ -556,7 +595,7 @@ def main(argv=None):
 
     # (a) the inputs, all read before anything is written
     try:
-        cells, missing = read_all(versions, rungs, provisional)
+        cells, missing = read_all(versions, rungs)
         empty = [m for m in missing if m[3] == m[4]]
         if missing and (empty or not provisional):
             version, group, rung, lost, total = (empty or missing)[0]
@@ -582,12 +621,12 @@ def main(argv=None):
     votes = score_table.votes_of(rows) if full else {}
     verdict = validation_rule.verdict(votes) if full and not provisional else None
     counters = counters_of(cells)
-    replicate_rule = validation_rule.rule_stamp()
+    replicate_rule = " ".join(sorted({str(a["rule_stamp"]) for (_, _, rung), nets in cells.items() if rung in ladder.AGED_RUNGS for a in nets})) or "none"   # what the files carry
     numbers = numbers_frame([(STAGE, *row) for row in number_rows(frame, votes, verdict, counters, real, replicate_rule, provisional, versions)])
     shape = pd.DataFrame(score_table.shape_rows(real, cells, rungs=rungs, versions=versions), columns=["version", "rung", "x", "real", "median", "lo", "hi"])
     for column in ("real", "median", "lo", "hi"):
         shape[column] = shape[column].astype(float).map(lambda v: float(format(v, ".8g")))
-    ctx = {"provisional": provisional, "n_networks": len(ladder.POOLED_SEEDS), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text}
+    ctx = {"provisional": provisional_reason(versions, rungs, missing) if provisional else "", "reference": reference_values(real, versions), "counters": counters, "betas": betas, "upper_betas": upper_betas, "present": present, "steps": steps_text}
     text = render_note(frame, verdict, votes, versions, rungs, ctx)
 
     # (c) everything is there: write

@@ -398,12 +398,12 @@ def _gap_text(gap):
 
 def finding(frame, versions, absent, provisional):
     """The first paragraph: for every version and rung the counted statistics that fail, then those that have no score with their reason, and the cells
-    that were not grown; one sentence per line."""
+    that were not grown; one sentence per line. provisional is the reason why the run is provisional (provisional_reason), empty for a final one."""
     counted = frame[frame["role"] == "counted"]
     words = ladder_table.NUMBER_WORDS
     lines = []
     if provisional:
-        lines.append("Provisional run: fewer networks or versions than the full run has, so this is not the committed result.")
+        lines.append(f"Provisional run: {provisional}. This is not the committed result.")
     failed = int((counted["fails"] == True).sum())  # noqa: E712
     gaps = int((counted["status"] != "scored").sum())
     lines.append(f"Of {len(counted)} comparisons of a rung with the observed network after the cutoff on a counted statistic (version, rung and statistic), "
@@ -433,6 +433,13 @@ def finding(frame, versions, absent, provisional):
             lines.append(text + ".")
         lines += [f"Not grown on {v}: {group}, {ladder.RUNG_LABELS[rung]}: {reason}." for (v, group, rung), reason in absent.items() if v == version]
     return "\n".join(lines)
+
+
+def provisional_reason(versions, n_seeds):
+    """Why this run is provisional, as one clause: fewer networks than the full run, versions that were not asked for, or the flag alone."""
+    full, lost = len(ladder.FORECAST_SEEDS), [v for v in load.VERSIONS if v not in versions]
+    parts = ([f"{n_seeds} of {full} networks per rung"] if n_seeds < full else []) + ([f"without the versions {ladder_table.names(lost)}"] if lost else [])
+    return "; ".join(parts) or "nothing is missing, the flag --provisional was given"
 
 
 def start_lines(numbers, versions):
@@ -524,8 +531,8 @@ def render_note(table, param_table, numbers, absent, ctx):
     lines += ctx["steps"]
     lines += ["The steps were not checked on forecast networks: the check of plan 08-06 grew networks with the parameters of the ladder and none of the forecast.", ""]
     if ctx["counters"]:
-        lines += ["## What the runs did", "", *ladder_table.run_findings(ctx["counters"]), ""]
-    lines += ["## What the bands leave out", "", ladder_table.PARAMETER_TEXT, ""] + score_table.held_out_section()
+        lines += ["## What the runs did", "", *ladder_table.run_findings(ctx["counters"], "forward_sim.simulate_forward"), ""]
+    lines += ["## What the bands leave out", "", ladder_table.parameter_text(ladder_table.count_text([n])), ""] + score_table.held_out_section()
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -620,7 +627,7 @@ def outputs(versions, tasks, absent, n_seeds, provisional):
             ("forecast_networks", ladder_run.table_frame(rows_networks, provisional)), ("forecast", frame), ("numbers_forecast", numbers))}
     table = family_holdout.typed_table(text["forecast"])
     param_table = family_holdout.typed(text["forecast_params"], [c for c in PARAM_COLUMNS if c not in PARAM_TEXT])
-    ctx = {"versions": present, "provisional": provisional, "votes": votes, "reading": reading["text"], "counters": ladder_table.counters_of(cells),
+    ctx = {"versions": present, "provisional": provisional_reason(present, n_seeds) if provisional else "", "votes": votes, "reading": reading["text"], "counters": ladder_table.counters_of(cells),
            "steps": score_table.step_section()}
     return text, render_note(table, param_table, text["numbers_forecast"], absent, ctx), stats_figure(table, monthly, present)
 
