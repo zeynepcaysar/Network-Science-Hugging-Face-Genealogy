@@ -429,3 +429,123 @@ def test_stops_before_writing(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(load, "DATA", tmp_path / "nothing")
     assert stage.main([]) == 1 and "not found" in capsys.readouterr().err
     assert not (tmp_path / "results").exists()
+
+
+# ---------------------------------------------------------------- what the real run committed
+@functools.lru_cache(maxsize=None)
+def blob(name):
+    """Text of results/rq2/<name> at HEAD (list-form arguments, no shell)."""
+    out = subprocess.run(["git", "show", f"HEAD:results/rq2/{name}"], capture_output=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    return out.stdout.decode("utf-8")
+
+
+@functools.lru_cache(maxsize=None)
+def committed():
+    return pd.read_csv(StringIO(blob("prior_work.csv")), dtype=str, keep_default_na=False)
+
+
+@functools.lru_cache(maxsize=None)
+def real_network(version):
+    """(model ids, [(parent, child)] as node positions) of the whole network of a version."""
+    import load
+    net = load.load_net(version)
+    return net.ids.tolist(), list(zip(net.parent.tolist(), net.child.tolist()))
+
+
+@functools.lru_cache(maxsize=None)
+def real_trees(version):
+    """({root id: size}, distinct models) of the whole network, by a walk from every root."""
+    ids, edges = real_network(version)
+    sizes, distinct = walk_trees(range(len(ids)), edges)
+    return {ids[root]: size for root, size in sizes.items()}, distinct
+
+
+def real_value(quantity, version, population=WHOLE, x_min=""):
+    return cell(committed(), quantity, OURS, version, population, x_min)["value"]
+
+
+@pytest.mark.data
+def test_real_alpha_equals_alpha_diag():
+    """The exponents of the whole network and of the families are those of the exponent diagnostic, with the same standard errors and tails."""
+    diag = pd.read_csv(StringIO(blob("alpha_diag.csv")), dtype=str, keep_default_na=False)
+    diag = diag[diag["source"] == "real"].set_index(["version", "population", "x_min"])
+    for version in VERSIONS:
+        for population in (WHOLE,) + FAMILIES:
+            for x in ("5", "20"):
+                row = diag.loc[(version, population, x)]
+                got = [float(real_value(q, version, population, x)) for q in ("alpha", "alpha_se", "alpha_tail")]
+                assert got == pytest.approx([float(row["alpha"]), float(row["se"]), float(row["n_tail"])], rel=1e-7), (version, population, x)
+
+
+@pytest.mark.data
+def test_rq1_rows_equal_the_fixture():
+    """RQ1's rows equal the frozen copy of its table, and our exponents of the families reproduce them to six digits."""
+    check_rq1(committed())
+    for version in VERSIONS:
+        for family in FAMILIES:
+            for x in (5, 20):
+                rq1 = float(cell(committed(), "alpha", RQ1, version, family, x)["value"])
+                assert float(real_value("alpha", version, family, x)) == pytest.approx(rq1, abs=5e-7), (version, family, x)
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("version", VERSIONS)
+def test_tree_counts_recomputed(version):
+    """Every tree figure equals a walk from every root of the real network, and the sizes count the merged models more than once."""
+    sizes, distinct = real_trees(version)
+    all_sizes = np.array(list(sizes.values()))
+    want = {"trees": len(sizes), "tree_mean": all_sizes.mean(), "tree_largest": all_sizes.max(), "trees_at_most_5": (all_sizes <= 5).sum(), "trees_at_most_5_share": (all_sizes <= 5).mean(),
+            "trees_at_most_10": (all_sizes <= 10).sum(), "trees_at_most_10_share": (all_sizes <= 10).mean(), "trees_above_1000": (all_sizes > 1000).sum(),
+            "tree_models_summed": all_sizes.sum(), "tree_models_distinct": distinct}
+    for quantity, expected in want.items():
+        assert float(real_value(quantity, version)) == pytest.approx(expected, rel=1e-7), quantity
+    assert all_sizes.sum() > distinct and real_value("tree_largest_root", version) == min(sizes, key=lambda name: (-sizes[name], name))
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("version", VERSIONS)
+def test_component_share_recomputed(version):
+    """Models, links, components and the share of the largest one equal a union of the links written here."""
+    ids, edges = real_network(version)
+    parts, linked = join_components(range(len(ids)), edges), len({x for e in edges for x in e})
+    want = {"models": len(ids), "links": len(edges), "average_degree": 2 * len(edges) / len(ids), "components": len(parts), "largest_component": parts[0],
+            "largest_component_share": parts[0] / len(ids), "largest_component_share_linked": parts[0] / linked, "models_without_link": len(ids) - linked}
+    for quantity, expected in want.items():
+        assert float(real_value(quantity, version)) == pytest.approx(expected, rel=1e-7), quantity
+    assert len(ids) == {"full": 968_595, "no_swarm": 865_960, "quant_collapsed": 770_303}[version]
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("version", VERSIONS)
+def test_base_rows_recomputed(version):
+    """Size and rank of the tree of each matched base model equal the walks, and the instruct model is in it exactly when it is no root and lies below."""
+    sizes, _ = real_trees(version)
+    order = {name: i + 1 for i, name in enumerate(sorted(sizes, key=lambda name: (-sizes[name], name)))}
+    ids, edges = real_network(version)
+    parents = defaultdict(list)
+    for p, c in edges:
+        parents[ids[c]].append(ids[p])
+    for label, (base, instruct, _) in BASES.items():
+        above, todo = set(), [instruct]
+        while todo:   # everything above the instruct model
+            fresh = [p for p in parents.get(todo.pop(), ()) if p not in above]
+            above.update(fresh)
+            todo += fresh
+        assert [int(real_value(q, version, f"base:{label}")) for q in ("base_tree_size", "base_tree_rank")] == [sizes[base], order[base]], label
+        assert real_value("base_tree_holds_instruct", version, f"base:{label}") == str(base in above), label
+
+
+@pytest.mark.data
+def test_committed_note():
+    """The committed note has the label of the fit and the figures of the papers, and neither figure of Chen et al. that disagrees with the paper's own table."""
+    text = blob("prior_work.md")
+    assert LABEL in text and not re.search(r"(?<!not )\bagreed\b", text)
+    for name in FILES:
+        assert not [x for x in LEFT_OUT if x in blob(name)], name
+    for part in ("685,139", "682,785", "43.70%", "25,184", "32,554", "182,854", "disagree"):
+        assert part in text, part
+    papers = committed()[committed()["source"].isin([WEI, CHEN])]
+    assert set(papers["value"][~papers["value"].isin(["not reported", "not compared"])].astype(float)) == set(WEI_FIGURES.values()) | set(CHEN_FIGURES.values())
+    for version in VERSIONS:
+        assert f"{int(real_value('trees', version)):,} on {version}" in text and f"{float(real_value('alpha', version, x_min=5)):.3f} on {version}" in text
