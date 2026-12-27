@@ -319,8 +319,8 @@ def test_every_rung_grows_on_every_group(env):
 def test_constants():
     from rq2lib import ladder
     assert tuple(ladder.RUNGS) == RUNGS and tuple(ladder.AGED_RUNGS) == AGED and ladder.GROUPS == GROUPS
-    assert set(ladder.RUNG_LABELS) == set(RUNGS) and all(isinstance(t, str) and t for t in ladder.RUNG_LABELS.values())
-    assert len(ladder.PARAM_FILES) == 6 and len(set(ladder.PARAM_FILES)) == 6
+    assert set(ladder.RUNG_LABELS) == set(RUNGS) | {"M1p_upper"} and all(isinstance(t, str) and t for t in ladder.RUNG_LABELS.values())
+    assert len(ladder.PARAM_FILES) == 7 and len(set(ladder.PARAM_FILES)) == 7   # six for the seven rungs, one for the optional rung (plan 08-18)
 
 
 def test_seed_ranges_are_disjoint():
@@ -380,7 +380,7 @@ def test_committed_parameters(tmp_path, monkeypatch):
     folder = tmp_path / "results" / "rq2"
     folder.mkdir(parents=True)
     names = []
-    for name in ladder.PARAM_FILES:
+    for name in ladder.PARAM_FILES[:6]:   # the seven rungs do not need the file of the optional one
         for version in VERSIONS if "{version}" in name else (None,):
             real = name.format(version=version) if version else name
             (folder / real).write_bytes(blob(real))

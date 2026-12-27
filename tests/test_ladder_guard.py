@@ -4,7 +4,7 @@ A rung is grown from parameter files and from the arrival schedule of a network,
 is removed: (1) the transitive closure of the imports of rq2lib/ladder.py holds none of the modules that measure, score or list the validation targets
 (validation, validation_rule, ladder_runs, turnover, sim_stats, heldout, hubs, first_movers) and does hold the modules the rungs are built from; the walk
 is written here, independently of the library, and has its own self test; (2) while settings() runs for every version, group and rung, the only files
-opened are the six named in ladder.PARAM_FILES; (3) two networks with the same arrivals and labels and different parents give the same arrays for all
+opened are the six of the seven required rungs and, for the optional rung alone, ladder_params.csv (plan 08-18), which are the seven names of ladder.PARAM_FILES; (3) two networks with the same arrivals and labels and different parents give the same arrays for all
 seven rungs. Networks with aging are compared by arrays only: no validation statistic is computed for them (D-07).
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_ladder_guard.py -q -rs
@@ -28,6 +28,7 @@ FORBIDDEN = ("validation", "validation_rule", "ladder_runs", "turnover", "sim_st
 REQUIRED = ("control_nets", "aging_sim", "holdout", "age_group_params")   # holdout is allowed: the refit helpers need it
 SIX = ("params_{version}.csv", "fitness_params_{version}.csv", "aging_params_{version}.csv", "aging_fitness.csv", "aging_groups.csv",
        "aging_spread_families.csv")
+OPTIONAL = "ladder_params.csv"   # the file of the optional rung M1p_upper; no required rung opens it
 
 
 # ---------------------------------------------------------------- layer 1: the import walk
@@ -135,9 +136,9 @@ def allowed_names():
     return {name.format(version=v) for name in SIX for v in VERSIONS}
 
 
-def test_param_files_are_the_six():
+def test_param_files_are_the_six_and_the_optional_one():
     from rq2lib import ladder
-    assert tuple(ladder.PARAM_FILES) == SIX
+    assert tuple(ladder.PARAM_FILES) == SIX + (OPTIONAL,) and tuple(ladder.OPTIONAL_RUNGS) == ("M1p_upper",)
 
 
 def test_the_recorder_sees_a_stray_open(tmp_path):
@@ -154,7 +155,7 @@ def test_the_recorder_sees_a_stray_open(tmp_path):
 
 
 def test_ladder_opens_only_parameter_files(env):
-    """settings() for all versions, groups and rungs opens names from PARAM_FILES only, and every one of the six kinds is used."""
+    """settings() for all versions, groups and required rungs opens the six kinds of files only, and every one of the six is used."""
     from rq2lib import ladder
     with Recorder() as rec:
         for version in VERSIONS:
@@ -165,6 +166,27 @@ def test_ladder_opens_only_parameter_files(env):
     assert seen and seen <= allowed_names(), sorted(seen - allowed_names())
     for template in SIX:
         assert any(name in seen for name in {template.format(version=v) for v in VERSIONS}), template
+
+
+def test_guard_follows(env, tmp_path, monkeypatch):
+    """The optional rung opens ladder_params.csv and the kernel files it is checked against, nothing else; without the file it names its stage and the seven work."""
+    import shutil
+    import test_ladder_fixed_beta as fixed
+    from rq2lib import ladder, ladder_params
+    mine = tmp_path / "results"
+    shutil.copytree(env, mine)
+    monkeypatch.setenv("HFG_RESULTS", str(mine))
+    with pytest.raises(FileNotFoundError, match="ladder_fixed_beta.py"):
+        ladder.settings("no_swarm", "pooled", "M1p_upper")
+    for rung in RUNGS:
+        ladder.settings("no_swarm", "pooled", rung)
+    fixed.write_limits(mine)
+    ladder_params.write_ladder_params(fixed.param_rows())
+    with Recorder() as rec:
+        for version in VERSIONS:
+            for group in GROUPS:
+                ladder.settings(version, group, "M1p_upper")
+    assert set(rec.names) == {OPTIONAL} | {f"params_{v}.csv" for v in VERSIONS}
 
 
 def test_grow_opens_nothing(env):
