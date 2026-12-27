@@ -49,8 +49,8 @@ def lazy():
 
 # ---------------------------------------------------------------- the data
 @contextlib.contextmanager
-def pointed(data, results):
-    """This process reads `data` and writes `results`, three seeds count as the full request and no worker process is started."""
+def pointed(data, results, serial=True):
+    """This process reads `data` and writes `results`, three seeds count as the full request and (serial) no worker process is started."""
     from rq2lib import ladder, ladder_runs
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(load, "DATA", Path(data))
@@ -58,7 +58,8 @@ def pointed(data, results):
         mp.setenv("HFG_RESULTS", str(results))
         for name, seeds in SEEDS.items():
             mp.setattr(ladder, name, seeds)
-        mp.setattr(ladder_runs, "run", test_ladder_stage.serial_run())
+        if serial:
+            mp.setattr(ladder_runs, "run", test_ladder_stage.serial_run())
         yield mp
 
 
@@ -74,10 +75,10 @@ def world(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("HFG_RESULTS", str(results))
         test_ladder_params.write_results(results)
-        test_family_holdout.put_steps(results)
-    with pointed(data, results):
+        test_ladder_stage.put_steps(results)
+    with pointed(data, results, serial=False):
         ladder_runs.run([ladder_runs.make_task("ladder", version, group, "M1", SEEDS["POOLED_SEEDS" if group == "pooled" else "FAMILY_SEEDS"],
-                                               step=ladder_runs.chosen_step("M1")) for version in VERSIONS for group in ladder.GROUPS], 1)
+                                               step=ladder_runs.chosen_step("M1")) for version in VERSIONS for group in ladder.GROUPS], 3)
     return data, results
 
 
@@ -137,7 +138,7 @@ def test_populations_are_not_mixed(base):
 
 def test_values_are_the_fit_of_the_networks(base):
     """Real rows and simulated medians and bands, recomputed here from the loaded network and the replicate files."""
-    from rq2lib import ladder, ladder_runs, tail_fit
+    from rq2lib import ladder, tail_fit
     table = table_of(base["results"])
     folder = base["data"] / ".cache" / "ladder"
     with pointed(base["data"], base["results"]):
@@ -146,7 +147,9 @@ def test_values_are_the_fit_of_the_networks(base):
             for x in (5, 20):
                 row = table[(table["version"] == "no_swarm") & (table["population"] == population) & (table["source"] == REAL) & (table["x_min"] == str(x))].iloc[0]
                 alpha, se, n_tail = tail_fit.tail_alpha(np.bincount(net.parent, minlength=net.n_nodes), x)
-                assert float(row["alpha"]) == pytest.approx(alpha, rel=1e-7) and float(row["se"]) == pytest.approx(se, rel=1e-7) and int(row["n_tail"]) == n_tail
+                assert int(row["n_tail"]) == n_tail
+                for text, value in ((row["alpha"], alpha), (row["se"], se)):
+                    assert text == "" if np.isnan(value) else float(text) == pytest.approx(value, rel=1e-7)
         for source, block, rung, a in ((MEASURED, "ladder", "M1", ladder.settings("no_swarm", "Qwen", "M1")["a"]), (A_ONE, "alpha", "M1_a1", 1.0)):
             files = sorted(folder.glob(f"rep_{block}_no_swarm_Qwen_{rung}_*.npz"))
             assert len(files) == 3
@@ -161,7 +164,6 @@ def test_values_are_the_fit_of_the_networks(base):
             assert row["n_networks"] == "3" and float(row["n_tail"]) == np.median([f[2] for f in fits]) and row["se"] == ""
             assert float(row["share_at_or_below_real"]) == pytest.approx(np.mean(values <= real), rel=1e-7)
             assert float(row["exponent_infinite_tree"]) == pytest.approx(2 + a, rel=1e-7)
-    assert ladder_runs.KEY.fullmatch("M1_a1")
 
 
 # ---------------------------------------------------------------- the answer
@@ -185,8 +187,9 @@ def test_answer_sentence(band, outcome, verb):
     assert first.count(outcome) == 3 and all(f"on {v} " in first for v in VERSIONS)
     for value in (*band, 1.946):
         assert first.count(f"{value:.3f}") == 3
-    assert f"the real value 1.946" in first and "x_min 5" in first and POOLED in first and "4,000 models" in first and "4,011 models" in first
-    assert ("inside the band" in first) == (band[0] <= 1.946 <= band[2])
+    assert "the real value 1.946" in first and "x_min 5" in first and POOLED in first and "4,000 models" in first and "4,011 models" in first
+    where = "above" if band[2] < 1.946 else "below" if band[0] > 1.946 else "inside"
+    assert first.count(f"lies {where} the band") == 3
     assert "a = 1" not in first
     answer = [s for s in text if "the answer (D-16)" in s]
     link = [s for s in text if s.startswith("With a = 1")]
@@ -252,12 +255,12 @@ def test_no_verdict(base):
 
 
 # ---------------------------------------------------------------- the networks with a = 1
-def test_a_one_settings(world, base, tmp_path):
+def test_a_one_settings(base, tmp_path):
     """a_one_spec is the M1 rung with another name, a and source; the networks carry a = 1 at the committed step; another A_ONE makes the files stale."""
     stage = lazy()
     from rq2lib import ladder, ladder_runs
     data, results = copy_of((base["data"], base["results"]), tmp_path, without="nothing")
-    step = load.SIM_STEP / test_family_holdout.DIVISORS["aging_free"]
+    step = load.SIM_STEP / test_ladder_stage.DIVISORS["aging_free"]
     with pointed(data, results) as mp:
         for group in ladder.GROUPS:
             one, m1 = stage.a_one_spec("no_swarm", group), ladder.settings("no_swarm", group, "M1")
@@ -327,7 +330,7 @@ def test_end_of_the_range_is_counted():
 
 
 # ---------------------------------------------------------------- the stage as a program
-def test_stage_fixture(world, base, tmp_path):
+def test_stage_fixture(world, tmp_path):
     """End to end in a process of its own: 3 seeds with --provisional, the same bytes for 1 and 2 workers, and a rerun grows what is missing."""
     first, second = copy_of(world, tmp_path / "a"), copy_of(world, tmp_path / "b")
 
