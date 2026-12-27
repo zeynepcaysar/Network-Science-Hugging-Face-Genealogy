@@ -1,0 +1,232 @@
+commit,table,version,group,rung,statistic,real,median,lo,hi,direction,fails
+45be1d0,ladder_table,full,pooled,M1,degree_shape,0.099555499,0.004100475,,0.009254428,real tail heavier,True
+45be1d0,ladder_table,full,pooled,M1,leaf_share,0.93860516,0.95033623,0.94964838,0.95089409,below,True
+45be1d0,ladder_table,full,pooled,M1,top10_share,0.31622347,0.6469435,0.61084388,0.67685895,below,True
+45be1d0,ladder_table,full,pooled,M1,top20_overlap,0.6,0.9,0.82375,0.95,below,True
+45be1d0,ladder_table,full,families,M1,depth,1.9110196,1.747556,1.5940363,2.001957,inside,False
+45be1d0,ladder_table,full,pooled,M2,degree_shape,0.13641846,0.013386078,,0.032375231,real tail heavier,True
+45be1d0,ladder_table,full,pooled,M2,leaf_share,0.93860516,0.95869546,0.9545085,0.96336605,below,True
+45be1d0,ladder_table,full,pooled,M2,top10_share,0.31622347,0.75517413,0.57340538,0.86132727,below,True
+45be1d0,ladder_table,full,pooled,M2,top20_overlap,0.6,0.9,0.75,0.95,below,True
+45be1d0,ladder_table,full,families,M2,depth,1.9110196,1.8007034,1.5412965,2.2153578,inside,False
+45be1d0,ladder_table,no_swarm,pooled,M1,degree_shape,0.10226567,0.0035001231,,0.0075877574,real tail heavier,True
+45be1d0,ladder_table,no_swarm,pooled,M1,leaf_share,0.91869112,0.91594322,0.91500002,0.91690261,above,True
+45be1d0,ladder_table,no_swarm,pooled,M1,top10_share,0.16259715,0.46957989,0.42221508,0.49876336,below,True
+45be1d0,ladder_table,no_swarm,pooled,M1,top20_overlap,0.6,0.9,0.82375,0.95,below,True
+45be1d0,ladder_table,no_swarm,families,M1,depth,2.137507,2.0628034,1.9135005,2.317815,inside,False
+45be1d0,ladder_table,no_swarm,pooled,M2,degree_shape,0.14303851,0.01090517,,0.030034223,real tail heavier,True
+45be1d0,ladder_table,no_swarm,pooled,M2,leaf_share,0.91869112,0.93095161,0.92563807,0.93914009,below,True
+45be1d0,ladder_table,no_swarm,pooled,M2,top10_share,0.16259715,0.61406671,0.44365934,0.78930899,below,True
+45be1d0,ladder_table,no_swarm,pooled,M2,top20_overlap,0.6,0.9,0.75,0.95,below,True
+45be1d0,ladder_table,no_swarm,families,M2,depth,2.137507,2.0849477,1.7705209,2.5211781,inside,False
+45be1d0,ladder_table,quant_collapsed,pooled,M1,degree_shape,0.053547271,0.0073977997,,0.013998927,real tail lighter,True
+45be1d0,ladder_table,quant_collapsed,pooled,M1,leaf_share,0.96688925,0.97640412,0.97576782,0.97714599,below,True
+45be1d0,ladder_table,quant_collapsed,pooled,M1,top10_share,0.39618517,0.81564709,0.76609057,0.84493194,below,True
+45be1d0,ladder_table,quant_collapsed,pooled,M1,top20_overlap,0.65,0.85,0.8,0.95,below,True
+45be1d0,ladder_table,quant_collapsed,families,M1,depth,1.5853229,1.5380889,1.4286197,1.7732547,inside,False
+45be1d0,ladder_table,quant_collapsed,pooled,M2,degree_shape,0.014016731,0.014766936,,0.040705695,real tail heavier,False
+45be1d0,ladder_table,quant_collapsed,pooled,M2,leaf_share,0.96688925,0.98109179,0.9788863,0.98404341,below,True
+45be1d0,ladder_table,quant_collapsed,pooled,M2,top10_share,0.39618517,0.86643482,0.72897275,0.93498524,below,True
+45be1d0,ladder_table,quant_collapsed,pooled,M2,top20_overlap,0.65,0.875,0.75,0.95,below,True
+45be1d0,ladder_table,quant_collapsed,families,M2,depth,1.5853229,1.6816712,1.3924338,2.197542,inside,False
+45be1d0,family_holdout,full,Llama,M0,top20_overlap,0.75,0,0,0,above,True
+45be1d0,family_holdout,full,Llama,M1,degree_shape,0.087093788,0.010585508,,0.022178923,real tail heavier,True
+45be1d0,family_holdout,full,Llama,M1,leaf_share,0.92069966,0.95385157,0.95184931,0.95598558,below,True
+45be1d0,family_holdout,full,Llama,M1,top10_share,0.46512064,0.73055861,0.68763891,0.76199756,below,True
+45be1d0,family_holdout,full,Llama,M1,top20_overlap,0.75,0.8,0.67375,0.85,inside,False
+45be1d0,family_holdout,full,Llama,M1,depth,1.9920298,1.4493423,1.3308743,1.7900516,above,True
+45be1d0,family_holdout,full,Llama,M2,degree_shape,0.11233044,0.016041801,,0.037833505,real tail heavier,True
+45be1d0,family_holdout,full,Llama,M2,leaf_share,0.92069966,0.95917224,0.95508229,0.96357239,below,True
+45be1d0,family_holdout,full,Llama,M2,top10_share,0.46512064,0.79628712,0.68611955,0.86693791,below,True
+45be1d0,family_holdout,full,Llama,M2,top20_overlap,0.75,0.75,0.611875,0.85,inside,False
+45be1d0,family_holdout,full,Llama,M2,depth,1.9920298,1.4588778,1.1487341,2.0334079,inside,False
+45be1d0,family_holdout,full,Llama,M3,top20_overlap,0.75,0.85,0.7,0.9,inside,False
+45be1d0,family_holdout,full,Llama,joint,top20_overlap,0.75,0.55,0.45,0.75,inside,False
+45be1d0,family_holdout,full,Mistral,M0,top20_overlap,0.5,0,0,0,above,True
+45be1d0,family_holdout,full,Mistral,M1,degree_shape,0.11949658,0.01525561,,0.030807807,real tail heavier,True
+45be1d0,family_holdout,full,Mistral,M1,leaf_share,0.88732052,0.95149367,0.9493604,0.95382088,below,True
+45be1d0,family_holdout,full,Mistral,M1,top10_share,0.40151598,0.73416977,0.70631499,0.77485497,below,True
+45be1d0,family_holdout,full,Mistral,M1,top20_overlap,0.5,0.7,0.6,0.8,below,True
+45be1d0,family_holdout,full,Mistral,M1,depth,2.2215868,1.4277653,1.3448383,2.0470469,above,True
+45be1d0,family_holdout,full,Mistral,M2,degree_shape,0.13525153,0.018994971,,0.044901011,real tail heavier,True
+45be1d0,family_holdout,full,Mistral,M2,leaf_share,0.88732052,0.9564523,0.95280634,0.96019409,below,True
+45be1d0,family_holdout,full,Mistral,M2,top10_share,0.40151598,0.76871716,0.66864054,0.84765283,below,True
+45be1d0,family_holdout,full,Mistral,M2,top20_overlap,0.5,0.75,0.55,0.85,below,True
+45be1d0,family_holdout,full,Mistral,M2,depth,2.2215868,1.6140941,1.2259978,2.4233238,inside,False
+45be1d0,family_holdout,full,Mistral,M3,top20_overlap,0.5,0.8,0.67375,0.85,below,True
+45be1d0,family_holdout,full,Mistral,joint,top20_overlap,0.5,0.7,0.55,0.8,below,True
+45be1d0,family_holdout,full,Qwen,M0,top20_overlap,0.65,0,0,0,above,True
+45be1d0,family_holdout,full,Qwen,M1,degree_shape,0.079277395,0.0042809085,,0.008555322,real tail heavier,True
+45be1d0,family_holdout,full,Qwen,M1,leaf_share,0.94673243,0.93603438,0.93512995,0.93705573,above,True
+45be1d0,family_holdout,full,Qwen,M1,top10_share,0.43372351,0.59612757,0.54999949,0.63297647,below,True
+45be1d0,family_holdout,full,Qwen,M1,top20_overlap,0.65,0.9,0.8,0.95,below,True
+45be1d0,family_holdout,full,Qwen,M1,depth,1.6199964,1.7120124,1.5548602,2.4946173,inside,False
+45be1d0,family_holdout,full,Qwen,M2,degree_shape,0.11813704,0.016056515,,0.048215757,real tail heavier,True
+45be1d0,family_holdout,full,Qwen,M2,leaf_share,0.94673243,0.94693452,0.94230247,0.95569597,inside,False
+45be1d0,family_holdout,full,Qwen,M2,top10_share,0.43372351,0.71127266,0.49426505,0.86307052,below,True
+45be1d0,family_holdout,full,Qwen,M2,top20_overlap,0.65,0.9,0.67375,0.95,below,True
+45be1d0,family_holdout,full,Qwen,M2,depth,1.6199964,1.6819762,1.1754324,2.9084595,inside,False
+45be1d0,family_holdout,full,Qwen,M3,top20_overlap,0.65,0.8875,0.75,0.95,below,True
+45be1d0,family_holdout,full,Qwen,joint,top20_overlap,0.65,0.4375,0.2,0.7,inside,False
+45be1d0,family_holdout,full,Gemma,M0,top20_overlap,0.7,0,0,0,above,True
+45be1d0,family_holdout,full,Gemma,M1,degree_shape,0.12254647,0.0080190649,,0.016064637,real tail heavier,True
+45be1d0,family_holdout,full,Gemma,M1,leaf_share,0.95127179,0.9444377,0.94299203,0.94587495,above,True
+45be1d0,family_holdout,full,Gemma,M1,top10_share,0.59964608,0.7153837,0.68319896,0.73993239,below,True
+45be1d0,family_holdout,full,Gemma,M1,top20_overlap,0.7,0.7375,0.65,0.8,inside,False
+45be1d0,family_holdout,full,Gemma,M1,depth,1.8104654,1.5607586,1.3934716,2.1835918,inside,False
+45be1d0,family_holdout,full,Gemma,M2,degree_shape,0.15243197,0.019702997,,0.045969351,real tail heavier,True
+45be1d0,family_holdout,full,Gemma,M2,leaf_share,0.95127179,0.95152116,0.94672449,0.96008836,inside,False
+45be1d0,family_holdout,full,Gemma,M2,top10_share,0.59964608,0.77349022,0.60980184,0.89449573,below,True
+45be1d0,family_holdout,full,Gemma,M2,top20_overlap,0.7,0.75,0.461875,0.9,inside,False
+45be1d0,family_holdout,full,Gemma,M2,depth,1.8104654,1.5896855,1.1344279,2.5271183,inside,False
+45be1d0,family_holdout,full,Gemma,M3,top20_overlap,0.7,0.8,0.7,0.9,inside,False
+45be1d0,family_holdout,full,Gemma,joint,top20_overlap,0.7,0.55,0.35,0.9,inside,False
+45be1d0,family_holdout,no_swarm,Llama,M0,top20_overlap,0.75,0,0,0,above,True
+45be1d0,family_holdout,no_swarm,Llama,M1,degree_shape,0.098823525,0.0076783688,,0.01354587,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Llama,M1,leaf_share,0.92069966,0.91039578,0.90835332,0.91218406,above,True
+45be1d0,family_holdout,no_swarm,Llama,M1,top10_share,0.46512064,0.52794366,0.48356118,0.57090854,below,True
+45be1d0,family_holdout,no_swarm,Llama,M1,top20_overlap,0.75,0.8,0.7,0.9,inside,False
+45be1d0,family_holdout,no_swarm,Llama,M1,depth,1.9920298,1.8779117,1.6626935,2.2721246,inside,False
+45be1d0,family_holdout,no_swarm,Llama,M2,degree_shape,0.13264927,0.014295027,,0.0315357,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Llama,M2,leaf_share,0.92069966,0.9238734,0.91892143,0.93210285,inside,False
+45be1d0,family_holdout,no_swarm,Llama,M2,top10_share,0.46512064,0.65726508,0.47051958,0.77483531,below,True
+45be1d0,family_holdout,no_swarm,Llama,M2,top20_overlap,0.75,0.8,0.62375,0.9,inside,False
+45be1d0,family_holdout,no_swarm,Llama,M2,depth,1.9920298,1.7996453,1.2869568,2.5844275,inside,False
+45be1d0,family_holdout,no_swarm,Llama,M3,top20_overlap,0.75,0.8,0.7,0.87625,inside,False
+45be1d0,family_holdout,no_swarm,Llama,joint,top20_overlap,0.75,0.5,0.32375,0.72625,above,True
+45be1d0,family_holdout,no_swarm,Mistral,M0,top20_overlap,0.5,0,0,0,above,True
+45be1d0,family_holdout,no_swarm,Mistral,M1,degree_shape,0.13642429,0.011102377,,0.019822836,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Mistral,M1,leaf_share,0.88732052,0.91231139,0.90867151,0.91486904,below,True
+45be1d0,family_holdout,no_swarm,Mistral,M1,top10_share,0.40151598,0.58213387,0.54349483,0.6285943,below,True
+45be1d0,family_holdout,no_swarm,Mistral,M1,top20_overlap,0.5,0.7,0.6,0.8,below,True
+45be1d0,family_holdout,no_swarm,Mistral,M1,depth,2.2215868,1.7820029,1.621605,2.4111493,inside,False
+45be1d0,family_holdout,no_swarm,Mistral,M2,degree_shape,0.16538537,0.017165088,,0.03514677,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Mistral,M2,leaf_share,0.88732052,0.9240387,0.91925499,0.93088495,below,True
+45be1d0,family_holdout,no_swarm,Mistral,M2,top10_share,0.40151598,0.65835705,0.52566632,0.78558313,below,True
+45be1d0,family_holdout,no_swarm,Mistral,M2,top20_overlap,0.5,0.75,0.55,0.9,below,True
+45be1d0,family_holdout,no_swarm,Mistral,M2,depth,2.2215868,2.0903657,1.2462445,2.9049138,inside,False
+45be1d0,family_holdout,no_swarm,Mistral,M3,top20_overlap,0.5,0.75,0.6,0.85,below,True
+45be1d0,family_holdout,no_swarm,Mistral,joint,top20_overlap,0.5,0.7,0.6,0.8,below,True
+45be1d0,family_holdout,no_swarm,Qwen,M0,top20_overlap,0.65,0,0,0,above,True
+45be1d0,family_holdout,no_swarm,Qwen,M1,degree_shape,0.082703658,0.0045396819,,0.0088591217,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Qwen,M1,leaf_share,0.92536736,0.9128342,0.91160805,0.91396675,above,True
+45be1d0,family_holdout,no_swarm,Qwen,M1,top10_share,0.25973887,0.48049687,0.4308082,0.51464244,below,True
+45be1d0,family_holdout,no_swarm,Qwen,M1,top20_overlap,0.65,0.85,0.8,0.95,below,True
+45be1d0,family_holdout,no_swarm,Qwen,M1,depth,1.8686706,1.9728622,1.7614072,2.4956928,inside,False
+45be1d0,family_holdout,no_swarm,Qwen,M2,degree_shape,0.1207038,0.011272791,,0.029721656,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Qwen,M2,leaf_share,0.92536736,0.92717019,0.92016182,0.93680407,inside,False
+45be1d0,family_holdout,no_swarm,Qwen,M2,top10_share,0.25973887,0.6078526,0.43255058,0.79871394,below,True
+45be1d0,family_holdout,no_swarm,Qwen,M2,top20_overlap,0.65,0.9,0.75,0.95,below,True
+45be1d0,family_holdout,no_swarm,Qwen,M2,depth,1.8686706,1.9836676,1.3665683,2.7954588,inside,False
+45be1d0,family_holdout,no_swarm,Qwen,M3,top20_overlap,0.65,0.85,0.75,0.9,below,True
+45be1d0,family_holdout,no_swarm,Qwen,joint,top20_overlap,0.65,0.5,0.27375,0.85,inside,False
+45be1d0,family_holdout,no_swarm,Gemma,M0,top20_overlap,0.7,0,0,0,above,True
+45be1d0,family_holdout,no_swarm,Gemma,M1,degree_shape,0.124881,0.0097768839,,0.016870296,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Gemma,M1,leaf_share,0.91175394,0.91517149,0.91306725,0.91792689,below,True
+45be1d0,family_holdout,no_swarm,Gemma,M1,top10_share,0.33015694,0.57902167,0.5416749,0.6255694,below,True
+45be1d0,family_holdout,no_swarm,Gemma,M1,top20_overlap,0.7,0.75,0.65,0.85,inside,False
+45be1d0,family_holdout,no_swarm,Gemma,M1,depth,2.4677408,1.8670328,1.6450073,2.3527676,above,True
+45be1d0,family_holdout,no_swarm,Gemma,M2,degree_shape,0.15794606,0.015176853,,0.042628114,real tail heavier,True
+45be1d0,family_holdout,no_swarm,Gemma,M2,leaf_share,0.91175394,0.9270963,0.91909069,0.93804711,below,True
+45be1d0,family_holdout,no_swarm,Gemma,M2,top10_share,0.33015694,0.66399614,0.53095574,0.80869921,below,True
+45be1d0,family_holdout,no_swarm,Gemma,M2,top20_overlap,0.7,0.75,0.57375,0.85,inside,False
+45be1d0,family_holdout,no_swarm,Gemma,M2,depth,2.4677408,1.9388991,1.3473245,2.8067576,inside,False
+45be1d0,family_holdout,no_swarm,Gemma,M3,top20_overlap,0.7,0.75,0.65,0.85,inside,False
+45be1d0,family_holdout,no_swarm,Gemma,joint,top20_overlap,0.7,0.65,0.536875,0.8,inside,False
+45be1d0,family_holdout,quant_collapsed,Llama,M0,top20_overlap,0.7,0,0,0,above,True
+45be1d0,family_holdout,quant_collapsed,Llama,M1,degree_shape,0.072232206,0.021046394,,0.043672106,real tail lighter,True
+45be1d0,family_holdout,quant_collapsed,Llama,M1,leaf_share,0.95196367,0.97682987,0.97553803,0.97904088,below,True
+45be1d0,family_holdout,quant_collapsed,Llama,M1,top10_share,0.6225691,0.82530203,0.77757331,0.87550769,below,True
+45be1d0,family_holdout,quant_collapsed,Llama,M1,top20_overlap,0.7,0.75,0.65,0.85,inside,False
+45be1d0,family_holdout,quant_collapsed,Llama,M1,depth,1.6377393,1.2739334,1.1797132,1.6957763,inside,False
+45be1d0,family_holdout,quant_collapsed,Llama,M2,degree_shape,0.04113579,0.024682475,,0.05650082,real tail lighter,False
+45be1d0,family_holdout,quant_collapsed,Llama,M2,leaf_share,0.95196367,0.98012777,0.97832335,0.98277128,below,True
+45be1d0,family_holdout,quant_collapsed,Llama,M2,top10_share,0.6225691,0.86238943,0.77348682,0.91758768,below,True
+45be1d0,family_holdout,quant_collapsed,Llama,M2,top20_overlap,0.7,0.75,0.65,0.9,inside,False
+45be1d0,family_holdout,quant_collapsed,Llama,M2,depth,1.6377393,1.395447,1.1428007,1.9320161,inside,False
+45be1d0,family_holdout,quant_collapsed,Llama,M3,top20_overlap,0.7,0.85,0.7,0.9,inside,False
+45be1d0,family_holdout,quant_collapsed,Llama,joint,top20_overlap,0.7,0.7,0.6,0.8,inside,False
+45be1d0,family_holdout,quant_collapsed,Mistral,M0,top20_overlap,0.55,0,0,0,above,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M1,degree_shape,0.11876837,0.029480266,,0.056805578,real tail lighter,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M1,leaf_share,0.91339403,0.97356978,0.97155411,0.9758142,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M1,top10_share,0.58876762,0.81988193,0.78318154,0.87547773,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M1,top20_overlap,0.55,0.7,0.6,0.8,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M1,depth,1.728994,1.2669747,1.2278955,1.6007044,above,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M2,degree_shape,0.092572507,0.029951768,,0.055922465,real tail lighter,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M2,leaf_share,0.91339403,0.97658196,0.97474408,0.97898265,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M2,top10_share,0.58876762,0.86046918,0.77217152,0.91000311,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M2,top20_overlap,0.55,0.7,0.6,0.8,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,M2,depth,1.728994,1.4189654,1.1728756,2.0101961,inside,False
+45be1d0,family_holdout,quant_collapsed,Mistral,M3,top20_overlap,0.55,0.75,0.65,0.85,below,True
+45be1d0,family_holdout,quant_collapsed,Mistral,joint,top20_overlap,0.55,0.7,0.6,0.8,below,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M0,top20_overlap,0.7,0,0,0,above,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M1,degree_shape,0.041630527,0.0061373431,,0.011692839,real tail lighter,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M1,leaf_share,0.97581165,0.95680072,0.9559073,0.95745139,above,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M1,top10_share,0.53238788,0.72279538,0.68761615,0.76036464,below,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M1,top20_overlap,0.7,0.85,0.75,0.9,below,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M1,depth,1.4676278,1.4655889,1.3203055,1.9651539,inside,False
+45be1d0,family_holdout,quant_collapsed,Qwen,M2,degree_shape,0.023894084,0.019361146,,0.052222686,real tail heavier,False
+45be1d0,family_holdout,quant_collapsed,Qwen,M2,leaf_share,0.97581165,0.96499977,0.96080249,0.97216944,above,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M2,top10_share,0.53238788,0.81278602,0.64712993,0.92033569,below,True
+45be1d0,family_holdout,quant_collapsed,Qwen,M2,top20_overlap,0.7,0.85,0.6,0.95,inside,False
+45be1d0,family_holdout,quant_collapsed,Qwen,M2,depth,1.4676278,1.6161122,1.1291217,2.4631964,inside,False
+45be1d0,family_holdout,quant_collapsed,Qwen,M3,top20_overlap,0.7,0.85,0.65,0.95,inside,False
+45be1d0,family_holdout,quant_collapsed,Qwen,joint,top20_overlap,0.7,0.475,0.3,0.713125,inside,False
+45be1d0,family_holdout,quant_collapsed,Gemma,M0,top20_overlap,0.8,0,0,0,above,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M1,degree_shape,0.15989059,0.013530252,,0.027734179,real tail lighter,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M1,leaf_share,0.97015656,0.97281766,0.97159935,0.97384618,below,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M1,top10_share,0.72614042,0.86674949,0.84798993,0.88725073,below,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M1,top20_overlap,0.8,0.65,0.55,0.75,above,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M1,depth,1.5069303,1.2739131,1.1674432,1.6553785,inside,False
+45be1d0,family_holdout,quant_collapsed,Gemma,M2,degree_shape,0.1322756,0.028360866,,0.068938272,real tail lighter,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M2,leaf_share,0.97015656,0.97659706,0.9731454,0.98133112,below,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M2,top10_share,0.72614042,0.89021885,0.7899875,0.95410495,below,True
+45be1d0,family_holdout,quant_collapsed,Gemma,M2,top20_overlap,0.8,0.7,0.42375,0.87625,inside,False
+45be1d0,family_holdout,quant_collapsed,Gemma,M2,depth,1.5069303,1.5096567,1.0880116,2.1351787,inside,False
+45be1d0,family_holdout,quant_collapsed,Gemma,M3,top20_overlap,0.8,0.8,0.6,0.9,inside,False
+45be1d0,family_holdout,quant_collapsed,Gemma,joint,top20_overlap,0.8,0.5125,0.32375,0.788125,above,True
+45be1d0,forecast,full,pooled,M1,degree_shape,0.1131534,0.0036635511,,0.0076462274,real tail heavier,True
+45be1d0,forecast,full,pooled,M1,leaf_share,0.93494022,0.99123936,0.99086997,0.99169041,below,True
+45be1d0,forecast,full,pooled,M1,top10_share,0.23386754,0.42936525,0.42729218,0.43253992,below,True
+45be1d0,forecast,full,pooled,M1,top20_overlap,0.625,0.9,0.9,0.95,below,True
+45be1d0,forecast,full,families,M1,depth,2.0938326,1.9524673,1.9410749,1.9626545,above,True
+45be1d0,forecast,full,pooled,M2,degree_shape,0.13711137,0.0033716423,,0.0080089021,real tail heavier,True
+45be1d0,forecast,full,pooled,M2,leaf_share,0.93494022,0.99259681,0.99222237,0.99297065,below,True
+45be1d0,forecast,full,pooled,M2,top10_share,0.23386754,0.38554654,0.38191759,0.38842555,below,True
+45be1d0,forecast,full,pooled,M2,top20_overlap,0.625,0.9,0.9,0.95,below,True
+45be1d0,forecast,full,families,M2,depth,2.0938326,1.9376708,1.9282997,1.951108,above,True
+45be1d0,forecast,full,pooled,M3,degree_shape,0.039729108,0.010371042,,0.046335051,real tail heavier,False
+45be1d0,forecast,full,pooled,M3,leaf_share,0.93494022,0.96996746,0.96693877,0.97861518,below,True
+45be1d0,forecast,full,pooled,M3,top10_share,0.23386754,0.24482521,0.16722479,0.50923524,inside,False
+45be1d0,forecast,full,pooled,M3,top20_overlap,0.625,0.85,0.8,0.875,below,True
+45be1d0,forecast,full,families,M3,depth,2.0938326,2.6178483,2.4271015,2.9818082,below,True
+45be1d0,forecast,no_swarm,pooled,M1,degree_shape,0.10509073,0.0033233338,,0.0065388525,real tail heavier,True
+45be1d0,forecast,no_swarm,pooled,M1,leaf_share,0.93476391,0.97427365,0.97327738,0.97504025,below,True
+45be1d0,forecast,no_swarm,pooled,M1,top10_share,0.23448707,0.15221897,0.14997913,0.15497315,above,True
+45be1d0,forecast,no_swarm,pooled,M1,top20_overlap,0.65,0.925,0.9,0.95,below,True
+45be1d0,forecast,no_swarm,families,M1,depth,2.0968833,2.4624242,2.4519518,2.4781889,below,True
+45be1d0,forecast,no_swarm,pooled,M2,degree_shape,0.13001042,0.0030904472,,0.0069209966,real tail heavier,True
+45be1d0,forecast,no_swarm,pooled,M2,leaf_share,0.93476391,0.97837549,0.97774762,0.97892486,below,True
+45be1d0,forecast,no_swarm,pooled,M2,top10_share,0.23448707,0.16639235,0.16363531,0.16896602,above,True
+45be1d0,forecast,no_swarm,pooled,M2,top20_overlap,0.65,0.9,0.9,0.95,below,True
+45be1d0,forecast,no_swarm,families,M2,depth,2.0968833,2.3968031,2.3820853,2.410255,below,True
+45be1d0,forecast,no_swarm,pooled,M3,degree_shape,0.052426074,0.0061407464,,0.022930471,real tail lighter,True
+45be1d0,forecast,no_swarm,pooled,M3,leaf_share,0.93476391,0.93687474,0.93474947,0.94966663,inside,False
+45be1d0,forecast,no_swarm,pooled,M3,top10_share,0.23448707,0.11596105,0.088214075,0.35049167,inside,False
+45be1d0,forecast,no_swarm,pooled,M3,top20_overlap,0.65,0.8,0.761875,0.85,below,True
+45be1d0,forecast,no_swarm,families,M3,depth,2.0968833,2.9892107,2.8164135,3.2177488,below,True
+45be1d0,forecast,quant_collapsed,pooled,M1,degree_shape,0.042914802,0.005555831,,0.010157282,real tail heavier,True
+45be1d0,forecast,quant_collapsed,pooled,M1,leaf_share,0.96758811,0.99561132,0.9953017,0.99596751,below,True
+45be1d0,forecast,quant_collapsed,pooled,M1,top10_share,0.30602656,0.52458339,0.52114034,0.52765338,below,True
+45be1d0,forecast,quant_collapsed,pooled,M1,top20_overlap,0.65,0.9,0.875,0.95,below,True
+45be1d0,forecast,quant_collapsed,families,M1,depth,1.7900998,1.6733149,1.6647485,1.6835621,above,True
+45be1d0,forecast,quant_collapsed,pooled,M2,degree_shape,0.060962677,0.0059175703,,0.010348742,real tail heavier,True
+45be1d0,forecast,quant_collapsed,pooled,M2,leaf_share,0.96758811,0.9962001,0.99587356,0.99645899,below,True
+45be1d0,forecast,quant_collapsed,pooled,M2,top10_share,0.30602656,0.45576691,0.45272021,0.4595893,below,True
+45be1d0,forecast,quant_collapsed,pooled,M2,top20_overlap,0.65,0.9,0.85,0.925,below,True
+45be1d0,forecast,quant_collapsed,families,M2,depth,1.7900998,1.7221532,1.7118521,1.7331526,above,True
+45be1d0,forecast,quant_collapsed,pooled,M3,degree_shape,0.067457141,0.016432062,,0.036869707,real tail lighter,True
+45be1d0,forecast,quant_collapsed,pooled,M3,leaf_share,0.96758811,0.98871304,0.98640116,0.99223568,below,True
+45be1d0,forecast,quant_collapsed,pooled,M3,top10_share,0.30602656,0.47080697,0.28330727,0.65639294,inside,False
+45be1d0,forecast,quant_collapsed,pooled,M3,top20_overlap,0.65,0.85,0.8,0.9,below,True
+45be1d0,forecast,quant_collapsed,families,M3,depth,1.7900998,2.4609003,2.2096031,2.9903722,below,True
