@@ -159,10 +159,12 @@ def world(tmp_path_factory):
 
 def put_check(results, **accepted):
     """The numbers file of forecast_check.py as far as the forecast reads it; both rungs with fitness are accepted unless the call says otherwise."""
+    lazy()
+    from rq2lib.acceptance import IN_USE as in_use
     rows = [("", "", "", "provisional", "False")]
     for rung in ("M2", "M3"):
         ok = accepted.get(rung, True)
-        rows += [("no_swarm", "attempt 1", rung, name, value) for name, value in (("fails", "3" if ok else "30"), ("trials", "60"), ("limit", "7"), ("top10_error", "0.01"),
+        rows += [("no_swarm", f"attempt {in_use[rung]}", rung, name, value) for name, value in (("fails", "3" if ok else "30"), ("trials", "60"), ("limit", "7"), ("top10_error", "0.01"),
                                                                                   ("accepted", str(ok)), ("why", "" if ok else "30 fails are more than 7"))]
     pd.DataFrame([("forecast_check", *row) for row in rows], columns=["stage", "version", "family", "series", "name", "value"]).to_csv(
         Path(results) / "rq2" / "numbers_forecast_check.csv", index=False, lineterminator="\n")
@@ -288,7 +290,7 @@ def test_required_request(world, tmp_path):
 def test_fitness_of_a_run(world, tmp_path, group):
     """History models carry the refitted value (by model id), new models draw with mean 1 and the refitted spread; M1 and the joint fit have none."""
     forecast, refit = lazy()
-    from rq2lib import forward_sim, history
+    from rq2lib import acceptance, forward_sim, history, history_slots
     data, results = copy_of(world, tmp_path)
     seen = {}
     with pointed(data, results) as mp:
@@ -305,7 +307,7 @@ def test_fitness_of_a_run(world, tmp_path, group):
         inp = refit.inputs("no_swarm")
         got = refit.pre_cutoff(inp, group)
         for rung in ("M2", "M3"):
-            mine = history.read(inp, got, rung, group)
+            mine = (history_slots if acceptance.IN_USE[rung] == 2 else history).read(inp, got, rung, group)
             value = dict(zip(inp["net"].ids, mine["eta"]))
             schedule, eta = seen[rung]
             start = forecast.start_of("no_swarm", group)[1]
@@ -317,7 +319,7 @@ def test_fitness_of_a_run(world, tmp_path, group):
             assert n > 500 and abs(new.mean() - 1) < 4 * np.sqrt(np.expm1(sigma ** 2) / n)
             assert abs(np.log(new).std() - sigma) < 4 * sigma / np.sqrt(2 * n)
             assert sigma == mine["sigma"] and tasks[rung]["spec"]["a"] == mine["a"]   # the spread and a belong to the values of the old models
-            assert (mine["a"] == got["beta1"]["a"]) == (rung == "M3")
+            assert (mine["a"] == got["beta1"]["a"]) == (rung == "M3" and acceptance.IN_USE[rung] == 1)
     assert seen["M1"][1] is None and seen["joint"][1] is None
 
 

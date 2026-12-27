@@ -65,6 +65,7 @@ def test_stage(world, tmp_path, monkeypatch, capsys):  # noqa: F811
     (folder / "numbers_forecast_check.csv").unlink()
     monkeypatch.setattr(stage, "ATTEMPTS", {1: dict(stage.ATTEMPTS[1])})
     small = ["--networks", "2", "--forecasts", "5"]
+    monkeypatch.setattr(acceptance, "IN_USE", {"M2": 1, "M3": 1})
     with test_forecast.pointed(data, results):
         with pytest.raises(SystemExit):
             stage.main(small)   # a smaller run has to say that it is one
@@ -112,7 +113,7 @@ def test_stage(world, tmp_path, monkeypatch, capsys):  # noqa: F811
         monkeypatch.setattr(forecast, "grow_on", lambda *args: grown.append(args[3]) or real(*args))
         assert stage.main([*small, "--provisional"]) == 0
         assert len(grown) == 1 and grown[0][4:] == ("M3", 1702, "forward", 1, 3) and gone.is_file() and (folder / "forecast_check.csv").read_bytes() == first
-        monkeypatch.setattr(stage, "method_stamp", lambda: "another method")
+        monkeypatch.setattr(stage, "method_stamp", lambda attempt=1: "another method")
         capsys.readouterr()
         assert stage.main([*small, "--status"]) == 3
         said = capsys.readouterr().out

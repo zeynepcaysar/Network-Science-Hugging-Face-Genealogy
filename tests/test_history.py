@@ -6,6 +6,7 @@ same fitness, the whole against its own likelihood, and a planted network whose 
 Run from the repo root after activating the venv:  python -m pytest tests/test_history.py -m "not data and not slow"
 """
 import functools
+import itertools
 import sys
 from pathlib import Path
 
@@ -151,10 +152,100 @@ def test_a_planted_rule_survives_its_own_forecast(rung):
         assert np.median(values) == pytest.approx(float(real[name]), rel=0.1 if name == "top10_share" else 0.01), name
 
 
+# ---------------------------------------------------------------- the revision: distinct parents, and M3 with its own a and curve (history_slots)
+def brute_clock(share):
+    """(length of a slot, what is left of it after each parent's own draw) over every order in which the parents can have been drawn."""
+    total, length, after = 0.0, 0.0, np.zeros(len(share))
+    for order in itertools.permutations(range(len(share))):
+        chance, used, time, ends = 1.0, 0.0, 0.0, []
+        for j in order:
+            chance *= share[j] / (1 - used)
+            time += 1 / (1 - used)
+            ends.append(time)
+            used += share[j]
+        total, length = total + chance, length + chance * time
+        after[list(order)] += chance * (time - np.array(ends))
+    return length / total, after / total
+
+
+def test_the_clock_of_a_slot():
+    """Against every order of the parents: exact for two parents of which one is small, close for more, and without a hub simply the number of draws."""
+    from rq2lib import history_slots
+    shares = [(0.7, 1e-5), (0.8, 1e-5, 1e-5, 1e-5), (0.02, 0.01, 0.005), (1e-6,) * 5]
+    length, after = history_slots.slot_clock(np.concatenate(shares), np.array([2, 4, 3, 5]), np.array([0, 2, 6, 9]))
+    at = 0
+    for i, share in enumerate(shares):
+        want, left = brute_clock(share)
+        assert length[i] == pytest.approx(want, rel=0.02) and after[at:at + len(share)] == pytest.approx(left, rel=0.03), share
+        at += len(share)
+    assert length[3] == pytest.approx(5.0, abs=1e-4) and after[-1] == pytest.approx(2.0, abs=1e-4)   # five alike: two of the five draws come after a parent's own, on average
+
+
+def test_without_shared_children_it_is_the_first_reading():
+    from rq2lib import history, history_slots
+    _, _, inp = planted("M2")   # one parent each
+    one, two = history.read(inp, refitted("M2"), "M2", "pooled"), history_slots.read(inp, refitted("M2"), "M2", "pooled")
+    assert two["note"] == "" and two["a"] == pytest.approx(one["a"], rel=1e-4) and two["sigma"] == pytest.approx(one["sigma"], rel=1e-4)
+    assert np.allclose(one["eta"], two["eta"], rtol=1e-4)
+
+
+HUB_ETA = 4.0
+
+
+@functools.lru_cache(maxsize=None)
+def hub_network():
+    """A network in which one early, fit model takes most of the links and one model in five has two to four parents; (network, true fitness, inputs)."""
+    from rq2lib import refit
+    base = schedule()
+    rng = np.random.default_rng(813)
+    m = np.where(rng.random(len(base.slot_sec)) < 0.2, rng.integers(2, 5, len(base.slot_sec)), 1)
+    m[:50] = 1
+    many = load.Schedule(base.root_sec, base.slot_sec, m, root_ids=base.root_ids)
+    eta = np.exp(0.25 * rng.standard_normal(many.n_nodes) - 0.25 ** 2 / 2)
+    eta[0] = HUB_ETA
+    net = load.simulate(many, "M2", a=A, eta=eta, seed=("test_history", "hub", 1))
+    return net, eta, refit.net_inputs(net, VERSION, START, END, net.node_sec)
+
+
+def test_a_dominant_hub_keeps_its_fitness():
+    """The first reading takes the hub for a weaker model than it is, because its child cannot name it twice; the revision does not, and the summed weight of the old models is right."""
+    from rq2lib import history, history_slots, refit
+    net, true, inp = hub_network()
+    got = refit.pre_cutoff(inp, "pooled")
+    degree = np.bincount(net.parent[net.t < CUT], minlength=net.n_nodes)
+    assert degree.argmax() == 0 and degree[0] / degree.sum() > 0.4
+    first, revised = history.read(inp, got, "M2", "pooled"), history_slots.read(inp, got, "M2", "pooled")
+    assert revised["note"] == "" and first["eta"][0] < 0.85 * HUB_ETA and revised["eta"][0] == pytest.approx(HUB_ETA, rel=0.08)
+    old = net.node_sec < CUT
+    weight = lambda eta, a: float((eta * (degree + a))[old].sum())  # noqa: E731
+    assert weight(revised["eta"], revised["a"]) == pytest.approx(weight(true, A), rel=0.06) and weight(first["eta"], first["a"]) < 0.9 * weight(true, A)
+    assert revised["a"] == pytest.approx(A, rel=0.1)
+
+
+EDGES, CURVE = (30.0, 120.0, 365.0), (1.0, 0.5, 0.2, 0.1)
+
+
+def test_the_revision_reads_the_curve_of_m3(monkeypatch):
+    """a, sigma and the age curve of a planted M3 come back together from a wrong start; the reference bin stays 1."""
+    from rq2lib import age_group_params, history_slots, refit
+    monkeypatch.setitem(age_group_params.GRIDS, "test", (EDGES, 0))
+    monkeypatch.setattr(refit, "grid_of", lambda version, group: "test")
+    net = load.simulate(schedule(), "M3", a=A, eta=("lognormal", SIGMA), aging=("piecewise", (0.0,) + EDGES, CURVE), seed=("test_history", "M3", 1))
+    inp = refit.net_inputs(net, VERSION, START, END, net.node_sec)
+    got = {"beta1": {"a": 0.5 * A, "spec": ("piecewise", (0.0,) + EDGES, (1.0, 0.7, 0.4, 0.3)), "note": ""}}
+    mine = history_slots.read(inp, got, "M3", "pooled")
+    assert mine["note"] == "" and mine["a"] == pytest.approx(A, rel=0.15) and mine["sigma"] == pytest.approx(SIGMA, rel=0.15)
+    assert mine["spec"][:2] == ("piecewise", (0.0,) + EDGES) and mine["spec"][2][0] == pytest.approx(1.0) and np.allclose(mine["spec"][2], CURVE, rtol=0.25)
+    old = net.node_sec < CUT
+    assert (mine["eta"][~old] == 1.0).all() and mine["eta"][old].mean() == pytest.approx(1.0, abs=0.03)
+    with pytest.raises(ValueError, match="no hit"):
+        history_slots.read(inp, {"beta1": {"a": float("nan"), "spec": None, "note": "no hit in the reference bin"}}, "M3", "pooled")
+
+
 # ---------------------------------------------------------------- what may enter
 def test_every_model_has_a_value_and_no_later_link_enters():
     """On the four-family fixture: 1 without exposure before the cutoff and outside the family, a value of its own else, and the same to the last digit when later links go."""
-    from rq2lib import groups, history, refit
+    from rq2lib import groups, history, history_slots, refit
     inp = test_refit.original()
     later = test_refit.link_seconds(test_refit.fixture()[3]) >= CUT
     cut = test_refit.changed(later, "removed", 1)
@@ -170,6 +261,9 @@ def test_every_model_has_a_value_and_no_later_link_enters():
             assert (mine["a"] == got["beta1"]["a"]) == (rung == "M3")   # the a of M3 is not read here
             again = history.read(cut, got, rung, group)
             assert np.array_equal(again["eta"], mine["eta"]) and again["a"] == mine["a"] and again["sigma"] == mine["sigma"]
+            one, two = history_slots.read(inp, got, rung, group), history_slots.read(cut, got, rung, group)
+            assert one["note"] == "" and np.array_equal(one["eta"], two["eta"]) and (one["a"], one["sigma"], one["spec"]) == (two["a"], two["sigma"], two["spec"])
+            assert (one["eta"][absent] == 1.0).all()
     with pytest.raises(ValueError, match="M1"):
         history.read(inp, got, "M1", "pooled")
     none = {name: dict(part) for name, part in got.items()}
