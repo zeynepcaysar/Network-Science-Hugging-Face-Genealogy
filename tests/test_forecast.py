@@ -691,6 +691,7 @@ def test_note(base):
     assert "from 2026-11-01 on" in note and "its own parent after the cutoff" in note
     assert "enter at their first child's second" in note and "observed arrivals" in note
     assert heldout.HELD_OUT_DECLARATION in note
+    assert note.count("## What the bands leave out") == 1 and "The bands leave out parameter uncertainty (D-10)" in note
     for label in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
         assert any(line.startswith(f"| no_swarm | {label} |") and line.endswith("| n/a |") for line in note.split("\n"))
     assert score_table.BASE_REASON in note

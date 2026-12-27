@@ -205,6 +205,8 @@ def test_declaration():
     from rq2lib import heldout
     for name in SIMULATED:
         assert heldout.HELD_OUT_DECLARATION in note(name), name
+        before = note(name)[:note(name).index(heldout.HELD_OUT_DECLARATION)].rstrip().splitlines()[-1]
+        assert before.startswith("The declaration of Phase 7, word for word") and before.endswith("is Phase 7:"), (name, before)   # "this phase" is not Phase 8
         assert "What Phase 8 knew before its rule was closed" in note(name), name
     assert "This stage never reads the real network and prints no value of it" in note("ladder_step")
     for words in ("top-20 overlap", "top-10 share", "top-1 share", "young share"):
@@ -233,7 +235,16 @@ def test_cut_items_are_stated():
     for what, words, run in items:
         said = one_sentence(text, *words)
         assert ("was made" in said) == run and bool(re.search(r"was not made|was cut|is cut", said)) != run, (what, run, said)
-    assert "The bands leave out parameter uncertainty (D-10)" in text   # the limitation that a missing check leaves, and that a check would not remove
+    if "numbers_ladder_limits.csv" not in committed():
+        said = one_sentence(text, "ends of the interval of beta (D-10)")
+        assert "the owner cut it on 2026-12-27 as a known limitation" in said and "it is not known whether a verdict changes" in said, said
+
+
+@pytest.mark.data
+def test_bands_leave_out_parameters():
+    """Every note with bands says that they hold no parameter uncertainty (D-10), the limitation that stays with or without the check of plan 08-19."""
+    for name in SIMULATED:
+        assert re.search(r"leave out parameter uncertainty|holds no uncertainty of", note(name)), name
 
 
 @pytest.mark.data
