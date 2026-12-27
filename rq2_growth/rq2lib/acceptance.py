@@ -23,8 +23,8 @@ N_FORECASTS = 40
 MIN_RATE = 0.05
 QUANTILE = 0.975
 MAX_ERROR = 0.10
-IN_USE = {"M2": 2, "M3": 1}      # the attempt of forecast_check.ATTEMPTS that the forecast of a rung takes. For M2 that is the last one. The second attempt for M3 reads its a and its age
-#                                  curve again, and the correction brief of 2026-12-27 does not let the parameters of M3 change: 2 needs a decision of the owner, whatever the check says
+IN_USE = {"M2": 2, "M3": 1}      # the attempt of forecast_check.ATTEMPTS that the forecast of a rung would take. For M2 that is the last one. The second attempt for M3 reads its a and its
+#                                  age curve again, and the correction brief of 2026-12-27 does not let the parameters of M3 change. No attempt was accepted, so neither rung is forecast
 
 
 def limit_of(control_fails, trials, n):
@@ -33,13 +33,18 @@ def limit_of(control_fails, trials, n):
     return rate, int(stats.binom.ppf(QUANTILE, n, rate))
 
 
+def error_text(error):
+    """The mean error of the top-10 share in words; it cannot be formed when a planted network has no estimate."""
+    return f"the top-10 share is off by {error:+.1%} on average" if np.isfinite(error) else "the mean error of the top-10 share cannot be formed, because a planted network has no estimate"
+
+
 def accept(fails, limit, error):
     """(accepted, why not) of one rung."""
     why = []
     if not fails <= limit:
         why.append(f"{fails} fails are more than {limit}")
     if not abs(error) <= MAX_ERROR:   # a missing error is no pass
-        why.append(f"the top-10 share is off by {error:.1%} on average, more than {MAX_ERROR:.0%}")
+        why.append(error_text(error) + (f", more than {MAX_ERROR:.0%}" if np.isfinite(error) else ""))
     return not why, "; ".join(why)
 
 
@@ -74,4 +79,4 @@ def refusal(rung):
     if got["accepted"]:
         return ""
     return (f"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks ({got['fails']} of {got['trials']} comparisons fail where at most "
-            f"{got['limit']} may; mean error of the top-10 share {got['error']:.1%}, at most {MAX_ERROR:.0%} either way; forecast_check.md)")
+            f"{got['limit']} may; {error_text(got['error'])}, at most {MAX_ERROR:.0%} either way; forecast_check.md)")

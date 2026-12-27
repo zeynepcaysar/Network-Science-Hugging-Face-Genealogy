@@ -139,7 +139,7 @@ def code_md5(*functions):
         seen, todo = {}, list(functions)
         while todo:
             f = inspect.unwrap(todo.pop())
-            name = f"{f.__module__}.{f.__qualname__}"
+            name = f"{Path(inspect.getsourcefile(f)).name}:{f.__qualname__}"   # not the module: that of a stage is __main__ here and __mp_main__ in a worker process
             if name in seen:
                 continue
             names, scope = _names_of(f.__code__), f.__globals__

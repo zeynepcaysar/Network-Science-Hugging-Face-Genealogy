@@ -92,9 +92,12 @@ def labels_of(key, network=None):
 
 
 def missing(key, forecasts):
-    """(the planted network is missing, [numbers of the forecasts that are])."""
+    """(the planted network is missing, [numbers of the forecasts that are]); a planted network whose refit is no estimate has no forecasts."""
     stamp = stamp_of(key)
-    return ladder_runs.read(path_of(key, "planted"), stamp) is None, [i for i in range(forecasts) if ladder_runs.read(path_of(key, f"{i:02d}"), stamp) is None]
+    planted = ladder_runs.read(path_of(key, "planted"), stamp)
+    if planted is not None and str(planted["refit_note"]):
+        return False, []
+    return planted is None, [i for i in range(forecasts) if ladder_runs.read(path_of(key, f"{i:02d}"), stamp) is None]
 
 
 # ---------------------------------------------------------------- one planted network
@@ -115,6 +118,7 @@ def work(key, forecasts):
     began = time.time()
     stamp, step, spec = stamp_of(key), ladder_runs.chosen_step(rung), ladder.settings(VERSION, GROUP, rung)
     net = ladder.grow(ladder.schedule_of(VERSION, GROUP), spec, labels_of(key), step)
+    net = load.Net([f"planted:{i}" for i in range(net.n_nodes)], net.node_sec, net.parent, net.child, net.rel, net.nodes, net.meta)   # the forecasts number their own models sim:0000000
     planted = time.time()
     mine, eta, why = refitted(net, rung, attempt)
     start = forward_sim.start_state(net, forecast.cutoff_sec(), forecast.end_sec())
@@ -189,12 +193,24 @@ def number_rows(frame, fits, judged, networks, forecasts, provisional):
     return out
 
 
+def percent(value):
+    return f"{value:+.1%}" if np.isfinite(value) else "n/a"
+
+
+def lost_lines(fits):
+    """The planted networks whose refit is no estimate, with the reason; they count as five fails and leave the mean error of their rung without a value."""
+    lost = [(key, got["note"]) for key, got in fits.items() if got["note"]]
+    return [f"- Attempt {attempt}, {ladder_table.SHORT[rung]}, seed {seed}: {why}. It counts as five fails, and the mean error of the rung is not formed." for (attempt, rung, seed), why in lost]
+
+
 def use_text(rung, judged):
     """Which attempt of a rung the forecast takes, and why not another one that was accepted."""
     attempt = acceptance.IN_USE[rung]
     if (attempt, rung) not in judged:
         return f"{ladder_table.SHORT[rung]} attempt {attempt}, which is not in this run"
     text = f"{ladder_table.SHORT[rung]} attempt {attempt}" + ("" if judged[(attempt, rung)]["accepted"] else ", which was not accepted, so the rung has no forecast")
+    if not any(got["accepted"] for (_, r), got in judged.items() if r == rung):
+        return f"{ladder_table.SHORT[rung]} has no forecast, because no attempt was accepted"
     other = [a for (a, r), got in judged.items() if r == rung and a != attempt and got["accepted"]]
     return text + (f" (attempt {other[0]} was accepted, but it reads the a and the age curve of the rung again, and the correction may not change the parameters of M3 without a decision of "
                    "the owner)" if other else "")
@@ -209,8 +225,8 @@ def render_note(frame, fits, judged, networks, forecasts, provisional):
     for (attempt, rung), got in judged.items():
         if rung in acceptance.JUDGED:
             said = "is accepted" if got["accepted"] else f"is not accepted ({got['why']})"
-            lines.append(f"Attempt {attempt}, {ladder.RUNG_LABELS[rung]}: {said}. {got['fails']} of {got['trials']} comparisons fail, at most {got['limit']} may; the top-10 share after the "
-                         f"cutoff is off by {got['errors']['top10_share']:+.1%} on average, at most {acceptance.MAX_ERROR:.0%} either way.")
+            lines.append(f"Attempt {attempt}, {ladder.RUNG_LABELS[rung]}: {said}. {got['fails']} of {got['trials']} comparisons fail, at most {got['limit']} may; "
+                         f"{acceptance.error_text(got['errors']['top10_share'])}.")
     lines += ["", "# Does a planted rule survive its own forecast? (D-12, CR-01 of the Phase 8 review)", "",
               "Until 2026-12-27 the forecast of M2 and M3 did not: networks that were grown by M2 or M3 missed their own forecast, because the fitness of the models at the cutoff and "
               "the fitness drawn by new models were not on one scale. That was found in the code review, after the first score. This check decides whether the corrected reading "
@@ -228,11 +244,12 @@ def render_note(frame, fits, judged, networks, forecasts, provisional):
         mine = frame[(frame["attempt"] == attempt) & (frame["rung"] == rung)].groupby("statistic")["fails"].sum()
         role = "control" if got["accepted"] is None else "accepted" if got["accepted"] else "not accepted"
         lines.append(f"| {attempt} | {ladder_table.SHORT[rung]} | " + " | ".join(str(int(mine[s])) for s in COUNTED)
-                     + f" | {got['fails']} of {got['trials']} | {'' if got['accepted'] is None else got['limit']} | {got['errors']['top10_share']:+.1%} | {role} |")
+                     + f" | {got['fails']} of {got['trials']} | {'' if got['accepted'] is None else got['limit']} | {percent(got['errors']['top10_share'])} | {role} |")
     rate = next(iter(judged.values()))["rate"]
     lines += ["", f"The columns of the statistics count the fails among {networks} networks. Pooled fail rate of the controls: {rate:.1%}.", "", "## What was tried", ""]
     lines += [f"- Attempt {attempt} ({', '.join(ladder_table.SHORT[r] for r in entry['rungs'])}; planted seeds {entry['seeds'][0]} to {entry['seeds'][-1]}): {entry['method']}."
               + (f" Reason for the revision: {entry['reason']}." if entry.get("reason") else "") for attempt, entry in ATTEMPTS.items()]
+    lines += ["", *lost_lines(fits)]
     lines += ["", "What the forecast takes: " + "; ".join(use_text(rung, judged) for rung in acceptance.JUDGED) + "."]
     lines += ["", "## Planted and refitted numbers", "", "The mean over the planted networks, with the smallest and the largest.", "",
               "| attempt | rung | number | planted | refitted before the cutoff |", "|---|---|---|---:|---|"]
@@ -339,7 +356,7 @@ def main(argv=None):
         print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     for (attempt, rung), got in judged.items():
-        print(f"result: attempt {attempt} {rung}: {got['fails']} of {got['trials']} fail, limit {got['limit']}, top-10 error {got['errors']['top10_share']:+.3f}"
+        print(f"result: attempt {attempt} {rung}: {got['fails']} of {got['trials']} fail, limit {got['limit']}, top-10 error {percent(got['errors']['top10_share'])}"
               + ("" if got["accepted"] is None else f": {'accepted' if got['accepted'] else 'not accepted, ' + got['why']}"))
     return 0
 
