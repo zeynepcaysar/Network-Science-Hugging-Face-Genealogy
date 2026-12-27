@@ -73,10 +73,19 @@ def outcome(rung, attempt=None):
             "limit": int(value["limit"]), "error": float(value["top10_error"] or np.nan), "why": value["why"]}
 
 
+def attempts_text(rung):
+    """Every attempt of a rung in the committed file, in words: "attempt 1: 34 of 60 comparisons fail, at most 26 may: not accepted (...)"."""
+    frame = pd.read_csv(path_of_file(), dtype=str, keep_default_na=False)
+    names = frame.loc[(frame["series"] == rung) & (frame["name"] == "accepted"), "family"]
+    out = []
+    for attempt in sorted(int(name.split()[-1]) for name in names):
+        got = outcome(rung, attempt)
+        out.append(f"attempt {attempt}: {got['fails']} of {got['trials']} comparisons fail, at most {got['limit']} may: " + ("accepted" if got["accepted"] else f"not accepted ({got['why']})"))
+    return ", ".join(out)
+
+
 def refusal(rung):
     """"" when the forecast may grow the rung, else the reason of its "no estimate" rows."""
-    got = outcome(rung)
-    if got["accepted"]:
+    if outcome(rung)["accepted"]:
         return ""
-    return (f"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks ({got['fails']} of {got['trials']} comparisons fail where at most "
-            f"{got['limit']} may; {error_text(got['error'])}, at most {MAX_ERROR:.0%} either way; forecast_check.md)")
+    return f"no estimate: the fitness of the models at the cutoff did not pass the check on planted networks ({attempts_text(rung)}, forecast_check.md)"

@@ -499,13 +499,9 @@ def outcome_text(refused):
 
 def check_lines():
     """What the check on planted networks said of M2 and M3 (forecast_check.py), from its numbers file."""
-    out = []
-    for rung in acceptance.JUDGED:
-        got = acceptance.outcome(rung)
-        out.append(f"{ladder_table.SHORT[rung]} {'passed' if got['accepted'] else 'did not pass'}: {got['fails']} of {got['trials']} comparisons of a planted network with its own forecast fail, at "
-                   f"most {got['limit']} may, and {acceptance.error_text(got['error'])}, at most {acceptance.MAX_ERROR:.0%} either way")
-    return ["Whether a rung may be forecast this way was decided on planted networks before any forecast of the real network was grown with it (forecast_check.md): " + "; ".join(out)
-            + ". A rung that does not pass has no estimate here.", ""]
+    out = [f"{ladder_table.SHORT[rung]}, {acceptance.attempts_text(rung)}" for rung in acceptance.JUDGED]
+    return ["Whether a rung may be forecast this way was decided on planted networks before any forecast of the real network was grown with it (forecast_check.md). Compared were five statistics of "
+            "twelve planted networks per attempt with their own forecasts. " + "; ".join(out) + ". A rung that does not pass has no estimate here.", ""]
 
 
 def provisional_reason(versions, n_seeds):
