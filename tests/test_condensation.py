@@ -9,6 +9,7 @@ late and has a month without links), and replicate files with known numbers unde
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_condensation.py -m "not data and not slow"
 """
+import functools
 import hashlib
 import re
 import sys
@@ -105,6 +106,7 @@ def fake_load_net(version="full", aliases=False, families=None):
     return sim_helpers.make_net(*world_of(families or FAMILIES))
 
 
+@functools.lru_cache(maxsize=None)
 def links_of(group):
     """[(parent, month of the child)] of a group: pooled, a family, or base:<label> (the models below the base and its instruct model)."""
     if group.startswith("base:"):
@@ -127,20 +129,21 @@ def counted(group, reading, top, month):
 
 
 # ---------------------------------------------------------------- the hand-made replicate files
+@functools.lru_cache(maxsize=None)
+def monthly_links(group):
+    return np.array([counted(group, "month", 1, m)[1] for m in MONTHS])
+
+
 def arrays_of(version, group, rung, index):
     """The monthly arrays of one simulated network, the names of ladder_runs.measure: the links of the real group, and drawn counts for the tops."""
     rng = rng_of("net", version, group, rung, index)
-    links = np.array([counted(group, "month", 1, m)[1] for m in MONTHS]) if (group,) not in LINKS else LINKS[(group,)]
-    LINKS[(group,)] = links
+    links = monthly_links(group)
     top1 = np.floor(links * rng.uniform(0.1, 0.5, 34)).astype(np.int64)
     top10 = np.floor(top1 + (links - top1) * rng.uniform(0.3, 0.9, 34)).astype(np.int64)
     so_far = rng.uniform(0.05, 0.4, 34)
     begun = np.cumsum(links) > 0
     return {"links": links, "top1_new": top1, "top10_new": top10, "top1_so_far": np.where(begun, so_far, np.nan),
             "top10_so_far": np.where(begun, so_far + 0.3, np.nan), "kmax_over_n": np.array(0.02 + 0.05 * rng.random())}
-
-
-LINKS = {}
 
 
 def steps_of(rung):
@@ -203,7 +206,7 @@ def world(tmp_path, monkeypatch):
 
 
 class Out:
-    """What one run of the stage on the hand-made world gave."""
+    """What one run of the stage on the hand-made world gave (the patches are gone when it is read)."""
 
 
 @pytest.fixture(scope="module")
@@ -222,7 +225,7 @@ def out(tmp_path_factory):
             result.numbers = pd.read_csv(result.folder / "numbers_condensation.csv", dtype=str, keep_default_na=False)
             result.text = (result.folder / "condensation.md").read_text(encoding="utf-8")
         result.bytes = {name: (result.folder / name).read_bytes() for name in FILES if (result.folder / name).is_file()}
-        yield result
+    return result
 
 
 def done(out):
@@ -389,7 +392,7 @@ def test_note(out):
     assert "top-1 and top-10 share of new edges over time" in condensation.READING_TEXT and "most new children in that month" in condensation.MONTH_TEXT
     assert "own network" in condensation.UNIVERSE_TEXT and "node index" in condensation.TIES_TEXT
     assert "Gemma 3" in text.split("## Months without links")[1].split("\n## ")[0]
-    assert all(line in text for line in score_table.step_section() if line) and "0.000625" in text and "0.00015625" in text
+    assert all(line in text for line in score_table.step_section(out.folder / "numbers_ladder_step.csv") if line) and "0.000625" in text and "0.00015625" in text
     assert heldout.HELD_OUT_DECLARATION in text and score_table.PHASE8_KNEW in text
     base = text.split("## The matched base models")[1].split("\n## ")[0]
     rows = [l for l in base.split("\n") if l.startswith("| ") and "base model" not in l]
