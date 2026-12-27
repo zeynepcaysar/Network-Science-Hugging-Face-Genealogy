@@ -224,6 +224,17 @@ def test_first_paragraph_and_cuts():
     assert subject.startswith(("feat(08-12)", "feat(08-17)")), subject
 
 
+def test_the_family_with_the_most_fails():
+    """The note names, per version, the family with the most fails from the committed scores, and calls no family the hardest case (WR-05)."""
+    table, note = frame("family_holdout.csv"), blob("family_holdout.md")
+    assert "hardest" not in note
+    counted = family_rows(table)[(family_rows(table)["role"] == "counted") & (family_rows(table)["status"] == "scored")]
+    for version in versions_of(table):
+        fails = (counted[counted["version"] == version]["fails"] == "True").groupby(counted["group"]).sum()
+        line = next(l for l in note.split("\n") if l.startswith(f"On `{version}` the scores below hold the most fails for "))
+        assert [f for f in FAMILIES if f in line.split("(")[0]] == [f for f in FAMILIES if fails[f] == fails.max()], version
+
+
 @pytest.mark.parametrize("version,family,rung", [("no_swarm", "Qwen", "M3"), ("quant_collapsed", "Mistral", "M1"), ("full", "Gemma", "joint")])
 def test_degree_shape_recomputed(version, family, rung):
     """The distance of the family's own network, the median and the limit of the degree shape, from the histograms of the replicate files and the child counts of the tables."""

@@ -283,7 +283,7 @@ def test_first_paragraph():
     for row in params[params["status"] == "no estimate"].to_dict("records"):
         assert f"Not grown on {row['version']}: {row['group']}, {RUNG_LABELS[row['rung']]}: {row['reason']}." in first, row
     assert "2025-11-01" in note and "not a prediction of the future of the Hub" in note and "not circular" in note
-    assert "M1′ at the measured beta is not run here" in note and "The steps were not checked on forecast networks" in note
+    assert "M1′ is not run here: the two hold-out tests carry the rungs M0, M1, M2, M3 and the joint fit" in note and "The steps were not checked on forecast networks" in note
     assert heldout.HELD_OUT_DECLARATION in note
     subject = subprocess.run(["git", "log", "-1", "--format=%s", "--", "results/rq2/forecast.csv"], capture_output=True, text=True, cwd=ROOT).stdout
     assert subject.startswith("feat(08-11)"), subject

@@ -141,6 +141,17 @@ def test_no_real_value_committed(table, numbers):
     assert validation_rule.rule_stamp() == STAMP
 
 
+def test_note_says_where_the_scored_median_does_not_pass(table):
+    """The check read the mean of the monthly overlaps, the scores their median (WR-02): the note says so and lists every row of the median that does not pass."""
+    text = blob("ladder_step.md").decode("utf-8")
+    part = text.split("## The overlap: the mean here, the median in the scores", 1)[1].split("\n## ", 1)[0]
+    lost = table[(table["statistic"] == "top20_overlap_median") & ~table["passes"]]
+    said = [line for line in part.split("\n") if line.startswith("- ")]
+    assert len(said) == max(len(lost), 1)
+    for r in lost.to_dict("records"):
+        assert any(line.startswith(f"- {r['version']} {r['rung']}: step 1/{r['divisor']} against 1/{r['against']}, ratio {r['ratio']:.3g}") for line in said), r
+
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
 

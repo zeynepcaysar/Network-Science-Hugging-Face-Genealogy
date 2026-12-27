@@ -224,6 +224,32 @@ def test_verdict_recomputed(table, numbers, note):
     assert f"Verdict: {got[('', 'text')]}" in note
 
 
+def test_firmness_recomputed(table, networks, numbers, note):
+    """How often a vote stays when the networks are drawn again (WR-01), for the statistics whose per-network values are committed, with draws of this test: a share of 5,000 draws
+    has a random error under 0.01, so 0.03 is wide. The note gives the share of the verdict and calls it a reading beside the rule."""
+    mine, rng = scored(table), np.random.default_rng(20261227)
+    got = numbers[numbers["series"] == "resampling"].set_index(["version", "name"])["value"]
+    assert got[("", "draws")] == "5000"
+    for version in VERSIONS:
+        for statistic in ("leaf_share", "top10_share", "top20_overlap", "depth"):
+            close = {}
+            for rung in ("M3", "joint"):
+                real = float(mine[(mine["version"] == version) & (mine["rung"] == rung) & (mine["statistic"] == statistic)]["real"].iloc[0])
+                cell = networks[(networks["version"] == version) & (networks["rung"] == rung)].sort_values("seed")
+                values = (np.mean([cell[cell["group"] == f]["mean_depth"].to_numpy(float) for f in FAMILIES], axis=0) if statistic == "depth"
+                          else cell[cell["group"] == "pooled"][SCALAR[statistic]].to_numpy(float))
+                medians = np.median(values[rng.integers(0, 100, size=(5000, 100))], axis=1)
+                close[rung] = np.array([float(format(v, ".2e")) for v in np.abs(real - medians) / abs(real)])
+            for vote, share in (("M3", close["M3"] < close["joint"]), ("joint", close["M3"] > close["joint"]), ("tie", close["M3"] == close["joint"])):
+                assert float(got[(version, f"{statistic}_{vote}")]) == pytest.approx(share.mean(), abs=0.03), (version, statistic, vote)
+        wins = max(int(numbers[(numbers["version"] == version) & (numbers["series"] == "verdict") & (numbers["name"] == f"wins_{r}")]["value"].iloc[0]) for r in ("M3", "joint"))
+        assert int(got[(version, "wins_above_needed")]) == wins - 3
+    said = next(p for p in note.split("\n\n") if p.startswith("How firm this is."))
+    same = float(got[("", "verdict_same")])
+    assert "beside the rule" in said and "added after the scores were seen" in said
+    assert same in (0.0, 1.0) or not 0.001 <= same <= 0.999 or f"In {same:.1%} of the draws the verdict stays as it is" in said
+
+
 def test_first_paragraph(table, note):
     """The first paragraph names every failing version, rung and counted statistic with the real value and the median; a rung without a fail is named as such."""
     first = note.split("\n\n")[0].split("\n")
