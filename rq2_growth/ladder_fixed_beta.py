@@ -13,7 +13,7 @@ Steps: per version and group the table of the Phase 5 headline fit is built agai
 Output: results/rq2/ladder_params.csv (rq2lib.ladder_params: a at the upper limit, one row per version and group) and numbers_ladder_fixed_beta.csv (per version and group the
        measured beta and a, the a that the refit gives at the measured beta, the upper limit and the a there). 8 significant digits, no date or time of the run: a rerun
        gives the same bytes whatever --max-workers is. The networks of the matched base models are not grown (score_table.BASE_REASON), so no base has a row here.
-Runtime: about 1 min at --max-workers 3 (one process per version, about 1 GB each).
+Runtime: about 11 s at --max-workers 3 (one process per version, about 1 GB each).
 Exit codes: 0 done; 1 an input is missing, or a group has no fit or does not give back its measured a; 2 a bad argument.
 """
 import argparse
