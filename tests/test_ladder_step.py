@@ -700,3 +700,21 @@ def test_result_line_reads_plainly():
     assert line.endswith("not checked: the finest step that was run")
     other = ladder_step.result_line("aged", {"divisor": 1, "checked_on": ladder_step.CHECKED}, True)
     assert "checked on no_swarm, full, quant_collapsed" in other and other.endswith("(provisional)")
+
+
+def test_note_says_which_overlap_the_check_took():
+    """The criterion reads the mean of the monthly overlaps and the scores their median: the note says so and lists the rows of the median that do not pass (WR-02)."""
+    import ladder_step
+    def bad(version, cls, rung, statistic, divisor, against):
+        return cls == "aged" and rung == "M3" and statistic == "top20_overlap_median" and version == "no_swarm" and (divisor, against) in ((1, 2), (2, 4))
+    table = hand_table(bad=bad)
+    decided = ladder_step.decide(table)
+    assert decided["aged"]["divisor"] == 1   # a shown row has no part in the choice
+    text = ladder_step.render_note(table, decided, 30, False)
+    part = text.split("## The overlap", 1)[1].split("\n## ", 1)[0]
+    assert "the mean of the monthly overlaps" in part and "score the median" in part
+    for line in ("- no_swarm M3: step 1/1 against 1/2, ratio 0.4", "- no_swarm M3: step 1/2 against 1/4, ratio 0.4"):
+        assert line in part
+    assert "tolerance 0.25" in part and "the rungs with aging would not have passed at the committed step 1/1" in part and "was not changed" in part
+    clean = ladder_step.render_note(hand_table(), ladder_step.decide(hand_table()), 30, False).split("## The overlap", 1)[1].split("\n## ", 1)[0]
+    assert "- none" in clean and "would not have passed" not in clean

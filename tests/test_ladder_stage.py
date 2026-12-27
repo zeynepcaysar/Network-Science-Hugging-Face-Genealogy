@@ -151,7 +151,33 @@ def test_no_tuning_arguments():
     docstring = ast.get_docstring(tree)
     assert docstring and any(line.startswith("Run:") for line in docstring.splitlines())
     defaults = ladder_run.build_parser().parse_args([])
-    assert tuple(defaults.versions) == VERSIONS and tuple(defaults.groups) == GROUPS and tuple(defaults.rungs) == RUNGS and defaults.seeds == 100
+    assert tuple(defaults.versions) == VERSIONS and tuple(defaults.groups) == GROUPS and defaults.rungs is None and defaults.seeds == 100   # None: ladder.default_rungs()
+
+
+def test_optional_rung_is_in_the_default_request_and_not_dropped(inproc, monkeypatch, capsys):
+    """Without --rungs the request holds the optional rung as soon as its parameter file is there; a request without it does not replace a table that holds it (WR-03)."""
+    import ladder_run
+    import test_ladder_fixed_beta
+    from rq2lib import ladder_params, ladder_runs
+    data, results = inproc
+    monkeypatch.setattr(ladder_runs, "run", serial_run())
+    small = ["--versions", "no_swarm", "--groups", "pooled", "--seeds", "2"]
+    ladder_run.main([*small, "--status"])
+    assert "M1p_upper" not in capsys.readouterr().out
+    test_ladder_fixed_beta.write_limits(results)
+    ladder_params.write_ladder_params(test_ladder_fixed_beta.param_rows())
+    ladder_run.main([*small, "--status"])
+    assert "no_swarm pooled M1p_upper: 0 complete, 2 missing" in capsys.readouterr().out
+    monkeypatch.setattr(ladder_run, "REQUIRED", tuple(ladder_run.request_keys(("no_swarm",), ("pooled",), ("M0", "M1p"), 2)))
+    assert ladder_run.main([*small, "--rungs", "M0", "M1p", "M1p_upper"]) == 0
+    table = Path(results) / "rq2" / "ladder_networks.csv"
+    held = table.read_bytes()
+    capsys.readouterr()
+    for more in ([], ["--provisional"]):
+        assert ladder_run.main([*small, "--rungs", "M0", "M1p", *more]) == 2
+        assert "M1p_upper" in capsys.readouterr().err and table.read_bytes() == held
+    assert ladder_run.main([*small, "--rungs", "M0", "M1p", "--status"]) == 0 and ladder_run.main([*small, "--rungs", "M1p"]) == 0   # neither writes a table
+    assert table.read_bytes() == held
 
 
 # ---------------------------------------------------------------- the gates

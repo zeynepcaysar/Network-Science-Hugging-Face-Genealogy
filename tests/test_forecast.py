@@ -617,7 +617,8 @@ def test_stage_fixture(world, tmp_path):
     assert done.returncode == 0 and "0 networks to grow (50 complete)" in done.stdout, done.stdout + done.stderr
     wrote = {name: (first[1] / "rq2" / name).read_bytes() for name in FILES}
     table = read(first[1], "forecast.csv")
-    assert set(table["provisional"]) == {"True"} and note_of(first[1]).startswith("Provisional run")
+    assert set(table["provisional"]) == {"True"}
+    assert note_of(first[1]).startswith("Provisional run: 2 of 100 networks per rung; without the versions full and quant_collapsed")
     other = stage(second, "--max-workers", 1, "--provisional")
     assert other.returncode == 0, other.stderr
     for name in FILES:
@@ -680,7 +681,10 @@ def test_note(base):
     assert "2025-11-01" in note and "refitted on the links before" in note
     assert "it is not a prediction of the future of the Hub" in note
     assert forecast.D12_TEXT in note and "not circular" in forecast.D12_TEXT and "mean 1" in forecast.D12_TEXT
-    assert "M1′ at the measured beta is not run here" in note and "M1 in all but name" in note
+    assert "M1′ is not run here" in note and "M0, M1, M2, M3 and the joint fit" in note.split("M1′ is not run here")[1].split("\n")[0]   # CR-01: the real reason
+    assert "all but name" not in note and "ladder_table.md" in note.split("M1′ is not run here")[1].split("\n")[0]
+    assert "the fallback of forward_sim.simulate_forward" in note and "the spread of two networks" in note
+    assert "models and k_max over N are those of the whole subtree" in note
     assert "month factors from all four families" in note and "the held-out months included" in note
     with pointed(base["data"], results):
         for version in VERSIONS:

@@ -497,8 +497,9 @@ def test_fixed_sentences(out):
     score_table, ladder_table = lazy()
     from rq2lib import heldout, validation_rule
     text = out.text
-    assert "M1′ at the measured beta is M1 in all but name" in text
-    assert ladder_table.PARAMETER_TEXT in text and "leave out parameter uncertainty" in text
+    assert ladder_table.m1p_text(out.args[0], VERSIONS, {}) in text and "all but name" not in text
+    assert ladder_table.parameter_text("six") in text and "leave out parameter uncertainty" in text and "the spread of six networks" in text
+    assert "Each rung is grown six times" in text and "100" not in text.split("## The rule")[0].split("# The ladder")[1]
     assert "## Fitness without popularity (D-05)" in text and "fails" in text.split("## Fitness without popularity (D-05)")[1].split("##")[0]
     assert all(line in text for line in score_table.step_section() if line)
     assert "0.000625" in text and "0.00015625" in text and "no_swarm, full, quant_collapsed" in text
@@ -546,6 +547,8 @@ def test_reference_lines(out):
         sizes = np.array([20_000 + 1000 * i for i in range(4)], float)
         got = ref[ref["version"] == version].set_index("name")["value"].astype(float)
         assert got["ln_n"] == pytest.approx(np.mean(np.log(sizes)), rel=1e-7) and got["half_ln_n"] == pytest.approx(np.mean(np.log(sizes)) / 2, rel=1e-7)
+        said = f"{version} {got['ln_n']:.3g} and {got['half_ln_n']:.3g}"
+        assert said in next(p for p in out.text.split("\n\n") if "reference values beside depth" in p), said
     assert not [n for n in out.table.columns if "ln" in n] and not out.table["note"].str.contains("ln n").any()
 
 
@@ -614,3 +617,178 @@ def test_stats_figure_marks_each_rungs_own_distance():
     finally:
         import matplotlib.pyplot as plt
         plt.close(fig)
+
+
+# ---------------------------------------------------------------- what the note says about M1′ (CR-01)
+def rung_rows(version, rung, **outcome):
+    """Counted rows of one rung with (fails, direction) per statistic; a statistic that is not named is inside its band."""
+    return [{"version": version, "group": "pooled", "rung": rung, "statistic": s, "role": "counted", "status": "scored", "fails": outcome.get(s, (False, "inside"))[0],
+             "direction": outcome.get(s, (False, "inside"))[1]} for s in COUNTED]
+
+
+def test_m1p_sentence_follows_the_rows():
+    """What the note says of M1′ and M1 is read from their rows: a statistic that one passes and the other fails, and one that both fail on opposite sides, are named."""
+    _, ladder_table = lazy()
+    betas = {"full": {"pooled": 1.01, "Llama": 1.05, "Mistral": 1.12, "Qwen": 0.99, "Gemma": 1.07}}
+    frame = pd.DataFrame(rung_rows("full", "M1", leaf_share=(True, "above"), top10_share=(True, "below"))
+                         + rung_rows("full", "M1p", leaf_share=(True, "below"), top10_share=(True, "below"), depth=(True, "above")))
+    text = ladder_table.m1p_text(frame, ("full",), betas)
+    assert "close to 1 (full 1.01)" in text and "full 0.99 to 1.12 (furthest from 1: Mistral)" in text
+    assert "not the same network" in text and "all but name" not in text and "nearly" not in text
+    apart = text.split("not the same network")[1]
+    assert "M1′ fails depth (mean over the four families) and M1 does not" in apart and "the real value lies above the band" in apart
+    assert "leaf share" in apart and "M1 with the real value above the band and M1′ with it below" in apart and "top-10" not in apart
+    assert "On full, " in apart
+    assert "they differ in two things" in text and "the exponent" in text and "a was fitted together with the measured exponent" in text   # M1 keeps the a of the free fit
+    assert "small change" not in text and "because" not in text   # which of the two a difference comes from is not known
+    same = ladder_table.m1p_text(pd.DataFrame(rung_rows("full", "M1") + rung_rows("full", "M1p")), ("full",), betas)
+    assert "not the same network" not in same and "no counted statistic tells them apart on full" in same
+    far = ladder_table.m1p_text(frame, ("full",), {"full": dict(betas["full"], pooled=1.3)})
+    assert "close to 1" not in far and "(full 1.3)" in far
+    assert ladder_table.m1p_text(frame[frame["rung"] == "M1"], ("full",), betas).count("On full") == 0   # a subset without M1′ compares nothing
+
+
+# ---------------------------------------------------------------- how firm the verdict is (WR-01)
+def test_curve_distances_need_no_long_tail():
+    """The largest gap of a resampled median curve is the one over the whole width, though the tail beyond any possible largest gap is not read."""
+    _, ladder_table = lazy()
+    rng = rng_of("curves")
+    curves = [np.sort(np.append(rng.random(int(rng.integers(200, 400))) ** 6 * 0.6, 1.0))[::-1] for _ in range(9)]
+    real = np.sort(np.append(rng.random(500) ** 5 * 0.7, 1.0))[::-1]
+    index = rng.integers(0, 9, size=(40, 9))
+    width = max(len(real), max(map(len, curves)))
+    grid = np.vstack([np.append(c, np.zeros(width - len(c))) for c in curves])
+    truth = np.append(real, np.zeros(width - len(real)))
+    want = [np.abs(truth - np.median(grid[i], axis=0)).max() for i in index]
+    assert ladder_table.curve_distances(real, curves, index) == pytest.approx(want, rel=1e-12)
+
+
+def test_votes_of_resampled_networks():
+    """The share of draws in which a vote stays is that of a resampling written out here; the verdict stays when the closer rung keeps three wins on every version."""
+    _, ladder_table = lazy()
+    from rq2lib import score_table, validation_rule
+    real = {v: real_of(v) for v in VERSIONS}
+    nets = networks_of(rungs=AGED)
+    for i, a in enumerate(nets[("no_swarm", "pooled", "M3")]):   # a tied grid: the medians 0.85 and 0.90 of the overlaps, three networks each
+        a["overlap_new"] = np.full(34, 0.85 if i % 2 else 0.90)
+    for i, a in enumerate(nets[("no_swarm", "pooled", "joint")]):
+        a["overlap_new"] = np.full(34, 0.90 if i % 3 else 0.80)
+    votes = score_table.votes_of(score_table.score_rows(real, nets, steps_of(AGED), rungs=AGED))
+    verdict = validation_rule.verdict(votes)
+    got = ladder_table.vote_stability(real, nets, votes, verdict, draws=4000)
+    assert got["draws"] == 4000 and set(got["versions"]) == set(VERSIONS)
+    rng = np.random.default_rng(1)
+    pick = lambda rung: [np.nanmedian(a["overlap_new"]) for a in nets[("no_swarm", "pooled", rung)]]  # noqa: E731
+    medians = {rung: np.median(np.asarray(pick(rung))[rng.integers(0, N_SEEDS, size=(4000, N_SEEDS))], axis=1) for rung in AGED}
+    mine = [validation_rule.vote(abs(0.6 - a) / 0.6, abs(0.6 - b) / 0.6) for a, b in zip(medians["M3"], medians["joint"])]
+    shares = got["versions"]["no_swarm"]["shares"]["top20_overlap"]
+    assert set(shares) == {"M3", "joint", "tie"} and sum(shares.values()) == pytest.approx(1) and 0.05 < max(shares.values()) < 0.95
+    for vote, share in shares.items():
+        assert share == pytest.approx(mine.count(vote) / 4000, abs=0.04), vote
+    for version in VERSIONS:
+        one = got["versions"][version]
+        assert set(one["shares"]) == set(COUNTED)
+        assert one["wins"] == max(verdict["wins"][version][r] for r in AGED) and one["above"] == one["wins"] - validation_rule.MIN_WINS
+        assert 0 <= one["keeps"] <= 1
+    assert 0 <= got["verdict"] <= 1
+    again = ladder_table.vote_stability(real, nets, votes, verdict, draws=4000)
+    assert again == got   # a stream of its own with fixed labels
+
+
+def test_firmness_in_note(out):
+    """After the verdict sentence the note says, from the numbers file, the wins above the needed three, how often every vote and the verdict stay, and what kind of reading it is."""
+    _, ladder_table = lazy()
+    part = out.text.split("## M3 against the joint fit (D-07)")[1].split("\n## ")[0]
+    assert part.index("Verdict: ") < part.index("beside the rule") and "added after the scores were seen" in part
+    rows = out.numbers[out.numbers["series"] == "resampling"]
+    value = lambda version, name: rows[(rows["version"] == version) & (rows["name"] == name)]["value"].iloc[0]  # noqa: E731
+    assert value("", "draws") == str(ladder_table.DRAWS)
+    assert ladder_table.percent(float(value("", "verdict_same"))) in part.split("the verdict")[-1]
+    for version in VERSIONS:
+        assert int(value(version, "wins_above_needed")) == int(value(version, "wins")) - 3
+        for statistic in COUNTED:
+            shares = [float(value(version, f"{statistic}_{vote}")) for vote in ("M3", "joint", "tie")]
+            line = next(l for l in part.split("\n") if l.startswith(f"| {version} | {ladder_table.LABELS[statistic]} |") and "%" in l)
+            assert sum(shares) == pytest.approx(1, abs=1e-6) and all(ladder_table.percent(s) in line for s in shares)
+    assert out.numbers[(out.numbers["series"] == "verdict") & (out.numbers["name"] == "text")]["value"].iloc[0] in part
+
+
+def test_percent_never_rounds_up_to_certainty():
+    _, ladder_table = lazy()
+    assert [ladder_table.percent(v) for v in (1.0, 0.9999, 0.7104, 0.0, 0.0002)] == ["100%", "over 99.9%", "71.0%", "0%", "under 0.1%"]
+
+
+# ---------------------------------------------------------------- the counters and the reasons of a provisional run (WR-06, WR-07)
+def test_capped_slots_and_short_edges_are_a_warning():
+    _, ladder_table = lazy()
+    clean = {"networks": 100, "with_fallback": 0, "fallback_slots": 0, "capped": 0, "short": 0, "no_tail_slope": 0}
+    fine = "\n".join(ladder_table.run_findings({("full", "pooled", "M1"): clean}))
+    assert "No slot was capped and no edge was short in any network (counted: 0 capped slots, 0 short edges)." in fine
+    bad = "\n".join(ladder_table.run_findings({("full", "pooled", "M1"): clean, ("no_swarm", "Qwen", "M2"): dict(clean, capped=7, short=9, with_fallback=1, fallback_slots=2)}))
+    assert "No slot was capped" not in bad and "fewer links than the real one" in bad and "no_swarm Qwen M2 (7 capped, 9 short)" in bad
+    assert "full pooled M1 (" not in bad and "load.simulate" in bad
+    assert "the fallback of forward_sim.simulate_forward" in "\n".join(ladder_table.run_findings({("full", "pooled", "M1"): clean}, "forward_sim.simulate_forward"))
+
+
+@pytest.mark.parametrize("args,skip,said,unsaid", [
+    ((), {("no_swarm", "Qwen", "M1", 3), ("full", "pooled", "M3", 0)}, "networks are missing in 2 cells", "without the versions"),
+    ((), set(), "nothing is missing, the flag --provisional was given", "without the versions"),
+    (("--versions", "no_swarm"), set(), "without the versions full and quant_collapsed", "networks are missing"),
+    (("--rungs", "M0", "M1", "M2", "M3", "joint"), set(), "without the rungs M1′ and gamma", "networks are missing"),
+])
+def test_provisional_run_says_why(world, args, skip, said, unsaid):
+    """A provisional note gives the reason of this run, in the first line and where the verdict would stand."""
+    _, ladder_table = lazy()
+    write_world(VERSIONS, RUNGS, N_SEEDS, skip=skip)
+    assert ladder_table.main([*args, "--provisional"]) == 0
+    text = (world / "results" / "rq2" / "ladder_table.md").read_text(encoding="utf-8")
+    first, verdict = text.split("\n")[0], text.split("## M3 against the joint fit (D-07)")[1].split("\n## ")[0]
+    for part in (first, verdict):
+        assert said in part and unsaid not in part, part
+    assert first.startswith("Provisional run: ") and "No verdict is formed" in verdict
+    if skip:
+        assert "Each rung is grown 5 to 6 times" in text and "the spread of 5 to 6 networks" in text
+
+
+# ---------------------------------------------------------------- the optional rung is not dropped in silence (WR-03)
+def test_optional_rung_is_not_dropped(world, capsys):
+    """With ladder_params.csv the rung is in the default request; a request without it does not replace a table that holds it."""
+    _, ladder_table = lazy()
+    from rq2lib import ladder, score_table
+    folder = world / "results" / "rq2"
+    write_world(VERSIONS, RUNGS, N_SEEDS)
+    assert ladder.default_rungs() == RUNGS
+    assert ladder_table.main([]) == 0
+    (folder / "ladder_params.csv").write_text("version,group\n", encoding="utf-8")
+    assert ladder.default_rungs() == RUNGS + ("M1p_upper",)
+    capsys.readouterr()
+    assert ladder_table.main([]) == 1 and "M1p_upper" in capsys.readouterr().err   # asked for by default, and its networks are not there
+    assert ladder_table.main(["--rungs", *RUNGS]) == 0   # nothing that is there is lost, and the note does not say that the run was not made
+    text = (folder / "ladder_table.md").read_text(encoding="utf-8")
+    assert score_table.LEFT_OUT_UPPER in text and score_table.CUT_UPPER not in text
+    held = (folder / "ladder_table.csv").read_text(encoding="utf-8").replace("full,pooled,M0,", "full,pooled,M1p_upper,", 1)
+    (folder / "ladder_table.csv").write_text(held, encoding="utf-8")
+    for args in ([], ["--provisional"]):
+        assert ladder_table.main(["--rungs", *RUNGS, *args]) == 2
+        assert "M1p_upper" in capsys.readouterr().err and (folder / "ladder_table.csv").read_text(encoding="utf-8") == held
+
+
+# ---------------------------------------------------------------- the step check read another form of the overlap (WR-02)
+def test_step_section_says_which_overlap_was_checked(tmp_path):
+    """The step section says that the check took the mean of the monthly overlaps and names the rungs of which the scored median does not pass, from the files."""
+    score_table, _ = lazy()
+    numbers = pd.DataFrame([("ladder_step", "", "", "", n, v) for n, v in (("checked_on_aged", "no_swarm"), ("checked_on_aging_free", "not checked: x"), ("chosen_divisor_aged", "1"),
+                            ("chosen_divisor_aging_free", "4"), ("chosen_step_aged", "0.000625"), ("chosen_step_aging_free", "0.00015625"))],
+                           columns=["stage", "version", "family", "series", "name", "value"])
+    path = tmp_path / "numbers_ladder_step.csv"
+    numbers.to_csv(path, index=False)
+    assert "median" not in score_table.step_section(path)[2]   # no table beside it: nothing is said
+    rows = [("no_swarm", "aged", "M3", "top20_overlap_median", 1, 2, 0.4, False), ("no_swarm", "aged", "M3", "top20_overlap_median", 2, 4, 0.3, False),
+            ("no_swarm", "aged", "joint", "top20_overlap_median", 1, 2, 0.1, True), ("no_swarm", "aging_free", "M0", "top20_overlap_median", 1, 2, 0.5, False),
+            ("no_swarm", "aged", "M3", "young_share", 1, 2, 0.9, False)]
+    frame = pd.DataFrame(rows, columns=["version", "class", "rung", "statistic", "divisor", "against", "ratio", "passes"]).assign(tolerance=0.25)
+    frame.to_csv(tmp_path / "ladder_step.csv", index=False)
+    text = score_table.step_section(path)[2]
+    assert "the mean of the monthly top-20 overlaps" in text and "the scores take their median" in text
+    assert "M3 on no_swarm would not pass" in text and "ratio 0.4" in text and "tolerance 0.25" in text
+    assert "0.3" not in text.replace("0.000", "") and "M0" not in text and text.endswith("ladder_step.md.")   # only the step that is used

@@ -408,6 +408,44 @@ def test_versions_add_up(base, tmp_path):
     assert "`no_swarm`: run" in note and "`full`: run" in note and "`quant_collapsed`: not run" in note
 
 
+def change(results, name, where, column, value):
+    """Put another value into the cells of one column of a committed table."""
+    frame = read(results, name)
+    rows = where(frame)
+    assert rows.any() and (frame.loc[rows, column] != value).all()
+    frame.loc[rows, column] = value
+    frame.to_csv(Path(results) / "rq2" / name, index=False, lineterminator="\n")
+
+
+@pytest.mark.parametrize("name,where,column,value,word", [
+    ("family_holdout_networks.csv", lambda f: f["rung"] == "M3", "step", "0.000999", "step"),
+    ("family_holdout_networks.csv", lambda f: f["rung"] == "M0", "stamp", "0" * 32, "stamp"),
+    ("numbers_family_holdout.csv", lambda f: f["name"] == "rule_stamp", "value", "0" * 32, "rule"),
+    ("family_holdout_params.csv", lambda f: (f["rung"] == "M1") & (f["left_out"] == "Qwen"), "own_a", "0.5", "Qwen M1"),
+])
+def test_stale_rows_of_another_version_are_not_kept(base, tmp_path, capsys, name, where, column, value, word):
+    """Rows of a version that this run does not grow are kept only when their step, statistics, rule and parameters are the present ones (WR-04)."""
+    family_holdout, _ = lazy()
+    data, results = copy_of((base["data"], base["results"]), tmp_path)
+    change(results, name, where, column, value)
+    before = {n: (results / "rq2" / n).read_bytes() for n in FILES}
+    with pointed(data, results):
+        assert family_holdout.main(["--versions", "full"]) == 1
+    err = capsys.readouterr().err
+    assert "no_swarm" in err and word in err and "run these versions again" in err, err
+    assert {n: (results / "rq2" / n).read_bytes() for n in FILES} == before
+    assert not list((data / ".cache" / "ladder").glob("rep_family_holdout_full_*"))   # found before a network is grown
+
+
+def test_version_lines_do_not_call_the_headline_version_cut():
+    """no_swarm is never on the cut list of D-02: a results folder without it says that it is missing."""
+    family_holdout, _ = lazy()
+    lines = family_holdout.version_lines(["full"])
+    headline = next(line for line in lines if line.startswith("- `no_swarm`: not run"))
+    assert "cut" not in headline and "headline version" in headline
+    assert "third on the cut list" in next(line for line in lines if line.startswith("- `quant_collapsed`: not run"))
+
+
 # ---------------------------------------------------------------- the stage as a program
 def test_stage_fixture(world, tmp_path):
     """End to end in a process of its own: a killed or repeated run grows what is missing, and one or two workers give the same bytes."""
@@ -422,7 +460,7 @@ def test_stage_fixture(world, tmp_path):
     done = stage(first, "--max-workers", 2, "--provisional")
     assert done.returncode == 0 and "0 networks to grow (40 complete)" in done.stdout, done.stderr + done.stdout
     assert set(read(first[1], "family_holdout.csv").query("not group.str.startswith('base:')")["provisional"]) == {"True"}
-    assert note_of(first[1]).startswith("Provisional run")
+    assert note_of(first[1]).startswith("Provisional run: no_swarm has 2 of 100 networks per rung")
     wrote = {name: (first[1] / "rq2" / name).read_bytes() for name in FILES}
     again = stage(first, "--max-workers", 1, "--provisional")
     assert again.returncode == 0 and {name: (first[1] / "rq2" / name).read_bytes() for name in FILES} == wrote
@@ -457,12 +495,18 @@ def test_note(base):
         assert f"{int(number(base['results'], 'no_swarm', family, 'cut_links')):,}" in note
         assert f"| no_swarm | {family} | the other three |" in note and f"| no_swarm | {family} | {family} itself |" in note
     top = max(shares, key=shares.get)
-    assert f"{top} is the hardest case" in note and f"holds {shares[top]:.0%} of the `no_swarm` links" in note
+    assert "hardest" not in note and f"Leaving out {top} takes the most data away from the fits on `no_swarm`" in note   # a statement on the data (WR-05)
+    assert f"holds {shares[top]:.0%} of the `no_swarm` links" in note
     assert heldout.HELD_OUT_DECLARATION in note
     for label in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
         assert any(line.startswith(f"| no_swarm | {label} |") and line.endswith("| n/a |") for line in note.split("\n"))
     assert score_table.BASE_REASON in note
     table = read(base["results"], "family_holdout.csv")
+    counted = table[(table["role"] == "counted") & (table["status"] == "scored")]
+    fails = {f: int((counted[counted["group"] == f]["fails"] == "True").sum()) for f in FAMILIES}
+    most = [f for f in FAMILIES if fails[f] == max(fails.values())]
+    said = next(line for line in note.split("\n") if line.startswith("On `no_swarm` the scores below hold the most fails for "))
+    assert all(f in said.split("(")[0] for f in most) and all(f"{f} {fails[f]} of {(counted['group'] == f).sum()}" in said for f in FAMILIES)
     first = note.split("\n\n")[0].split("\n")
     for row in table[(table["fails"] == "True") | ((table["status"] == "no estimate") & (table["role"] == "counted"))].to_dict("records"):
         label = family_holdout.statistic_label(row["statistic"], row["group"])
@@ -517,3 +561,13 @@ def test_stats_figure(monkeypatch):
     finally:
         import matplotlib.pyplot as plt
         plt.close(fig)
+
+
+def test_provisional_flag_on_a_complete_run(base, tmp_path):
+    """--provisional on a run that lacks nothing does not say that networks are missing (WR-07)."""
+    family_holdout, _ = lazy()
+    data, results = copy_of((base["data"], base["results"]), tmp_path)
+    with pointed(data, results):
+        assert family_holdout.main(["--versions", "no_swarm", "--provisional"]) == 0
+    first = note_of(results).split("\n")[0]
+    assert first.startswith("Provisional run: nothing is missing, the flag --provisional was given") and "fewer" not in first

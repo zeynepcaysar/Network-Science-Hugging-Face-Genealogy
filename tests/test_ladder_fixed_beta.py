@@ -376,6 +376,14 @@ def test_table_with_and_without(scored):
     assert "Of 105 comparisons" in notes["seven"] and "Of 120 comparisons" in notes["eight"]
     assert UPPER not in notes["seven"].replace(score_table.CUT_UPPER, "") and notes["eight"].count("| M1′ upper |") == 3 * 11 + 3   # the results and the tail slope table
     assert f"--rungs {' '.join(EIGHT)}" in notes["eight"] and "--rungs" not in notes["seven"]
+    # CR-02: with the optional rung in the note, what was fixed before the first network with aging was read is said of the seven only
+    before = "The rule, the steps, the seeds and every parameter were fixed in code and committed before the first network with aging was read"
+    rule = {name: text.split("## The rule")[1].split("\n## ")[0] for name, text in notes.items()}
+    assert before in rule["seven"] and "M1′ upper" not in rule["seven"]
+    assert before not in notes["eight"] and "every parameter of the seven required rungs were fixed in code" in rule["eight"]
+    assert "M1′ upper was added after the first score" in rule["eight"] and "no part in the verdict" in rule["eight"]
+    measured = {name: next(line for line in text.split("\n") if "from parameters measured in Phases 5 to 7" in line) for name, text in notes.items()}
+    assert "M1′ upper" not in measured["seven"] and "(M1′ upper excepted: its a was fitted in Phase 8)" in measured["eight"]
 
 
 def test_incomplete_rung_stops(tmp_path, monkeypatch, capsys):
