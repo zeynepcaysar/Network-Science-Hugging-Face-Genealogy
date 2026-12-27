@@ -99,6 +99,14 @@ def test_stage(world, tmp_path, monkeypatch, capsys):  # noqa: F811
         assert got["fails"] == mine["fails"].sum() and got["trials"] == 10 and got["limit"] == acceptance.limit_of(int(controls["fails"].sum()), 20, 10)[1]
         top = mine[mine["statistic"] == "top10_share"]
         assert got["error"] == pytest.approx(((top["planted"] - top["median"]) / top["planted"]).mean(), rel=1e-5)
+        # the reason of a refused rung gives every attempt, also one with few fails that was refused for another reason
+        rows = [("forecast_check", "no_swarm", f"attempt {a}", "M3", name, value) for a, fails, error, why in ((1, 45, "-0.012", "45 fails are more than 26"), (2, 16, "", "no mean error"))
+                for name, value in (("fails", fails), ("trials", 60), ("limit", 26), ("top10_error", error), ("accepted", False), ("why", why))]
+        kept = numbers[numbers["series"] != "M3"]
+        pd.concat([kept, pd.DataFrame(rows, columns=numbers.columns)]).to_csv(folder / "numbers_forecast_check.csv", index=False)
+        why = acceptance.refusal("M3")
+        assert why.startswith("no estimate: ") and "attempt 1: 45 of 60" in why and "attempt 2: 16 of 60" in why and "at most 26" in why and why.count("no mean error") == 1
+        numbers.to_csv(folder / "numbers_forecast_check.csv", index=False)
         assert (acceptance.refusal("M2") == "") == got["accepted"] == (got["fails"] <= got["limit"] and abs(got["error"]) <= 0.10)
         note = (folder / "forecast_check.md").read_text(encoding="utf-8")
         assert note.startswith("Provisional run") and "written down before any code" in note and all(f"| 1 | {name} |" in note for name in ("M1", "M2", "M3", "joint"))

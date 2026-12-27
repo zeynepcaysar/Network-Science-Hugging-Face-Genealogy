@@ -440,7 +440,7 @@ def test_note_without_the_rungs_with_fitness(base, tmp_path):
     assert "M0, M1 and the joint fit; M2 and M3 did not pass the check on planted networks and are not grown" in note
     reading = note.split("## M3 against the joint fit")[1].split("\n## ")[0]
     assert "Not formed" in reading and "held-out data" not in reading
-    assert "M2 grows with beta 1" not in note and "M2 did not pass: 30 of 60" in note
+    assert "M2 grows with beta 1" not in note and note.count("M2, attempt 1: 30 of 60") == note.count("M3, attempt 2: 30 of 60") == 1
 
 
 # ---------------------------------------------------------------- refits that are not usable
