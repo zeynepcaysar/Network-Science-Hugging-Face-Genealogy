@@ -1,0 +1,781 @@
+stage,version,family,series,name,value
+alpha_diag,,,,band_high,97.5
+alpha_diag,,,,band_low,2.5
+alpha_diag,,,,fit_label,"proposed, not agreed"
+alpha_diag,,,,n_seeds,100
+alpha_diag,,,,near,1.9
+alpha_diag,,,,provisional,False
+alpha_diag,,,,seed_first,1601
+alpha_diag,,,,seed_last,1700
+alpha_diag,,,,step,0.00015625
+alpha_diag,full,Gemma,"M1, a = 1",a,1
+alpha_diag,full,Gemma,"M1, a = 1",alpha_xmin20,2.8532545
+alpha_diag,full,Gemma,"M1, a = 1",alpha_xmin5,2.584065
+alpha_diag,full,Gemma,"M1, a = 1",at_upper_end_xmin20,1
+alpha_diag,full,Gemma,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,full,Gemma,"M1, a = 1",hi_xmin20,2.9845376
+alpha_diag,full,Gemma,"M1, a = 1",hi_xmin5,2.6201491
+alpha_diag,full,Gemma,"M1, a = 1",lo_xmin20,2.7233742
+alpha_diag,full,Gemma,"M1, a = 1",lo_xmin5,2.5545509
+alpha_diag,full,Gemma,"M1, a = 1",n_edges_short,0
+alpha_diag,full,Gemma,"M1, a = 1",n_fallback_slots,0
+alpha_diag,full,Gemma,"M1, a = 1",n_m_capped,0
+alpha_diag,full,Gemma,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,full,Gemma,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,full,Gemma,"M1, a = 1",n_tail_xmin20,331
+alpha_diag,full,Gemma,"M1, a = 1",n_tail_xmin5,3629
+alpha_diag,full,Gemma,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,full,Gemma,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,full,Gemma,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,full,Gemma,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,full,Gemma,"M1, measured a",a,0.044150399
+alpha_diag,full,Gemma,"M1, measured a",alpha_xmin20,1.9645596
+alpha_diag,full,Gemma,"M1, measured a",alpha_xmin5,1.9598607
+alpha_diag,full,Gemma,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,full,Gemma,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,full,Gemma,"M1, measured a",hi_xmin20,2.0866951
+alpha_diag,full,Gemma,"M1, measured a",hi_xmin5,2.0355634
+alpha_diag,full,Gemma,"M1, measured a",lo_xmin20,1.8541086
+alpha_diag,full,Gemma,"M1, measured a",lo_xmin5,1.8819332
+alpha_diag,full,Gemma,"M1, measured a",n_networks_xmin20,100
+alpha_diag,full,Gemma,"M1, measured a",n_networks_xmin5,100
+alpha_diag,full,Gemma,"M1, measured a",n_tail_xmin20,153
+alpha_diag,full,Gemma,"M1, measured a",n_tail_xmin5,625.5
+alpha_diag,full,Gemma,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,full,Gemma,"M1, measured a",share_at_or_below_real_xmin5,0.16
+alpha_diag,full,Gemma,"M1, measured a",without_fit_xmin20,0
+alpha_diag,full,Gemma,"M1, measured a",without_fit_xmin5,0
+alpha_diag,full,Gemma,real,alpha_xmin20,1.6703701
+alpha_diag,full,Gemma,real,alpha_xmin5,1.9241987
+alpha_diag,full,Gemma,real,n_models,74187
+alpha_diag,full,Gemma,real,n_tail_xmin20,142
+alpha_diag,full,Gemma,real,n_tail_xmin5,633
+alpha_diag,full,Gemma,real,se_xmin20,0.056256205
+alpha_diag,full,Gemma,real,se_xmin5,0.036733601
+alpha_diag,full,Llama,"M1, a = 1",a,1
+alpha_diag,full,Llama,"M1, a = 1",alpha_xmin20,2.8321412
+alpha_diag,full,Llama,"M1, a = 1",alpha_xmin5,2.551738
+alpha_diag,full,Llama,"M1, a = 1",at_upper_end_xmin20,1
+alpha_diag,full,Llama,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,full,Llama,"M1, a = 1",hi_xmin20,2.9588681
+alpha_diag,full,Llama,"M1, a = 1",hi_xmin5,2.5915204
+alpha_diag,full,Llama,"M1, a = 1",lo_xmin20,2.7238778
+alpha_diag,full,Llama,"M1, a = 1",lo_xmin5,2.5159578
+alpha_diag,full,Llama,"M1, a = 1",n_edges_short,0
+alpha_diag,full,Llama,"M1, a = 1",n_fallback_slots,0
+alpha_diag,full,Llama,"M1, a = 1",n_m_capped,0
+alpha_diag,full,Llama,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,full,Llama,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,full,Llama,"M1, a = 1",n_tail_xmin20,350.5
+alpha_diag,full,Llama,"M1, a = 1",n_tail_xmin5,3650.5
+alpha_diag,full,Llama,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,full,Llama,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,full,Llama,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,full,Llama,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,full,Llama,"M1, measured a",a,0.11932766
+alpha_diag,full,Llama,"M1, measured a",alpha_xmin20,2.0325396
+alpha_diag,full,Llama,"M1, measured a",alpha_xmin5,2.0086299
+alpha_diag,full,Llama,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,full,Llama,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,full,Llama,"M1, measured a",hi_xmin20,2.1316536
+alpha_diag,full,Llama,"M1, measured a",hi_xmin5,2.048454
+alpha_diag,full,Llama,"M1, measured a",lo_xmin20,1.946493
+alpha_diag,full,Llama,"M1, measured a",lo_xmin5,1.9643404
+alpha_diag,full,Llama,"M1, measured a",n_networks_xmin20,100
+alpha_diag,full,Llama,"M1, measured a",n_networks_xmin5,100
+alpha_diag,full,Llama,"M1, measured a",n_tail_xmin20,314
+alpha_diag,full,Llama,"M1, measured a",n_tail_xmin5,1377.5
+alpha_diag,full,Llama,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,full,Llama,"M1, measured a",share_at_or_below_real_xmin5,0.33
+alpha_diag,full,Llama,"M1, measured a",without_fit_xmin20,0
+alpha_diag,full,Llama,"M1, measured a",without_fit_xmin5,0
+alpha_diag,full,Llama,real,alpha_xmin20,1.7697572
+alpha_diag,full,Llama,real,alpha_xmin5,1.9987869
+alpha_diag,full,Llama,real,n_models,69634
+alpha_diag,full,Llama,real,n_tail_xmin20,203
+alpha_diag,full,Llama,real,n_tail_xmin5,1001
+alpha_diag,full,Llama,real,se_xmin20,0.054026364
+alpha_diag,full,Llama,real,se_xmin5,0.031568636
+alpha_diag,full,Mistral,"M1, a = 1",a,1
+alpha_diag,full,Mistral,"M1, a = 1",alpha_xmin20,2.8160878
+alpha_diag,full,Mistral,"M1, a = 1",alpha_xmin5,2.5400352
+alpha_diag,full,Mistral,"M1, a = 1",at_upper_end_xmin20,2
+alpha_diag,full,Mistral,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,full,Mistral,"M1, a = 1",hi_xmin20,2.9963316
+alpha_diag,full,Mistral,"M1, a = 1",hi_xmin5,2.5780761
+alpha_diag,full,Mistral,"M1, a = 1",lo_xmin20,2.6735698
+alpha_diag,full,Mistral,"M1, a = 1",lo_xmin5,2.4926341
+alpha_diag,full,Mistral,"M1, a = 1",n_edges_short,0
+alpha_diag,full,Mistral,"M1, a = 1",n_fallback_slots,0
+alpha_diag,full,Mistral,"M1, a = 1",n_m_capped,0
+alpha_diag,full,Mistral,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,full,Mistral,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,full,Mistral,"M1, a = 1",n_tail_xmin20,173.5
+alpha_diag,full,Mistral,"M1, a = 1",n_tail_xmin5,1774.5
+alpha_diag,full,Mistral,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,full,Mistral,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,full,Mistral,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,full,Mistral,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,full,Mistral,"M1, measured a",a,0.12538339
+alpha_diag,full,Mistral,"M1, measured a",alpha_xmin20,2.0475135
+alpha_diag,full,Mistral,"M1, measured a",alpha_xmin5,2.0040706
+alpha_diag,full,Mistral,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,full,Mistral,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,full,Mistral,"M1, measured a",hi_xmin20,2.1670546
+alpha_diag,full,Mistral,"M1, measured a",hi_xmin5,2.059565
+alpha_diag,full,Mistral,"M1, measured a",lo_xmin20,1.9266373
+alpha_diag,full,Mistral,"M1, measured a",lo_xmin5,1.9457861
+alpha_diag,full,Mistral,"M1, measured a",n_networks_xmin20,100
+alpha_diag,full,Mistral,"M1, measured a",n_networks_xmin5,100
+alpha_diag,full,Mistral,"M1, measured a",n_tail_xmin20,167.5
+alpha_diag,full,Mistral,"M1, measured a",n_tail_xmin5,710.5
+alpha_diag,full,Mistral,"M1, measured a",share_at_or_below_real_xmin20,0.04
+alpha_diag,full,Mistral,"M1, measured a",share_at_or_below_real_xmin5,0.87
+alpha_diag,full,Mistral,"M1, measured a",without_fit_xmin20,0
+alpha_diag,full,Mistral,"M1, measured a",without_fit_xmin5,0
+alpha_diag,full,Mistral,real,alpha_xmin20,1.9393749
+alpha_diag,full,Mistral,real,alpha_xmin5,2.0357747
+alpha_diag,full,Mistral,real,n_models,32872
+alpha_diag,full,Mistral,real,n_tail_xmin20,163
+alpha_diag,full,Mistral,real,n_tail_xmin5,812
+alpha_diag,full,Mistral,real,se_xmin20,0.073577519
+alpha_diag,full,Mistral,real,se_xmin5,0.036348568
+alpha_diag,full,Qwen,"M1, a = 1",a,1
+alpha_diag,full,Qwen,"M1, a = 1",alpha_xmin20,2.85647
+alpha_diag,full,Qwen,"M1, a = 1",alpha_xmin5,2.5845192
+alpha_diag,full,Qwen,"M1, a = 1",at_upper_end_xmin20,0
+alpha_diag,full,Qwen,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,full,Qwen,"M1, a = 1",hi_xmin20,2.9109681
+alpha_diag,full,Qwen,"M1, a = 1",hi_xmin5,2.6043408
+alpha_diag,full,Qwen,"M1, a = 1",lo_xmin20,2.7765945
+alpha_diag,full,Qwen,"M1, a = 1",lo_xmin5,2.5624422
+alpha_diag,full,Qwen,"M1, a = 1",n_edges_short,0
+alpha_diag,full,Qwen,"M1, a = 1",n_fallback_slots,0
+alpha_diag,full,Qwen,"M1, a = 1",n_m_capped,0
+alpha_diag,full,Qwen,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,full,Qwen,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,full,Qwen,"M1, a = 1",n_tail_xmin20,1091
+alpha_diag,full,Qwen,"M1, a = 1",n_tail_xmin5,11860.5
+alpha_diag,full,Qwen,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,full,Qwen,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,full,Qwen,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,full,Qwen,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,full,Qwen,"M1, measured a",a,0.036502572
+alpha_diag,full,Qwen,"M1, measured a",alpha_xmin20,1.9679721
+alpha_diag,full,Qwen,"M1, measured a",alpha_xmin5,1.9546271
+alpha_diag,full,Qwen,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,full,Qwen,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,full,Qwen,"M1, measured a",hi_xmin20,2.060493
+alpha_diag,full,Qwen,"M1, measured a",hi_xmin5,1.9952763
+alpha_diag,full,Qwen,"M1, measured a",lo_xmin20,1.8947151
+alpha_diag,full,Qwen,"M1, measured a",lo_xmin5,1.921243
+alpha_diag,full,Qwen,"M1, measured a",n_networks_xmin20,100
+alpha_diag,full,Qwen,"M1, measured a",n_networks_xmin5,100
+alpha_diag,full,Qwen,"M1, measured a",n_tail_xmin20,425.5
+alpha_diag,full,Qwen,"M1, measured a",n_tail_xmin5,1728.5
+alpha_diag,full,Qwen,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,full,Qwen,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,full,Qwen,"M1, measured a",without_fit_xmin20,0
+alpha_diag,full,Qwen,"M1, measured a",without_fit_xmin5,0
+alpha_diag,full,Qwen,real,alpha_xmin20,1.693775
+alpha_diag,full,Qwen,real,alpha_xmin5,1.8866707
+alpha_diag,full,Qwen,real,n_models,242474
+alpha_diag,full,Qwen,real,n_tail_xmin20,505
+alpha_diag,full,Qwen,real,n_tail_xmin5,2035
+alpha_diag,full,Qwen,real,se_xmin20,0.03087258
+alpha_diag,full,Qwen,real,se_xmin5,0.019655321
+alpha_diag,full,base:Gemma-2-9B,real,alpha_xmin20,
+alpha_diag,full,base:Gemma-2-9B,real,alpha_xmin5,2.0693968
+alpha_diag,full,base:Gemma-2-9B,real,n_models,5189
+alpha_diag,full,base:Gemma-2-9B,real,n_tail_xmin20,26
+alpha_diag,full,base:Gemma-2-9B,real,n_tail_xmin5,117
+alpha_diag,full,base:Gemma-2-9B,real,se_xmin20,
+alpha_diag,full,base:Gemma-2-9B,real,se_xmin5,0.098865768
+alpha_diag,full,base:Llama-3.1-8B,real,alpha_xmin20,
+alpha_diag,full,base:Llama-3.1-8B,real,alpha_xmin5,2.1439088
+alpha_diag,full,base:Llama-3.1-8B,real,n_models,21946
+alpha_diag,full,base:Llama-3.1-8B,real,n_tail_xmin20,45
+alpha_diag,full,base:Llama-3.1-8B,real,n_tail_xmin5,277
+alpha_diag,full,base:Llama-3.1-8B,real,se_xmin20,
+alpha_diag,full,base:Llama-3.1-8B,real,se_xmin5,0.068730816
+alpha_diag,full,base:Mistral-7B,real,alpha_xmin20,
+alpha_diag,full,base:Mistral-7B,real,alpha_xmin5,1.9876995
+alpha_diag,full,base:Mistral-7B,real,n_models,15107
+alpha_diag,full,base:Mistral-7B,real,n_tail_xmin20,29
+alpha_diag,full,base:Mistral-7B,real,n_tail_xmin5,181
+alpha_diag,full,base:Mistral-7B,real,se_xmin20,
+alpha_diag,full,base:Mistral-7B,real,se_xmin5,0.073415127
+alpha_diag,full,base:Qwen2.5-7B,real,alpha_xmin20,
+alpha_diag,full,base:Qwen2.5-7B,real,alpha_xmin5,1.9747163
+alpha_diag,full,base:Qwen2.5-7B,real,n_models,23266
+alpha_diag,full,base:Qwen2.5-7B,real,n_tail_xmin20,36
+alpha_diag,full,base:Qwen2.5-7B,real,n_tail_xmin5,201
+alpha_diag,full,base:Qwen2.5-7B,real,se_xmin20,
+alpha_diag,full,base:Qwen2.5-7B,real,se_xmin5,0.068751187
+alpha_diag,full,four families pooled,"M1, a = 1",a,1
+alpha_diag,full,four families pooled,"M1, a = 1",alpha_xmin20,2.8284268
+alpha_diag,full,four families pooled,"M1, a = 1",alpha_xmin5,2.5734743
+alpha_diag,full,four families pooled,"M1, a = 1",at_upper_end_xmin20,0
+alpha_diag,full,four families pooled,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,full,four families pooled,"M1, a = 1",hi_xmin20,2.8826405
+alpha_diag,full,four families pooled,"M1, a = 1",hi_xmin5,2.5852226
+alpha_diag,full,four families pooled,"M1, a = 1",lo_xmin20,2.7733132
+alpha_diag,full,four families pooled,"M1, a = 1",lo_xmin5,2.5610557
+alpha_diag,full,four families pooled,"M1, a = 1",n_edges_short,0
+alpha_diag,full,four families pooled,"M1, a = 1",n_fallback_slots,0
+alpha_diag,full,four families pooled,"M1, a = 1",n_m_capped,0
+alpha_diag,full,four families pooled,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,full,four families pooled,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,full,four families pooled,"M1, a = 1",n_tail_xmin20,1946
+alpha_diag,full,four families pooled,"M1, a = 1",n_tail_xmin5,20778.5
+alpha_diag,full,four families pooled,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,full,four families pooled,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,full,four families pooled,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,full,four families pooled,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,full,four families pooled,"M1, measured a",a,0.053619852
+alpha_diag,full,four families pooled,"M1, measured a",alpha_xmin20,1.9735054
+alpha_diag,full,four families pooled,"M1, measured a",alpha_xmin5,1.9692403
+alpha_diag,full,four families pooled,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,full,four families pooled,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,full,four families pooled,"M1, measured a",hi_xmin20,2.0195745
+alpha_diag,full,four families pooled,"M1, measured a",hi_xmin5,2.0024967
+alpha_diag,full,four families pooled,"M1, measured a",lo_xmin20,1.9347911
+alpha_diag,full,four families pooled,"M1, measured a",lo_xmin5,1.948415
+alpha_diag,full,four families pooled,"M1, measured a",n_networks_xmin20,100
+alpha_diag,full,four families pooled,"M1, measured a",n_networks_xmin5,100
+alpha_diag,full,four families pooled,"M1, measured a",n_tail_xmin20,1002.5
+alpha_diag,full,four families pooled,"M1, measured a",n_tail_xmin5,4188
+alpha_diag,full,four families pooled,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,full,four families pooled,"M1, measured a",share_at_or_below_real_xmin5,0.02
+alpha_diag,full,four families pooled,"M1, measured a",without_fit_xmin20,0
+alpha_diag,full,four families pooled,"M1, measured a",without_fit_xmin5,0
+alpha_diag,full,four families pooled,real,alpha_xmin20,1.7356763
+alpha_diag,full,four families pooled,real,alpha_xmin5,1.9401191
+alpha_diag,full,four families pooled,real,n_models,419058
+alpha_diag,full,four families pooled,real,n_tail_xmin20,1013
+alpha_diag,full,four families pooled,real,n_tail_xmin5,4481
+alpha_diag,full,four families pooled,real,se_xmin20,0.02311437
+alpha_diag,full,four families pooled,real,se_xmin5,0.014044148
+alpha_diag,full,whole network,real,alpha_xmin20,1.8246484
+alpha_diag,full,whole network,real,alpha_xmin5,1.9341656
+alpha_diag,full,whole network,real,n_models,968595
+alpha_diag,full,whole network,real,n_tail_xmin20,3256
+alpha_diag,full,whole network,real,n_tail_xmin5,13282
+alpha_diag,full,whole network,real,se_xmin20,0.014451955
+alpha_diag,full,whole network,real,se_xmin5,0.0081057299
+alpha_diag,full,whole network,real,tail_share_outside_families_xmin20,0.68888206
+alpha_diag,full,whole network,real,tail_share_outside_families_xmin5,0.66262611
+alpha_diag,no_swarm,Gemma,"M1, a = 1",a,1
+alpha_diag,no_swarm,Gemma,"M1, a = 1",alpha_xmin20,2.8270838
+alpha_diag,no_swarm,Gemma,"M1, a = 1",alpha_xmin5,2.5408018
+alpha_diag,no_swarm,Gemma,"M1, a = 1",at_upper_end_xmin20,3
+alpha_diag,no_swarm,Gemma,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",hi_xmin20,2.9996909
+alpha_diag,no_swarm,Gemma,"M1, a = 1",hi_xmin5,2.5781791
+alpha_diag,no_swarm,Gemma,"M1, a = 1",lo_xmin20,2.6618514
+alpha_diag,no_swarm,Gemma,"M1, a = 1",lo_xmin5,2.4921233
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_edges_short,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_fallback_slots,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_m_capped,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_tail_xmin20,200
+alpha_diag,no_swarm,Gemma,"M1, a = 1",n_tail_xmin5,2034
+alpha_diag,no_swarm,Gemma,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,no_swarm,Gemma,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,no_swarm,Gemma,"M1, measured a",a,0.15934506
+alpha_diag,no_swarm,Gemma,"M1, measured a",alpha_xmin20,2.0784801
+alpha_diag,no_swarm,Gemma,"M1, measured a",alpha_xmin5,2.0258275
+alpha_diag,no_swarm,Gemma,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,no_swarm,Gemma,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Gemma,"M1, measured a",hi_xmin20,2.1981191
+alpha_diag,no_swarm,Gemma,"M1, measured a",hi_xmin5,2.098147
+alpha_diag,no_swarm,Gemma,"M1, measured a",lo_xmin20,1.9958119
+alpha_diag,no_swarm,Gemma,"M1, measured a",lo_xmin5,1.9845151
+alpha_diag,no_swarm,Gemma,"M1, measured a",n_networks_xmin20,100
+alpha_diag,no_swarm,Gemma,"M1, measured a",n_networks_xmin5,100
+alpha_diag,no_swarm,Gemma,"M1, measured a",n_tail_xmin20,209
+alpha_diag,no_swarm,Gemma,"M1, measured a",n_tail_xmin5,932.5
+alpha_diag,no_swarm,Gemma,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Gemma,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,Gemma,"M1, measured a",without_fit_xmin20,0
+alpha_diag,no_swarm,Gemma,"M1, measured a",without_fit_xmin5,0
+alpha_diag,no_swarm,Gemma,real,alpha_xmin20,1.6996215
+alpha_diag,no_swarm,Gemma,real,alpha_xmin5,1.9363361
+alpha_diag,no_swarm,Gemma,real,n_models,40965
+alpha_diag,no_swarm,Gemma,real,n_tail_xmin20,142
+alpha_diag,no_swarm,Gemma,real,n_tail_xmin5,633
+alpha_diag,no_swarm,Gemma,real,se_xmin20,0.058710932
+alpha_diag,no_swarm,Gemma,real,se_xmin5,0.037216019
+alpha_diag,no_swarm,Llama,"M1, a = 1",a,1
+alpha_diag,no_swarm,Llama,"M1, a = 1",alpha_xmin20,2.838938
+alpha_diag,no_swarm,Llama,"M1, a = 1",alpha_xmin5,2.5506422
+alpha_diag,no_swarm,Llama,"M1, a = 1",at_upper_end_xmin20,3
+alpha_diag,no_swarm,Llama,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",hi_xmin20,2.9958261
+alpha_diag,no_swarm,Llama,"M1, a = 1",hi_xmin5,2.5850834
+alpha_diag,no_swarm,Llama,"M1, a = 1",lo_xmin20,2.7241918
+alpha_diag,no_swarm,Llama,"M1, a = 1",lo_xmin5,2.5231655
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_edges_short,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_fallback_slots,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_m_capped,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_tail_xmin20,351.5
+alpha_diag,no_swarm,Llama,"M1, a = 1",n_tail_xmin5,3649
+alpha_diag,no_swarm,Llama,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,no_swarm,Llama,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,no_swarm,Llama,"M1, measured a",a,0.11932766
+alpha_diag,no_swarm,Llama,"M1, measured a",alpha_xmin20,2.0303132
+alpha_diag,no_swarm,Llama,"M1, measured a",alpha_xmin5,2.002685
+alpha_diag,no_swarm,Llama,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,no_swarm,Llama,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Llama,"M1, measured a",hi_xmin20,2.1237039
+alpha_diag,no_swarm,Llama,"M1, measured a",hi_xmin5,2.0443559
+alpha_diag,no_swarm,Llama,"M1, measured a",lo_xmin20,1.9458046
+alpha_diag,no_swarm,Llama,"M1, measured a",lo_xmin5,1.95805
+alpha_diag,no_swarm,Llama,"M1, measured a",n_networks_xmin20,100
+alpha_diag,no_swarm,Llama,"M1, measured a",n_networks_xmin5,100
+alpha_diag,no_swarm,Llama,"M1, measured a",n_tail_xmin20,317
+alpha_diag,no_swarm,Llama,"M1, measured a",n_tail_xmin5,1374.5
+alpha_diag,no_swarm,Llama,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Llama,"M1, measured a",share_at_or_below_real_xmin5,0.4
+alpha_diag,no_swarm,Llama,"M1, measured a",without_fit_xmin20,0
+alpha_diag,no_swarm,Llama,"M1, measured a",without_fit_xmin5,0
+alpha_diag,no_swarm,Llama,real,alpha_xmin20,1.7697572
+alpha_diag,no_swarm,Llama,real,alpha_xmin5,1.9987869
+alpha_diag,no_swarm,Llama,real,n_models,69634
+alpha_diag,no_swarm,Llama,real,n_tail_xmin20,203
+alpha_diag,no_swarm,Llama,real,n_tail_xmin5,1001
+alpha_diag,no_swarm,Llama,real,se_xmin20,0.054026364
+alpha_diag,no_swarm,Llama,real,se_xmin5,0.031568636
+alpha_diag,no_swarm,Mistral,"M1, a = 1",a,1
+alpha_diag,no_swarm,Mistral,"M1, a = 1",alpha_xmin20,2.8416322
+alpha_diag,no_swarm,Mistral,"M1, a = 1",alpha_xmin5,2.5418337
+alpha_diag,no_swarm,Mistral,"M1, a = 1",at_upper_end_xmin20,6
+alpha_diag,no_swarm,Mistral,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",hi_xmin20,3
+alpha_diag,no_swarm,Mistral,"M1, a = 1",hi_xmin5,2.585048
+alpha_diag,no_swarm,Mistral,"M1, a = 1",lo_xmin20,2.6930248
+alpha_diag,no_swarm,Mistral,"M1, a = 1",lo_xmin5,2.503278
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_edges_short,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_fallback_slots,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_m_capped,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_tail_xmin20,174
+alpha_diag,no_swarm,Mistral,"M1, a = 1",n_tail_xmin5,1781.5
+alpha_diag,no_swarm,Mistral,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,no_swarm,Mistral,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,no_swarm,Mistral,"M1, measured a",a,0.12538339
+alpha_diag,no_swarm,Mistral,"M1, measured a",alpha_xmin20,2.0493895
+alpha_diag,no_swarm,Mistral,"M1, measured a",alpha_xmin5,2.0045617
+alpha_diag,no_swarm,Mistral,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,no_swarm,Mistral,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Mistral,"M1, measured a",hi_xmin20,2.199011
+alpha_diag,no_swarm,Mistral,"M1, measured a",hi_xmin5,2.0559197
+alpha_diag,no_swarm,Mistral,"M1, measured a",lo_xmin20,1.9058826
+alpha_diag,no_swarm,Mistral,"M1, measured a",lo_xmin5,1.9596022
+alpha_diag,no_swarm,Mistral,"M1, measured a",n_networks_xmin20,100
+alpha_diag,no_swarm,Mistral,"M1, measured a",n_networks_xmin5,100
+alpha_diag,no_swarm,Mistral,"M1, measured a",n_tail_xmin20,166
+alpha_diag,no_swarm,Mistral,"M1, measured a",n_tail_xmin5,712.5
+alpha_diag,no_swarm,Mistral,"M1, measured a",share_at_or_below_real_xmin20,0.05
+alpha_diag,no_swarm,Mistral,"M1, measured a",share_at_or_below_real_xmin5,0.83
+alpha_diag,no_swarm,Mistral,"M1, measured a",without_fit_xmin20,0
+alpha_diag,no_swarm,Mistral,"M1, measured a",without_fit_xmin5,0
+alpha_diag,no_swarm,Mistral,real,alpha_xmin20,1.9393749
+alpha_diag,no_swarm,Mistral,real,alpha_xmin5,2.0357747
+alpha_diag,no_swarm,Mistral,real,n_models,32872
+alpha_diag,no_swarm,Mistral,real,n_tail_xmin20,163
+alpha_diag,no_swarm,Mistral,real,n_tail_xmin5,812
+alpha_diag,no_swarm,Mistral,real,se_xmin20,0.073577519
+alpha_diag,no_swarm,Mistral,real,se_xmin5,0.036348568
+alpha_diag,no_swarm,Qwen,"M1, a = 1",a,1
+alpha_diag,no_swarm,Qwen,"M1, a = 1",alpha_xmin20,2.8388292
+alpha_diag,no_swarm,Qwen,"M1, a = 1",alpha_xmin5,2.5494356
+alpha_diag,no_swarm,Qwen,"M1, a = 1",at_upper_end_xmin20,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",hi_xmin20,2.921348
+alpha_diag,no_swarm,Qwen,"M1, a = 1",hi_xmin5,2.5701372
+alpha_diag,no_swarm,Qwen,"M1, a = 1",lo_xmin20,2.764954
+alpha_diag,no_swarm,Qwen,"M1, a = 1",lo_xmin5,2.5282854
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_edges_short,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_fallback_slots,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_m_capped,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_tail_xmin20,827.5
+alpha_diag,no_swarm,Qwen,"M1, a = 1",n_tail_xmin5,8458.5
+alpha_diag,no_swarm,Qwen,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,no_swarm,Qwen,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,no_swarm,Qwen,"M1, measured a",a,0.1049615
+alpha_diag,no_swarm,Qwen,"M1, measured a",alpha_xmin20,2.023006
+alpha_diag,no_swarm,Qwen,"M1, measured a",alpha_xmin5,1.996226
+alpha_diag,no_swarm,Qwen,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,no_swarm,Qwen,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,no_swarm,Qwen,"M1, measured a",hi_xmin20,2.0854391
+alpha_diag,no_swarm,Qwen,"M1, measured a",hi_xmin5,2.0213556
+alpha_diag,no_swarm,Qwen,"M1, measured a",lo_xmin20,1.9624592
+alpha_diag,no_swarm,Qwen,"M1, measured a",lo_xmin5,1.9677519
+alpha_diag,no_swarm,Qwen,"M1, measured a",n_networks_xmin20,100
+alpha_diag,no_swarm,Qwen,"M1, measured a",n_networks_xmin5,100
+alpha_diag,no_swarm,Qwen,"M1, measured a",n_tail_xmin20,675
+alpha_diag,no_swarm,Qwen,"M1, measured a",n_tail_xmin5,2888.5
+alpha_diag,no_swarm,Qwen,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,Qwen,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,Qwen,"M1, measured a",without_fit_xmin20,0
+alpha_diag,no_swarm,Qwen,"M1, measured a",without_fit_xmin5,0
+alpha_diag,no_swarm,Qwen,real,alpha_xmin20,1.7118984
+alpha_diag,no_swarm,Qwen,real,alpha_xmin5,1.8939199
+alpha_diag,no_swarm,Qwen,real,n_models,173061
+alpha_diag,no_swarm,Qwen,real,n_tail_xmin20,505
+alpha_diag,no_swarm,Qwen,real,n_tail_xmin5,2035
+alpha_diag,no_swarm,Qwen,real,se_xmin20,0.031679062
+alpha_diag,no_swarm,Qwen,real,se_xmin5,0.019816018
+alpha_diag,no_swarm,base:Gemma-2-9B,real,alpha_xmin20,
+alpha_diag,no_swarm,base:Gemma-2-9B,real,alpha_xmin5,2.0693968
+alpha_diag,no_swarm,base:Gemma-2-9B,real,n_models,5189
+alpha_diag,no_swarm,base:Gemma-2-9B,real,n_tail_xmin20,26
+alpha_diag,no_swarm,base:Gemma-2-9B,real,n_tail_xmin5,117
+alpha_diag,no_swarm,base:Gemma-2-9B,real,se_xmin20,
+alpha_diag,no_swarm,base:Gemma-2-9B,real,se_xmin5,0.098865768
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,alpha_xmin20,
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,alpha_xmin5,2.1439088
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,n_models,21946
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,n_tail_xmin20,45
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,n_tail_xmin5,277
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,se_xmin20,
+alpha_diag,no_swarm,base:Llama-3.1-8B,real,se_xmin5,0.068730816
+alpha_diag,no_swarm,base:Mistral-7B,real,alpha_xmin20,
+alpha_diag,no_swarm,base:Mistral-7B,real,alpha_xmin5,1.9876995
+alpha_diag,no_swarm,base:Mistral-7B,real,n_models,15107
+alpha_diag,no_swarm,base:Mistral-7B,real,n_tail_xmin20,29
+alpha_diag,no_swarm,base:Mistral-7B,real,n_tail_xmin5,181
+alpha_diag,no_swarm,base:Mistral-7B,real,se_xmin20,
+alpha_diag,no_swarm,base:Mistral-7B,real,se_xmin5,0.073415127
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,alpha_xmin20,
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,alpha_xmin5,1.9747163
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,n_models,23266
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,n_tail_xmin20,36
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,n_tail_xmin5,201
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,se_xmin20,
+alpha_diag,no_swarm,base:Qwen2.5-7B,real,se_xmin5,0.068751187
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",a,1
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",alpha_xmin20,2.8224027
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",alpha_xmin5,2.5438297
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",at_upper_end_xmin20,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",hi_xmin20,2.8885881
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",hi_xmin5,2.5593215
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",lo_xmin20,2.7664269
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",lo_xmin5,2.5323768
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_edges_short,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_fallback_slots,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_m_capped,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_tail_xmin20,1562.5
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",n_tail_xmin5,15911.5
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,no_swarm,four families pooled,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,no_swarm,four families pooled,"M1, measured a",a,0.10130509
+alpha_diag,no_swarm,four families pooled,"M1, measured a",alpha_xmin20,2.0349329
+alpha_diag,no_swarm,four families pooled,"M1, measured a",alpha_xmin5,1.9967629
+alpha_diag,no_swarm,four families pooled,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,no_swarm,four families pooled,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,no_swarm,four families pooled,"M1, measured a",hi_xmin20,2.0733478
+alpha_diag,no_swarm,four families pooled,"M1, measured a",hi_xmin5,2.024191
+alpha_diag,no_swarm,four families pooled,"M1, measured a",lo_xmin20,1.9790594
+alpha_diag,no_swarm,four families pooled,"M1, measured a",lo_xmin5,1.9762473
+alpha_diag,no_swarm,four families pooled,"M1, measured a",n_networks_xmin20,100
+alpha_diag,no_swarm,four families pooled,"M1, measured a",n_networks_xmin5,100
+alpha_diag,no_swarm,four families pooled,"M1, measured a",n_tail_xmin20,1217.5
+alpha_diag,no_swarm,four families pooled,"M1, measured a",n_tail_xmin5,5229.5
+alpha_diag,no_swarm,four families pooled,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,no_swarm,four families pooled,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,no_swarm,four families pooled,"M1, measured a",without_fit_xmin20,0
+alpha_diag,no_swarm,four families pooled,"M1, measured a",without_fit_xmin5,0
+alpha_diag,no_swarm,four families pooled,real,alpha_xmin20,1.7506056
+alpha_diag,no_swarm,four families pooled,real,alpha_xmin5,1.9456224
+alpha_diag,no_swarm,four families pooled,real,n_models,316423
+alpha_diag,no_swarm,four families pooled,real,n_tail_xmin20,1013
+alpha_diag,no_swarm,four families pooled,real,n_tail_xmin5,4481
+alpha_diag,no_swarm,four families pooled,real,se_xmin20,0.023583435
+alpha_diag,no_swarm,four families pooled,real,se_xmin5,0.01412636
+alpha_diag,no_swarm,whole network,real,alpha_xmin20,1.8304084
+alpha_diag,no_swarm,whole network,real,alpha_xmin5,1.9360559
+alpha_diag,no_swarm,whole network,real,n_models,865960
+alpha_diag,no_swarm,whole network,real,n_tail_xmin20,3256
+alpha_diag,no_swarm,whole network,real,n_tail_xmin5,13282
+alpha_diag,no_swarm,whole network,real,se_xmin20,0.0145529
+alpha_diag,no_swarm,whole network,real,se_xmin5,0.0081221321
+alpha_diag,no_swarm,whole network,real,tail_share_outside_families_xmin20,0.68888206
+alpha_diag,no_swarm,whole network,real,tail_share_outside_families_xmin5,0.66262611
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",a,1
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",alpha_xmin20,2.8709087
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",alpha_xmin5,2.5836657
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",at_upper_end_xmin20,4
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",hi_xmin20,3
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",hi_xmin5,2.6196785
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",lo_xmin20,2.7238023
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",lo_xmin5,2.5550971
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_edges_short,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_fallback_slots,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_m_capped,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_tail_xmin20,276
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",n_tail_xmin5,3003
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Gemma,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",a,0.04895492
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",alpha_xmin20,1.9557003
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",alpha_xmin5,1.9753166
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",hi_xmin20,2.0972369
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",hi_xmin5,2.0476035
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",lo_xmin20,1.8457
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",lo_xmin5,1.8996186
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",n_tail_xmin20,136
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",n_tail_xmin5,572
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Gemma,"M1, measured a",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Gemma,real,alpha_xmin20,1.5908152
+alpha_diag,quant_collapsed,Gemma,real,alpha_xmin5,1.6938759
+alpha_diag,quant_collapsed,Gemma,real,n_models,61253
+alpha_diag,quant_collapsed,Gemma,real,n_tail_xmin20,88
+alpha_diag,quant_collapsed,Gemma,real,n_tail_xmin5,258
+alpha_diag,quant_collapsed,Gemma,real,se_xmin20,0.062981114
+alpha_diag,quant_collapsed,Gemma,real,se_xmin5,0.043198827
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",a,1
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",alpha_xmin20,2.8479585
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",alpha_xmin5,2.5370277
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",at_upper_end_xmin20,1
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",hi_xmin20,2.9826711
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",hi_xmin5,2.5755166
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",lo_xmin20,2.6979495
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",lo_xmin5,2.5060393
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_edges_short,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_fallback_slots,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_m_capped,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_tail_xmin20,284
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",n_tail_xmin5,2870.5
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Llama,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Llama,"M1, measured a",a,0.064201212
+alpha_diag,quant_collapsed,Llama,"M1, measured a",alpha_xmin20,1.9659254
+alpha_diag,quant_collapsed,Llama,"M1, measured a",alpha_xmin5,1.9319685
+alpha_diag,quant_collapsed,Llama,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,Llama,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Llama,"M1, measured a",hi_xmin20,2.0726515
+alpha_diag,quant_collapsed,Llama,"M1, measured a",hi_xmin5,1.9784895
+alpha_diag,quant_collapsed,Llama,"M1, measured a",lo_xmin20,1.8369237
+alpha_diag,quant_collapsed,Llama,"M1, measured a",lo_xmin5,1.8769902
+alpha_diag,quant_collapsed,Llama,"M1, measured a",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Llama,"M1, measured a",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Llama,"M1, measured a",n_tail_xmin20,177.5
+alpha_diag,quant_collapsed,Llama,"M1, measured a",n_tail_xmin5,695
+alpha_diag,quant_collapsed,Llama,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Llama,"M1, measured a",share_at_or_below_real_xmin5,0.11
+alpha_diag,quant_collapsed,Llama,"M1, measured a",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Llama,"M1, measured a",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Llama,real,alpha_xmin20,1.7059018
+alpha_diag,quant_collapsed,Llama,real,alpha_xmin5,1.8941789
+alpha_diag,quant_collapsed,Llama,real,n_models,53064
+alpha_diag,quant_collapsed,Llama,real,n_tail_xmin20,133
+alpha_diag,quant_collapsed,Llama,real,n_tail_xmin5,556
+alpha_diag,quant_collapsed,Llama,real,se_xmin20,0.061209446
+alpha_diag,quant_collapsed,Llama,real,se_xmin5,0.037921632
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",a,1
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",alpha_xmin20,2.851503
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",alpha_xmin5,2.5298183
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",at_upper_end_xmin20,8
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",hi_xmin20,3
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",hi_xmin5,2.5958898
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",lo_xmin20,2.6899879
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",lo_xmin5,2.484821
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_edges_short,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_fallback_slots,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_m_capped,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_tail_xmin20,125.5
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",n_tail_xmin5,1262.5
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Mistral,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",a,0.11687333
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",alpha_xmin20,2.0286132
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",alpha_xmin5,1.986744
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",hi_xmin20,2.1783029
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",hi_xmin5,2.0363548
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",lo_xmin20,1.9133293
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",lo_xmin5,1.9211975
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",n_tail_xmin20,117
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",n_tail_xmin5,493
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",share_at_or_below_real_xmin20,0.16
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Mistral,"M1, measured a",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Mistral,real,alpha_xmin20,1.960756
+alpha_diag,quant_collapsed,Mistral,real,alpha_xmin5,1.8897789
+alpha_diag,quant_collapsed,Mistral,real,n_models,22077
+alpha_diag,quant_collapsed,Mistral,real,n_tail_xmin20,107
+alpha_diag,quant_collapsed,Mistral,real,n_tail_xmin5,398
+alpha_diag,quant_collapsed,Mistral,real,se_xmin20,0.092879786
+alpha_diag,quant_collapsed,Mistral,real,se_xmin5,0.044600588
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",a,1
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",alpha_xmin20,2.8599165
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",alpha_xmin5,2.5810029
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",hi_xmin20,2.9246438
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",hi_xmin5,2.5976691
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",lo_xmin20,2.7941786
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",lo_xmin5,2.5565761
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_edges_short,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_fallback_slots,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_m_capped,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_tail_xmin20,897
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",n_tail_xmin5,9666
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Qwen,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",a,0.010006208
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",alpha_xmin20,1.8730526
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",alpha_xmin5,1.8958538
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",hi_xmin20,1.9900637
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",hi_xmin5,1.977754
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",lo_xmin20,1.7739515
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",lo_xmin5,1.8274522
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",n_networks_xmin20,100
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",n_networks_xmin5,100
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",n_tail_xmin20,131
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",n_tail_xmin5,500
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",without_fit_xmin20,0
+alpha_diag,quant_collapsed,Qwen,"M1, measured a",without_fit_xmin5,0
+alpha_diag,quant_collapsed,Qwen,real,alpha_xmin20,1.5225676
+alpha_diag,quant_collapsed,Qwen,real,alpha_xmin5,1.6855855
+alpha_diag,quant_collapsed,Qwen,real,n_models,196913
+alpha_diag,quant_collapsed,Qwen,real,n_tail_xmin20,270
+alpha_diag,quant_collapsed,Qwen,real,n_tail_xmin5,866
+alpha_diag,quant_collapsed,Qwen,real,se_xmin20,0.031802452
+alpha_diag,quant_collapsed,Qwen,real,se_xmin5,0.023297143
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,alpha_xmin20,
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,alpha_xmin5,1.9038615
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,n_models,3515
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,n_tail_xmin20,22
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,n_tail_xmin5,66
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,se_xmin20,
+alpha_diag,quant_collapsed,base:Gemma-2-9B,real,se_xmin5,0.11125766
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,alpha_xmin20,
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,alpha_xmin5,2.0527735
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,n_models,16841
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,n_tail_xmin20,27
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,n_tail_xmin5,129
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,se_xmin20,
+alpha_diag,quant_collapsed,base:Llama-3.1-8B,real,se_xmin5,0.09269154
+alpha_diag,quant_collapsed,base:Mistral-7B,real,alpha_xmin20,
+alpha_diag,quant_collapsed,base:Mistral-7B,real,alpha_xmin5,1.7807256
+alpha_diag,quant_collapsed,base:Mistral-7B,real,n_models,12782
+alpha_diag,quant_collapsed,base:Mistral-7B,real,n_tail_xmin20,21
+alpha_diag,quant_collapsed,base:Mistral-7B,real,n_tail_xmin5,97
+alpha_diag,quant_collapsed,base:Mistral-7B,real,se_xmin20,
+alpha_diag,quant_collapsed,base:Mistral-7B,real,se_xmin5,0.079270673
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,alpha_xmin20,
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,alpha_xmin5,1.833446
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,n_models,19756
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,n_tail_xmin20,21
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,n_tail_xmin5,101
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,se_xmin20,
+alpha_diag,quant_collapsed,base:Qwen2.5-7B,real,se_xmin5,0.082930977
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",a,1
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",alpha_xmin20,2.8255828
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",alpha_xmin5,2.5750059
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",hi_xmin20,2.8850851
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",hi_xmin5,2.5883255
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",lo_xmin20,2.7648348
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",lo_xmin5,2.5567498
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_edges_short,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_fallback_slots,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_m_capped,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_networks_xmin20,100
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_networks_xmin5,100
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_tail_xmin20,1573
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",n_tail_xmin5,16671.5
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",without_fit_xmin20,0
+alpha_diag,quant_collapsed,four families pooled,"M1, a = 1",without_fit_xmin5,0
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",a,0.022879367
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",alpha_xmin20,1.8701646
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",alpha_xmin5,1.9045826
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",at_upper_end_xmin20,0
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",at_upper_end_xmin5,0
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",hi_xmin20,1.9482014
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",hi_xmin5,1.9469143
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",lo_xmin20,1.8182619
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",lo_xmin5,1.8528737
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",n_networks_xmin20,100
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",n_networks_xmin5,100
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",n_tail_xmin20,445.5
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",n_tail_xmin5,1700
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",share_at_or_below_real_xmin20,0
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",share_at_or_below_real_xmin5,0
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",without_fit_xmin20,0
+alpha_diag,quant_collapsed,four families pooled,"M1, measured a",without_fit_xmin5,0
+alpha_diag,quant_collapsed,four families pooled,real,alpha_xmin20,1.619427
+alpha_diag,quant_collapsed,four families pooled,real,alpha_xmin5,1.7684152
+alpha_diag,quant_collapsed,four families pooled,real,n_models,333215
+alpha_diag,quant_collapsed,four families pooled,real,n_tail_xmin20,598
+alpha_diag,quant_collapsed,four families pooled,real,n_tail_xmin5,2078
+alpha_diag,quant_collapsed,four families pooled,real,se_xmin20,0.025330252
+alpha_diag,quant_collapsed,four families pooled,real,se_xmin5,0.016856725
+alpha_diag,quant_collapsed,whole network,real,alpha_xmin20,1.7412116
+alpha_diag,quant_collapsed,whole network,real,alpha_xmin5,1.807759
+alpha_diag,quant_collapsed,whole network,real,n_models,770303
+alpha_diag,quant_collapsed,whole network,real,n_tail_xmin20,2255
+alpha_diag,quant_collapsed,whole network,real,n_tail_xmin5,7683
+alpha_diag,quant_collapsed,whole network,real,se_xmin20,0.015608779
+alpha_diag,quant_collapsed,whole network,real,se_xmin5,0.0092154467
+alpha_diag,quant_collapsed,whole network,real,tail_share_outside_families_xmin20,0.73481153
+alpha_diag,quant_collapsed,whole network,real,tail_share_outside_families_xmin5,0.72953273
