@@ -28,19 +28,19 @@ The answer does not say why a builder picks one parent and not another. [robustn
 
 **What we asked.** Before we measure anything, we must say what counts as one model choosing another. Every later step uses these rules.
 
-**What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We read only the frozen data files of the project and never go back to the Hub for a newer state. A new snapshot would change the numbers each time.
+**What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We study the four families together. We read only the frozen data files of the project and never go back to the Hub for a newer state. A new snapshot would change the numbers each time.
 
 We count links from July 2023 to the end of October 2026, in each of the three versions. `no_swarm` is our headline, because a swarm is the decision of one person and not of many separate builders. `full` shows what happens when we keep the swarms. `quant_collapsed` is there because some services make compressed copies of whatever is popular. Those copies could look like many people choosing.
 
-We also need to know from when a parent could be chosen. Some parents have no upload date, or a date after their first child. Such a parent counts from the moment its first child arrives, and we do not count that child. Otherwise each of these parents would seem to have been chosen while it had no children.
+We also need to know from when a parent could be chosen. Some parents still have no upload date, or a date after their first child. Such a parent counts from the moment its first child arrives, and we do not count that child. Otherwise each of these parents would seem to have been chosen while it had no children.
 
 The four base models came out at different times. So we compare each of them over its first 25 months only.
 
 The official parents come from a fixed list: a model of one of the four families, uploaded by that family's own publisher. The rule does not look at downloads, likes or numbers of children. We froze the list after early trial fits that had used the same rule, and we did not change it.
 
-Downloads, likes, model sizes and missing upload dates are not in the frozen files. We fetched them once from the Hub and froze them too.
+For later steps we needed more than the frozen files hold: downloads of all time, model sizes and some missing upload dates. We fetched these once from the Hub and froze them too.
 
-**What we found.** These rules give us three networks. `no_swarm` has {{models_no_swarm}} models and {{links_no_swarm}} links. `full` has {{models_full}} models and {{links_full}} links. The official list holds {{official_no_swarm}} models.
+**What we found.** Taken together, the four families have {{models_no_swarm}} models and {{links_no_swarm}} links on `no_swarm`, and {{models_full}} models and {{links_full}} links on `full`. The official list holds {{official_no_swarm}} models.
 
 **What changed our mind.**
 
@@ -92,7 +92,7 @@ A kernel by number of children alone cannot tell popularity apart from age or fi
 
 **What we asked.** A rising kernel does not have to mean that popularity draws children. Popular models may simply be older, or better. We asked whether the rise stays when we take out age, and then the differences between models.
 
-**What we did, and why.** First, age. We put each model's waiting time into five age classes, from under 30 days to over 365 days. Then we fit one beta that compares only models of the same age class. To see what chance would give, we also shuffle. Each new child goes at random to a model of the same age class and month, whatever its number of children. If age and month alone made the kernel rise, the shuffled data would rise too.
+**What we did, and why.** First, age. We put each model's waiting time into five age bins (ranges of age), from under 30 days to over 365 days. Then we fit one beta that compares only models of the same age bin. To see what chance would give, we also shuffle. Each new child goes at random to a model of the same age bin and month, whatever its number of children. If age and month alone made the kernel rise, the shuffled data would rise too.
 
 Second, the model itself. We give every model its own factor. Then each model is compared only with itself, at times when it had few children and times when it had more. We call this the within-model value. It is biased: even on simulated networks built with beta one, it does not give one. So we do not read it as an exponent. We read it by comparing it with the same value on simulated networks that have popularity, with and without fitness.
 
@@ -102,7 +102,7 @@ The within-model value is {{fe_no_swarm}} on `no_swarm`, {{fe_full}} on `full` a
 
 **What changed our mind.** We read the kernel as growth in proportion. Once age is in the picture, beta is above one on all three versions. So "in proportion" describes the kernel by number of children alone, not the kernel among models of the same age.
 
-**What this does not show.** The shuffle only shows that age and month alone do not make the rise. It says nothing about fitness. The age classes are wide, so some effect of age can remain inside a class. The within-model value is a number to compare, not an exponent.
+**What this does not show.** The shuffle only shows that age and month alone do not make the rise. It says nothing about fitness. The age bins are wide, so some effect of age can remain inside a bin. The within-model value is a number to compare, not an exponent.
 
 ## Step four: Do some models attract more than their popularity explains?
 
@@ -120,7 +120,7 @@ We wrote this rule into code before the first real fitness run. Fitness without 
 
 Both tests say yes on all three versions, and the rule reads popularity beside fitness. So on `full`, `no_swarm` and `quant_collapsed` its answer is popularity and fitness. Step six shows why we do not stop there.
 
-We give eta model by model only for models with at least 10 children. On `no_swarm` they receive {{hit_share_no_swarm}} of all new children. There, eta rises with downloads per day (rank correlation {{rho_downloads}}, where zero means no relation). It falls with model size ({{rho_size}}), and it is a little higher for official models ({{rho_official}}).
+We give eta model by model only for models with at least 10 children. On `no_swarm` they receive {{hit_share_no_swarm}} of all new children. There, eta rises with downloads per day since upload (rank correlation {{rho_downloads}}, where zero means no relation). It falls with model size ({{rho_size}}), and it is a little higher for official models ({{rho_official}}).
 
 **What changed our mind.**
 
@@ -131,3 +131,77 @@ The second version still failed: it {{rule_two}} runs correctly. We then made th
 **What this does not show.** The rule was not written blind. Before it was fixed, an early trial had looked at phi and the forecast gain on the real network. The thresholds came only from simulated networks. We also knew the kernel results, so only the question of fitness was still open.
 
 In the simulated networks each child chooses on its own. Real accounts often upload many children at once, which the thresholds do not allow for. The link between eta and downloads says little about why, since both follow popularity. The rule is made for the four families together, so it gives no answer for a single family or base model.
+
+## Step five: Do older models gain children more slowly?
+
+**What we asked.** Does a model gain new children more slowly as it gets older, beyond what its number of children explains? We call this aging.
+
+**What we did, and why.** Counting the new children of young models would not answer this. At any time most models are young, so even random choices would go mostly to young models. As in step two, we therefore set new children against waiting time, now for each age and number of children.
+
+We fit the kernel and an age curve together. The curve has one value for each of 12 age bins, from the first day to over two years. Each value tells how fast a model of that age gains children, compared with a model that is 30 to 60 days old.
+
+Such a curve can fall even where nothing ages. In a network with fitness and no popularity it falls too. So we grow simulated networks without aging, 20 of each kind, and fit the same curve to them. We claim aging for an age bin only where the real curve lies below nearly all networks of every kind. We test only bins older than 30 to 60 days.
+
+**What we found.**
+
+![The age curve on the three versions, with simulated networks without aging](aging_curve.png)
+
+Black is the real network, counting only parents with an upload date. The dashed orange line counts all parents and leads to the same claims. The coloured bands are the networks without aging. `M0` chooses at random, `M1` has popularity only, `M2_measured` has popularity and fitness, and `gamma` has fitness only. The top row fits beta with the curve, the bottom row holds it at one. Bars at the bottom mark the claimed ages.
+
+With beta free, we claim aging {{span_joint_no_swarm}}, on all three versions. On `no_swarm` the fitted beta is then {{aging_beta_no_swarm}} [{{aging_beta_lo_no_swarm}}, {{aging_beta_hi_no_swarm}}], higher than in step two. Take the speed of a model aged 30 to 60 days as one. From 60 to 90 days it is {{value_sixty}}, from 180 to 270 days {{value_half_year}}, and after 730 days {{value_two_years}}.
+
+With beta held at one, much less is left. We then claim aging {{span_fixed_full}} on `full` and `quant_collapsed`, and {{span_fixed_no_swarm}} on `no_swarm`. So the claim depends on letting beta move.
+
+The youngest bins stand far above the rest. The first days also hold the children that an uploader adds at launch, and we claim nothing there.
+
+**What changed our mind.**
+
+**The aging check failed first.** Before we trusted the curve, we built a known curve into simulated networks and asked our code to find it. The first run failed, mostly at the youngest ages. We found two reasons. Our simulator looked up ages only at the start of each time step, which concerns simulated networks alone. And we set one level per month, while uploads come in bursts. This touches the real curve too: a fit with one level per day moves it by at most {{month_shift}}. We kept the curve as it was.
+
+After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of {{tol_checks}} values, {{tol_misses}} missed by more than we allow, and {{interval_misses}} fell outside their intervals.
+
+**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive {{hit_share_aging_no_swarm}} of new children on `no_swarm`, {{hit_share_aging_full}} on `full` and {{hit_share_aging_quant_collapsed}} on `quant_collapsed`. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there.
+
+## Step six: Fitness, or only aging?
+
+**What we asked.** Step four found fitness, and step five found aging. Would our fitness rule read aging as fitness?
+
+**What we did, and why.** We had checked the rule only on networks that do not age. So we grew simulated networks with popularity and the measured age curve, and no fitness at all. We ran the unchanged rule on them. Before the run we wrote down the sentence that we would give if the rule read fitness there: popularity, plus fitness or aging that we cannot separate. Writing it first kept us from choosing kinder words after we had seen the result.
+
+We could have changed the rule to allow for age and reported its new answer. A rule changed at this point would not be a fair test, because we already knew its first answer. We do show a second reading with age in the kernel, but we give it no verdict.
+
+**What we found.** The rule read fitness in {{aging_called}} of the {{aging_networks}} networks without fitness. The other {{nofit_undetermined}} came out undetermined. Each version has {{nets_per_version}} of these networks. The rule read fitness in {{called_full}} on `full`, {{called_no_swarm}} on `no_swarm` and {{called_quant_collapsed}} on `quant_collapsed`.
+
+In the second reading, age is part of the kernel when we measure phi and the gain. On `no_swarm` phi is then {{aged_phi}}, against at most {{aged_phi_null}} in simulated networks without fitness. On all three versions, with beta free or at one, phi and the gain stay above those of such networks. This is consistent with differences between models that age does not explain. But the second reading has no verdict, and it does not change our sentence.
+
+**What changed our mind.**
+
+**Aging read as fitness.** Step four alone says popularity and fitness. This test showed that the rule gives the same answer for networks that only age. So we cannot claim fitness from that answer, and our main sentence says "fitness or aging".
+
+**What this does not show.** The test does not show that the real network has no fitness. It also does not show that aging produces the real phi. The simulated networks are far from the real one there. On `no_swarm` their phi averages {{sim_phi}}, against {{phi_no_swarm}}, and it is higher on the other versions too. Their aging is the same for every number of children. So we have not tested aging that differs between small and large models. They were grown with coarser time steps than in the check of step five, and we did not run them again. Networks grown from our fitted curves also fail to give back the measured beta, in {{beta_miss}} of {{beta_compare}} comparisons.
+
+## Step seven: Do the same models stay on top?
+
+**What we asked.** If popularity alone ruled, today's leaders would mostly stay leaders. Do they?
+
+**What we did, and why.** For each month we list the top 20 models by new children in that month. We count which share of the list was there the month before. We do the same on simulated networks without aging. We rank by the new children of the month, because a list by all children so far barely changes, even when children choose at random.
+
+We also look at who gets the new children, at one publisher of copies and at two new releases.
+
+**What we found.**
+
+![How much of the monthly top 20 stays from one month to the next](hub_turnover.png)
+
+The top row ranks by the new children of the month, the bottom row by all children so far. Black is the real network.
+
+On `no_swarm` the typical (median) share that stays is {{overlap_real}}. With popularity alone it is {{overlap_pop}}, and with fitness alone {{overlap_fit}}. Popularity together with fitness gives the same as popularity alone. So on all three versions the real list changes faster than popularity alone gives, and more slowly than fitness alone gives.
+
+In the last 12 months, models younger than 90 days got {{young_real}} of the new children. With popularity alone they would get {{young_pop}}. Early models still end with more children. The rank correlation between upload month and final number of children is {{month_rho}}, where a negative value means that later models have fewer. With popularity alone this link is far stronger, at {{month_rho_pop}}.
+
+Unsloth is one account, and many of its models are compressed copies of popular models. Its models are the parent in {{unsloth_share}} of the links on `full`. We compared the top 20 by all children on `full` and on `quant_collapsed`, where copies are merged. The two lists share {{top_both}} models. The first has {{top_only_full}} that the second lacks, and the second {{top_only_quant}} that the first lacks.
+
+We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5, with what popularity and age predict. On `no_swarm` all four intervals include zero, so we claim no shift there. On the other versions some do not.
+
+**What changed our mind.** Nothing in this step changed our mind.
+
+**What this does not show.** These are descriptions, with no verdict of their own. None of the simulated networks here ages, so we cannot say how much aging adds to the turnover.

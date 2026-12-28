@@ -1,11 +1,22 @@
 stage,version,family,series,name,value
 findings,,,,aging_called,28
 findings,,,,aging_networks,30
+findings,,,,beta_compare,27
+findings,,,,beta_miss,18
 findings,,,,fails_least,3
+findings,,,,interval_misses,0
+findings,,,,nofit_undetermined,2
 findings,,,,planted_passed,45
 findings,,,,planted_runs,45
 findings,,,,rule_one,labelled 46 of 50
 findings,,,,rule_two,labelled 47 of 50
+findings,,,,tol_checks,423
+findings,,,,tol_misses,0
+findings,,,,top_both,17
+findings,,,,top_only_full,3
+findings,,,,top_only_quant,3
+findings,,,headline,month_shift,0.066496777
+findings,full,,,unsloth_share,0.12700697
 findings,full,Qwen,all,pilot_beta,0.81638792
 findings,full,Qwen,all,qwen_all_beta_full,0.81638792
 findings,full,Qwen,all,qwen_all_hi_full,0.9901673
@@ -17,12 +28,16 @@ findings,full,Qwen,all,qwen_lo_full,0.92144044
 findings,full,Qwen,all,thin_parents_max,27
 findings,full,Qwen,all,thin_parents_min,2
 findings,full,Qwen,all,thin_share_full,0.43235542
+findings,full,pooled,,called_full,9
+findings,full,pooled,,hit_share_aging_full,0.67444613
 findings,full,pooled,all,age_beta_full,1.2533463
 findings,full,pooled,all,all_beta_full,0.88422111
 findings,full,pooled,all,beta_full,1.0119652
 findings,full,pooled,all,fe_full,0.68302207
+findings,full,pooled,headline,span_fixed_full,from 60 to 90 days
 findings,full,pooled,real,links_full,433551
 findings,full,pooled,real,models_full,419058
+findings,no_swarm,,,nets_per_version,10
 findings,no_swarm,,,official_no_swarm,646
 findings,no_swarm,,asserted,rule_right,48
 findings,no_swarm,,asserted,rule_undetermined,2
@@ -30,8 +45,17 @@ findings,no_swarm,Gemma-2-9B,all,gemma_base_hi_no_swarm,2.4624484
 findings,no_swarm,Gemma-2-9B,all,gemma_base_lo_no_swarm,0.1959487
 findings,no_swarm,bases,all,base_beta_max_no_swarm,1.1539764
 findings,no_swarm,bases,all,base_beta_min_no_swarm,0.67553535
+findings,no_swarm,pooled,,aged_phi,0.16931532
+findings,no_swarm,pooled,,aged_phi_null,0.0036915583
+findings,no_swarm,pooled,,aging_beta_hi_no_swarm,1.3711355
+findings,no_swarm,pooled,,aging_beta_lo_no_swarm,1.2510515
+findings,no_swarm,pooled,,aging_beta_no_swarm,1.3105917
+findings,no_swarm,pooled,,called_no_swarm,9
 findings,no_swarm,pooled,,gain_no_swarm,0.0738486
+findings,no_swarm,pooled,,hit_share_aging_no_swarm,0.86650844
 findings,no_swarm,pooled,,hit_share_no_swarm,0.83898773
+findings,no_swarm,pooled,,month_rho,-0.12025492
+findings,no_swarm,pooled,,month_rho_pop,-0.49799571
 findings,no_swarm,pooled,,official_p_no_swarm,0.0064625746
 findings,no_swarm,pooled,,phi_no_swarm,0.050309898
 findings,no_swarm,pooled,,phi_null_no_swarm,0.00037880852
@@ -39,6 +63,12 @@ findings,no_swarm,pooled,,rho_downloads,0.34350916
 findings,no_swarm,pooled,,rho_official,0.12744422
 findings,no_swarm,pooled,,rho_size,-0.12972878
 findings,no_swarm,pooled,,shuffle_no_swarm,0.004806672
+findings,no_swarm,pooled,,sim_phi,0.28041695
+findings,no_swarm,pooled,,value_half_year,0.19023337
+findings,no_swarm,pooled,,value_sixty,0.59351182
+findings,no_swarm,pooled,,value_two_years,0.018870861
+findings,no_swarm,pooled,90d,young_pop,0.015759123
+findings,no_swarm,pooled,90d,young_real,0.27700324
 findings,no_swarm,pooled,all,age_beta_no_swarm,1.2592739
 findings,no_swarm,pooled,all,age_hi_no_swarm,1.3339368
 findings,no_swarm,pooled,all,age_lo_no_swarm,1.1897021
@@ -61,10 +91,17 @@ findings,no_swarm,pooled,all,shuffle_lo_no_swarm,-0.21048524
 findings,no_swarm,pooled,all,start_beta_no_swarm,1.0934328
 findings,no_swarm,pooled,all,use_share_no_swarm,0.85736562
 findings,no_swarm,pooled,community,community_beta_no_swarm,1.0012887
+findings,no_swarm,pooled,headline,span_fixed_no_swarm,in no age bin
+findings,no_swarm,pooled,headline,span_joint_no_swarm,from 60 days on
+findings,no_swarm,pooled,new,overlap_fit,0.15
+findings,no_swarm,pooled,new,overlap_pop,0.9
+findings,no_swarm,pooled,new,overlap_real,0.6
 findings,no_swarm,pooled,official,official_beta_no_swarm,0.75443816
 findings,no_swarm,pooled,real,links_no_swarm,330916
 findings,no_swarm,pooled,real,models_no_swarm,316423
 findings,quant_collapsed,Gemma,all,gemma_beta_quant_collapsed,1.2149004
+findings,quant_collapsed,pooled,,called_quant_collapsed,10
+findings,quant_collapsed,pooled,,hit_share_aging_quant_collapsed,0.66330228
 findings,quant_collapsed,pooled,all,age_beta_quant_collapsed,1.2167932
 findings,quant_collapsed,pooled,all,all_beta_quant_collapsed,0.8577292
 findings,quant_collapsed,pooled,all,beta_quant_collapsed,1.0014799

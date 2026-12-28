@@ -92,6 +92,30 @@ def _rho(name, measure):
     return slot(name, "fitness_outside.csv", where, "rho", version=NO_SWARM, group="pooled")
 
 
+# the aging rows: the headline claim per fit, and the joint fit (the age curve does not vary beta by age bin)
+_AGED_FIT = {"version": NO_SWARM, "group": "pooled", "kernel_fit": "joint"}
+
+
+def _span(name, fit, version):
+    where = {"version": version, "family": fit, "series": "headline", "name": "claimed_span"}
+    return slot(name, "numbers_aging.csv", where, "value", "text", version=version, group="pooled")
+
+
+def _curve(version, name, column, fmt="g3", at="0"):
+    where = {"group": "pooled", "fit": "joint", "bin": at}
+    return _on(version, name, "aging_params_{v}.csv", where, column, fmt)
+
+
+def _hubs(name, network):
+    where = {"version": NO_SWARM, "family": network, "series": "new", "name": "median_overlap"}
+    return slot(name, "numbers_hubs.csv", where, "value", version=NO_SWARM, group="pooled")
+
+
+def _movers(name, network, series, statistic, fmt="g3"):
+    where = {"version": NO_SWARM, "family": network, "series": series, "name": statistic}
+    return slot(name, "numbers_first_movers.csv", where, "value", fmt, version=NO_SWARM, group="pooled")
+
+
 def _on(version, name, file, where, column, fmt="g3", group="pooled", op="value"):
     """The one slot of a per_version tuple that stands in the text."""
     return one(per_version(name, file, where, column, fmt, op, group=group), version)
@@ -180,6 +204,54 @@ SLOTS = (
     _rho("rho_official", "official"),
     _rule_count("rule_right", "n_passed"),
     _rule_count("rule_undetermined", "n_undetermined"),
+
+    # ------------------------------------------------ step five
+    _span("span_joint_no_swarm", "joint", NO_SWARM),
+    _span("span_fixed_full", "beta1", FULL),
+    _span("span_fixed_no_swarm", "beta1", NO_SWARM),
+    _curve(NO_SWARM, "aging_beta", "beta"),
+    _curve(NO_SWARM, "aging_beta_lo", "beta_lo"),
+    _curve(NO_SWARM, "aging_beta_hi", "beta_hi"),
+    slot("value_sixty", "aging_params_no_swarm.csv", {"group": "pooled", "fit": "joint", "bin": "6"}, "value",
+         version=NO_SWARM, group="pooled"),
+    slot("value_half_year", "aging_params_no_swarm.csv", {"group": "pooled", "fit": "joint", "bin": "8"}, "value",
+         version=NO_SWARM, group="pooled"),
+    slot("value_two_years", "aging_params_no_swarm.csv", {"group": "pooled", "fit": "joint", "bin": "11"}, "value",
+         version=NO_SWARM, group="pooled"),
+    slot("month_shift", "numbers_aging_month_bias.csv",
+         {"stage": "aging_month_bias", "series": "headline", "name": "max_abs_shift"}, "value", "percent", "max"),
+    slot("tol_checks", "numbers_aging_recovery.csv", _number("n_tol_checks"), "value", "count"),
+    slot("tol_misses", "numbers_aging_recovery.csv", _number("n_tol_misses"), "value", "count"),
+    slot("interval_misses", "numbers_aging_recovery.csv", _number("n_interval_misses"), "value", "count"),
+    _curve(NO_SWARM, "hit_share_aging", "hit_share", "percent"),
+    _curve(FULL, "hit_share_aging", "hit_share", "percent"),
+    _curve(COLLAPSED, "hit_share_aging", "hit_share", "percent"),
+
+    # ------------------------------------------------ step six
+    slot("nofit_undetermined", "numbers_aging_rule.csv", _number("n_nofitness_undetermined"), "value", "count"),
+    slot("nets_per_version", "numbers_aging_rule.csv", _number("n_networks", NO_SWARM, "pop_aging"), "value", "count",
+         version=NO_SWARM),
+    *(slot(f"called_{version}", "numbers_aging_rule.csv", _number("n_called_fitness", version, "pop_aging"), "value", "count",
+           version=version, group="pooled") for version in VERSIONS),
+    slot("aged_phi", "aging_fitness.csv", _AGED_FIT, "phi", version=NO_SWARM, group="pooled"),
+    slot("aged_phi_null", "aging_fitness.csv", _AGED_FIT, "phi_null_max", version=NO_SWARM, group="pooled"),
+    slot("sim_phi", "aging_rule.csv", {"version": NO_SWARM, "cell": "pop_aging"}, "phi", op="mean", version=NO_SWARM,
+         group="pooled"),
+    slot("beta_miss", "numbers_aging_beta.csv", _number("n_miss"), "value", "count"),
+    slot("beta_compare", "numbers_aging_beta.csv", _number("n_comparisons"), "value", "count"),
+
+    # ------------------------------------------------ step seven
+    _hubs("overlap_real", "real"),
+    _hubs("overlap_pop", "M1"),
+    _hubs("overlap_fit", "gamma"),
+    _movers("young_real", "real", "90d", "young_share_recent", "percent"),
+    _movers("young_pop", "M1", "90d", "young_share_recent", "percent"),
+    _movers("month_rho", "real", "", "spearman_final_children"),
+    _movers("month_rho_pop", "M1", "", "spearman_final_children"),
+    slot("unsloth_share", "numbers_unsloth.csv", _number("unsloth_share", FULL), "value", "percent", version=FULL),
+    slot("top_both", "numbers_unsloth.csv", _number("top20_in_both"), "value", "count"),
+    slot("top_only_full", "numbers_unsloth.csv", _number("top20_only_full"), "value", "count"),
+    slot("top_only_quant", "numbers_unsloth.csv", _number("top20_only_quant_collapsed"), "value", "count"),
 )
 
 QUOTES = (   # the two failed runs of the fitness rule stand only in the note of the check
@@ -205,10 +277,27 @@ FIXED_TERMS = (
     ("May 2026", "the month of the hold-out cut, a setting of the method"),
     ("200 shuffles", "a setting of the hold-out test"),
     ("10 children", "the count from which eta is given per model, a setting of the method"),
+    ("12 age bins", "the number of steps of the age curve, a setting of the method"),
+    ("30 to 60 days", "the reference age bin, a setting of the method"),
+    ("20 of each kind", "the number of simulated networks per kind, a setting of the method"),
+    ("60 to 90 days", "an age bin of the curve"),
+    ("180 to 270 days", "an age bin of the curve"),
+    ("730 days", "the start of the oldest age bin"),
+    ("13 December", "the day the pass rule of the aging check was changed"),
+    ("M0", "the name of a simulated network in a figure"),
+    ("M1", "the name of a simulated network in a figure"),
+    ("M2_measured", "the name of a simulated network in a figure"),
+    ("top 20", "the length of the monthly list, a setting of the method"),
+    ("12 months", "the length of the compared period, a setting of the method"),
+    ("90 days", "the age limit of a young model, a setting of the method"),
+    ("Llama 3", "model name"),
+    ("Qwen 2", "model name"),
+    ("Qwen 2.5", "model name"),
 )
 
 _SHORT, _TWO = "The answer in short", "Step two"
 _ONE, _THREE, _FOUR = "Step one", "Step three", "Step four"
+_FIVE, _SIX, _SEVEN = "Step five", "Step six", "Step seven"
 
 CLAIMS = (
     Claim("S1", "Popularity is needed to explain the growth among the growth models we tested, and it is not enough: no model "
@@ -250,4 +339,20 @@ CLAIMS = (
           "fitness_recovery.md", ("numbers_fitness_recovery.csv",), (NO_SWARM,)),
     Claim("F3", "Models with a higher fitness value have more downloads and are smaller.", _FOUR,
           "fitness_outside_forest.png", ("fitness_outside.csv",), (NO_SWARM,)),
+    Claim("G1", "With a free exponent, the rate at which an older model gains children falls with age faster than in networks "
+                "without aging.", _FIVE, "aging_curve.png", ("numbers_aging.csv", "aging_params_{v}.csv"), VERSIONS),
+    Claim("G2", "The check of the aging method passed only after a change of its pass rule and with finer time steps.", _FIVE,
+          "aging_recovery.md", ("numbers_aging_recovery.csv",), VERSIONS),
+    Claim("H1", "The fitness rule reads fitness in simulated networks that age and have no fitness.", _SIX, "aging_rule.md",
+          ("numbers_aging_rule.csv", "aging_rule.csv"), VERSIONS),
+    Claim("H2", "With age in the kernel, the real network still scatters more than simulated networks without fitness.", _SIX,
+          "aging.md", ("aging_fitness.csv",), VERSIONS),
+    Claim("U1", "The monthly list of hubs changes faster than popularity alone gives and more slowly than fitness alone gives.",
+          _SEVEN, "hub_turnover.png", ("numbers_hubs.csv",), VERSIONS),
+    Claim("U2", "Recently uploaded models get more of the new children than popularity alone gives.", _SEVEN, "hub_young.png",
+          ("numbers_first_movers.csv",), VERSIONS),
+    Claim("U3", "Merging quantised copies changes the list of the largest hubs only in part.", _SEVEN, "unsloth_top20.png",
+          ("numbers_unsloth.csv",), VERSIONS),
+    Claim("U4", "No shift around the two releases is claimed on the headline version.", _SEVEN, "releases.png",
+          ("numbers_releases.csv",), (NO_SWARM,)),
 )
