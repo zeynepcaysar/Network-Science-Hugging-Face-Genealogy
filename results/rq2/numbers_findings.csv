@@ -47,6 +47,7 @@ findings,full,pooled,,alpha_hi_full,1.9923042
 findings,full,pooled,,alpha_lo_full,1.9343211
 findings,full,pooled,,before_full,4
 findings,full,pooled,,called_full,9
+findings,full,pooled,,hit_share_aging_full,0.67444613
 findings,full,pooled,M0,lad_random_full,5
 findings,full,pooled,M1,lad_pop_full,5
 findings,full,pooled,M1p,lad_steep_full,5

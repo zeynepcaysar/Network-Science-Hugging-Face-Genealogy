@@ -423,6 +423,21 @@ def test_limitations(tmp_path):
         assert len(sentences(paragraph.split("**", 2)[2])) >= 2, f"{lead} says what it is and not what it means"
 
 
+def test_sentences_say_what_their_source_says():
+    """What a number test cannot see: the denominator of a share, what a test compared, and how far a "none" reaches."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    part = lambda number: next(text for text in template.split("\n## ") if text.startswith(f"Step {number}:"))
+    shares = [sentence for sentence in sentences(template) if "{{hit_share_aging_" in sentence]
+    assert len(shares) == 2 and all("parents with an upload date" in sentence for sentence in shares)
+    assert "{{hit_share_aging_full}}" in part("five")    # every version with its own number
+    assert "no difference in beta between the four" in part("two")    # the offsets a do differ there
+    assert "offsets a differ" in part("two")
+    assert "ties in the real monthly top 20" in part("eight")    # the third change after the first score
+    assert "moved one reading in this table and two of single families" in part("ten")
+    reach = [sentence for sentence in sentences(template) if "range holds the real value" in sentence]
+    assert len(reach) == 1 and "last 12 months" in reach[0]    # two ranges hold the value of 2024
+
+
 def test_fit_label(tmp_path):
     from_module = importlib.import_module("rq2lib.tail_fit").AGREEMENT
     _, text = document(tmp_path)

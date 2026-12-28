@@ -268,6 +268,7 @@ SLOTS = (
     slot("tol_checks", "numbers_aging_recovery.csv", _number("n_tol_checks"), "value", "count"),
     slot("tol_misses", "numbers_aging_recovery.csv", _number("n_tol_misses"), "value", "count"),
     _curve(NO_SWARM, "hit_share_aging", "hit_share", "percent"),
+    _curve(FULL, "hit_share_aging", "hit_share", "percent"),
 
     # ------------------------------------------------ step six
     slot("nofit_undetermined", "numbers_aging_rule.csv", _number("n_nofitness_undetermined"), "value", "count"),
@@ -422,8 +423,8 @@ CLAIMS = (
           "kernel_recovery.md", ("numbers_kernel_recovery.csv",), VERSIONS),
     Claim("K4", "Official parents have a weaker kernel than community parents.", _TWO, "kernel_official_pi_k.png",
           ("kernel_official_{v}.csv", "kernel_official_tests.csv"), VERSIONS),
-    Claim("K5", "The intervals of the matched base models are wide, and a difference between them is found only where quantised "
-                "copies are merged.", _TWO, "kernel_families_bases.png", ("params_{v}.csv", "kernel_families_tests.csv"), VERSIONS),
+    Claim("K5", "The intervals of the matched base models are wide, and a difference between their exponents is found only where "
+                "quantised copies are merged.", _TWO, "kernel_families_bases.png", ("params_{v}.csv", "kernel_families_tests.csv"), VERSIONS),
     Claim("K6", "The low exponent of the pilot came from thin classes.", _TWO, "pilot_qwen_pi_k.png",
           ("numbers_pilot_qwen.csv", "pilot_qwen_bins.csv", "params_{v}.csv"), (FULL,)),
     Claim("K7", "With every degree in the fit, the pooled kernel is weaker than proportional on two versions.", _TWO,
@@ -463,7 +464,7 @@ CLAIMS = (
           ("ladder_table.csv", "numbers_ladder_table.csv"), VERSIONS),
     Claim("B2", "The joint fit comes closer to the real network than popularity, fitness and aging, a weak result on the headline "
                 "version.", _EIGHT, "ladder_table.md", ("numbers_ladder_table.csv",), VERSIONS),
-    Claim("B3", "Two errors found after the first score were corrected, and the values from before are kept.", _EIGHT,
+    Claim("B3", "Two errors found after the first score were corrected, the order of ties was changed, and the old values are kept.", _EIGHT,
           "ladder_table.md", ("before_correction.csv",), VERSIONS),
     Claim("T1", "With one family left out, popularity and fitness fails fewest, and no growth model passes everything.", _NINE,
           "family_holdout.png", ("family_holdout.csv",), VERSIONS),

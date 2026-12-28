@@ -26,7 +26,7 @@ The answer does not say why a builder picks one parent and not another. [robustn
 
 ## Step one: What counts as a new child?
 
-**What we asked.** Before we measure anything, we must say what counts as one model choosing another. Every later step uses these rules.
+**What we asked.** Before we measure anything, we must say what counts as one model choosing another.
 
 **What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We study the four families together. We read only the frozen data files of the project and never go back to the Hub for a newer state. A new snapshot would change the numbers each time.
 
@@ -70,15 +70,15 @@ Last, we tested the code on simulated networks with chosen values of a and beta,
 
 Speed is relative to a model with one child, on logarithmic axes. Filled dots: all parents; open dots: community parents. Solid lines are fits, the dotted line strict proportion, grey circles thin classes, the diamond childless models.
 
-Pooled, beta is {{beta_no_swarm}} [{{beta_lo_no_swarm}}, {{beta_hi_no_swarm}}] on `no_swarm`. On `full` it is {{beta_full}} and on `quant_collapsed` {{beta_quant_collapsed}}; both intervals include one. So the data are consistent with growth in proportion: ten times the children, about ten times the new ones. Apart from Gemma on `quant_collapsed`, with {{gemma_beta_quant_collapsed}}, each family alone is consistent with one too, on every version.
+Pooled, beta is {{beta_no_swarm}} [{{beta_lo_no_swarm}}, {{beta_hi_no_swarm}}] on `no_swarm`. On `full` it is {{beta_full}} and on `quant_collapsed` {{beta_quant_collapsed}}; both intervals include one. So the data are consistent with growth in proportion. Apart from Gemma on `quant_collapsed`, with {{gemma_beta_quant_collapsed}}, each family alone is consistent with one too, on every version.
 
 Official parents behave differently. On `no_swarm` their beta is {{official_beta_no_swarm}}, against {{community_beta_no_swarm}} for community parents (p = {{official_p_no_swarm}}). The test finds a difference on all three versions.
 
-The base models have fewer links, so their intervals are wide, and on `no_swarm` all four include one. Their beta lies between {{base_beta_min_no_swarm}} and {{base_beta_max_no_swarm}}. The widest interval, for Gemma-2-9B, runs from {{gemma_base_lo_no_swarm}} to {{gemma_base_hi_no_swarm}}. A joint test finds no difference between the four on `full` and `no_swarm`. It finds one on `quant_collapsed`, where Qwen2.5-7B and Gemma-2-9B also differ from one.
+The base models have fewer links, so their intervals are wide, and on `no_swarm` all four include one. Their beta lies between {{base_beta_min_no_swarm}} and {{base_beta_max_no_swarm}}. The widest interval, for Gemma-2-9B, runs from {{gemma_base_lo_no_swarm}} to {{gemma_base_hi_no_swarm}}. A joint test finds no difference in beta between the four on `full` and `no_swarm`, although their offsets a differ narrowly there. It finds one on `quant_collapsed`, where Qwen2.5-7B and Gemma-2-9B also differ from one.
 
 **What changed our mind.**
 
-**The low exponent of the pilot.** Our first fit was a pilot on Qwen alone, with every number of children. On `full` it gave beta {{pilot_beta}}: popularity would help less than in proportion. Then we counted the parents behind each class. Above {{qwen_cut_full}} children, each class held only {{thin_parents_min}} to {{thin_parents_max}} different parents, yet these classes held {{thin_share_full}} of all new children. So a few hubs, some fed by the automated uploads, had a large weight. With the cut, the same data give {{qwen_beta_full}} [{{qwen_lo_full}}, {{qwen_hi_full}}].
+**The low exponent of the pilot.** Our first fit was a pilot on Qwen alone, with every number of children. On `full` it gave beta {{pilot_beta}}: popularity would help less than in proportion. Then we counted the parents behind each class. Above {{qwen_cut_full}} children, each class held only {{thin_parents_min}} to {{thin_parents_max}} different parents, yet these classes held {{thin_share_full}} of Qwen's new children. So a few hubs, some fed by the automated uploads, had a large weight. With the cut, the same data give {{qwen_beta_full}} [{{qwen_lo_full}}, {{qwen_hi_full}}].
 
 Better intervals alone would not have saved us. Without the cut, the bootstrap gives {{qwen_all_beta_full}} [{{qwen_all_lo_full}}, {{qwen_all_hi_full}}], still below one. We made this change only after we had seen the pilot number.
 
@@ -94,7 +94,7 @@ A kernel by number of children alone cannot tell popularity apart from age or fi
 
 **What we did, and why.** First, age. We put each model's waiting time into five age bins (ranges of age), from under 30 days to over 365 days. Then we fit one beta that compares only models of the same age bin. To see what chance would give, we also shuffle. Each new child goes at random to a model of the same age bin and month, whatever its number of children. If age and month alone made the kernel rise, the shuffled data would rise too.
 
-Second, the model itself. We give every model its own factor. Then each model is compared only with itself, at times when it had few children and times when it had more. We call this the within-model value. It is biased: even on simulated networks built with beta one, it does not give one. So we do not read it as an exponent. We read it by comparing it with the same value on simulated networks that have popularity, with and without fitness.
+Second, the model itself. We give every model its own factor. Then each model is compared only with itself, at times when it had few children and times when it had more. We call this the within-model value. It is biased: even on simulated networks built with beta one, it does not give one. So we only compare it with the same value on simulated networks that have popularity, with and without fitness.
 
 **What we found.** Within the age bins, beta on `no_swarm` is {{age_beta_no_swarm}} [{{age_lo_no_swarm}}, {{age_hi_no_swarm}}]. The shuffled data give only values from {{shuffle_lo_no_swarm}} to {{shuffle_hi_no_swarm}}. On `full` beta is {{age_beta_full}} and on `quant_collapsed` {{age_beta_quant_collapsed}}. So the rise does not come from age and month alone.
 
@@ -136,7 +136,7 @@ In the simulated networks each child chooses on its own. Real accounts often upl
 
 **What we asked.** Does a model gain new children more slowly as it gets older, beyond what its number of children explains? We call this aging.
 
-**What we did, and why.** Counting the new children of young models would not answer this. At any time most models are young, so even random choices would go mostly to young models. As in step two, we therefore set new children against waiting time, now for each age and number of children.
+**What we did, and why.** Counting the new children of young models would not answer this. Many models are young, so even random choices would often go to young models. As in step two, we therefore set new children against waiting time, now for each age and number of children.
 
 We fit the kernel and an age curve together. The curve has one value for each of 12 age bins, from the first day to over two years. Each value tells how fast a model of that age gains children, compared with a model that is 30 to 60 days old, our reference.
 
@@ -150,7 +150,7 @@ Black: the real network (parents with an upload date); dashed orange: all parent
 
 With beta free, we claim aging {{span_joint_no_swarm}}, on all three versions. On `no_swarm` the fitted beta is then {{aging_beta_no_swarm}}, higher than in step two. Take the speed of a model at the reference age as one. A model of 60 to 90 days then has speed {{value_sixty}}, and one older than 730 days {{value_two_years}}.
 
-With beta held at one, much less is left. We then claim aging {{span_fixed_full}} on `full` and `quant_collapsed`, and {{span_fixed_no_swarm}} on `no_swarm`. So the claim depends on letting beta move.
+With beta held at one, much less is left. We then claim aging {{span_fixed_full}} on `full` and `quant_collapsed`, and {{span_fixed_no_swarm}} on `no_swarm`.
 
 The youngest bins stand far above the rest. The first days also hold the children that an uploader adds at launch, and we claim nothing there.
 
@@ -160,7 +160,7 @@ The youngest bins stand far above the rest. The first days also hold the childre
 
 After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of {{tol_checks}} checked values, {{tol_misses}} missed by more than we allow.
 
-**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive {{hit_share_aging_no_swarm}} of new children on `no_swarm`, and about two thirds on the other versions. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there. {{upper_not_below}}, the upper end of the real interval is not below the closest simulated networks. There the claim rests on the best value alone; [aging.md](aging.md) lists these bins.
+**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. Of the new children of parents with an upload date, these receive {{hit_share_aging_no_swarm}} on `no_swarm`, {{hit_share_aging_full}} on `full` and {{hit_share_aging_quant_collapsed}} on `quant_collapsed`. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there. {{upper_not_below}}, the upper end of the real interval is not below the closest simulated networks. There the claim rests on the best value alone; [aging.md](aging.md) lists these bins.
 
 ## Step six: Fitness, or only aging?
 
@@ -186,8 +186,6 @@ In the second reading, age is part of the kernel when we measure phi and the gai
 
 **What we did, and why.** For each month we list the top 20 models by new children in that month. We count which share of the list was there the month before. We do the same on simulated networks without aging. We rank by the new children of the month, because a list by all children so far barely changes, even when children choose at random.
 
-We also look at who gets the new children, at one publisher of copies and at two new releases.
-
 **What we found.**
 
 ![How much of the monthly top 20 stays from one month to the next](hub_turnover.png)
@@ -196,7 +194,7 @@ The top row ranks by the new children of the month, the bottom row by all childr
 
 On `no_swarm` the typical (median) share that stays is {{overlap_real}}. With popularity alone it is {{overlap_pop}}, and with fitness alone {{overlap_fit}}. Popularity together with fitness gives the same as popularity alone. So on all three versions the real list changes faster than popularity alone gives, and more slowly than fitness alone gives.
 
-In the last 12 months, models younger than 90 days got {{young_real}} of the new children. With popularity alone they would get {{young_pop}}. Early models still end with more children. The rank correlation between upload month and final number of children is {{month_rho}}, where a negative value means that later models have fewer. With popularity alone this link is far stronger, at {{month_rho_pop}}.
+In the last 12 months on `no_swarm`, models younger than 90 days got {{young_real}} of the new children. With popularity alone they would get {{young_pop}}. Early models still end with more children. The rank correlation between upload month and final number of children is {{month_rho}}, where a negative value means that later models have fewer. With popularity alone this link is far stronger, at {{month_rho_pop}}.
 
 Unsloth is one account, and many of its models are compressed copies of popular models. Its models are the parent in {{unsloth_share}} of the links on `full`. We compared the top 20 by all children on `full` and on `quant_collapsed`, where copies are merged. The two lists share {{top_both}} models. The first has {{top_only_full}} that the second lacks, and the second {{top_only_quant}} that the first lacks.
 
@@ -254,17 +252,17 @@ Take the share of links that go to the ten largest hubs, on `no_swarm`. In the r
 
 The headline follows:
 
-- Popularity is needed, on three grounds. Only growth models with popularity grow hubs. Popularity alone also comes close to the share of models without children: on `no_swarm` {{leaf_pop}}, against {{leaf_real}} in the real network, {{leaf_random}} with random choice and {{leaf_gamma}} with fitness alone. It still just fails on this share, but on every version it is closer than those two. And only growth models with popularity pass any statistic at all.
+- Popularity is needed, on three grounds. Only growth models with popularity grow large hubs. Popularity alone also comes close to the share of models without children: on `no_swarm` {{leaf_pop}}, against {{leaf_real}} in the real network, {{leaf_random}} with random choice and {{leaf_gamma}} with fitness alone. It still just fails on this share, but on every version it is closer than those two. And only growth models with popularity pass any statistic at all.
 - Popularity is not enough. Popularity alone also fails all five, and every model with popularity gives the ten largest hubs too large a share.
 - No growth model that we tried reproduces the network.
 
-**A weak side result.** Before we scored a network with aging, we also fixed how to compare the joint fit with popularity, fitness and aging. The one that comes closer to the real value on at least three statistics, on all three versions, wins. The joint fit wins, weakly, with {{wins_full}}, {{wins_no_swarm}} and {{wins_quant_collapsed}} of five. On `no_swarm` it has just the three it needs. One of them, on the monthly top 20, held in only {{redraw}} of redraws of the simulated networks. We added this redraw after seeing the scores; it changes no verdict. The forecast of step nine cannot support the result either.
+**A weak side result.** Before we scored a network with aging, we also fixed how to compare the joint fit with popularity, fitness and aging. The one that comes closer to the real value on at least three statistics, on all three versions, wins. The joint fit wins, weakly, with {{wins_full}}, {{wins_no_swarm}} and {{wins_quant_collapsed}} of five. On `no_swarm` it has just the three it needs. One of them, on the monthly top 20, held in only {{redraw}} of redraws of the simulated networks. We added this redraw after seeing the scores; it changes no verdict.
 
 **What changed our mind.**
 
 **Two errors after the first score.** We had read the scores when a review of our code found two errors. First, popularity alone and popularity with fitness grow with beta one. But they used the offset a that had been fitted together with a free beta. a and beta move together, so that pair was not a fit of anything. Second, in a forecast test (step nine), old and new models had their fitness on two different scales.
 
-We corrected both and grew the affected networks again. The rule, the statistics and the random seeds stayed. Before the correction, popularity alone failed {{before_full}}, {{before_no_swarm}} and {{before_quant_collapsed}} of five. Now it fails all five on every version. It lost the only statistic that it had passed, the depth of the trees. The counts of popularity with fitness did not change, and neither model of the side result was grown again. The old values are kept in [before_correction.csv](before_correction.csv).
+We corrected both and grew the affected networks again. The rule, the statistics and the random seeds stayed. A third, smaller change: ties in the real monthly top 20 are now ordered as in the grown networks. For models not grown again, this changed one outcome of step nine, in favour of the joint fit. Before the correction, popularity alone failed {{before_full}}, {{before_no_swarm}} and {{before_quant_collapsed}} of five. Now it fails all five on every version. It lost the only statistic that it had passed, the depth of the trees. In this table, the counts of popularity with fitness did not change, and neither model of the side result was grown again. The old values are kept in [before_correction.csv](before_correction.csv).
 
 **What this does not show.** These are simple rules. Their failures say that something is missing, not what it is. "Needed" does not rest on the number of fails, where popularity alone is no better than random choice. And for the share of the ten largest hubs, popularity alone is even farther from the real value than random choice: it overshoots where random choice falls short.
 
@@ -318,9 +316,9 @@ We fit a power law to the child counts from 5 children on, as Wei et al. did. Th
 
 The real value is inside the range on `full` and below it on the other two. So popularity alone already gives exponents near or below two at this size. For the whole network on `full`, we get {{alpha_whole}}, and Wei et al. report {{alpha_wei}}.
 
-We also asked whether links pile up on a few models over time. They do not. On `no_swarm`, the ten models with the most new children in a month took on average {{month_top_first}} of that month's links in 2024, and {{month_top_last}} in the last 12 months. No growth model's range holds the real value there.
+We also asked whether links pile up on a few models over time. They do not. On `no_swarm`, the ten models with the most new children in a month took on average {{month_top_first}} of that month's links in 2024, and {{month_top_last}} in the last 12 months. No growth model's range holds the real value of the last 12 months.
 
-**What changed our mind.** The correction of step eight moved one reading. Before it, the real exponent on `full` lay below the range of popularity alone. Now it lies inside.
+**What changed our mind.** The correction of step eight moved one reading in this table and two of single families. Before it, the real exponent on `full` lay below the range of popularity alone. Now it lies inside.
 
 **What this does not show.** A value inside a range is no support for a growth model, and a value outside it is no case against one. If we fit only the hubs, from a higher number of children on, the real value lies below the range of popularity alone on every version.
 
@@ -340,7 +338,7 @@ We also asked whether links pile up on a few models over time. They do not. On `
 
 **Fitness and aging cannot be separated.** Our rule reads fitness in networks that only age (step six). So the headline has to say "fitness or aging", and we cannot go further.
 
-**The aging curve stops below the largest hubs.** Depending on the version, it covers from {{hit_share_aging_quant_collapsed}} to {{hit_share_aging_no_swarm}} of the new children. Aging among the largest hubs is unknown, and the headline does not speak for them.
+**The aging curve stops below the largest hubs.** Depending on the version, it covers from {{hit_share_aging_quant_collapsed}} to {{hit_share_aging_no_swarm}} of the new children of parents with an upload date. Aging among the largest hubs is unknown, and the headline does not speak for them.
 
 **The aging claim depends on the fit.** With beta free, we claim aging {{span_joint_no_swarm}}. With beta held at one, we claim it only {{span_fixed_full}} on two versions, and {{span_fixed_no_swarm}} on `no_swarm`. So quote "older models gain children more slowly" only with the condition that beta is free.
 
@@ -358,7 +356,7 @@ We also asked whether links pile up on a few models over time. They do not. On `
 
 ## How it was run and checked
 
-Every result comes from a script in `rq2_growth/` that reads the frozen data files, checked by their md5 sum (a fingerprint of a file). `run_all.py` there lists every stage in order and can run it.
+Every result comes from scripts in `rq2_growth/` that start from the frozen data files, checked by their md5 sum (a fingerprint of a file). `run_all.py` there lists every stage in order and can run it.
 
 Each stage was run and committed on its own, and the whole chain was never run in one go. By the recorded run times, a run from nothing would take about {{hours_all}} hours, or about {{hours_kept}} hours with the simulated networks that we keep.
 
