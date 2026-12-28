@@ -373,3 +373,80 @@ def test_rows_and_order(tmp_path):
         assert heading in table_rows(text, "## The main results")[0]
     for name in {line_of(text, module, row_id)[6] for row_id in ROW_IDS}:
         assert (COMMITTED / name.split("](")[1].rstrip(")")).is_file(), name
+
+
+# ---------------------------------------------------------------- families and matched base models
+FAMILIES = ("Llama", "Mistral", "Qwen", "Gemma")
+BASES = ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B")
+GROUPS = FAMILIES + BASES                                   # families before bases
+CELLS = tuple(f"C{n}" for n in range(1, 9))
+CSV_COLUMNS = ["table", "id", "result", "version", "group", "value", "lo", "hi", "status", "reason", "rule", "same_reading", "file",
+               "key", "column", "format"]
+
+
+def never_computed(version):
+    """(group, cell) of the second table that has no value on a version."""
+    out = {(family, "C2") for family in FAMILIES} | {(base, "C7") for base in BASES}
+    return out | ({("Gemma-2-9B", "C5")} if version == "quant_collapsed" else set())
+
+
+def group_table(text, version):
+    part = text.split("## Families and matched base models", 1)[1].split(f"\n### {version}\n", 1)[1]
+    return table_rows(part.split("\n### ", 1)[0])
+
+
+def test_second_table(tmp_path):
+    records_, text = built(inputs(tmp_path))
+    second = [line for line in records_ if line["table"] == "2" and line["id"] in CELLS]
+    for version in VERSIONS:
+        header, _, *rows = group_table(text, version)
+        assert len(header) == 9 and [row[0] for row in rows] == list(GROUPS), version
+        for row in rows:
+            for cell_id, cell in zip(CELLS, row[1:]):
+                here = [line for line in second if (line["version"], line["group"], line["id"]) == (version, row[0], cell_id)]
+                assert here and cell, (version, row[0], cell_id)
+                if (row[0], cell_id) in never_computed(version):
+                    assert cell.startswith("not computed ("), (version, row[0], cell_id, cell)
+                    assert all(line["status"] == "not computed" and line["reason"] and not line["value"] for line in here)
+                    mark = cell.removeprefix("not computed ")
+                    assert f"\n- {mark} " in text, mark
+                else:
+                    assert "not computed" not in cell, (version, row[0], cell_id, cell)
+                    assert all(line["status"] == "computed" and line["value"] != "" for line in here)
+    reasons = {(line["group"], line["id"]): line["reason"] for line in second if line["version"] == "quant_collapsed"}
+    assert reasons["Llama", "C2"] == "the kernel by age was run for the pooled network and the four base models only"
+    assert "a simulated network has no matched-base subtrees" in reasons["Mistral-7B", "C7"]
+    assert reasons["Gemma-2-9B", "C5"] == "joint fit: beta 4 is on a bound of the kernel fit (-1 to 4)"
+    # a family's held-out gain was computed: it stands in the fitness table of its version
+    gain = [line for line in second if (line["version"], line["group"], line["id"], line["result"]) == ("full", "Llama", "C4", "gain")]
+    source = [r for r in records(COMMITTED / "fitness_full.csv") if r["reading"] == "Llama"]
+    assert [line["value"] for line in gain] == [source[0]["gain"]] and gain[0]["file"] == "fitness_full.csv"
+    under = text.split("## Families and matched base models", 1)[1]
+    for words in ("Not computed for any row", "only for Gemma on quant_collapsed", "upper bound", "wide",
+                  "no non-thin class (every class has fewer than 30 parents)", "M0, M1, M2, M3, joint"):
+        assert words in under, words
+
+
+def test_csv_layout(tmp_path):
+    folder = inputs(tmp_path)
+    assert run(tmp_path).returncode == 0
+    lines = records(folder / "robustness.csv")
+    assert list(lines[0]) == CSV_COLUMNS
+    for line in lines:
+        assert line["status"] in ("computed", "not computed"), line
+        assert line["value"] != "" or line["reason"] != "", line
+        if line["status"] == "computed":
+            assert line["value"] != "" and line["file"] and line["key"] and line["column"] and line["format"], line
+        else:
+            assert line["value"] == line["lo"] == line["hi"] == "", line
+        assert line["same_reading"] in (("yes", "no") if line["table"] == "1" else ("",)), line
+    second = [line for line in lines if line["table"] == "2" and line["id"] in CELLS]
+    assert list(dict.fromkeys(line["version"] for line in second)) == list(VERSIONS)
+    assert list(dict.fromkeys(line["group"] for line in second)) == list(GROUPS)
+    assert any(line["group"] == "M1p_upper" for line in lines)                       # the note leaves it out
+    official = [line for line in lines if line["id"] == "official_kernel"]
+    assert len(official) == len(VERSIONS) * len(BASES) and {line["status"] for line in official} == {"not computed"}
+    numbers = records(folder / "numbers_robustness.csv")
+    keys = [tuple(r.values())[:5] for r in numbers]
+    assert keys == sorted(keys) and len(keys) == len(set(keys))
+    assert len(numbers) == sum(line[column] != "" for line in lines for column in ("value", "lo", "hi"))
