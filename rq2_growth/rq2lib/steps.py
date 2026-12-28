@@ -199,6 +199,13 @@ STEPS = (
          (*_SPREADS, "ladder_step", "ladder_run", "forecast_check", "family_holdout_others"),
          ("ladder_table.csv", "ladder_shape.csv", "numbers_ladder_table.csv", "ladder_table.md", "ladder_stats.png",
           "ladder_ccdf.png")),
+
+    # ------------------------------------------------ what the results say: reads committed tables only
+    Step("robustness", "robustness.py", (), 0.03, False,
+         ("kernel_families", "kernel_age", "kernel_official", "fitness_recovery", "fitness", "fitness_outside",
+          "fitness_sensitivity", "aging", "aging_rule", "aging_groups", "hubs", "first_movers", "hub_families",
+          "ladder_table_again", "family_holdout_others", "forecast_check", "forecast", "alpha_diag", "prior_work"),
+         ("robustness.csv", "numbers_robustness.csv", "robustness.md")),
 )
 
 NOT_RUN = {   # the scripts of rq2_growth/ that are in no step, and why

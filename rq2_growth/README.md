@@ -16,7 +16,7 @@ Save outputs to `results/rq2/`.
 
 ## Run order in one command
 
-`run_all.py` runs the commands of the two command blocks below, one after the other in their order, from one list (`rq2lib/steps.py`; a test holds that list against this README):
+`run_all.py` runs the commands of the command blocks below, one after the other in their order, from one list (`rq2lib/steps.py`; a test holds that list against this README):
 
 ```bash
 python rq2_growth/run_all.py --list          # every step with its number, recorded run time and command; starts nothing
@@ -76,6 +76,7 @@ The chain was never run in one go on the real data: every committed result was m
 | `freeze_before_correction.py` | Copies the counted scores, and the readings of `alpha_diag.md` and `condensation.md`, that the correction of 2026-12-27 could change out of commit 45be1d0, so that the notes can print them beside the present ones. Run once; it needs the history of the repository | `before_correction.csv` |
 | `checkpoint_pack.py` | The pack for checkpoint 2, put together from committed stage outputs (DELIV-05): the dated note of 14 December 2026. Not part of the run order. Flags: `--allow-provisional`, `--results`, `--out` | `checkpoint2.md`, `checkpoint2_sources.md` |
 | `prior_work.py` | Our exponent, components and trees beside Wei et al. 2026 and Chen et al. 2026 (MODEL-07), on the whole network of the three versions. Reads the frozen network only. No options. About 1 min in one process. Exits 1 when the data are missing, 2 on any argument | `prior_work.csv`, `numbers_prior_work.csv`, `prior_work.md` |
+| `robustness.py` | The main results side by side (DELIV-01): one row per result with its value on `full`, `no_swarm` and `quant_collapsed` and whether it reads the same, and a second table for the four families and the four matched base models. Reads committed tables of other stages only, no network and no data folder; about 2 s. Exits 1, writing nothing, on a missing input or an empty cell without a known reason | `robustness.md`, `robustness.csv`, `numbers_robustness.csv` |
 
 The pilot is the exception to the "all three versions" sentence above: it covers Qwen on `full` and `no_swarm` only. `quant_collapsed` and the four matched base models came in Phase 5 (the stages below).
 
@@ -194,6 +195,16 @@ python rq2_growth/ladder_table.py                      # again: its note takes a
 - `python rq2_growth/ladder_run.py --status` (also `family_holdout.py`, `forecast_check.py`, `forecast.py`, `alpha_diag.py`) says what is missing without growing anything: exit 0 or 3.
 - The label of the shared fit, "proposed, not agreed", is `tail_fit.AGREEMENT`. When Person A has agreed, change it there and run `alpha_diag.py` and `prior_work.py` again.
 - `tests/test_phase8_notes.py` compares the notes and tables of the phase with each other. A sentence that is wrong is corrected in the stage that writes it, never in the note.
+
+## Phase 9: what the results say
+
+`robustness.py` puts the main results side by side for the three versions, the four families and the four matched base models. It reads committed tables of `results/rq2/` only: it opens no network, needs no data folder and computes no new estimate.
+
+```bash
+python rq2_growth/robustness.py                        # the robustness table; about 2 s
+```
+
+The note is `results/rq2/robustness.md`. A column says whether a result reads the same on all three versions. A cell that was never computed says so with its reason; nothing is computed to fill it.
 
 ## Size table rebuilds
 

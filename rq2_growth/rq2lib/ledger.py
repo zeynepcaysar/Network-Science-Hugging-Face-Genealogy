@@ -72,11 +72,8 @@ class Ledger:
                 raise LedgerError(f"{file} cannot be read: {e}") from e
         return self.frames[file]
 
-    def take(self, file, where, column, fmt="text", op="value"):
-        """One entry: the cell of `column` in the row of `file` that has the values of `where` (column -> text), rendered in fmt.
-
-        op 'value' needs exactly one row; count, sum, mean, min and max are made over all matching rows (at least one).
-        """
+    def _find(self, file, where, column, op):
+        """(key text, table, matching rows); LedgerError when a column or the row is not there."""
         frame = self.frame(file)
         key = "; ".join(f"{name}={value}" for name, value in where.items())
         unknown = [name for name in (*where, column) if name not in frame.columns]
@@ -88,6 +85,18 @@ class Ledger:
         rows = frame[keep]
         if not len(rows) or (op == "value" and len(rows) > 1):
             raise LedgerError(f"{file}: {len(rows)} rows have the key {key} (column {column})")
+        return key, frame, rows
+
+    def is_empty(self, file, where, column):
+        """True when the one row with the key has nothing in the column; records nothing. For a cell whose reason is known."""
+        return self._find(file, where, column, "value")[2][column].iloc[0] == ""
+
+    def take(self, file, where, column, fmt="text", op="value"):
+        """One entry: the cell of `column` in the row of `file` that has the values of `where` (column -> text), rendered in fmt.
+
+        op 'value' needs exactly one row; count, sum, mean, min and max are made over all matching rows (at least one).
+        """
+        key, frame, rows = self._find(file, where, column, op)
         if self._provisional(frame, rows, where):
             raise LedgerError(f"{file}: a provisional row (key {key}, column {column}); run its stage in full")
         cells = list(rows[column])
