@@ -196,9 +196,9 @@ On `no_swarm` the typical (median) share that stays is 0.6. With popularity alon
 
 In the last 12 months on `no_swarm`, models younger than 90 days got 27.7% of the new children. With popularity alone they would get 1.6%. Early models still end with more children. The rank correlation between upload month and final number of children is -0.12, where a negative value means that later models have fewer. With popularity alone this link is far stronger, at -0.498.
 
-Unsloth is one account, and many of its models are compressed copies of popular models. Its models are the parent in 12.7% of the links on `full`. We compared the top 20 by all children on `full` and on `quant_collapsed`, where copies are merged. The two lists share 17 models. The first has 3 that the second lacks, and the second 3 that the first lacks.
+Unsloth is one account, and many of its models are compressed copies of popular models. Its models are the parent in 12.7% of the links on `full`. We compared the top 20 by all children on `full` and on `quant_collapsed`, where copies are merged. The two lists share 17 models.
 
-We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5, with what popularity and age predict. On `no_swarm` all four intervals include zero, so we claim no shift there. On the other versions some do not.
+We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5, with what popularity and age predict. On `no_swarm` all four intervals include zero, so we claim no shift there. On the other versions some do not. On `no_swarm`, a check added after the results, which redraws only the uploaders, excludes zero for three of the four.
 
 **What changed our mind.** Nothing in this step changed our mind.
 
@@ -398,7 +398,7 @@ The first table links each claim to what shows it. The second links each number 
 | The monthly list of hubs changes faster than popularity alone gives and more slowly than fitness alone gives. | Step seven | hub_turnover.png | hubs.py | full, no_swarm, quant_collapsed | numbers_hubs.csv |
 | Recently uploaded models get more of the new children than popularity alone gives. | Step seven | hub_young.png | first_movers.py | full, no_swarm, quant_collapsed | numbers_first_movers.csv |
 | Merging quantised copies changes the list of the largest hubs only in part. | Step seven | unsloth_top20.png | unsloth.py | full, no_swarm, quant_collapsed | numbers_unsloth.csv |
-| No shift around the two releases is claimed on the headline version. | Step seven | releases.png | releases.py | no_swarm | numbers_releases.csv |
+| No shift around the two releases is claimed on the headline version; a check added later excludes zero there for three of the four. | Step seven | releases.png | releases.py | no_swarm | numbers_releases.csv |
 | Growth models without popularity fail every statistic and grow almost no hubs, popularity alone fails every statistic too, and no growth model passes them all. | Step eight | ladder_stats.png | ladder_table.py | full, no_swarm, quant_collapsed | ladder_table.csv, numbers_ladder_table.csv |
 | The joint fit comes closer to the real network than popularity, fitness and aging, a weak result on the headline version. | Step eight | ladder_table.md | ladder_table.py | full, no_swarm, quant_collapsed | numbers_ladder_table.csv |
 | Two errors found after the first score were corrected, the order of ties was changed, and the old values are kept. | Step eight | ladder_table.md | ladder_table.py, freeze_before_correction.py | full, no_swarm, quant_collapsed | before_correction.csv |
@@ -516,94 +516,92 @@ The first table links each claim to what shows it. The second links each number 
 | 102 | -0.498 | month_rho_pop | numbers_first_movers.csv | version=no_swarm; family=M1; series=; name=spearman_final_children | value | value | g3 | first_movers.py |
 | 103 | 12.7% | unsloth_share | numbers_unsloth.csv | version=full; family=; series=; name=unsloth_share | value | value | percent | unsloth.py |
 | 104 | 17 | top_both | numbers_unsloth.csv | version=; family=; series=; name=top20_in_both | value | value | count | unsloth.py |
-| 105 | 3 | top_only_full | numbers_unsloth.csv | version=; family=; series=; name=top20_only_full | value | value | count | unsloth.py |
-| 106 | 3 | top_only_quant | numbers_unsloth.csv | version=; family=; series=; name=top20_only_quant_collapsed | value | value | count | unsloth.py |
-| 107 | 5 | lad_random_full | numbers_ladder_table.csv | version=full; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
-| 108 | 5 | lad_random_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
-| 109 | 5 | lad_random_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
-| 110 | 5 | lad_pop_full | numbers_ladder_table.csv | version=full; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
-| 111 | 5 | lad_pop_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
-| 112 | 5 | lad_pop_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
-| 113 | 5 | lad_steep_full | numbers_ladder_table.csv | version=full; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
-| 114 | 5 | lad_steep_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
-| 115 | 5 | lad_steep_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
-| 116 | 4 | lad_fit_full | numbers_ladder_table.csv | version=full; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
-| 117 | 4 | lad_fit_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
-| 118 | 3 | lad_fit_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
-| 119 | 5 | lad_aged_full | numbers_ladder_table.csv | version=full; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
-| 120 | 5 | lad_aged_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
-| 121 | 5 | lad_aged_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
-| 122 | 5 | lad_joint_full | numbers_ladder_table.csv | version=full; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
-| 123 | 4 | lad_joint_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
-| 124 | 4 | lad_joint_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
-| 125 | 5 | lad_gamma_full | numbers_ladder_table.csv | version=full; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
-| 126 | 5 | lad_gamma_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
-| 127 | 5 | lad_gamma_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
-| 128 | 5 | lad_upper_full | numbers_ladder_table.csv | version=full; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
-| 129 | 5 | lad_upper_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
-| 130 | 4 | lad_upper_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
-| 131 | 0.163 | top_real | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=top10_share | real | value | g3 | ladder_table.py |
-| 132 | 0.000487 | top_random | ladder_table.csv | version=no_swarm; group=pooled; rung=M0; statistic=top10_share | median | value | g3 | ladder_table.py |
-| 133 | 0.00648 | top_gamma | ladder_table.csv | version=no_swarm; group=pooled; rung=gamma; statistic=top10_share | median | value | g3 | ladder_table.py |
-| 134 | 0.487 | top_pop | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=top10_share | median | value | g3 | ladder_table.py |
-| 135 | 92.0% | leaf_pop | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=leaf_share | median | value | percent | ladder_table.py |
-| 136 | 91.9% | leaf_real | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=leaf_share | real | value | percent | ladder_table.py |
-| 137 | 49.2% | leaf_random | ladder_table.csv | version=no_swarm; group=pooled; rung=M0; statistic=leaf_share | median | value | percent | ladder_table.py |
-| 138 | 81.8% | leaf_gamma | ladder_table.csv | version=no_swarm; group=pooled; rung=gamma; statistic=leaf_share | median | value | percent | ladder_table.py |
-| 139 | 3 | wins_full | numbers_ladder_table.csv | version=full; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
-| 140 | 3 | wins_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
-| 141 | 4 | wins_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
-| 142 | 71.1% | redraw | numbers_ladder_table.csv | version=no_swarm; family=; series=resampling; name=keeps_enough_wins | value | value | percent | ladder_table.py |
-| 143 | 4 | before_full | before_correction.csv | table=ladder_table; version=full; rung=M1 | fails | sum | count | freeze_before_correction.py |
-| 144 | 4 | before_no_swarm | before_correction.csv | table=ladder_table; version=no_swarm; rung=M1 | fails | sum | count | freeze_before_correction.py |
-| 145 | 4 | before_quant_collapsed | before_correction.csv | table=ladder_table; version=quant_collapsed; rung=M1 | fails | sum | count | freeze_before_correction.py |
-| 146 | 26 | check_limit | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=limit | value | value | count | forecast_check.py |
-| 147 | 60 | check_trials | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=trials | value | value | count | forecast_check.py |
-| 148 | 20 | out_random_full | family_holdout.csv | version=full; rung=M0; role=counted | fails | sum | count | family_holdout.py |
-| 149 | 20 | out_random_no_swarm | family_holdout.csv | version=no_swarm; rung=M0; role=counted | fails | sum | count | family_holdout.py |
-| 150 | 20 | out_random_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M0; role=counted | fails | sum | count | family_holdout.py |
-| 151 | 5 | ahead_random_full | forecast.csv | version=full; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
-| 152 | 5 | ahead_random_no_swarm | forecast.csv | version=no_swarm; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
-| 153 | 5 | ahead_random_quant_collapsed | forecast.csv | version=quant_collapsed; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
-| 154 | 16 | out_pop_full | family_holdout.csv | version=full; rung=M1; role=counted | fails | sum | count | family_holdout.py |
-| 155 | 15 | out_pop_no_swarm | family_holdout.csv | version=no_swarm; rung=M1; role=counted | fails | sum | count | family_holdout.py |
-| 156 | 16 | out_pop_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M1; role=counted | fails | sum | count | family_holdout.py |
-| 157 | 5 | ahead_pop_full | forecast.csv | version=full; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
-| 158 | 5 | ahead_pop_no_swarm | forecast.csv | version=no_swarm; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
-| 159 | 5 | ahead_pop_quant_collapsed | forecast.csv | version=quant_collapsed; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
-| 160 | 13 | out_fit_full | family_holdout.csv | version=full; rung=M2; role=counted | fails | sum | count | family_holdout.py |
-| 161 | 13 | out_fit_no_swarm | family_holdout.csv | version=no_swarm; rung=M2; role=counted | fails | sum | count | family_holdout.py |
-| 162 | 10 | out_fit_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M2; role=counted | fails | sum | count | family_holdout.py |
-| 163 | 15 | out_aged_full | family_holdout.csv | version=full; rung=M3; role=counted | fails | sum | count | family_holdout.py |
-| 164 | 14 | out_aged_no_swarm | family_holdout.csv | version=no_swarm; rung=M3; role=counted | fails | sum | count | family_holdout.py |
-| 165 | 15 | out_aged_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M3; role=counted | fails | sum | count | family_holdout.py |
-| 166 | 15 | out_joint_full | family_holdout.csv | version=full; rung=joint; role=counted | fails | sum | count | family_holdout.py |
-| 167 | 16 | out_joint_no_swarm | family_holdout.csv | version=no_swarm; rung=joint; role=counted | fails | sum | count | family_holdout.py |
-| 168 | 15 | out_joint_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=joint; role=counted | fails | sum | count | family_holdout.py |
-| 169 | 5 | ahead_joint_full | forecast.csv | version=full; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
-| 170 | 3 | ahead_joint_no_swarm | forecast.csv | version=no_swarm; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
-| 171 | 5 | ahead_joint_quant_collapsed | forecast.csv | version=quant_collapsed; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
-| 172 | 34 | check_fit_first | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=fails | value | value | count | forecast_check.py |
-| 173 | 45 | check_aged_first | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M3; name=fails | value | value | count | forecast_check.py |
-| 174 | 27 | check_fit_second | numbers_forecast_check.csv | version=no_swarm; family=attempt 2; series=M2; name=fails | value | value | count | forecast_check.py |
-| 175 | 16 | check_aged_second | numbers_forecast_check.csv | version=no_swarm; family=attempt 2; series=M3; name=fails | value | value | count | forecast_check.py |
-| 176 | 29 | check_joint | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=joint; name=fails | value | value | count | forecast_check.py |
-| 177 | 8 | check_pop | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M1; name=fails | value | value | count | forecast_check.py |
-| 178 | agreed within the team | fit_label | numbers_prior_work.csv | version=; family=; series=; name=fit_label | value | value | text | prior_work.py |
-| 179 | 1.94 | alpha_full | alpha_diag.csv | version=full; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
-| 180 | 1.95 | alpha_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
-| 181 | 1.77 | alpha_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
-| 182 | 1.93 | alpha_lo_full | alpha_diag.csv | version=full; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
-| 183 | 1.99 | alpha_hi_full | alpha_diag.csv | version=full; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
-| 184 | 1.97 | alpha_lo_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
-| 185 | 2.01 | alpha_hi_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
-| 186 | 1.86 | alpha_lo_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
-| 187 | 1.95 | alpha_hi_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
-| 188 | 1.93 | alpha_whole | prior_work.csv | quantity=alpha; source=this study; version=full; population=whole network; x_min=5 | value | value | g3 | prior_work.py |
-| 189 | 1.92 | alpha_wei | prior_work.csv | quantity=alpha; source=Wei et al. 2026; population=whole network; x_min=5 | value | value | g3 | prior_work.py |
-| 190 | 46.6% | month_top_first | numbers_condensation.csv | version=no_swarm; family=pooled; series=real; name=month_top10_first12 | value | value | percent | condensation.py |
-| 191 | 27.5% | month_top_last | numbers_condensation.csv | version=no_swarm; family=pooled; series=real; name=month_top10_last12 | value | value | percent | condensation.py |
-| 192 | 0.029 | planted_a | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M3; name=planted_a | value | value | g3 | forecast_check.py |
-| 193 | gave 0.0187 on average | offset_back | ladder_table.md |  |  | quote | text | ladder_table.py |
-| 194 | 17 | hours_all | rq2lib/steps.py |  | total_minutes | steps | hours | rq2lib/steps.py |
-| 195 | 10 | hours_kept | rq2lib/steps.py |  | total_minutes_without_kept | steps | hours | rq2lib/steps.py |
+| 105 | 5 | lad_random_full | numbers_ladder_table.csv | version=full; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
+| 106 | 5 | lad_random_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
+| 107 | 5 | lad_random_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
+| 108 | 5 | lad_pop_full | numbers_ladder_table.csv | version=full; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
+| 109 | 5 | lad_pop_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
+| 110 | 5 | lad_pop_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
+| 111 | 5 | lad_steep_full | numbers_ladder_table.csv | version=full; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
+| 112 | 5 | lad_steep_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
+| 113 | 5 | lad_steep_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
+| 114 | 4 | lad_fit_full | numbers_ladder_table.csv | version=full; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
+| 115 | 4 | lad_fit_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
+| 116 | 3 | lad_fit_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
+| 117 | 5 | lad_aged_full | numbers_ladder_table.csv | version=full; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
+| 118 | 5 | lad_aged_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
+| 119 | 5 | lad_aged_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
+| 120 | 5 | lad_joint_full | numbers_ladder_table.csv | version=full; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
+| 121 | 4 | lad_joint_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
+| 122 | 4 | lad_joint_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
+| 123 | 5 | lad_gamma_full | numbers_ladder_table.csv | version=full; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
+| 124 | 5 | lad_gamma_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
+| 125 | 5 | lad_gamma_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
+| 126 | 5 | lad_upper_full | numbers_ladder_table.csv | version=full; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
+| 127 | 5 | lad_upper_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
+| 128 | 4 | lad_upper_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
+| 129 | 0.163 | top_real | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=top10_share | real | value | g3 | ladder_table.py |
+| 130 | 0.000487 | top_random | ladder_table.csv | version=no_swarm; group=pooled; rung=M0; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 131 | 0.00648 | top_gamma | ladder_table.csv | version=no_swarm; group=pooled; rung=gamma; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 132 | 0.487 | top_pop | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 133 | 92.0% | leaf_pop | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=leaf_share | median | value | percent | ladder_table.py |
+| 134 | 91.9% | leaf_real | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=leaf_share | real | value | percent | ladder_table.py |
+| 135 | 49.2% | leaf_random | ladder_table.csv | version=no_swarm; group=pooled; rung=M0; statistic=leaf_share | median | value | percent | ladder_table.py |
+| 136 | 81.8% | leaf_gamma | ladder_table.csv | version=no_swarm; group=pooled; rung=gamma; statistic=leaf_share | median | value | percent | ladder_table.py |
+| 137 | 3 | wins_full | numbers_ladder_table.csv | version=full; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
+| 138 | 3 | wins_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
+| 139 | 4 | wins_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
+| 140 | 71.1% | redraw | numbers_ladder_table.csv | version=no_swarm; family=; series=resampling; name=keeps_enough_wins | value | value | percent | ladder_table.py |
+| 141 | 4 | before_full | before_correction.csv | table=ladder_table; version=full; rung=M1 | fails | sum | count | freeze_before_correction.py |
+| 142 | 4 | before_no_swarm | before_correction.csv | table=ladder_table; version=no_swarm; rung=M1 | fails | sum | count | freeze_before_correction.py |
+| 143 | 4 | before_quant_collapsed | before_correction.csv | table=ladder_table; version=quant_collapsed; rung=M1 | fails | sum | count | freeze_before_correction.py |
+| 144 | 26 | check_limit | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=limit | value | value | count | forecast_check.py |
+| 145 | 60 | check_trials | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=trials | value | value | count | forecast_check.py |
+| 146 | 20 | out_random_full | family_holdout.csv | version=full; rung=M0; role=counted | fails | sum | count | family_holdout.py |
+| 147 | 20 | out_random_no_swarm | family_holdout.csv | version=no_swarm; rung=M0; role=counted | fails | sum | count | family_holdout.py |
+| 148 | 20 | out_random_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M0; role=counted | fails | sum | count | family_holdout.py |
+| 149 | 5 | ahead_random_full | forecast.csv | version=full; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
+| 150 | 5 | ahead_random_no_swarm | forecast.csv | version=no_swarm; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
+| 151 | 5 | ahead_random_quant_collapsed | forecast.csv | version=quant_collapsed; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
+| 152 | 16 | out_pop_full | family_holdout.csv | version=full; rung=M1; role=counted | fails | sum | count | family_holdout.py |
+| 153 | 15 | out_pop_no_swarm | family_holdout.csv | version=no_swarm; rung=M1; role=counted | fails | sum | count | family_holdout.py |
+| 154 | 16 | out_pop_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M1; role=counted | fails | sum | count | family_holdout.py |
+| 155 | 5 | ahead_pop_full | forecast.csv | version=full; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
+| 156 | 5 | ahead_pop_no_swarm | forecast.csv | version=no_swarm; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
+| 157 | 5 | ahead_pop_quant_collapsed | forecast.csv | version=quant_collapsed; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
+| 158 | 13 | out_fit_full | family_holdout.csv | version=full; rung=M2; role=counted | fails | sum | count | family_holdout.py |
+| 159 | 13 | out_fit_no_swarm | family_holdout.csv | version=no_swarm; rung=M2; role=counted | fails | sum | count | family_holdout.py |
+| 160 | 10 | out_fit_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M2; role=counted | fails | sum | count | family_holdout.py |
+| 161 | 15 | out_aged_full | family_holdout.csv | version=full; rung=M3; role=counted | fails | sum | count | family_holdout.py |
+| 162 | 14 | out_aged_no_swarm | family_holdout.csv | version=no_swarm; rung=M3; role=counted | fails | sum | count | family_holdout.py |
+| 163 | 15 | out_aged_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M3; role=counted | fails | sum | count | family_holdout.py |
+| 164 | 15 | out_joint_full | family_holdout.csv | version=full; rung=joint; role=counted | fails | sum | count | family_holdout.py |
+| 165 | 16 | out_joint_no_swarm | family_holdout.csv | version=no_swarm; rung=joint; role=counted | fails | sum | count | family_holdout.py |
+| 166 | 15 | out_joint_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=joint; role=counted | fails | sum | count | family_holdout.py |
+| 167 | 5 | ahead_joint_full | forecast.csv | version=full; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
+| 168 | 3 | ahead_joint_no_swarm | forecast.csv | version=no_swarm; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
+| 169 | 5 | ahead_joint_quant_collapsed | forecast.csv | version=quant_collapsed; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
+| 170 | 34 | check_fit_first | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=fails | value | value | count | forecast_check.py |
+| 171 | 45 | check_aged_first | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M3; name=fails | value | value | count | forecast_check.py |
+| 172 | 27 | check_fit_second | numbers_forecast_check.csv | version=no_swarm; family=attempt 2; series=M2; name=fails | value | value | count | forecast_check.py |
+| 173 | 16 | check_aged_second | numbers_forecast_check.csv | version=no_swarm; family=attempt 2; series=M3; name=fails | value | value | count | forecast_check.py |
+| 174 | 29 | check_joint | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=joint; name=fails | value | value | count | forecast_check.py |
+| 175 | 8 | check_pop | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M1; name=fails | value | value | count | forecast_check.py |
+| 176 | agreed within the team | fit_label | numbers_prior_work.csv | version=; family=; series=; name=fit_label | value | value | text | prior_work.py |
+| 177 | 1.94 | alpha_full | alpha_diag.csv | version=full; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
+| 178 | 1.95 | alpha_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
+| 179 | 1.77 | alpha_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
+| 180 | 1.93 | alpha_lo_full | alpha_diag.csv | version=full; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
+| 181 | 1.99 | alpha_hi_full | alpha_diag.csv | version=full; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
+| 182 | 1.97 | alpha_lo_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
+| 183 | 2.01 | alpha_hi_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
+| 184 | 1.86 | alpha_lo_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
+| 185 | 1.95 | alpha_hi_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
+| 186 | 1.93 | alpha_whole | prior_work.csv | quantity=alpha; source=this study; version=full; population=whole network; x_min=5 | value | value | g3 | prior_work.py |
+| 187 | 1.92 | alpha_wei | prior_work.csv | quantity=alpha; source=Wei et al. 2026; population=whole network; x_min=5 | value | value | g3 | prior_work.py |
+| 188 | 46.6% | month_top_first | numbers_condensation.csv | version=no_swarm; family=pooled; series=real; name=month_top10_first12 | value | value | percent | condensation.py |
+| 189 | 27.5% | month_top_last | numbers_condensation.csv | version=no_swarm; family=pooled; series=real; name=month_top10_last12 | value | value | percent | condensation.py |
+| 190 | 0.029 | planted_a | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M3; name=planted_a | value | value | g3 | forecast_check.py |
+| 191 | gave 0.0187 on average | offset_back | ladder_table.md |  |  | quote | text | ladder_table.py |
+| 192 | 17 | hours_all | rq2lib/steps.py |  | total_minutes | steps | hours | rq2lib/steps.py |
+| 193 | 10 | hours_kept | rq2lib/steps.py |  | total_minutes_without_kept | steps | hours | rq2lib/steps.py |

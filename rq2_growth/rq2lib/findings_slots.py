@@ -293,8 +293,6 @@ SLOTS = (
     _movers("month_rho_pop", "M1", "", "spearman_final_children"),
     slot("unsloth_share", "numbers_unsloth.csv", _number("unsloth_share", FULL), "value", "percent", version=FULL),
     slot("top_both", "numbers_unsloth.csv", _number("top20_in_both"), "value", "count"),
-    slot("top_only_full", "numbers_unsloth.csv", _number("top20_only_full"), "value", "count"),
-    slot("top_only_quant", "numbers_unsloth.csv", _number("top20_only_quant_collapsed"), "value", "count"),
 
     # ------------------------------------------------ step eight
     *(entry for model in _LADDER for entry in _ladder_fails(*model)),
@@ -457,7 +455,7 @@ CLAIMS = (
           ("numbers_first_movers.csv",), VERSIONS),
     Claim("U3", "Merging quantised copies changes the list of the largest hubs only in part.", _SEVEN, "unsloth_top20.png",
           ("numbers_unsloth.csv",), VERSIONS),
-    Claim("U4", "No shift around the two releases is claimed on the headline version.", _SEVEN, "releases.png",
+    Claim("U4", "No shift around the two releases is claimed on the headline version; a check added later excludes zero there for three of the four.", _SEVEN, "releases.png",
           ("numbers_releases.csv",), (NO_SWARM,)),
     Claim("B1", "Growth models without popularity fail every statistic and grow almost no hubs, popularity alone fails every "
                 "statistic too, and no growth model passes them all.", _EIGHT, "ladder_stats.png",

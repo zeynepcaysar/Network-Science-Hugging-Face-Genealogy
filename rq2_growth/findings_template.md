@@ -196,9 +196,9 @@ On `no_swarm` the typical (median) share that stays is {{overlap_real}}. With po
 
 In the last 12 months on `no_swarm`, models younger than 90 days got {{young_real}} of the new children. With popularity alone they would get {{young_pop}}. Early models still end with more children. The rank correlation between upload month and final number of children is {{month_rho}}, where a negative value means that later models have fewer. With popularity alone this link is far stronger, at {{month_rho_pop}}.
 
-Unsloth is one account, and many of its models are compressed copies of popular models. Its models are the parent in {{unsloth_share}} of the links on `full`. We compared the top 20 by all children on `full` and on `quant_collapsed`, where copies are merged. The two lists share {{top_both}} models. The first has {{top_only_full}} that the second lacks, and the second {{top_only_quant}} that the first lacks.
+Unsloth is one account, and many of its models are compressed copies of popular models. Its models are the parent in {{unsloth_share}} of the links on `full`. We compared the top 20 by all children on `full` and on `quant_collapsed`, where copies are merged. The two lists share {{top_both}} models.
 
-We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5, with what popularity and age predict. On `no_swarm` all four intervals include zero, so we claim no shift there. On the other versions some do not.
+We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5, with what popularity and age predict. On `no_swarm` all four intervals include zero, so we claim no shift there. On the other versions some do not. On `no_swarm`, a check added after the results, which redraws only the uploaders, excludes zero for three of the four.
 
 **What changed our mind.** Nothing in this step changed our mind.
 

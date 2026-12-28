@@ -18,8 +18,6 @@ findings,,,,rule_two,labelled 47 of 50
 findings,,,,tol_checks,423
 findings,,,,tol_misses,0
 findings,,,,top_both,17
-findings,,,,top_only_full,3
-findings,,,,top_only_quant,3
 findings,,,,upper_not_below,In 4 claimed bins
 findings,,,headline,month_shift,0.066496777
 findings,full,,,ahead_joint_full,5
