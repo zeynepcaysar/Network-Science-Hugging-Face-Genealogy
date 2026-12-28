@@ -114,11 +114,11 @@ We then run two tests. The first asks how much the counts of children scatter be
 
 Each test has a threshold that comes from simulated networks. The hold-out test must also beat nearly all of 200 shuffles, in which eta moves at random between models of the same family and month. If only one of the two tests says yes, the answer is "undetermined".
 
-We wrote this rule into code before the first real fitness run. Fitness without popularity can look much like popularity, so we had to fix beforehand what would count as which. We also compare eta with downloads, model size and the official publisher. Downloads are not our measure of fitness, because they are a result of the same popularity.
+We wrote this rule into code before the first real fitness run. Fitness without popularity can look much like popularity, so we had to fix beforehand what would count as which. We also compare eta with downloads, model size and the official publisher. Downloads are not our measure of fitness, because they may themselves follow from popularity.
 
 **What we found.** On `no_swarm`, phi is 0.0503. The largest phi of the simulated networks without fitness is 0.000379. In the later months eta improves the score of the forecast by 0.0738 per new child (a higher score means a better forecast). Nearly all shuffles stay below 0.00481.
 
-Both tests say yes on all three versions, and the rule reads popularity beside fitness. So on `full`, `no_swarm` and `quant_collapsed` its answer is popularity and fitness. Step six shows why we do not stop there.
+Both tests say yes on all three versions, and the rule reads popularity beside fitness. So on `full`, `no_swarm` and `quant_collapsed` its answer is popularity and fitness. This is the answer of the rule, not yet ours, because the rule does not look at age.
 
 We give eta model by model only for models with at least 10 children. On `no_swarm` they receive 83.9% of all new children. There, eta rises with downloads per day since upload (rank correlation 0.344, where zero means no relation). It falls with model size (-0.13), and it is a little higher for official models (0.127).
 
@@ -130,7 +130,7 @@ The second version still failed: it labelled 47 of 50 runs correctly. We then ma
 
 **What this does not show.** The rule was not written blind. Before it was fixed, an early trial had looked at phi and the forecast gain on the real network. The thresholds came only from simulated networks. We also knew the kernel results, so only the question of fitness was still open.
 
-In the simulated networks each child chooses on its own. Real accounts often upload many children at once, which the thresholds do not allow for. The link between eta and downloads says little about why, since both follow popularity. The rule is made for the four families together, so it gives no answer for a single family or base model.
+In the simulated networks each child chooses on its own. Real accounts often upload many children at once, which the thresholds do not allow for. The link between eta and downloads says little about why, since both may follow from popularity. The rule is made for the four families together, so it gives no answer for a single family or base model.
 
 ## Step five: Do older models gain children more slowly?
 
