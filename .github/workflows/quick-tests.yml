@@ -1,0 +1,34 @@
+name: quick tests
+
+on:
+  push:
+    branches: [rq2-growth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      # The whole history is fetched: some tests look commits up by subject and read files through git show.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false
+      - run: bash setup.sh
+      # The real data are not in the repository, so the tests marked data are left out.
+      - run: .venv/bin/python -m pytest -q -m "not data and not slow"
