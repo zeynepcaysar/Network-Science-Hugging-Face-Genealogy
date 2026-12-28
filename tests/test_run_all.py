@@ -91,11 +91,11 @@ def test_two_real_stages_on_small_data(tmp_path, monkeypatch):
     frozen = subprocess.run([sys.executable, str(FREEZE), "--out", str(external)], capture_output=True, text=True, encoding="utf-8")
     assert frozen.returncode == 0, frozen.stderr
     monkeypatch.setenv("HFG_RESULTS", str(results))
-    small = ("--official", str(external / "official_list.csv"), "--reps-sens", str(REPS), "--provisional")
+    small = ("--official", str(external / "official_list.csv"), "--reps-sens", str(REPS), "--provisional", "--max-workers", "3")
     real = {s.name: s for s in steps.STEPS}
     chain = (real["kernel_families"]._replace(args=(*small, "--reps", str(REPS)), needs=()),
              real["kernel_sensitivity"]._replace(args=(*small, "--runs", "k_ge_1"), needs=("kernel_families",)))
-    assert run_all.main([], steps=chain) == 0
+    assert run_all.main(["--yes"], steps=chain) == 0   # the recorded 31 minutes; on this data a few seconds
     written = results / "rq2"
     for version in ("full", "no_swarm", "quant_collapsed"):
         assert (written / f"params_{version}.csv").is_file()
