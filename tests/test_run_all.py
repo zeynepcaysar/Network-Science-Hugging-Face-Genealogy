@@ -1,0 +1,214 @@
+"""Tests for the runner rq2_growth/run_all.py and its step list rq2_growth/rq2lib/steps.py (D-03, DELIV-02).
+
+Two real stages run through the runner on the generated dataset of tests/kernel_fixture.py, with HFG_DATA and HFG_RESULTS in a
+temporary folder; everything else runs small fake scripts that only write a line into a log. No real stage is started on the real
+data and nothing is written to the repo.
+
+Run from the repo root after activating the venv:  python -m pytest tests/test_run_all.py
+"""
+import importlib
+import io
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import kernel_fixture
+
+ROOT = Path(__file__).resolve().parents[1]
+RUN_ALL = ROOT / "rq2_growth" / "run_all.py"
+FREEZE = ROOT / "rq2_growth" / "freeze_official.py"
+REPO_RESULTS = ROOT / "results" / "rq2"
+REPS = 3   # bootstrap replicates of the two real stages: the test is about the runner, not about the estimates
+
+
+def runner():
+    """The runner and the step module; a test fails, and is not a collection error, while they do not exist."""
+    assert RUN_ALL.is_file(), "rq2_growth/run_all.py does not exist"
+    return importlib.import_module("run_all"), importlib.import_module("rq2lib.steps")
+
+
+def listing(folder):
+    """Sorted (relative path, size, mtime) of every file under folder, or None when it does not exist."""
+    if not folder.exists():
+        return None
+    return sorted((str(p.relative_to(folder)), p.stat().st_size, p.stat().st_mtime_ns) for p in folder.rglob("*") if p.is_file())
+
+
+# ---------------------------------------------------------------- fake chains
+class Fake:
+    """A folder of small scripts and a results folder; each script appends its name to a log, writes its files and exits with its code."""
+
+    def __init__(self, base, monkeypatch):
+        self.scripts, self.results, self.log = base / "scripts", base / "results", base / "log.txt"
+        self.scripts.mkdir()
+        monkeypatch.setenv("HFG_RESULTS", str(self.results))
+
+    def step(self, name, minutes=1, needs=(), writes=(), code=0, args=()):
+        _, steps = runner()
+        body = ("import os, sys\nfrom pathlib import Path\n"
+                f"with Path({str(self.log)!r}).open('a', encoding='utf-8') as handle:\n"
+                f"    handle.write(' '.join([{name!r}, *sys.argv[1:]]) + '\\n')\n"
+                "out = Path(os.environ['HFG_RESULTS']) / 'rq2'\n"
+                "out.mkdir(parents=True, exist_ok=True)\n"
+                f"for file in {list(writes)!r}:\n"
+                "    (out / file).write_text('x\\n', encoding='utf-8')\n"
+                f"sys.exit({code})\n")
+        (self.scripts / f"{name}.py").write_text(body, encoding="utf-8")
+        return steps.Step(name, f"{name}.py", tuple(args), minutes, False, tuple(needs), tuple(writes))
+
+    def ran(self):
+        """The lines the scripts wrote, in the order in which they ran."""
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.is_file() else []
+
+    def main(self, chain, *argv):
+        run_all, _ = runner()
+        return run_all.main(list(argv), steps=chain, folder=self.scripts)
+
+
+class Keyboard(io.StringIO):
+    """A terminal at which one line is typed."""
+
+    def isatty(self):
+        return True
+
+
+@pytest.fixture
+def fake(tmp_path, monkeypatch):
+    return Fake(tmp_path, monkeypatch)
+
+
+# ---------------------------------------------------------------- two real stages
+def test_two_real_stages_on_small_data(tmp_path, monkeypatch):
+    run_all, steps = runner()
+    before = listing(REPO_RESULTS)
+    data, _ = kernel_fixture.build(tmp_path)
+    external, results = tmp_path / "external", tmp_path / "results"
+    monkeypatch.setenv("HFG_DATA", str(data))
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path / "freeze_results"))
+    frozen = subprocess.run([sys.executable, str(FREEZE), "--out", str(external)], capture_output=True, text=True, encoding="utf-8")
+    assert frozen.returncode == 0, frozen.stderr
+    monkeypatch.setenv("HFG_RESULTS", str(results))
+    small = ("--official", str(external / "official_list.csv"), "--reps-sens", str(REPS), "--provisional")
+    real = {s.name: s for s in steps.STEPS}
+    chain = (real["kernel_families"]._replace(args=(*small, "--reps", str(REPS)), needs=()),
+             real["kernel_sensitivity"]._replace(args=(*small, "--runs", "k_ge_1"), needs=("kernel_families",)))
+    assert run_all.main([], steps=chain) == 0
+    written = results / "rq2"
+    for version in ("full", "no_swarm", "quant_collapsed"):
+        assert (written / f"params_{version}.csv").is_file()
+    assert (written / "kernel_sensitivity.csv").is_file() and (written / "numbers_kernel_sensitivity.csv").is_file()
+    assert listing(REPO_RESULTS) == before
+
+
+# ---------------------------------------------------------------- failure
+def test_stops_at_the_first_failure(fake, capfd):
+    chain = (fake.step("one"), fake.step("two", code=3), fake.step("three"))
+    assert fake.main(chain) == 1
+    assert fake.ran() == ["one", "two"]
+    err = capfd.readouterr().err
+    assert "step two ended with code 3" in err
+    assert "python rq2_growth/run_all.py --from two" in err
+
+
+def test_passes_the_arguments_as_they_are(fake):
+    chain = (fake.step("one", args=("--max-workers", "3", "a name with spaces")),)
+    assert fake.main(chain) == 0
+    assert fake.ran() == ["one --max-workers 3 a name with spaces"]
+
+
+# ---------------------------------------------------------------- the guard against an accidental start
+def test_no_start_without_yes(fake, monkeypatch, capsys):
+    long = (fake.step("one", minutes=20), fake.step("two", minutes=11))
+    monkeypatch.setattr(sys, "stdin", io.StringIO("run\n"))     # not a terminal: the word in a pipe does not count
+    assert fake.main(long) == 2
+    assert fake.ran() == []
+    assert "--yes" in capsys.readouterr().err
+    assert fake.main(long, "--yes") == 0
+    assert fake.ran() == ["one", "two"]
+
+
+def test_thirty_minutes_start_without_the_question(fake, monkeypatch):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
+    assert fake.main((fake.step("one", minutes=30),)) == 0
+    assert fake.ran() == ["one"]
+
+
+@pytest.mark.parametrize("typed, code, ran", [("run\n", 0, ["one"]), ("yes\n", 2, []), ("\n", 2, []), ("", 2, [])])
+def test_the_word_run_at_a_terminal(fake, monkeypatch, typed, code, ran):
+    monkeypatch.setattr(sys, "stdin", Keyboard(typed))
+    assert fake.main((fake.step("one", minutes=31),)) == code
+    assert fake.ran() == ran
+
+
+def test_nothing_starts_with_the_null_device_as_input(fake, tmp_path):
+    """Windows calls the null device a terminal, so this goes through a real process and a real stdin."""
+    fake.step("one")
+    driver = tmp_path / "driver.py"
+    driver.write_text("import sys\nfrom pathlib import Path\n"
+                      f"sys.path[:0] = [{str(ROOT)!r}, {str(ROOT / 'rq2_growth')!r}]\n"
+                      "import run_all\nfrom rq2lib.steps import Step\n"
+                      "chain = (Step('one', 'one.py', (), 31, False, (), ()),)\n"
+                      f"sys.exit(run_all.main([], steps=chain, folder=Path({str(fake.scripts)!r})))\n", encoding="utf-8")
+    done = subprocess.run([sys.executable, str(driver)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ), timeout=300)
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "Nothing was started" in done.stderr
+    assert fake.ran() == []
+
+
+# ---------------------------------------------------------------- selections
+def test_from_and_only(fake, capsys):
+    chain = (fake.step("one"), fake.step("two"), fake.step("three"))
+    assert fake.main(chain, "--from", "two") == 0
+    assert fake.ran() == ["two", "three"]
+    fake.log.unlink()
+    assert fake.main(chain, "--only", "two") == 0
+    assert fake.ran() == ["two"]
+    fake.log.unlink()
+    capsys.readouterr()
+    for option in ("--only", "--from"):
+        assert fake.main(chain, option, "four") == 2
+        err = capsys.readouterr().err
+        assert "four" in err and "one, two, three" in err
+    with pytest.raises(SystemExit) as refused:
+        fake.main(chain, "--only", "one", "--from", "two")
+    assert refused.value.code == 2
+    assert fake.ran() == []
+
+
+def test_a_selection_without_a_step_or_a_bad_list_is_refused(fake, capsys):
+    assert fake.main(()) == 2
+    assert fake.main((fake.step("one"), fake.step("one"))) == 2
+    assert "one" in capsys.readouterr().err
+    assert fake.main((fake.step("one", needs=("two",)), fake.step("two"))) == 2
+    assert fake.ran() == []
+
+
+def test_list_starts_nothing(fake, capsys):
+    chain = (fake.step("one", minutes=None), fake.step("two", minutes=40, needs=("one",)))
+    assert fake.main(chain, "--list") == 0
+    out = capsys.readouterr().out
+    assert out.count("not recorded") == 1 and "one.py" in out and "two.py" in out and "needs: one" in out
+    assert fake.ran() == []
+    assert not fake.results.exists()
+
+
+# ---------------------------------------------------------------- needed files
+def test_needs(fake, capfd):
+    chain = (fake.step("one", writes=("one.csv",)), fake.step("two", needs=("one",)))
+    assert fake.main(chain, "--only", "two") == 1
+    assert fake.ran() == []
+    err = capfd.readouterr().err
+    assert "one.csv" in err and "python rq2_growth/run_all.py --only one" in err
+    assert fake.main(chain, "--only", "one") == 0
+    assert fake.main(chain, "--only", "two") == 0
+    assert fake.ran() == ["one", "two"]
+
+
+def test_docstring_says_it_was_never_run_on_the_real_data():
+    run_all, _ = runner()
+    text = " ".join(run_all.__doc__.split())
+    assert "never run in one go on the real data" in text and "tested on small data only" in text
