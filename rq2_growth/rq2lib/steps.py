@@ -102,7 +102,7 @@ STEPS = (
           "numbers_kernel_sensitivity.csv", "kernel_sensitivity.md")),
 
     # ------------------------------------------------ fitness
-    Step("groups_check", "freeze_groups.py", ("--check",), None, False, ("official_check", "outside_check"), ()),
+    Step("groups_check", "freeze_groups.py", ("--check",), None, False, ("official_check", "outside_check", "kernel_families"), ()),
     Step("fitness_null", "fitness_null.py", _workers(8), 4, False, ("kernel_families",),
          ("fitness_null.csv", "fitness_null_ccdf.csv", "numbers_fitness_null.csv", "fitness_null.md")),
     Step("fitness_recovery", "fitness_recovery.py", _workers(12), 41, False, ("kernel_families", "fitness_null"),
@@ -173,7 +173,7 @@ STEPS = (
          ("ladder_params.csv", "numbers_ladder_fixed_beta.csv")),
     Step("ladder_run", "ladder_run.py", _workers(20), 66, True, (*_FITNESS, *_SPREADS, *_GROWN),
          ("ladder_networks.csv", "numbers_ladder_run.csv")),
-    Step("ladder_table", "ladder_table.py", (), 1, False, ("ladder_run",),
+    Step("ladder_table", "ladder_table.py", (), 1, False, (*_SPREADS, "ladder_run"),
          ("ladder_table.csv", "ladder_shape.csv", "numbers_ladder_table.csv", "ladder_table.md", "ladder_stats.png",
           "ladder_ccdf.png")),
     Step("family_holdout", "family_holdout.py", _workers(20), 10, True, (*_FITNESS, *_SPREADS, *_GROWN),
@@ -187,14 +187,16 @@ STEPS = (
          ("alpha_diag.csv", "numbers_alpha_diag.csv", "alpha_diag.md", "alpha_diag.png")),
     Step("condensation", "condensation.py", (), 1, False, (*_FITNESS, *_SPREADS, "ladder_step", "ladder_run"),
          ("condensation.csv", "numbers_condensation.csv", "condensation.md", "condensation.png")),
-    Step("prior_work", "prior_work.py", (), 1, False, _FITNESS,
+    Step("prior_work", "prior_work.py", (), 1, False, _SPREADS,
          ("prior_work.csv", "numbers_prior_work.csv", "prior_work.md")),
     Step("family_holdout_others", "family_holdout.py",
-         ("--versions", "full", "quant_collapsed", "--max-workers", "20"), 20, True, ("family_holdout", "forecast_check"),
+         ("--versions", "full", "quant_collapsed", "--max-workers", "20"), 20, True,
+         (*_SPREADS, "family_holdout", "forecast_check"),
          ("family_holdout_params.csv", "family_holdout_networks.csv", "family_holdout.csv", "numbers_family_holdout.csv",
           "family_holdout.md", "family_holdout.png")),
     # the second run of ladder_table.py: its note takes a paragraph from the files of forecast_check.py
-    Step("ladder_table_again", "ladder_table.py", (), 1, False, ("ladder_step", "ladder_run", "forecast_check", "family_holdout_others"),
+    Step("ladder_table_again", "ladder_table.py", (), 1, False,
+         (*_SPREADS, "ladder_step", "ladder_run", "forecast_check", "family_holdout_others"),
          ("ladder_table.csv", "ladder_shape.csv", "numbers_ladder_table.csv", "ladder_table.md", "ladder_stats.png",
           "ladder_ccdf.png")),
 )
