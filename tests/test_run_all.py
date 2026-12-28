@@ -1,26 +1,34 @@
 """Tests for the runner rq2_growth/run_all.py and its step list rq2_growth/rq2lib/steps.py (D-03, DELIV-02).
 
 Two real stages run through the runner on the generated dataset of tests/kernel_fixture.py, with HFG_DATA and HFG_RESULTS in a
-temporary folder; everything else runs small fake scripts that only write a line into a log. No real stage is started on the real
-data and nothing is written to the repo.
+temporary folder; the other runs use small fake scripts that only write a line into a log. The last part holds the step list
+against the README, the scripts of rq2_growth/ and the committed parameter files (git, no data). No real stage is started on the
+real data and nothing is written to the repo.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_run_all.py
 """
 import importlib
 import io
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+import git_history
 import kernel_fixture
+import load
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_ALL = ROOT / "rq2_growth" / "run_all.py"
 FREEZE = ROOT / "rq2_growth" / "freeze_official.py"
+README = ROOT / "rq2_growth" / "README.md"
 REPO_RESULTS = ROOT / "results" / "rq2"
+VERSIONS = ("full", "no_swarm", "quant_collapsed")
+FROZEN = ("freeze_official.py", "freeze_groups.py", "build_outside_measures.py")   # their tables are frozen: check or report only
+LEFT_OUT = ("freeze_before_correction.py", "checkpoint_pack.py")
 REPS = 3   # bootstrap replicates of the two real stages: the test is about the runner, not about the estimates
 
 
@@ -212,3 +220,85 @@ def test_docstring_says_it_was_never_run_on_the_real_data():
     run_all, _ = runner()
     text = " ".join(run_all.__doc__.split())
     assert "never run in one go on the real data" in text and "tested on small data only" in text
+
+
+# ---------------------------------------------------------------- the list itself
+def test_order_respects_needs():
+    run_all, steps = runner()
+    assert run_all.fault(steps.STEPS) is None   # unique names, every needed step stands before the step that needs it
+    for step in steps.STEPS:
+        assert (ROOT / "rq2_growth" / step.script).is_file(), step.script
+    listed = {step.script for step in steps.STEPS} | set(steps.NOT_RUN)
+    scripts = {path.name for path in (ROOT / "rq2_growth").glob("*.py")} - {"run_all.py"}
+    assert listed == scripts, f"in no step and not in NOT_RUN: {sorted(scripts - listed)}; listed without a file: {sorted(listed - scripts)}"
+
+
+def test_the_step_check_finds_its_parameter_files(tmp_path, monkeypatch):
+    """From an empty results folder: every parameter file that ladder_step.py opens has been written by an earlier step."""
+    _, steps = runner()
+    from rq2lib import ladder
+    names = [step.name for step in steps.STEPS]
+    earlier = {name for step in steps.STEPS[:names.index("ladder_step")] for name in steps.written_by(step)}
+    (tmp_path / "rq2").mkdir()
+    for template in ladder.PARAM_FILES:
+        for name in sorted({template.format(version=version) for version in VERSIONS}):
+            if name in earlier:
+                (tmp_path / "rq2" / name).write_bytes(git_history.blob_at("HEAD", f"results/rq2/{name}"))
+    monkeypatch.setenv("HFG_RESULTS", str(tmp_path))
+    for version in load.VERSIONS:
+        for group in ladder.GROUPS:
+            for rung in ladder.RUNGS:
+                ladder.earlier_settings(version, group, rung)   # FileNotFoundError names the missing file
+
+
+def test_frozen_inputs_are_only_checked():
+    _, steps = runner()
+    seen = {step.script: [] for step in steps.STEPS}
+    for step in steps.STEPS:
+        seen[step.script].append(step.args)
+    for script in FROZEN:
+        assert seen[script] and all(args in (("--check",), ("--report",)) for args in seen[script]), (script, seen[script])
+    for script in LEFT_OUT:
+        assert script not in seen
+        assert steps.NOT_RUN[script].strip()
+
+
+def test_list_is_stable():
+    _, steps = runner()
+    first, second = (subprocess.run([sys.executable, str(RUN_ALL), "--list"], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+                     for _ in range(2))
+    assert first.returncode == 0, first.stderr.decode("utf-8", "replace")
+    assert first.stdout == second.stdout
+    text = first.stdout.decode("utf-8")
+    for step in steps.STEPS:
+        assert re.search(rf"^ *\d+  {step.name} ", text, re.M), step.name
+    assert text.count("not recorded") == sum(step.minutes is None for step in steps.STEPS)
+
+
+# ---------------------------------------------------------------- the README
+def readme_commands():
+    """The commands of the README's bash blocks that start a script of rq2_growth/, without comments and without the runner."""
+    blocks = re.findall(r"^```bash\n(.*?)^```", README.read_text(encoding="utf-8"), re.S | re.M)
+    lines = (line.split("#", 1)[0].strip() for block in blocks for line in block.splitlines())
+    return [line for line in lines if line.startswith("python rq2_growth/") and not line.startswith("python rq2_growth/run_all.py")]
+
+
+def test_readme_equals_the_steps():
+    _, steps = runner()
+    assert readme_commands() == [" ".join(("python", f"rq2_growth/{step.script}", *step.args)) for step in steps.STEPS]
+
+
+def test_every_step_has_a_readme_row():
+    _, steps = runner()
+    text = README.read_text(encoding="utf-8")
+    for script in sorted({step.script for step in steps.STEPS} | set(steps.NOT_RUN)):
+        assert re.search(rf"^\| `{re.escape(script)}[` ]", text, re.M), script
+
+
+def test_readme_says_it_was_never_run_on_the_real_data():
+    text = README.read_text(encoding="utf-8")
+    assert "## Run order in one command" in text
+    section = " ".join(text.split("## Run order in one command", 1)[1].split("\n## ", 1)[0].split())
+    assert "never run in one go on the real data" in section and "tested on small data only" in section
+    for option in ("--list", "--only", "--from", "--yes"):
+        assert option in section
