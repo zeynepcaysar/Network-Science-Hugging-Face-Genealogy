@@ -207,8 +207,10 @@ STEPS = (
           "ladder_table_again", "family_holdout_others", "forecast_check", "forecast", "alpha_diag", "prior_work"),
          ("robustness.csv", "numbers_robustness.csv", "robustness.md")),
     Step("findings", "findings.py", (), 0.03, False,
-         ("pilot_qwen", "kernel_families", "kernel_official", "kernel_recovery", "kernel_sensitivity", "fitness", "aging_rule",
-          "ladder_table_again", "robustness"),
+         ("pilot_qwen", "kernel_families", "kernel_official", "kernel_recovery", "kernel_age", "kernel_fe", "kernel_sensitivity",
+          "fitness_recovery", "fitness", "fitness_outside", "aging", "aging_month_bias", "aging_recovery", "aging_spread",
+          "aging_rule", "aging_beta", "hubs", "first_movers", "releases", "unsloth", "aging_note", "forecast_check", "forecast",
+          "alpha_diag", "condensation", "prior_work", "family_holdout_others", "ladder_table_again"),
          ("findings.md", "numbers_findings.csv")),
 )
 

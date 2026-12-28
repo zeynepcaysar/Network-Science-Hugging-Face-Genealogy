@@ -7,6 +7,7 @@ real data and nothing is written to the repo.
 
 Run from the repo root after activating the venv:  python -m pytest tests/test_run_all.py
 """
+import csv
 import importlib
 import io
 import os
@@ -214,6 +215,26 @@ def test_needs(fake, capfd):
     assert fake.main(chain, "--only", "one") == 0
     assert fake.main(chain, "--only", "two") == 0
     assert fake.ran() == ["one", "two"]
+
+
+def test_the_reading_steps_need_every_step_they_read_from():
+    """findings.py and robustness.py read committed results only. Their needs are derived here from the files they read, so the
+    list cannot drift: a file written by several steps needs the last of them."""
+    _, steps = runner()
+    slots = importlib.import_module("rq2lib.findings_slots")
+    writer = {}   # file -> the last step that writes it
+    for step in steps.STEPS:
+        writer.update(dict.fromkeys(steps.written_by(step), step.name))
+    findings = {entry.file.format(v=v) for entry in (*slots.SLOTS, *slots.QUOTES) for v in VERSIONS} - {"rq2lib/steps.py"}
+    findings |= {name.format(v=v) for claim in slots.CLAIMS for name in (claim.figure, *claim.files) for v in claim.versions}
+    with open(REPO_RESULTS / "robustness.csv", encoding="utf-8", newline="") as handle:
+        robustness = {row["file"] for row in csv.DictReader(handle) if row["file"]}
+    needs = {step.name: set(step.needs) for step in steps.STEPS}
+    by_hand = set(steps.outputs_of("freeze_before_correction.py"))   # in no step: the README says to run it once
+    for name, files in (("findings", findings), ("robustness", robustness)):
+        assert files - set(writer) <= by_hand, (name, sorted(files - set(writer)))
+        read_from = {writer[file] for file in files if file in writer}
+        assert needs[name] == read_from, (name, sorted(read_from - needs[name]), sorted(needs[name] - read_from))
 
 
 def test_docstring_says_it_was_never_run_on_the_real_data():

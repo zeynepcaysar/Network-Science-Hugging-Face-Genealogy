@@ -31,6 +31,8 @@ It stops at the first step that ends with a non-zero code, names the step and th
 
 The chain was never run in one go on the real data: every committed result was made by running its stage on its own. The runner was tested on small data only.
 
+`before_correction.csv` is made by no step of the chain: `freeze_before_correction.py` copies it once out of commit 45be1d0 of the history, and it has to be in the results folder before the notes that print the old values and `findings.py` run. On another system `family_holdout.py` may refuse the committed rows of `full` and `quant_collapsed`, which it keeps when it runs `no_swarm` alone, because the parameters measured there differ in the last digits: then run `python rq2_growth/family_holdout.py --versions no_swarm full quant_collapsed --max-workers 20` once by hand, which keeps no committed rows, and go on with `python rq2_growth/run_all.py --from forecast_check`.
+
 ## Stages
 
 | Script | What it does | Outputs |
