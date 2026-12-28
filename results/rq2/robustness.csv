@@ -219,16 +219,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,full,Llama,1.3484849,1.223473,1.4567453,computed,,,,aging_groups.csv,version=full; group=Llama; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,full,Llama,False,,,computed,,,,aging_groups.csv,version=full; group=Llama; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Llama,0.75,,,computed,,,,hub_families.csv,version=full; family=Llama; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,full,Llama,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,full,Llama,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,fails_M1,full,Llama,16,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,full,Llama,20,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,fails_M2,full,Llama,13,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,full,Llama,20,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,fails_M3,full,Llama,15,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,full,Llama,20,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,fails_joint,full,Llama,15,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,full,Llama,20,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
+2,C7,fails_M0,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Llama,fails,count
+2,C7,comparisons_M0,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Llama,fails,count
+2,C7,fails_M1,full,Llama,4,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Llama,fails,count
+2,C7,comparisons_M1,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Llama,fails,count
+2,C7,fails_M2,full,Llama,3,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Llama,fails,count
+2,C7,comparisons_M2,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Llama,fails,count
+2,C7,fails_M3,full,Llama,3,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Llama,fails,count
+2,C7,comparisons_M3,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Llama,fails,count
+2,C7,fails_joint,full,Llama,4,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Llama,fails,count
+2,C7,comparisons_joint,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Llama,fails,count
 2,C8,alpha,full,Llama,1.9987869,,,computed,,,,alpha_diag.csv,version=full; population=Llama; source=real; x_min=5,alpha,g3
 2,C1,beta,full,Mistral,1.0282163,0.75750324,1.2735482,computed,,,,params_full.csv,group=Mistral; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,full,Mistral,0.84155995,,,computed,,,,params_full.csv,group=Mistral; series=all; fit=headline; window=family,p_adj,g3
@@ -238,16 +238,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,full,Mistral,1.3074601,0.97148805,1.5560386,computed,,,,aging_groups.csv,version=full; group=Mistral; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,full,Mistral,True,,,computed,,,,aging_groups.csv,version=full; group=Mistral; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Mistral,0.5,,,computed,,,,hub_families.csv,version=full; family=Mistral; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,full,Mistral,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,full,Mistral,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,fails_M1,full,Mistral,16,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,full,Mistral,20,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,fails_M2,full,Mistral,13,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,full,Mistral,20,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,fails_M3,full,Mistral,15,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,full,Mistral,20,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,fails_joint,full,Mistral,15,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,full,Mistral,20,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
+2,C7,fails_M0,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M0,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Mistral,fails,count
+2,C7,fails_M1,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M1,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Mistral,fails,count
+2,C7,fails_M2,full,Mistral,4,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M2,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Mistral,fails,count
+2,C7,fails_M3,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M3,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Mistral,fails,count
+2,C7,fails_joint,full,Mistral,4,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Mistral,fails,count
+2,C7,comparisons_joint,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Mistral,fails,count
 2,C8,alpha,full,Mistral,2.0357747,,,computed,,,,alpha_diag.csv,version=full; population=Mistral; source=real; x_min=5,alpha,g3
 2,C1,beta,full,Qwen,1.0248864,0.92144044,1.1146746,computed,,,,params_full.csv,group=Qwen; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,full,Qwen,0.62661821,,,computed,,,,params_full.csv,group=Qwen; series=all; fit=headline; window=family,p_adj,g3
@@ -257,16 +257,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,full,Qwen,1.3492314,1.2820086,1.4052967,computed,,,,aging_groups.csv,version=full; group=Qwen; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,full,Qwen,False,,,computed,,,,aging_groups.csv,version=full; group=Qwen; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Qwen,0.65,,,computed,,,,hub_families.csv,version=full; family=Qwen; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,full,Qwen,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,full,Qwen,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,fails_M1,full,Qwen,16,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,full,Qwen,20,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,fails_M2,full,Qwen,13,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,full,Qwen,20,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,fails_M3,full,Qwen,15,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,full,Qwen,20,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,fails_joint,full,Qwen,15,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,full,Qwen,20,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
+2,C7,fails_M0,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M0,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Qwen,fails,count
+2,C7,fails_M1,full,Qwen,4,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M1,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Qwen,fails,count
+2,C7,fails_M2,full,Qwen,3,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M2,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Qwen,fails,count
+2,C7,fails_M3,full,Qwen,4,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M3,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Qwen,fails,count
+2,C7,fails_joint,full,Qwen,4,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Qwen,fails,count
+2,C7,comparisons_joint,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Qwen,fails,count
 2,C8,alpha,full,Qwen,1.8866707,,,computed,,,,alpha_diag.csv,version=full; population=Qwen; source=real; x_min=5,alpha,g3
 2,C1,beta,full,Gemma,1.0872427,0.91554907,1.2611578,computed,,,,params_full.csv,group=Gemma; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,full,Gemma,0.31150905,,,computed,,,,params_full.csv,group=Gemma; series=all; fit=headline; window=family,p_adj,g3
@@ -276,16 +276,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,full,Gemma,1.3699512,1.2077769,1.5110468,computed,,,,aging_groups.csv,version=full; group=Gemma; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,full,Gemma,True,,,computed,,,,aging_groups.csv,version=full; group=Gemma; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Gemma,0.7,,,computed,,,,hub_families.csv,version=full; family=Gemma; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,full,Gemma,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,full,Gemma,20,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted,fails,count
-2,C7,fails_M1,full,Gemma,16,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,full,Gemma,20,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted,fails,count
-2,C7,fails_M2,full,Gemma,13,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,full,Gemma,20,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted,fails,count
-2,C7,fails_M3,full,Gemma,15,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,full,Gemma,20,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted,fails,count
-2,C7,fails_joint,full,Gemma,15,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,full,Gemma,20,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted,fails,count
+2,C7,fails_M0,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M0,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Gemma,fails,count
+2,C7,fails_M1,full,Gemma,3,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M1,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M1; role=counted; group=Gemma,fails,count
+2,C7,fails_M2,full,Gemma,3,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M2,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M2; role=counted; group=Gemma,fails,count
+2,C7,fails_M3,full,Gemma,3,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M3,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M3; role=counted; group=Gemma,fails,count
+2,C7,fails_joint,full,Gemma,3,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Gemma,fails,count
+2,C7,comparisons_joint,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=joint; role=counted; group=Gemma,fails,count
 2,C8,alpha,full,Gemma,1.9241987,,,computed,,,,alpha_diag.csv,version=full; population=Gemma; source=real; x_min=5,alpha,g3
 2,C1,beta,full,Llama-3.1-8B,0.82904795,0.38271583,1.3844799,computed,,,,params_full.csv,group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m,beta,g3
 2,C1,p_adj,full,Llama-3.1-8B,0.55004359,,,computed,,,,params_full.csv,group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m,p_adj,g3
@@ -335,16 +335,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,no_swarm,Llama,1.3484849,1.2329269,1.4638259,computed,,,,aging_groups.csv,version=no_swarm; group=Llama; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,no_swarm,Llama,False,,,computed,,,,aging_groups.csv,version=no_swarm; group=Llama; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Llama,0.75,,,computed,,,,hub_families.csv,version=no_swarm; family=Llama; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,no_swarm,Llama,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,no_swarm,Llama,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,fails_M1,no_swarm,Llama,15,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,no_swarm,Llama,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,fails_M2,no_swarm,Llama,13,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,no_swarm,Llama,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,fails_M3,no_swarm,Llama,14,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,no_swarm,Llama,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,fails_joint,no_swarm,Llama,16,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,no_swarm,Llama,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
+2,C7,fails_M0,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Llama,fails,count
+2,C7,comparisons_M0,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Llama,fails,count
+2,C7,fails_M1,no_swarm,Llama,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Llama,fails,count
+2,C7,comparisons_M1,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Llama,fails,count
+2,C7,fails_M2,no_swarm,Llama,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Llama,fails,count
+2,C7,comparisons_M2,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Llama,fails,count
+2,C7,fails_M3,no_swarm,Llama,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Llama,fails,count
+2,C7,comparisons_M3,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Llama,fails,count
+2,C7,fails_joint,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Llama,fails,count
+2,C7,comparisons_joint,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Llama,fails,count
 2,C8,alpha,no_swarm,Llama,1.9987869,,,computed,,,,alpha_diag.csv,version=no_swarm; population=Llama; source=real; x_min=5,alpha,g3
 2,C1,beta,no_swarm,Mistral,1.0282163,0.7745272,1.2727152,computed,,,,params_no_swarm.csv,group=Mistral; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,no_swarm,Mistral,0.8366112,,,computed,,,,params_no_swarm.csv,group=Mistral; series=all; fit=headline; window=family,p_adj,g3
@@ -354,16 +354,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,no_swarm,Mistral,1.3074601,0.95145709,1.5717258,computed,,,,aging_groups.csv,version=no_swarm; group=Mistral; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,no_swarm,Mistral,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=Mistral; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Mistral,0.5,,,computed,,,,hub_families.csv,version=no_swarm; family=Mistral; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,no_swarm,Mistral,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,no_swarm,Mistral,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,fails_M1,no_swarm,Mistral,15,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,no_swarm,Mistral,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,fails_M2,no_swarm,Mistral,13,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,no_swarm,Mistral,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,fails_M3,no_swarm,Mistral,14,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,no_swarm,Mistral,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,fails_joint,no_swarm,Mistral,16,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,no_swarm,Mistral,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
+2,C7,fails_M0,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M0,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Mistral,fails,count
+2,C7,fails_M1,no_swarm,Mistral,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M1,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Mistral,fails,count
+2,C7,fails_M2,no_swarm,Mistral,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M2,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Mistral,fails,count
+2,C7,fails_M3,no_swarm,Mistral,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M3,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Mistral,fails,count
+2,C7,fails_joint,no_swarm,Mistral,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Mistral,fails,count
+2,C7,comparisons_joint,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Mistral,fails,count
 2,C8,alpha,no_swarm,Mistral,2.0357747,,,computed,,,,alpha_diag.csv,version=no_swarm; population=Mistral; source=real; x_min=5,alpha,g3
 2,C1,beta,no_swarm,Qwen,1.0242148,0.92072372,1.1159894,computed,,,,params_no_swarm.csv,group=Qwen; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,no_swarm,Qwen,0.63363845,,,computed,,,,params_no_swarm.csv,group=Qwen; series=all; fit=headline; window=family,p_adj,g3
@@ -373,16 +373,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,no_swarm,Qwen,1.3363783,1.2671491,1.4006865,computed,,,,aging_groups.csv,version=no_swarm; group=Qwen; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,no_swarm,Qwen,False,,,computed,,,,aging_groups.csv,version=no_swarm; group=Qwen; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Qwen,0.65,,,computed,,,,hub_families.csv,version=no_swarm; family=Qwen; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,no_swarm,Qwen,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,no_swarm,Qwen,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,fails_M1,no_swarm,Qwen,15,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,no_swarm,Qwen,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,fails_M2,no_swarm,Qwen,13,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,no_swarm,Qwen,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,fails_M3,no_swarm,Qwen,14,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,no_swarm,Qwen,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,fails_joint,no_swarm,Qwen,16,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,no_swarm,Qwen,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
+2,C7,fails_M0,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M0,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Qwen,fails,count
+2,C7,fails_M1,no_swarm,Qwen,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M1,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Qwen,fails,count
+2,C7,fails_M2,no_swarm,Qwen,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M2,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Qwen,fails,count
+2,C7,fails_M3,no_swarm,Qwen,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M3,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Qwen,fails,count
+2,C7,fails_joint,no_swarm,Qwen,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Qwen,fails,count
+2,C7,comparisons_joint,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Qwen,fails,count
 2,C8,alpha,no_swarm,Qwen,1.8939199,,,computed,,,,alpha_diag.csv,version=no_swarm; population=Qwen; source=real; x_min=5,alpha,g3
 2,C1,beta,no_swarm,Gemma,1.0874846,0.91698988,1.2810825,computed,,,,params_no_swarm.csv,group=Gemma; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,no_swarm,Gemma,0.35865439,,,computed,,,,params_no_swarm.csv,group=Gemma; series=all; fit=headline; window=family,p_adj,g3
@@ -392,16 +392,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,no_swarm,Gemma,1.3627726,1.2174598,1.4994688,computed,,,,aging_groups.csv,version=no_swarm; group=Gemma; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,no_swarm,Gemma,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=Gemma; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Gemma,0.7,,,computed,,,,hub_families.csv,version=no_swarm; family=Gemma; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,no_swarm,Gemma,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,no_swarm,Gemma,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted,fails,count
-2,C7,fails_M1,no_swarm,Gemma,15,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,no_swarm,Gemma,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted,fails,count
-2,C7,fails_M2,no_swarm,Gemma,13,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,no_swarm,Gemma,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted,fails,count
-2,C7,fails_M3,no_swarm,Gemma,14,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,no_swarm,Gemma,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted,fails,count
-2,C7,fails_joint,no_swarm,Gemma,16,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,no_swarm,Gemma,20,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted,fails,count
+2,C7,fails_M0,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M0,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Gemma,fails,count
+2,C7,fails_M1,no_swarm,Gemma,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M1,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M1; role=counted; group=Gemma,fails,count
+2,C7,fails_M2,no_swarm,Gemma,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M2,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M2; role=counted; group=Gemma,fails,count
+2,C7,fails_M3,no_swarm,Gemma,3,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M3,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M3; role=counted; group=Gemma,fails,count
+2,C7,fails_joint,no_swarm,Gemma,4,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Gemma,fails,count
+2,C7,comparisons_joint,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=joint; role=counted; group=Gemma,fails,count
 2,C8,alpha,no_swarm,Gemma,1.9363361,,,computed,,,,alpha_diag.csv,version=no_swarm; population=Gemma; source=real; x_min=5,alpha,g3
 2,C1,beta,no_swarm,Llama-3.1-8B,0.82904795,0.40892806,1.3992581,computed,,,,params_no_swarm.csv,group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m,beta,g3
 2,C1,p_adj,no_swarm,Llama-3.1-8B,0.55227418,,,computed,,,,params_no_swarm.csv,group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m,p_adj,g3
@@ -451,16 +451,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,quant_collapsed,Llama,1.3284361,1.2531658,1.4074667,computed,,,,aging_groups.csv,version=quant_collapsed; group=Llama; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,quant_collapsed,Llama,False,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Llama; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Llama,0.7,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Llama; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,quant_collapsed,Llama,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,quant_collapsed,Llama,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,fails_M1,quant_collapsed,Llama,16,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,quant_collapsed,Llama,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,fails_M2,quant_collapsed,Llama,10,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,quant_collapsed,Llama,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,fails_M3,quant_collapsed,Llama,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,quant_collapsed,Llama,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,fails_joint,quant_collapsed,Llama,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,quant_collapsed,Llama,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
+2,C7,fails_M0,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Llama,fails,count
+2,C7,comparisons_M0,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Llama,fails,count
+2,C7,fails_M1,quant_collapsed,Llama,3,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Llama,fails,count
+2,C7,comparisons_M1,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Llama,fails,count
+2,C7,fails_M2,quant_collapsed,Llama,2,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Llama,fails,count
+2,C7,comparisons_M2,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Llama,fails,count
+2,C7,fails_M3,quant_collapsed,Llama,4,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Llama,fails,count
+2,C7,comparisons_M3,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Llama,fails,count
+2,C7,fails_joint,quant_collapsed,Llama,3,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Llama,fails,count
+2,C7,comparisons_joint,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Llama,fails,count
 2,C8,alpha,quant_collapsed,Llama,1.8941789,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=Llama; source=real; x_min=5,alpha,g3
 2,C1,beta,quant_collapsed,Mistral,1.1058784,0.99827984,1.2476772,computed,,,,params_quant_collapsed.csv,group=Mistral; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,quant_collapsed,Mistral,0.078656815,,,computed,,,,params_quant_collapsed.csv,group=Mistral; series=all; fit=headline; window=family,p_adj,g3
@@ -470,16 +470,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,quant_collapsed,Mistral,1.3441523,1.2523796,1.4779273,computed,,,,aging_groups.csv,version=quant_collapsed; group=Mistral; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,quant_collapsed,Mistral,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Mistral; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Mistral,0.55,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Mistral; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,quant_collapsed,Mistral,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,quant_collapsed,Mistral,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,fails_M1,quant_collapsed,Mistral,16,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,quant_collapsed,Mistral,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,fails_M2,quant_collapsed,Mistral,10,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,quant_collapsed,Mistral,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,fails_M3,quant_collapsed,Mistral,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,quant_collapsed,Mistral,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,fails_joint,quant_collapsed,Mistral,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,quant_collapsed,Mistral,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
+2,C7,fails_M0,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M0,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Mistral,fails,count
+2,C7,fails_M1,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M1,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Mistral,fails,count
+2,C7,fails_M2,quant_collapsed,Mistral,4,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M2,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Mistral,fails,count
+2,C7,fails_M3,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Mistral,fails,count
+2,C7,comparisons_M3,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Mistral,fails,count
+2,C7,fails_joint,quant_collapsed,Mistral,4,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Mistral,fails,count
+2,C7,comparisons_joint,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Mistral,fails,count
 2,C8,alpha,quant_collapsed,Mistral,1.8897789,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=Mistral; source=real; x_min=5,alpha,g3
 2,C1,beta,quant_collapsed,Qwen,0.9936559,0.93712327,1.0487915,computed,,,,params_quant_collapsed.csv,group=Qwen; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,quant_collapsed,Qwen,0.82266565,,,computed,,,,params_quant_collapsed.csv,group=Qwen; series=all; fit=headline; window=family,p_adj,g3
@@ -489,16 +489,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,quant_collapsed,Qwen,1.2773654,1.2339541,1.3219868,computed,,,,aging_groups.csv,version=quant_collapsed; group=Qwen; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,quant_collapsed,Qwen,False,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Qwen; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Qwen,0.7,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Qwen; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,quant_collapsed,Qwen,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,quant_collapsed,Qwen,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,fails_M1,quant_collapsed,Qwen,16,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,quant_collapsed,Qwen,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,fails_M2,quant_collapsed,Qwen,10,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,quant_collapsed,Qwen,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,fails_M3,quant_collapsed,Qwen,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,quant_collapsed,Qwen,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,fails_joint,quant_collapsed,Qwen,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,quant_collapsed,Qwen,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
+2,C7,fails_M0,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M0,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Qwen,fails,count
+2,C7,fails_M1,quant_collapsed,Qwen,4,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M1,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Qwen,fails,count
+2,C7,fails_M2,quant_collapsed,Qwen,1,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M2,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Qwen,fails,count
+2,C7,fails_M3,quant_collapsed,Qwen,3,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Qwen,fails,count
+2,C7,comparisons_M3,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Qwen,fails,count
+2,C7,fails_joint,quant_collapsed,Qwen,3,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Qwen,fails,count
+2,C7,comparisons_joint,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Qwen,fails,count
 2,C8,alpha,quant_collapsed,Qwen,1.6855855,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=Qwen; source=real; x_min=5,alpha,g3
 2,C1,beta,quant_collapsed,Gemma,1.2149004,1.1056405,1.3748755,computed,,,,params_quant_collapsed.csv,group=Gemma; series=all; fit=headline; window=family,beta,g3
 2,C1,p_adj,quant_collapsed,Gemma,0.00078848728,,,computed,,,,params_quant_collapsed.csv,group=Gemma; series=all; fit=headline; window=family,p_adj,g3
@@ -508,16 +508,16 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C5,beta,quant_collapsed,Gemma,1.4393044,1.3503543,1.5692061,computed,,,,aging_groups.csv,version=quant_collapsed; group=Gemma; fit=joint; bin=0,beta,g3
 2,C5,wide_interval,quant_collapsed,Gemma,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Gemma; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Gemma,0.8,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Gemma; block=turnover; measure=median_overlap_new,value,g3
-2,C7,fails_M0,quant_collapsed,Gemma,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,comparisons_M0,quant_collapsed,Gemma,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted,fails,count
-2,C7,fails_M1,quant_collapsed,Gemma,16,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,comparisons_M1,quant_collapsed,Gemma,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted,fails,count
-2,C7,fails_M2,quant_collapsed,Gemma,10,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,comparisons_M2,quant_collapsed,Gemma,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted,fails,count
-2,C7,fails_M3,quant_collapsed,Gemma,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,comparisons_M3,quant_collapsed,Gemma,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted,fails,count
-2,C7,fails_joint,quant_collapsed,Gemma,15,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
-2,C7,comparisons_joint,quant_collapsed,Gemma,20,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted,fails,count
+2,C7,fails_M0,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M0,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Gemma,fails,count
+2,C7,fails_M1,quant_collapsed,Gemma,4,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M1,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M1; role=counted; group=Gemma,fails,count
+2,C7,fails_M2,quant_collapsed,Gemma,3,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M2,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M2; role=counted; group=Gemma,fails,count
+2,C7,fails_M3,quant_collapsed,Gemma,3,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Gemma,fails,count
+2,C7,comparisons_M3,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M3; role=counted; group=Gemma,fails,count
+2,C7,fails_joint,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Gemma,fails,count
+2,C7,comparisons_joint,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=joint; role=counted; group=Gemma,fails,count
 2,C8,alpha,quant_collapsed,Gemma,1.6938759,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=Gemma; source=real; x_min=5,alpha,g3
 2,C1,beta,quant_collapsed,Llama-3.1-8B,0.94367095,0.66413623,1.3016597,computed,,,,params_quant_collapsed.csv,group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m,beta,g3
 2,C1,p_adj,quant_collapsed,Llama-3.1-8B,0.74329873,,,computed,,,,params_quant_collapsed.csv,group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m,p_adj,g3

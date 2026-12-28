@@ -7,7 +7,7 @@ The network is studied in three versions: all models (full), without the automat
 ## Words used in the tables
 
 - **Beta**: how strongly the chance of a new child grows with the children a model already has (1 = in proportion).
-- **Fitness**: something about a model itself that brings it children. **Aging**: older models gain children more slowly.
+- **Fitness**: something about a model itself that goes with more children than its popularity explains. **Aging**: older models gain children more slowly.
 - The **limit** of phi comes from simulated networks: above it, the rule reads fitness.
 - **Intervals** in square brackets are 95% intervals. **p** is a p-value.
 - A **band** is the range that 95% of the simulated networks of one growth model give.
@@ -65,10 +65,10 @@ The first four rows are model families. The last four are the matched base model
 
 | Group | Kernel beta | Beta at a fixed age | Fitness spread phi | Held-out gain | Beta, joint fit with age | Hubs | Fails of 5, family left out | Tail exponent |
 |---|---|---|---|---|---|---|---|---|
-| Llama | 1.06 [0.899, 1.21] | not computed (a) | 0.0542 | 0.0772 [0.0242, 0.124] | 1.35 [1.22, 1.46] | 0.75 | 20, 16, 13, 15, 15 | 2 |
-| Mistral | 1.03 [0.758, 1.27] | not computed (a) | 0.0372 | 0.0506 [-0.0085, 0.108] | 1.31 [0.971, 1.56] | 0.5 | 20, 16, 13, 15, 15 | 2.04 |
-| Qwen | 1.02 [0.921, 1.11] | not computed (a) | 0.0358 | 0.0571 [0.00756, 0.102] | 1.35 [1.28, 1.41] | 0.65 | 20, 16, 13, 15, 15 | 1.89 |
-| Gemma | 1.09 [0.916, 1.26] | not computed (a) | 0.0189 | 0.0213 [-0.0316, 0.0535] | 1.37 [1.21, 1.51] | 0.7 | 20, 16, 13, 15, 15 | 1.92 |
+| Llama | 1.06 [0.899, 1.21] | not computed (a) | 0.0542 | 0.0772 [0.0242, 0.124] | 1.35 [1.22, 1.46] | 0.75 | 5, 4, 3, 3, 4 | 2 |
+| Mistral | 1.03 [0.758, 1.27] | not computed (a) | 0.0372 | 0.0506 [-0.0085, 0.108] | 1.31 [0.971, 1.56] | 0.5 | 5, 5, 4, 5, 4 | 2.04 |
+| Qwen | 1.02 [0.921, 1.11] | not computed (a) | 0.0358 | 0.0571 [0.00756, 0.102] | 1.35 [1.28, 1.41] | 0.65 | 5, 4, 3, 4, 4 | 1.89 |
+| Gemma | 1.09 [0.916, 1.26] | not computed (a) | 0.0189 | 0.0213 [-0.0316, 0.0535] | 1.37 [1.21, 1.51] | 0.7 | 5, 3, 3, 3, 3 | 1.92 |
 | Llama-3.1-8B | 0.829 [0.383, 1.38] | 1.13 [0.633, 1.7] | 0.0596 | 0.0932 [0.0329, 0.207] | 1.17 [0.626, 1.72] | 16 months | not computed (b) | 2.14 |
 | Mistral-7B | 0.981 [0.693, 1.43] | 1.3 [0.862, 1.98] | 0.0445 | 0.0231 [-0.0478, 0.0627] | 1.3 [0.862, 1.98] | 12 months | not computed (b) | 1.99 |
 | Qwen2.5-7B | 0.676 [0.191, 1.2] | 0.984 [0.484, 1.5] | 0.0348 | 0.0956 [0.0347, 0.177] | 1.1 [0.547, 1.66] | 8 months | not computed (b) | 1.97 |
@@ -78,10 +78,10 @@ The first four rows are model families. The last four are the matched base model
 
 | Group | Kernel beta | Beta at a fixed age | Fitness spread phi | Held-out gain | Beta, joint fit with age | Hubs | Fails of 5, family left out | Tail exponent |
 |---|---|---|---|---|---|---|---|---|
-| Llama | 1.06 [0.915, 1.22] | not computed (a) | 0.0542 | 0.0772 [0.026, 0.122] | 1.35 [1.23, 1.46] | 0.75 | 20, 15, 13, 14, 16 | 2 |
-| Mistral | 1.03 [0.775, 1.27] | not computed (a) | 0.0372 | 0.0506 [-0.00553, 0.101] | 1.31 [0.951, 1.57] | 0.5 | 20, 15, 13, 14, 16 | 2.04 |
-| Qwen | 1.02 [0.921, 1.12] | not computed (a) | 0.0629 | 0.0523 [0.00917, 0.0902] | 1.34 [1.27, 1.4] | 0.65 | 20, 15, 13, 14, 16 | 1.89 |
-| Gemma | 1.09 [0.917, 1.28] | not computed (a) | 0.0243 | 0.00894 [-0.0177, 0.0373] | 1.36 [1.22, 1.5] | 0.7 | 20, 15, 13, 14, 16 | 1.94 |
+| Llama | 1.06 [0.915, 1.22] | not computed (a) | 0.0542 | 0.0772 [0.026, 0.122] | 1.35 [1.23, 1.46] | 0.75 | 5, 3, 3, 3, 5 | 2 |
+| Mistral | 1.03 [0.775, 1.27] | not computed (a) | 0.0372 | 0.0506 [-0.00553, 0.101] | 1.31 [0.951, 1.57] | 0.5 | 5, 4, 3, 4, 4 | 2.04 |
+| Qwen | 1.02 [0.921, 1.12] | not computed (a) | 0.0629 | 0.0523 [0.00917, 0.0902] | 1.34 [1.27, 1.4] | 0.65 | 5, 4, 4, 4, 3 | 1.89 |
+| Gemma | 1.09 [0.917, 1.28] | not computed (a) | 0.0243 | 0.00894 [-0.0177, 0.0373] | 1.36 [1.22, 1.5] | 0.7 | 5, 4, 3, 3, 4 | 1.94 |
 | Llama-3.1-8B | 0.829 [0.409, 1.4] | 1.13 [0.642, 1.8] | 0.0596 | 0.0932 [0.035, 0.214] | 1.17 [0.654, 1.85] | 17 months | not computed (b) | 2.14 |
 | Mistral-7B | 0.981 [0.708, 1.42] | 1.3 [0.91, 1.94] | 0.0445 | 0.0231 [-0.0535, 0.0657] | 1.3 [0.897, 1.96] | 13 months | not computed (b) | 1.99 |
 | Qwen2.5-7B | 0.676 [0.197, 1.19] | 0.984 [0.504, 1.48] | 0.068 | 0.121 [0.0153, 0.212] | 1.1 [0.554, 1.65] | 9 months | not computed (b) | 1.97 |
@@ -91,10 +91,10 @@ The first four rows are model families. The last four are the matched base model
 
 | Group | Kernel beta | Beta at a fixed age | Fitness spread phi | Held-out gain | Beta, joint fit with age | Hubs | Fails of 5, family left out | Tail exponent |
 |---|---|---|---|---|---|---|---|---|
-| Llama | 1.05 [0.95, 1.18] | not computed (a) | 0.0688 | 0.0282 [-0.0234, 0.0843] | 1.33 [1.25, 1.41] | 0.7 | 20, 16, 10, 15, 15 | 1.89 |
-| Mistral | 1.11 [0.998, 1.25] | not computed (a) | 0.0447 | 0.0438 [-0.0365, 0.114] | 1.34 [1.25, 1.48] | 0.55 | 20, 16, 10, 15, 15 | 1.89 |
-| Qwen | 0.994 [0.937, 1.05] | not computed (a) | 0.0759 | 0.0836 [0.0356, 0.13] | 1.28 [1.23, 1.32] | 0.7 | 20, 16, 10, 15, 15 | 1.69 |
-| Gemma | 1.21 [1.11, 1.37] | not computed (a) | 0.0403 | 0.0378 [-0.124, 0.137] | 1.44 [1.35, 1.57] | 0.8 | 20, 16, 10, 15, 15 | 1.69 |
+| Llama | 1.05 [0.95, 1.18] | not computed (a) | 0.0688 | 0.0282 [-0.0234, 0.0843] | 1.33 [1.25, 1.41] | 0.7 | 5, 3, 2, 4, 3 | 1.89 |
+| Mistral | 1.11 [0.998, 1.25] | not computed (a) | 0.0447 | 0.0438 [-0.0365, 0.114] | 1.34 [1.25, 1.48] | 0.55 | 5, 5, 4, 5, 4 | 1.89 |
+| Qwen | 0.994 [0.937, 1.05] | not computed (a) | 0.0759 | 0.0836 [0.0356, 0.13] | 1.28 [1.23, 1.32] | 0.7 | 5, 4, 1, 3, 3 | 1.69 |
+| Gemma | 1.21 [1.11, 1.37] | not computed (a) | 0.0403 | 0.0378 [-0.124, 0.137] | 1.44 [1.35, 1.57] | 0.8 | 5, 4, 3, 3, 5 | 1.69 |
 | Llama-3.1-8B | 0.944 [0.664, 1.3] | 1.11 [0.792, 1.52] | 0.0664 | 0.0413 [-0.0134, 0.225] | 1.11 [0.797, 1.54] | 19 months | not computed (b) | 2.05 |
 | Mistral-7B | 1.2 [0.979, 1.53] | 1.67 [1.29, 2.22] | 0.0396 | 0.00924 [-0.112, 0.0572] | 1.68 [1.37, 2.11] | 13 months | not computed (b) | 1.78 |
 | Qwen2.5-7B | 0.702 [0.496, 0.936] | 0.971 [0.764, 1.19] | 0.0768 | 0.085 [0.0211, 0.179] | 1.02 [0.822, 1.25] | 10 months | not computed (b) | 1.83 |

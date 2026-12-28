@@ -159,7 +159,7 @@ def _kernel_official(series):
                                                  "fit": "headline"}, "beta", lo="beta_lo", hi="beta_hi", group=series)
 
 
-def _fails(file, rung, group="pooled", **where):
+def _fails(file, rung, **where):
     """The statistics one growth model fails, and how many were compared, over the counted rows of a score table."""
     key = {"version": "{v}", "rung": rung, "role": "counted", **where}
     return (q("fails", file, key, "fails", "count", group=rung, op="sum"),
@@ -619,7 +619,8 @@ def render_note(first, forecast_check, groups):
              "\"Same reading?\" asks whether the question in \"How it was compared\" gets the same answer on all three versions.", "",
              "## Words used in the tables", "",
              "- **Beta**: how strongly the chance of a new child grows with the children a model already has (1 = in proportion).",
-             "- **Fitness**: something about a model itself that brings it children. **Aging**: older models gain children more "
+             "- **Fitness**: something about a model itself that goes with more children than its popularity explains. "
+             "**Aging**: older models gain children more "
              "slowly.",
              "- The **limit** of phi comes from simulated networks: above it, the rule reads fitness.",
              "- **Intervals** in square brackets are 95% intervals. **p** is a p-value.",
