@@ -7,7 +7,7 @@ the same set). powerlaw looks for the exponent between 1 and 3 and no further: a
 Phase 8 review), and the notes say so (score_table.TAIL_BOUND). The stored slopes were not computed again, because the slope is a diagnostic. tests/test_tail_fit.py reproduces RQ1's committed exponents at x_min 5 and 20 to six digits.
 
 The slope is a diagnostic row of the validation table (D-15): it is stored with every network and has no part in the rule that scores a rung, no
-fail and no vote. The label of the shared fit stays AGREEMENT until Person A has agreed to it (D-17); the notes read that one constant.
+fail and no vote. The fit is agreed within the team (D-17); AGREEMENT holds that label, and the notes read that one constant.
 
     alpha, se, n_tail = tail_fit.tail_alpha(counts, 5)          # counts of children of each model, zeros allowed
     alpha, se, n_tail = tail_fit.alpha_of_hist((k, n), 5)       # the histogram of validation.degree_hist
@@ -19,7 +19,7 @@ import powerlaw
 
 XMIN = 5                              # D-14: the x_min of the comparison with Wei et al. (RQ1's choice)
 MIN_TAIL = 50                         # fewer models at or above x_min give no fit (the same minimum as RQ1)
-AGREEMENT = "proposed, not agreed"    # D-17: the label of the shared fit until Person A has agreed to it
+AGREEMENT = "agreed within the team"  # D-17: the label of the shared fit
 
 
 def tail_alpha(counts, xmin=XMIN):

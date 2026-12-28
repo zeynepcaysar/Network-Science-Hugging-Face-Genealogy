@@ -194,7 +194,7 @@ python rq2_growth/ladder_table.py                      # again: its note takes a
 - The required commands add up to about 6 h on the 32-core development machine at 20 workers, and `ladder_step.py` is more than half of it. A worker needs up to 1 GB. `--max-workers` never changes a byte of a result.
 - The committed tables, notes and figures can be read and quoted without the replicate folder. Rendering a note or a figure again needs it: `ladder_table.py` and `condensation.py` then ask for `ladder_run.py`, and the other stages grow what is missing.
 - `python rq2_growth/ladder_run.py --status` (also `family_holdout.py`, `forecast_check.py`, `forecast.py`, `alpha_diag.py`) says what is missing without growing anything: exit 0 or 3.
-- The label of the shared fit, "proposed, not agreed", is `tail_fit.AGREEMENT`. When Person A has agreed, change it there and run `alpha_diag.py` and `prior_work.py` again.
+- The label of the shared fit, "agreed within the team", is `tail_fit.AGREEMENT`. After a change there, run `alpha_diag.py`, `prior_work.py` and `robustness.py` again.
 - `tests/test_phase8_notes.py` compares the notes and tables of the phase with each other. A sentence that is wrong is corrected in the stage that writes it, never in the note.
 
 ## Phase 9: what the results say

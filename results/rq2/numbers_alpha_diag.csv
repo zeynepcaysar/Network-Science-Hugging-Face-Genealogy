@@ -1,7 +1,7 @@
 stage,version,family,series,name,value
 alpha_diag,,,,band_high,97.5
 alpha_diag,,,,band_low,2.5
-alpha_diag,,,,fit_label,"proposed, not agreed"
+alpha_diag,,,,fit_label,agreed within the team
 alpha_diag,,,,n_seeds,100
 alpha_diag,,,,near,1.9
 alpha_diag,,,,provisional,False

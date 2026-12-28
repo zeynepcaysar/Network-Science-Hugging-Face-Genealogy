@@ -82,9 +82,9 @@ def test_reads_histogram_or_counts():
 
 
 def test_label_and_default():
-    """The shared fit is labelled "proposed, not agreed" (D-17) and the default x_min is 5 (D-14)."""
+    """The shared fit is labelled "agreed within the team" (D-17) and the default x_min is 5 (D-14)."""
     from rq2lib import tail_fit
-    assert tail_fit.AGREEMENT == "proposed, not agreed"
+    assert tail_fit.AGREEMENT == "agreed within the team"
     assert tail_fit.XMIN == 5
     k = np.random.default_rng(1).zipf(2.2, 5000)
     assert tail_fit.tail_alpha(k) == tail_fit.tail_alpha(k, 5)

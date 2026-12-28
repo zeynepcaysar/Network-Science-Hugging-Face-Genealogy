@@ -522,7 +522,7 @@ def under_groups(values, marks, official_reasons):
     return out
 
 
-def render_groups(tables, marks, values, official_reasons):
+def render_groups(tables, marks, values, official_reasons, fit_label):
     lines = ["## Families and matched base models", "",
              "The first four rows are model families. The last four are the matched base models: each base model, its instruct "
              "version and everything built below them.", "",
@@ -532,8 +532,8 @@ def render_groups(tables, marks, values, official_reasons):
              "base model, the number of months it was in the monthly top 20 of the four families together. The top 20 counts new "
              "children.",
              "- **Fails of 5, family left out**: one number per growth model, in the order M0, M1, M2, M3, joint.",
-             "- **Tail exponent**: how fast the number of models falls as the number of children grows. The way of fitting it is "
-             "proposed to the team and not agreed yet."]
+             "- **Tail exponent**: how fast the number of models falls as the number of children grows. The way of fitting it "
+             f"carries the label \"{fit_label}\"."]
     for version, rows in tables.items():
         lines += ["", f"### {version}", "", *markdown(GROUP_HEADER, rows)]
     for paragraph in under_groups(values, marks, official_reasons):
@@ -640,7 +640,8 @@ def render_note(first, forecast_check, groups):
                       [(row.name, *texts, same, row.compared, f"[{row.where}]({row.where})") for row, _, texts, same in first.values()])
     for paragraph in under_table(first, forecast_check):
         lines += ["", paragraph]
-    lines += ["", *render_groups(*groups)]
+    labels = sorted({values["fit_label"].text for values in first["R17"][1].values()})
+    lines += ["", *render_groups(*groups, "; ".join(labels))]
     lines += ["", "## Files and run", "",
               "[robustness.csv](robustness.csv) holds every value of this note, with the file, the key and the column it is read from, "
               "and the values that the note leaves out.", "", "`python rq2_growth/robustness.py`", ""]

@@ -3,7 +3,7 @@ The networks with the measured a are the answer (D-16), and "near 1.9" means tha
 An infinite tree grown by this rule, with one parent per model, has the exponent 2 + a, and the median of the networks lies 0.09 below the 2.05 of full, 0.10 below the 2.09 of no_swarm and 0.12 below the 2.02 of quant_collapsed: that is the distance between the rule and what this fit reads off networks of this size and these arrivals.
 With a = 1, which is the link to RQ1's sim_alpha and not the answer, the same fit reads (x_min 5, the four families pooled): on full the 95% band 2.561 to 2.585 (median 2.573, median tail of 20,778.5 models) lies above 1.9, and the real value 1.940 (tail of 4,481 models) lies below the band; on no_swarm the 95% band 2.532 to 2.559 (median 2.544, median tail of 15,911.5 models) lies above 1.9, and the real value 1.946 (tail of 4,481 models) lies below the band; on quant_collapsed the 95% band 2.557 to 2.588 (median 2.575, median tail of 16,671.5 models) lies above 1.9, and the real value 1.768 (tail of 2,078 models) lies below the band.
 The exponent is a diagnostic (D-15) and never a target: no rung is judged by it, a real value inside a band is no support for a rung and one outside it is no case against one.
-The shared fit is proposed, not agreed (D-17).
+The shared fit is agreed within the team (D-17).
 The rows of M1 were corrected on 2026-12-27, after the first version of this note had been read: the real value lies in another place against the band in 3 of 30 readings of M1 (section "Corrected after the first score").
 
 # The apparent exponent of popularity alone (MODEL-05, a diagnostic)
@@ -18,7 +18,7 @@ The fit is RQ1's: a discrete power law on the numbers of children, x_min fixed a
 
 ### full
 
-Table: apparent exponents on full; the fit is proposed, not agreed (D-17), a diagnostic without a fail or a vote. A simulated alpha is the median of the networks, its tail size the median tail.
+Table: apparent exponents on full; the fit is agreed within the team (D-17), a diagnostic without a fail or a vote. A simulated alpha is the median of the networks, its tail size the median tail.
 
 | population | x_min | source | alpha | 95% band | models in the tail | networks | at or below the real value | 2 + a |
 |---|---:|---|---:|---|---:|---:|---:|---:|
@@ -55,7 +55,7 @@ Table: apparent exponents on full; the fit is proposed, not agreed (D-17), a dia
 
 ### no_swarm
 
-Table: apparent exponents on no_swarm; the fit is proposed, not agreed (D-17), a diagnostic without a fail or a vote. A simulated alpha is the median of the networks, its tail size the median tail.
+Table: apparent exponents on no_swarm; the fit is agreed within the team (D-17), a diagnostic without a fail or a vote. A simulated alpha is the median of the networks, its tail size the median tail.
 
 | population | x_min | source | alpha | 95% band | models in the tail | networks | at or below the real value | 2 + a |
 |---|---:|---|---:|---|---:|---:|---:|---:|
@@ -92,7 +92,7 @@ Table: apparent exponents on no_swarm; the fit is proposed, not agreed (D-17), a
 
 ### quant_collapsed
 
-Table: apparent exponents on quant_collapsed; the fit is proposed, not agreed (D-17), a diagnostic without a fail or a vote. A simulated alpha is the median of the networks, its tail size the median tail.
+Table: apparent exponents on quant_collapsed; the fit is agreed within the team (D-17), a diagnostic without a fail or a vote. A simulated alpha is the median of the networks, its tail size the median tail.
 
 | population | x_min | source | alpha | 95% band | models in the tail | networks | at or below the real value | 2 + a |
 |---|---:|---|---:|---|---:|---:|---:|---:|
@@ -149,7 +149,7 @@ Wei et al. 2026 report 1.92 at x_min 5 on their whole network of 685,139 models 
 
 It is a real value and no simulated network stands beside it: the networks are grown on the arrivals of the four families, and of the models of the whole network that have 5 or more children, 66% on full, 66% on no_swarm and 73% on quant_collapsed lie outside the four families. The pooled value is compared with the pooled networks and each family with its own networks, never across.
 
-Table: real exponents of the whole network; the fit is proposed, not agreed (D-17).
+Table: real exponents of the whole network; the fit is agreed within the team (D-17).
 
 | version | population | x_min | alpha | models in the tail |
 |---|---|---:|---:|---:|
@@ -168,7 +168,7 @@ The measured a of each group, fitted with beta held at 1, the beta that M1 grows
 
 Each row is the subtree of a base model and its paired instruct model in the four-family network. The simulated cells read n/a: a simulated network has no matched-base subtrees: which model a slot attaches to is drawn.
 
-Table: real exponents of the four matched base models; the fit is proposed, not agreed (D-17).
+Table: real exponents of the four matched base models; the fit is agreed within the team (D-17).
 
 | version | population | x_min | alpha | models in the tail | simulated |
 |---|---|---:|---:|---:|---|

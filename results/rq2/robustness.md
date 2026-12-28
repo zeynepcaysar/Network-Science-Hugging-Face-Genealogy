@@ -42,7 +42,7 @@ The network is studied in three versions: all models (full), without the automat
 
 **No: aging with beta fixed at 1.** What differs: the ages at which the claim holds are "from 60 to 90 days" on full, "in no age bin" on no_swarm and "from 60 to 90 days" on quant_collapsed. With beta free they are "from 60 days on" on all three versions. What it means: with beta held at 1 the claim is smaller and not the same everywhere. The claim that older models gain children more slowly needs beta to be free. Quote it only with this condition. With beta fixed at 1 there is no age at which it holds on all three versions.
 
-**No: tail exponent.** The tail exponent says how fast the number of models falls as the number of children grows. What differs: compared with the band of popularity alone, the real value is inside it on full, below it on no_swarm and below it on quant_collapsed. The real values are 1.94 on full, 1.95 on no_swarm and 1.77 on quant_collapsed. What it means: we cannot say for all three versions that popularity alone gives this exponent, and we cannot say that it does not. The exponent is a diagnostic: a value inside the band is no support for a model, and a value outside it is no case against one. The fit of the exponent carries the label "shared fit: proposed, not agreed".
+**No: tail exponent.** The tail exponent says how fast the number of models falls as the number of children grows. What differs: compared with the band of popularity alone, the real value is inside it on full, below it on no_swarm and below it on quant_collapsed. The real values are 1.94 on full, 1.95 on no_swarm and 1.77 on quant_collapsed. What it means: we cannot say for all three versions that popularity alone gives this exponent, and we cannot say that it does not. The exponent is a diagnostic: a value inside the band is no support for a model, and a value outside it is no case against one. The fit of the exponent carries the label "shared fit: agreed within the team".
 
 **The label of the fitness rule.** The fitness rule also reads fitness in simulated networks that only age and have no fitness. So the label does not show that fitness is there: we cannot separate fitness from aging.
 
@@ -59,7 +59,7 @@ The first four rows are model families. The last four are the matched base model
 - **Beta at a fixed age**: the kernel beta with the age of the parent held fixed. **Held-out gain**: how much better later children are predicted when the earlier fitness of each model is known.
 - **Hubs**: for a family, the share of its own monthly top 20 that was in the top 20 the month before (median). For a base model, the number of months it was in the monthly top 20 of the four families together. The top 20 counts new children.
 - **Fails of 5, family left out**: one number per growth model, in the order M0, M1, M2, M3, joint.
-- **Tail exponent**: how fast the number of models falls as the number of children grows. The way of fitting it is proposed to the team and not agreed yet.
+- **Tail exponent**: how fast the number of models falls as the number of children grows. The way of fitting it carries the label "shared fit: agreed within the team".
 
 ### full
 

@@ -1,34 +1,34 @@
 quantity,definition,source,version,population,x_min,value,unit,snapshot,note
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,whole network,5,1.9341656,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,whole network,5,0.0081057299,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,whole network,5,13282,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,whole network,20,1.8246484,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,whole network,20,0.014451955,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,whole network,20,3256,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Llama,5,1.9987869,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Llama,5,0.031568636,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Llama,5,1001,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Llama,20,1.7697572,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Llama,20,0.054026364,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Llama,20,203,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Mistral,5,2.0357747,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Mistral,5,0.036348568,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Mistral,5,812,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Mistral,20,1.9393749,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Mistral,20,0.073577519,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Mistral,20,163,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Qwen,5,1.8866707,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Qwen,5,0.019655321,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Qwen,5,2035,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Qwen,20,1.693775,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Qwen,20,0.03087258,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Qwen,20,505,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Gemma,5,1.9241987,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Gemma,5,0.036733601,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Gemma,5,633,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Gemma,20,1.6703701,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Gemma,20,0.056256205,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Gemma,20,142,models,5 November 2026,"shared fit: proposed, not agreed"
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,whole network,5,1.9341656,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,whole network,5,0.0081057299,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,whole network,5,13282,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,whole network,20,1.8246484,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,whole network,20,0.014451955,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,whole network,20,3256,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Llama,5,1.9987869,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Llama,5,0.031568636,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Llama,5,1001,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Llama,20,1.7697572,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Llama,20,0.054026364,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Llama,20,203,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Mistral,5,2.0357747,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Mistral,5,0.036348568,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Mistral,5,812,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Mistral,20,1.9393749,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Mistral,20,0.073577519,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Mistral,20,163,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Qwen,5,1.8866707,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Qwen,5,0.019655321,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Qwen,5,2035,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Qwen,20,1.693775,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Qwen,20,0.03087258,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Qwen,20,505,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Gemma,5,1.9241987,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Gemma,5,0.036733601,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Gemma,5,633,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Gemma,20,1.6703701,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Gemma,20,0.056256205,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Gemma,20,142,models,5 November 2026,shared fit: agreed within the team
 models,models of the network,this study,full,whole network,,968595,models,5 November 2026,
 links,parent to child links of the network,this study,full,whole network,,954611,links,5 November 2026,
 average_degree,twice the links over the models,this study,full,whole network,,1.9711252,links per model,5 November 2026,
@@ -84,36 +84,36 @@ alpha_tail,models with at least x_min children; a count equal to x_min is in the
 alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Gemma,20,1.6703701,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
 alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Gemma,20,0.056256205,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
 alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Gemma,20,142,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,whole network,5,1.9360559,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,whole network,5,0.0081221321,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,whole network,5,13282,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,whole network,20,1.8304084,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,whole network,20,0.0145529,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,whole network,20,3256,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Llama,5,1.9987869,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Llama,5,0.031568636,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Llama,5,1001,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Llama,20,1.7697572,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Llama,20,0.054026364,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Llama,20,203,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Mistral,5,2.0357747,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Mistral,5,0.036348568,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Mistral,5,812,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Mistral,20,1.9393749,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Mistral,20,0.073577519,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Mistral,20,163,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Qwen,5,1.8939199,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Qwen,5,0.019816018,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Qwen,5,2035,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Qwen,20,1.7118984,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Qwen,20,0.031679062,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Qwen,20,505,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Gemma,5,1.9363361,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Gemma,5,0.037216019,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Gemma,5,633,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Gemma,20,1.6996215,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Gemma,20,0.058710932,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Gemma,20,142,models,5 November 2026,"shared fit: proposed, not agreed"
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,whole network,5,1.9360559,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,whole network,5,0.0081221321,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,whole network,5,13282,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,whole network,20,1.8304084,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,whole network,20,0.0145529,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,whole network,20,3256,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Llama,5,1.9987869,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Llama,5,0.031568636,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Llama,5,1001,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Llama,20,1.7697572,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Llama,20,0.054026364,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Llama,20,203,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Mistral,5,2.0357747,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Mistral,5,0.036348568,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Mistral,5,812,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Mistral,20,1.9393749,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Mistral,20,0.073577519,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Mistral,20,163,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Qwen,5,1.8939199,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Qwen,5,0.019816018,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Qwen,5,2035,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Qwen,20,1.7118984,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Qwen,20,0.031679062,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Qwen,20,505,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Gemma,5,1.9363361,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Gemma,5,0.037216019,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Gemma,5,633,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Gemma,20,1.6996215,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Gemma,20,0.058710932,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Gemma,20,142,models,5 November 2026,shared fit: agreed within the team
 models,models of the network,this study,no_swarm,whole network,,865960,models,5 November 2026,
 links,parent to child links of the network,this study,no_swarm,whole network,,851976,links,5 November 2026,
 average_degree,twice the links over the models,this study,no_swarm,whole network,,1.9677029,links per model,5 November 2026,
@@ -169,36 +169,36 @@ alpha_tail,models with at least x_min children; a count equal to x_min is in the
 alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Gemma,20,1.6996215,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
 alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Gemma,20,0.058710932,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
 alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Gemma,20,142,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,whole network,5,1.807759,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,whole network,5,0.0092154467,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,whole network,5,7683,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,whole network,20,1.7412116,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,whole network,20,0.015608779,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,whole network,20,2255,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Llama,5,1.8941789,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Llama,5,0.037921632,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Llama,5,556,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Llama,20,1.7059018,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Llama,20,0.061209446,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Llama,20,133,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Mistral,5,1.8897789,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Mistral,5,0.044600588,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Mistral,5,398,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Mistral,20,1.960756,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Mistral,20,0.092879786,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Mistral,20,107,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Qwen,5,1.6855855,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Qwen,5,0.023297143,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Qwen,5,866,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Qwen,20,1.5225676,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Qwen,20,0.031802452,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Qwen,20,270,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Gemma,5,1.6938759,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Gemma,5,0.043198827,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Gemma,5,258,models,5 November 2026,"shared fit: proposed, not agreed"
-alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Gemma,20,1.5908152,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Gemma,20,0.062981114,exponent,5 November 2026,"shared fit: proposed, not agreed"
-alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Gemma,20,88,models,5 November 2026,"shared fit: proposed, not agreed"
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,whole network,5,1.807759,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,whole network,5,0.0092154467,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,whole network,5,7683,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,whole network,20,1.7412116,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,whole network,20,0.015608779,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,whole network,20,2255,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Llama,5,1.8941789,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Llama,5,0.037921632,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Llama,5,556,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Llama,20,1.7059018,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Llama,20,0.061209446,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Llama,20,133,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Mistral,5,1.8897789,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Mistral,5,0.044600588,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Mistral,5,398,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Mistral,20,1.960756,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Mistral,20,0.092879786,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Mistral,20,107,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Qwen,5,1.6855855,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Qwen,5,0.023297143,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Qwen,5,866,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Qwen,20,1.5225676,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Qwen,20,0.031802452,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Qwen,20,270,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Gemma,5,1.6938759,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Gemma,5,0.043198827,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Gemma,5,258,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Gemma,20,1.5908152,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Gemma,20,0.062981114,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Gemma,20,88,models,5 November 2026,shared fit: agreed within the team
 models,models of the network,this study,quant_collapsed,whole network,,770303,models,5 November 2026,
 links,parent to child links of the network,this study,quant_collapsed,whole network,,756229,links,5 November 2026,
 average_degree,twice the links over the models,this study,quant_collapsed,whole network,,1.9634585,links per model,5 November 2026,

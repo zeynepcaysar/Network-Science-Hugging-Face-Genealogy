@@ -29,6 +29,7 @@ NOTES = ("ladder_step", "ladder_table", "forecast", "family_holdout", "alpha_dia
 SIMULATED = ("ladder_table", "forecast", "family_holdout", "alpha_diag", "condensation")   # the notes that report simulated networks beside the real one
 SCORED = ("ladder_table", "forecast", "family_holdout")                                    # their tables have the columns of a score row
 AGED = ("M3", "joint")                                                                     # every other rung has no age curve
+LABEL = "agreed within the team"                                                           # tail_fit.AGREEMENT, the shared fit
 STAGES = ("ladder_step", "ladder_fixed_beta", "ladder_run", "ladder_table", "family_holdout", "forecast_check", "forecast", "alpha_diag", "condensation", "prior_work")   # the run order
 BEFORE_PHASE = "docs(07): checkpoint2_qa.md says that it describes the state of the session of 14 Dec 2026"   # f269dfb, the commit that Phase 8 was cut from
 FROZEN = ("load.py", "rq2_growth/rq2lib/heldout.py", "rq2_growth/rq2lib/turnover.py", "rq2_growth/rq2lib/sim_stats.py", "rq2_growth/rq2lib/fitness_rule.py",
@@ -296,15 +297,15 @@ def test_corrected_readings_are_shown():
 
 @pytest.mark.data
 def test_wording():
-    """No note claims a cause or a proof, and wherever one speaks of an agreed fit it says that the fit is not agreed."""
+    """No note claims a cause or a proof, and the word agreed stands only inside the label of the shared fit."""
     for name in NOTES:
         text = note(name)
         found = re.findall(r"\b(?:causes|caused by|proves|proven)\b", text, re.I)
         assert not found, (name, found)
-        for hit in re.finditer(r"\bagreed\b", text, re.I):
-            assert text[:hit.start()].endswith("not "), (name, text[max(0, hit.start() - 60):hit.end()])
+        left = re.findall(r".{0,60}\bagreed\b", text.replace(LABEL, ""), re.I)
+        assert not left, (name, left)
     for name in ("alpha_diag", "prior_work"):   # the two notes that report the shared fit say what it is
-        assert "proposed, not agreed" in note(name), name
+        assert LABEL in note(name), name
 
 
 @pytest.mark.data

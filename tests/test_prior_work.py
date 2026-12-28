@@ -34,7 +34,7 @@ BASES = {"Llama-3.1-8B": ("meta-llama/Llama-3.1-8B", "meta-llama/Llama-3.1-8B-In
 FILES = ("prior_work.csv", "numbers_prior_work.csv", "prior_work.md")
 COLUMNS = ["quantity", "definition", "source", "version", "population", "x_min", "value", "unit", "snapshot", "note"]
 OURS, RQ1, WEI, CHEN = "this study", "RQ1", "Wei et al. 2026", "Chen et al. 2026"
-WHOLE, LABEL = "whole network", "proposed, not agreed"
+WHOLE, LABEL = "whole network", "agreed within the team"
 MIN_TAIL = 50
 TREES = ("trees", "tree_mean", "tree_largest", "trees_at_most_5", "trees_at_most_5_share", "trees_at_most_10", "trees_at_most_10_share", "trees_above_1000")
 COMPONENTS = ("components", "largest_component", "largest_component_share")
@@ -329,11 +329,11 @@ def check_rq1(table):
 
 
 def test_agreement_label(out, tmp_path):
-    """The shared fit carries the label of tail_fit.AGREEMENT in the caption of each table of exponents; the note never says that anybody has agreed to it."""
+    """The shared fit carries the label of tail_fit.AGREEMENT in the caption of each table of exponents; the word agreed stands in the note only inside the label."""
     ran = done(out)
     captions = [line for line in ran.text.splitlines() if line.startswith("Table") and "exponent" in line.lower()]
     assert len(captions) == 2 and all(LABEL in line for line in captions)
-    assert not re.search(r"(?<!not )\bagreed\b", ran.text) and "Person A" not in ran.text
+    assert not re.search(r"\bagreed\b", ran.text.replace(LABEL, "")) and "Person A" not in ran.text
     assert LABEL not in (ROOT / "rq2_growth" / "prior_work.py").read_text(encoding="utf-8")   # one constant, in tail_fit
     other = run_stage(tmp_path, label="some other label")
     assert other.code == 0 and LABEL not in other.text and other.text == ran.text.replace(LABEL, "some other label")
@@ -543,7 +543,7 @@ def test_base_rows_recomputed(version):
 def test_committed_note():
     """The committed note has the label of the fit and the figures of the papers, and neither figure of Chen et al. that disagrees with the paper's own table."""
     text = blob("prior_work.md")
-    assert LABEL in text and not re.search(r"(?<!not )\bagreed\b", text)
+    assert LABEL in text and not re.search(r"\bagreed\b", text.replace(LABEL, ""))
     for name in FILES:
         assert not [x for x in LEFT_OUT if x in blob(name)], name
     for part in ("685,139", "682,785", "43.70%", "25,184", "32,554", "182,854", "disagree"):

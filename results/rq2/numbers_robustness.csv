@@ -252,7 +252,7 @@ robustness,full,pooled,R14,winner,joint
 robustness,full,pooled,R14,wins_M3,2
 robustness,full,pooled,R14,wins_above_needed,0
 robustness,full,pooled,R14,wins_joint,3
-robustness,full,pooled,R17,fit_label,"shared fit: proposed, not agreed"
+robustness,full,pooled,R17,fit_label,shared fit: agreed within the team
 robustness,full,real,R11,overlap,0.6
 robustness,full,real,R12,young_share,0.27627015
 robustness,full,real,R12,young_share_first_months,0.20250855
@@ -512,7 +512,7 @@ robustness,no_swarm,pooled,R14,winner,joint
 robustness,no_swarm,pooled,R14,wins_M3,2
 robustness,no_swarm,pooled,R14,wins_above_needed,0
 robustness,no_swarm,pooled,R14,wins_joint,3
-robustness,no_swarm,pooled,R17,fit_label,"shared fit: proposed, not agreed"
+robustness,no_swarm,pooled,R17,fit_label,shared fit: agreed within the team
 robustness,no_swarm,real,R11,overlap,0.6
 robustness,no_swarm,real,R12,young_share,0.27700324
 robustness,no_swarm,real,R12,young_share_first_months,0.57780923
@@ -766,7 +766,7 @@ robustness,quant_collapsed,pooled,R14,winner,joint
 robustness,quant_collapsed,pooled,R14,wins_M3,1
 robustness,quant_collapsed,pooled,R14,wins_above_needed,1
 robustness,quant_collapsed,pooled,R14,wins_joint,4
-robustness,quant_collapsed,pooled,R17,fit_label,"shared fit: proposed, not agreed"
+robustness,quant_collapsed,pooled,R17,fit_label,shared fit: agreed within the team
 robustness,quant_collapsed,real,R11,overlap,0.65
 robustness,quant_collapsed,real,R12,young_share,0.14535431
 robustness,quant_collapsed,real,R12,young_share_first_months,0.14129983

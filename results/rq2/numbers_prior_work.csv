@@ -1,6 +1,6 @@
 stage,version,family,series,name,value
 prior_work,,,,chen_table5_sum,182854
-prior_work,,,,fit_label,"proposed, not agreed"
+prior_work,,,,fit_label,agreed within the team
 prior_work,,,,min_tail,50
 prior_work,,whole network,Chen et al. 2026,alpha,not reported
 prior_work,,whole network,Chen et al. 2026,alpha_se,not reported
