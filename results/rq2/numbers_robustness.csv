@@ -10,7 +10,7 @@ robustness,full,Gemma,C4,gain_lo,-0.031636819
 robustness,full,Gemma,C5,beta,1.3699512
 robustness,full,Gemma,C5,beta_hi,1.5110468
 robustness,full,Gemma,C5,beta_lo,1.2077769
-robustness,full,Gemma,C5,wide_interval,True
+robustness,full,Gemma,C5,wide_age_bins,True
 robustness,full,Gemma,C6,median_overlap,0.7
 robustness,full,Gemma,C7,comparisons_M0,5
 robustness,full,Gemma,C7,comparisons_M1,5
@@ -37,7 +37,7 @@ robustness,full,Gemma-2-9B,C4,gain_lo,-0.15291321
 robustness,full,Gemma-2-9B,C5,beta,2.0602472
 robustness,full,Gemma-2-9B,C5,beta_hi,3.634811
 robustness,full,Gemma-2-9B,C5,beta_lo,0.19245866
-robustness,full,Gemma-2-9B,C5,wide_interval,True
+robustness,full,Gemma-2-9B,C5,wide_age_bins,True
 robustness,full,Gemma-2-9B,C6,months_in_top20,0
 robustness,full,Gemma-2-9B,C8,alpha,2.0693968
 robustness,full,Llama,C1,beta,1.0639448
@@ -51,7 +51,7 @@ robustness,full,Llama,C4,gain_lo,0.024150515
 robustness,full,Llama,C5,beta,1.3484849
 robustness,full,Llama,C5,beta_hi,1.4567453
 robustness,full,Llama,C5,beta_lo,1.223473
-robustness,full,Llama,C5,wide_interval,False
+robustness,full,Llama,C5,wide_age_bins,False
 robustness,full,Llama,C6,median_overlap,0.75
 robustness,full,Llama,C7,comparisons_M0,5
 robustness,full,Llama,C7,comparisons_M1,5
@@ -78,7 +78,7 @@ robustness,full,Llama-3.1-8B,C4,gain_lo,0.032889173
 robustness,full,Llama-3.1-8B,C5,beta,1.1652159
 robustness,full,Llama-3.1-8B,C5,beta_hi,1.7219633
 robustness,full,Llama-3.1-8B,C5,beta_lo,0.62601318
-robustness,full,Llama-3.1-8B,C5,wide_interval,True
+robustness,full,Llama-3.1-8B,C5,wide_age_bins,True
 robustness,full,Llama-3.1-8B,C6,months_in_top20,16
 robustness,full,Llama-3.1-8B,C8,alpha,2.1439088
 robustness,full,M0,R12,young_share,0.11405737
@@ -131,7 +131,7 @@ robustness,full,Mistral,C4,gain_lo,-0.0085006862
 robustness,full,Mistral,C5,beta,1.3074601
 robustness,full,Mistral,C5,beta_hi,1.5560386
 robustness,full,Mistral,C5,beta_lo,0.97148805
-robustness,full,Mistral,C5,wide_interval,True
+robustness,full,Mistral,C5,wide_age_bins,True
 robustness,full,Mistral,C6,median_overlap,0.5
 robustness,full,Mistral,C7,comparisons_M0,5
 robustness,full,Mistral,C7,comparisons_M1,5
@@ -158,7 +158,7 @@ robustness,full,Mistral-7B,C4,gain_lo,-0.0478161
 robustness,full,Mistral-7B,C5,beta,1.2950309
 robustness,full,Mistral-7B,C5,beta_hi,1.9811009
 robustness,full,Mistral-7B,C5,beta_lo,0.86183793
-robustness,full,Mistral-7B,C5,wide_interval,True
+robustness,full,Mistral-7B,C5,wide_age_bins,True
 robustness,full,Mistral-7B,C6,months_in_top20,12
 robustness,full,Mistral-7B,C8,alpha,1.9876995
 robustness,full,Qwen,C1,beta,1.0248864
@@ -172,7 +172,7 @@ robustness,full,Qwen,C4,gain_lo,0.0075641208
 robustness,full,Qwen,C5,beta,1.3492314
 robustness,full,Qwen,C5,beta_hi,1.4052967
 robustness,full,Qwen,C5,beta_lo,1.2820086
-robustness,full,Qwen,C5,wide_interval,False
+robustness,full,Qwen,C5,wide_age_bins,False
 robustness,full,Qwen,C6,median_overlap,0.65
 robustness,full,Qwen,C7,comparisons_M0,5
 robustness,full,Qwen,C7,comparisons_M1,5
@@ -199,7 +199,7 @@ robustness,full,Qwen2.5-7B,C4,gain_lo,0.034746121
 robustness,full,Qwen2.5-7B,C5,beta,1.1030457
 robustness,full,Qwen2.5-7B,C5,beta_hi,1.6552508
 robustness,full,Qwen2.5-7B,C5,beta_lo,0.5470083
-robustness,full,Qwen2.5-7B,C5,wide_interval,True
+robustness,full,Qwen2.5-7B,C5,wide_age_bins,True
 robustness,full,Qwen2.5-7B,C6,months_in_top20,8
 robustness,full,Qwen2.5-7B,C8,alpha,1.9747163
 robustness,full,community,R03,beta,0.99331191
@@ -268,7 +268,7 @@ robustness,no_swarm,Gemma,C4,gain_lo,-0.017667628
 robustness,no_swarm,Gemma,C5,beta,1.3627726
 robustness,no_swarm,Gemma,C5,beta_hi,1.4994688
 robustness,no_swarm,Gemma,C5,beta_lo,1.2174598
-robustness,no_swarm,Gemma,C5,wide_interval,True
+robustness,no_swarm,Gemma,C5,wide_age_bins,True
 robustness,no_swarm,Gemma,C6,median_overlap,0.7
 robustness,no_swarm,Gemma,C7,comparisons_M0,5
 robustness,no_swarm,Gemma,C7,comparisons_M1,5
@@ -295,7 +295,7 @@ robustness,no_swarm,Gemma-2-9B,C4,gain_lo,-0.048722065
 robustness,no_swarm,Gemma-2-9B,C5,beta,2.0602472
 robustness,no_swarm,Gemma-2-9B,C5,beta_hi,4
 robustness,no_swarm,Gemma-2-9B,C5,beta_lo,0.24342061
-robustness,no_swarm,Gemma-2-9B,C5,wide_interval,True
+robustness,no_swarm,Gemma-2-9B,C5,wide_age_bins,True
 robustness,no_swarm,Gemma-2-9B,C6,months_in_top20,0
 robustness,no_swarm,Gemma-2-9B,C8,alpha,2.0693968
 robustness,no_swarm,Llama,C1,beta,1.0639448
@@ -309,7 +309,7 @@ robustness,no_swarm,Llama,C4,gain_lo,0.025959722
 robustness,no_swarm,Llama,C5,beta,1.3484849
 robustness,no_swarm,Llama,C5,beta_hi,1.4638259
 robustness,no_swarm,Llama,C5,beta_lo,1.2329269
-robustness,no_swarm,Llama,C5,wide_interval,False
+robustness,no_swarm,Llama,C5,wide_age_bins,False
 robustness,no_swarm,Llama,C6,median_overlap,0.75
 robustness,no_swarm,Llama,C7,comparisons_M0,5
 robustness,no_swarm,Llama,C7,comparisons_M1,5
@@ -336,7 +336,7 @@ robustness,no_swarm,Llama-3.1-8B,C4,gain_lo,0.035013181
 robustness,no_swarm,Llama-3.1-8B,C5,beta,1.1652159
 robustness,no_swarm,Llama-3.1-8B,C5,beta_hi,1.8490432
 robustness,no_swarm,Llama-3.1-8B,C5,beta_lo,0.65445372
-robustness,no_swarm,Llama-3.1-8B,C5,wide_interval,True
+robustness,no_swarm,Llama-3.1-8B,C5,wide_age_bins,True
 robustness,no_swarm,Llama-3.1-8B,C6,months_in_top20,17
 robustness,no_swarm,Llama-3.1-8B,C8,alpha,2.1439088
 robustness,no_swarm,M0,R12,young_share,0.16494669
@@ -389,7 +389,7 @@ robustness,no_swarm,Mistral,C4,gain_lo,-0.0055314921
 robustness,no_swarm,Mistral,C5,beta,1.3074601
 robustness,no_swarm,Mistral,C5,beta_hi,1.5717258
 robustness,no_swarm,Mistral,C5,beta_lo,0.95145709
-robustness,no_swarm,Mistral,C5,wide_interval,True
+robustness,no_swarm,Mistral,C5,wide_age_bins,True
 robustness,no_swarm,Mistral,C6,median_overlap,0.5
 robustness,no_swarm,Mistral,C7,comparisons_M0,5
 robustness,no_swarm,Mistral,C7,comparisons_M1,5
@@ -416,7 +416,7 @@ robustness,no_swarm,Mistral-7B,C4,gain_lo,-0.053544369
 robustness,no_swarm,Mistral-7B,C5,beta,1.2950309
 robustness,no_swarm,Mistral-7B,C5,beta_hi,1.9626811
 robustness,no_swarm,Mistral-7B,C5,beta_lo,0.89697836
-robustness,no_swarm,Mistral-7B,C5,wide_interval,True
+robustness,no_swarm,Mistral-7B,C5,wide_age_bins,True
 robustness,no_swarm,Mistral-7B,C6,months_in_top20,13
 robustness,no_swarm,Mistral-7B,C8,alpha,1.9876995
 robustness,no_swarm,Qwen,C1,beta,1.0242148
@@ -430,7 +430,7 @@ robustness,no_swarm,Qwen,C4,gain_lo,0.0091730565
 robustness,no_swarm,Qwen,C5,beta,1.3363783
 robustness,no_swarm,Qwen,C5,beta_hi,1.4006865
 robustness,no_swarm,Qwen,C5,beta_lo,1.2671491
-robustness,no_swarm,Qwen,C5,wide_interval,False
+robustness,no_swarm,Qwen,C5,wide_age_bins,False
 robustness,no_swarm,Qwen,C6,median_overlap,0.65
 robustness,no_swarm,Qwen,C7,comparisons_M0,5
 robustness,no_swarm,Qwen,C7,comparisons_M1,5
@@ -457,7 +457,7 @@ robustness,no_swarm,Qwen2.5-7B,C4,gain_lo,0.015274775
 robustness,no_swarm,Qwen2.5-7B,C5,beta,1.1030457
 robustness,no_swarm,Qwen2.5-7B,C5,beta_hi,1.6515502
 robustness,no_swarm,Qwen2.5-7B,C5,beta_lo,0.55373649
-robustness,no_swarm,Qwen2.5-7B,C5,wide_interval,True
+robustness,no_swarm,Qwen2.5-7B,C5,wide_age_bins,True
 robustness,no_swarm,Qwen2.5-7B,C6,months_in_top20,9
 robustness,no_swarm,Qwen2.5-7B,C8,alpha,1.9747163
 robustness,no_swarm,community,R03,beta,1.0012887
@@ -528,7 +528,7 @@ robustness,quant_collapsed,Gemma,C4,gain_lo,-0.12380618
 robustness,quant_collapsed,Gemma,C5,beta,1.4393044
 robustness,quant_collapsed,Gemma,C5,beta_hi,1.5692061
 robustness,quant_collapsed,Gemma,C5,beta_lo,1.3503543
-robustness,quant_collapsed,Gemma,C5,wide_interval,True
+robustness,quant_collapsed,Gemma,C5,wide_age_bins,True
 robustness,quant_collapsed,Gemma,C6,median_overlap,0.8
 robustness,quant_collapsed,Gemma,C7,comparisons_M0,5
 robustness,quant_collapsed,Gemma,C7,comparisons_M1,5
@@ -565,7 +565,7 @@ robustness,quant_collapsed,Llama,C4,gain_lo,-0.023395043
 robustness,quant_collapsed,Llama,C5,beta,1.3284361
 robustness,quant_collapsed,Llama,C5,beta_hi,1.4074667
 robustness,quant_collapsed,Llama,C5,beta_lo,1.2531658
-robustness,quant_collapsed,Llama,C5,wide_interval,False
+robustness,quant_collapsed,Llama,C5,wide_age_bins,False
 robustness,quant_collapsed,Llama,C6,median_overlap,0.7
 robustness,quant_collapsed,Llama,C7,comparisons_M0,5
 robustness,quant_collapsed,Llama,C7,comparisons_M1,5
@@ -592,7 +592,7 @@ robustness,quant_collapsed,Llama-3.1-8B,C4,gain_lo,-0.013441552
 robustness,quant_collapsed,Llama-3.1-8B,C5,beta,1.1128799
 robustness,quant_collapsed,Llama-3.1-8B,C5,beta_hi,1.5445762
 robustness,quant_collapsed,Llama-3.1-8B,C5,beta_lo,0.7971957
-robustness,quant_collapsed,Llama-3.1-8B,C5,wide_interval,True
+robustness,quant_collapsed,Llama-3.1-8B,C5,wide_age_bins,True
 robustness,quant_collapsed,Llama-3.1-8B,C6,months_in_top20,19
 robustness,quant_collapsed,Llama-3.1-8B,C8,alpha,2.0527735
 robustness,quant_collapsed,M0,R12,young_share,0.10357021
@@ -645,7 +645,7 @@ robustness,quant_collapsed,Mistral,C4,gain_lo,-0.036473308
 robustness,quant_collapsed,Mistral,C5,beta,1.3441523
 robustness,quant_collapsed,Mistral,C5,beta_hi,1.4779273
 robustness,quant_collapsed,Mistral,C5,beta_lo,1.2523796
-robustness,quant_collapsed,Mistral,C5,wide_interval,True
+robustness,quant_collapsed,Mistral,C5,wide_age_bins,True
 robustness,quant_collapsed,Mistral,C6,median_overlap,0.55
 robustness,quant_collapsed,Mistral,C7,comparisons_M0,5
 robustness,quant_collapsed,Mistral,C7,comparisons_M1,5
@@ -672,7 +672,7 @@ robustness,quant_collapsed,Mistral-7B,C4,gain_lo,-0.11247873
 robustness,quant_collapsed,Mistral-7B,C5,beta,1.6838476
 robustness,quant_collapsed,Mistral-7B,C5,beta_hi,2.1069041
 robustness,quant_collapsed,Mistral-7B,C5,beta_lo,1.3717295
-robustness,quant_collapsed,Mistral-7B,C5,wide_interval,True
+robustness,quant_collapsed,Mistral-7B,C5,wide_age_bins,True
 robustness,quant_collapsed,Mistral-7B,C6,months_in_top20,13
 robustness,quant_collapsed,Mistral-7B,C8,alpha,1.7807256
 robustness,quant_collapsed,Qwen,C1,beta,0.9936559
@@ -686,7 +686,7 @@ robustness,quant_collapsed,Qwen,C4,gain_lo,0.035591051
 robustness,quant_collapsed,Qwen,C5,beta,1.2773654
 robustness,quant_collapsed,Qwen,C5,beta_hi,1.3219868
 robustness,quant_collapsed,Qwen,C5,beta_lo,1.2339541
-robustness,quant_collapsed,Qwen,C5,wide_interval,False
+robustness,quant_collapsed,Qwen,C5,wide_age_bins,False
 robustness,quant_collapsed,Qwen,C6,median_overlap,0.7
 robustness,quant_collapsed,Qwen,C7,comparisons_M0,5
 robustness,quant_collapsed,Qwen,C7,comparisons_M1,5
@@ -713,7 +713,7 @@ robustness,quant_collapsed,Qwen2.5-7B,C4,gain_lo,0.021056469
 robustness,quant_collapsed,Qwen2.5-7B,C5,beta,1.0237301
 robustness,quant_collapsed,Qwen2.5-7B,C5,beta_hi,1.2528016
 robustness,quant_collapsed,Qwen2.5-7B,C5,beta_lo,0.82212335
-robustness,quant_collapsed,Qwen2.5-7B,C5,wide_interval,True
+robustness,quant_collapsed,Qwen2.5-7B,C5,wide_age_bins,True
 robustness,quant_collapsed,Qwen2.5-7B,C6,months_in_top20,10
 robustness,quant_collapsed,Qwen2.5-7B,C8,alpha,1.833446
 robustness,quant_collapsed,community,R03,beta,1.0130635

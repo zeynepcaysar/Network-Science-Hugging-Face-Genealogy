@@ -422,7 +422,7 @@ def group_cells(name):
     out.append(_one("C4", q("gain", file, where, "gain", lo="gain_lo", hi="gain_hi", group=name)))
     joint = {"version": "{v}", "group": group, "fit": "joint", "bin": "0"}   # every age bin of a group repeats its beta
     out.append(Cell("C5", (q("beta", "aging_groups.csv", joint, "beta", lo="beta_lo", hi="beta_hi", group=name),
-                           q("wide_interval", "aging_groups.csv", joint, "wide", "text", group=name)),
+                           q("wide_age_bins", "aging_groups.csv", joint, "wide", "text", group=name)),
                     lambda e: with_limits(e["beta"]),
                     if_empty=q("beta", "aging_groups.csv", joint, "fit_note", "text", group=name)))
     if base:
@@ -529,8 +529,8 @@ def render_groups(tables, marks, values, official_reasons, fit_label):
              "- **Beta at a fixed age**: the kernel beta with the age of the parent held fixed. **Held-out gain**: how much better "
              "later children are predicted when the earlier fitness of each model is known.",
              "- **Hubs**: for a family, the share of its own monthly top 20 that was in the top 20 the month before (median). For a "
-             "base model, the number of months it was in the monthly top 20 of the four families together. The top 20 counts new "
-             "children.",
+             "base model row, the number of months in which the base model itself, without its instruct version, was in the "
+             "monthly top 20 of the four families together. The top 20 counts new children.",
              "- **Fails of 5, family left out**: one number per growth model, in the order M0, M1, M2, M3, joint.",
              "- **Tail exponent**: how fast the number of models falls as the number of children grows. The way of fitting it "
              f"carries the label \"{fit_label}\"."]

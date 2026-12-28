@@ -217,7 +217,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Llama,0.05419773,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=Llama,phi,g3
 2,C4,gain,full,Llama,0.077170879,0.024150515,0.12373532,computed,,,,fitness_full.csv,reading=Llama,gain,g3
 2,C5,beta,full,Llama,1.3484849,1.223473,1.4567453,computed,,,,aging_groups.csv,version=full; group=Llama; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Llama,False,,,computed,,,,aging_groups.csv,version=full; group=Llama; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Llama,False,,,computed,,,,aging_groups.csv,version=full; group=Llama; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Llama,0.75,,,computed,,,,hub_families.csv,version=full; family=Llama; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Llama,fails,count
 2,C7,comparisons_M0,full,Llama,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Llama,fails,count
@@ -236,7 +236,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Mistral,0.037230986,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=Mistral,phi,g3
 2,C4,gain,full,Mistral,0.050632611,-0.0085006862,0.10790879,computed,,,,fitness_full.csv,reading=Mistral,gain,g3
 2,C5,beta,full,Mistral,1.3074601,0.97148805,1.5560386,computed,,,,aging_groups.csv,version=full; group=Mistral; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Mistral,True,,,computed,,,,aging_groups.csv,version=full; group=Mistral; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Mistral,True,,,computed,,,,aging_groups.csv,version=full; group=Mistral; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Mistral,0.5,,,computed,,,,hub_families.csv,version=full; family=Mistral; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Mistral,fails,count
 2,C7,comparisons_M0,full,Mistral,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Mistral,fails,count
@@ -255,7 +255,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Qwen,0.035785797,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=Qwen,phi,g3
 2,C4,gain,full,Qwen,0.057075309,0.0075641208,0.10199718,computed,,,,fitness_full.csv,reading=Qwen,gain,g3
 2,C5,beta,full,Qwen,1.3492314,1.2820086,1.4052967,computed,,,,aging_groups.csv,version=full; group=Qwen; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Qwen,False,,,computed,,,,aging_groups.csv,version=full; group=Qwen; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Qwen,False,,,computed,,,,aging_groups.csv,version=full; group=Qwen; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Qwen,0.65,,,computed,,,,hub_families.csv,version=full; family=Qwen; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Qwen,fails,count
 2,C7,comparisons_M0,full,Qwen,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Qwen,fails,count
@@ -274,7 +274,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Gemma,0.018869142,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=Gemma,phi,g3
 2,C4,gain,full,Gemma,0.021326666,-0.031636819,0.053460396,computed,,,,fitness_full.csv,reading=Gemma,gain,g3
 2,C5,beta,full,Gemma,1.3699512,1.2077769,1.5110468,computed,,,,aging_groups.csv,version=full; group=Gemma; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Gemma,True,,,computed,,,,aging_groups.csv,version=full; group=Gemma; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Gemma,True,,,computed,,,,aging_groups.csv,version=full; group=Gemma; fit=joint; bin=0,wide,text
 2,C6,median_overlap,full,Gemma,0.7,,,computed,,,,hub_families.csv,version=full; family=Gemma; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Gemma,fails,count
 2,C7,comparisons_M0,full,Gemma,5,,,computed,,,,family_holdout.csv,version=full; rung=M0; role=counted; group=Gemma,fails,count
@@ -293,7 +293,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Llama-3.1-8B,0.059649192,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Llama-3.1-8B,phi,g3
 2,C4,gain,full,Llama-3.1-8B,0.093234441,0.032889173,0.20743042,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Llama-3.1-8B,gain,g3
 2,C5,beta,full,Llama-3.1-8B,1.1652159,0.62601318,1.7219633,computed,,,,aging_groups.csv,version=full; group=base:Llama-3.1-8B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Llama-3.1-8B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Llama-3.1-8B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Llama-3.1-8B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Llama-3.1-8B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,full,Llama-3.1-8B,16,,,computed,,,,hub_bases.csv,version=full; base=Llama-3.1-8B,months_in_top_new,count
 2,C7,fails,full,Llama-3.1-8B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=full; group=base:Llama-3.1-8B; statistic=models,note,text
 2,C8,alpha,full,Llama-3.1-8B,2.1439088,,,computed,,,,alpha_diag.csv,version=full; population=base:Llama-3.1-8B; source=real; x_min=5,alpha,g3
@@ -303,7 +303,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Mistral-7B,0.044548744,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Mistral-7B,phi,g3
 2,C4,gain,full,Mistral-7B,0.023095184,-0.0478161,0.0627331,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Mistral-7B,gain,g3
 2,C5,beta,full,Mistral-7B,1.2950309,0.86183793,1.9811009,computed,,,,aging_groups.csv,version=full; group=base:Mistral-7B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Mistral-7B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Mistral-7B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Mistral-7B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Mistral-7B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,full,Mistral-7B,12,,,computed,,,,hub_bases.csv,version=full; base=Mistral-7B,months_in_top_new,count
 2,C7,fails,full,Mistral-7B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=full; group=base:Mistral-7B; statistic=models,note,text
 2,C8,alpha,full,Mistral-7B,1.9876995,,,computed,,,,alpha_diag.csv,version=full; population=base:Mistral-7B; source=real; x_min=5,alpha,g3
@@ -313,7 +313,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Qwen2.5-7B,0.034800341,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Qwen2.5-7B,phi,g3
 2,C4,gain,full,Qwen2.5-7B,0.095604604,0.034746121,0.17749013,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Qwen2.5-7B,gain,g3
 2,C5,beta,full,Qwen2.5-7B,1.1030457,0.5470083,1.6552508,computed,,,,aging_groups.csv,version=full; group=base:Qwen2.5-7B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Qwen2.5-7B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Qwen2.5-7B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Qwen2.5-7B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Qwen2.5-7B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,full,Qwen2.5-7B,8,,,computed,,,,hub_bases.csv,version=full; base=Qwen2.5-7B,months_in_top_new,count
 2,C7,fails,full,Qwen2.5-7B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=full; group=base:Qwen2.5-7B; statistic=models,note,text
 2,C8,alpha,full,Qwen2.5-7B,1.9747163,,,computed,,,,alpha_diag.csv,version=full; population=base:Qwen2.5-7B; source=real; x_min=5,alpha,g3
@@ -323,7 +323,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,full,Gemma-2-9B,0.012571372,,,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Gemma-2-9B,phi,g3
 2,C4,gain,full,Gemma-2-9B,0.093711414,-0.15291321,0.14418042,computed,,,,fitness_sensitivity.csv,version=full; run=primary; reading=base:Gemma-2-9B,gain,g3
 2,C5,beta,full,Gemma-2-9B,2.0602472,0.19245866,3.634811,computed,,,,aging_groups.csv,version=full; group=base:Gemma-2-9B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,full,Gemma-2-9B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Gemma-2-9B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,full,Gemma-2-9B,True,,,computed,,,,aging_groups.csv,version=full; group=base:Gemma-2-9B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,full,Gemma-2-9B,0,,,computed,,,,hub_bases.csv,version=full; base=Gemma-2-9B,months_in_top_new,count
 2,C7,fails,full,Gemma-2-9B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=full; group=base:Gemma-2-9B; statistic=models,note,text
 2,C8,alpha,full,Gemma-2-9B,2.0693968,,,computed,,,,alpha_diag.csv,version=full; population=base:Gemma-2-9B; source=real; x_min=5,alpha,g3
@@ -333,7 +333,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Llama,0.05419773,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=Llama,phi,g3
 2,C4,gain,no_swarm,Llama,0.077170879,0.025959722,0.12237323,computed,,,,fitness_no_swarm.csv,reading=Llama,gain,g3
 2,C5,beta,no_swarm,Llama,1.3484849,1.2329269,1.4638259,computed,,,,aging_groups.csv,version=no_swarm; group=Llama; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Llama,False,,,computed,,,,aging_groups.csv,version=no_swarm; group=Llama; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Llama,False,,,computed,,,,aging_groups.csv,version=no_swarm; group=Llama; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Llama,0.75,,,computed,,,,hub_families.csv,version=no_swarm; family=Llama; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Llama,fails,count
 2,C7,comparisons_M0,no_swarm,Llama,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Llama,fails,count
@@ -352,7 +352,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Mistral,0.037230986,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=Mistral,phi,g3
 2,C4,gain,no_swarm,Mistral,0.050632611,-0.0055314921,0.10090633,computed,,,,fitness_no_swarm.csv,reading=Mistral,gain,g3
 2,C5,beta,no_swarm,Mistral,1.3074601,0.95145709,1.5717258,computed,,,,aging_groups.csv,version=no_swarm; group=Mistral; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Mistral,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=Mistral; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Mistral,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=Mistral; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Mistral,0.5,,,computed,,,,hub_families.csv,version=no_swarm; family=Mistral; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Mistral,fails,count
 2,C7,comparisons_M0,no_swarm,Mistral,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Mistral,fails,count
@@ -371,7 +371,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Qwen,0.062921987,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=Qwen,phi,g3
 2,C4,gain,no_swarm,Qwen,0.052349284,0.0091730565,0.090164278,computed,,,,fitness_no_swarm.csv,reading=Qwen,gain,g3
 2,C5,beta,no_swarm,Qwen,1.3363783,1.2671491,1.4006865,computed,,,,aging_groups.csv,version=no_swarm; group=Qwen; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Qwen,False,,,computed,,,,aging_groups.csv,version=no_swarm; group=Qwen; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Qwen,False,,,computed,,,,aging_groups.csv,version=no_swarm; group=Qwen; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Qwen,0.65,,,computed,,,,hub_families.csv,version=no_swarm; family=Qwen; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Qwen,fails,count
 2,C7,comparisons_M0,no_swarm,Qwen,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Qwen,fails,count
@@ -390,7 +390,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Gemma,0.024323895,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=Gemma,phi,g3
 2,C4,gain,no_swarm,Gemma,0.0089355993,-0.017667628,0.037340491,computed,,,,fitness_no_swarm.csv,reading=Gemma,gain,g3
 2,C5,beta,no_swarm,Gemma,1.3627726,1.2174598,1.4994688,computed,,,,aging_groups.csv,version=no_swarm; group=Gemma; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Gemma,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=Gemma; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Gemma,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=Gemma; fit=joint; bin=0,wide,text
 2,C6,median_overlap,no_swarm,Gemma,0.7,,,computed,,,,hub_families.csv,version=no_swarm; family=Gemma; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Gemma,fails,count
 2,C7,comparisons_M0,no_swarm,Gemma,5,,,computed,,,,family_holdout.csv,version=no_swarm; rung=M0; role=counted; group=Gemma,fails,count
@@ -409,7 +409,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Llama-3.1-8B,0.059649192,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Llama-3.1-8B,phi,g3
 2,C4,gain,no_swarm,Llama-3.1-8B,0.093234441,0.035013181,0.21424403,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Llama-3.1-8B,gain,g3
 2,C5,beta,no_swarm,Llama-3.1-8B,1.1652159,0.65445372,1.8490432,computed,,,,aging_groups.csv,version=no_swarm; group=base:Llama-3.1-8B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Llama-3.1-8B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Llama-3.1-8B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Llama-3.1-8B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Llama-3.1-8B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,no_swarm,Llama-3.1-8B,17,,,computed,,,,hub_bases.csv,version=no_swarm; base=Llama-3.1-8B,months_in_top_new,count
 2,C7,fails,no_swarm,Llama-3.1-8B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=no_swarm; group=base:Llama-3.1-8B; statistic=models,note,text
 2,C8,alpha,no_swarm,Llama-3.1-8B,2.1439088,,,computed,,,,alpha_diag.csv,version=no_swarm; population=base:Llama-3.1-8B; source=real; x_min=5,alpha,g3
@@ -419,7 +419,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Mistral-7B,0.044548744,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Mistral-7B,phi,g3
 2,C4,gain,no_swarm,Mistral-7B,0.023095184,-0.053544369,0.065686942,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Mistral-7B,gain,g3
 2,C5,beta,no_swarm,Mistral-7B,1.2950309,0.89697836,1.9626811,computed,,,,aging_groups.csv,version=no_swarm; group=base:Mistral-7B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Mistral-7B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Mistral-7B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Mistral-7B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Mistral-7B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,no_swarm,Mistral-7B,13,,,computed,,,,hub_bases.csv,version=no_swarm; base=Mistral-7B,months_in_top_new,count
 2,C7,fails,no_swarm,Mistral-7B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=no_swarm; group=base:Mistral-7B; statistic=models,note,text
 2,C8,alpha,no_swarm,Mistral-7B,1.9876995,,,computed,,,,alpha_diag.csv,version=no_swarm; population=base:Mistral-7B; source=real; x_min=5,alpha,g3
@@ -429,7 +429,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Qwen2.5-7B,0.067960684,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Qwen2.5-7B,phi,g3
 2,C4,gain,no_swarm,Qwen2.5-7B,0.12113946,0.015274775,0.21183302,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Qwen2.5-7B,gain,g3
 2,C5,beta,no_swarm,Qwen2.5-7B,1.1030457,0.55373649,1.6515502,computed,,,,aging_groups.csv,version=no_swarm; group=base:Qwen2.5-7B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Qwen2.5-7B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Qwen2.5-7B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Qwen2.5-7B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Qwen2.5-7B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,no_swarm,Qwen2.5-7B,9,,,computed,,,,hub_bases.csv,version=no_swarm; base=Qwen2.5-7B,months_in_top_new,count
 2,C7,fails,no_swarm,Qwen2.5-7B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=no_swarm; group=base:Qwen2.5-7B; statistic=models,note,text
 2,C8,alpha,no_swarm,Qwen2.5-7B,1.9747163,,,computed,,,,alpha_diag.csv,version=no_swarm; population=base:Qwen2.5-7B; source=real; x_min=5,alpha,g3
@@ -439,7 +439,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,no_swarm,Gemma-2-9B,0.0094175526,,,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Gemma-2-9B,phi,g3
 2,C4,gain,no_swarm,Gemma-2-9B,0.11378831,-0.048722065,0.1565927,computed,,,,fitness_sensitivity.csv,version=no_swarm; run=primary; reading=base:Gemma-2-9B,gain,g3
 2,C5,beta,no_swarm,Gemma-2-9B,2.0602472,0.24342061,4,computed,,,,aging_groups.csv,version=no_swarm; group=base:Gemma-2-9B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,no_swarm,Gemma-2-9B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Gemma-2-9B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,no_swarm,Gemma-2-9B,True,,,computed,,,,aging_groups.csv,version=no_swarm; group=base:Gemma-2-9B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,no_swarm,Gemma-2-9B,0,,,computed,,,,hub_bases.csv,version=no_swarm; base=Gemma-2-9B,months_in_top_new,count
 2,C7,fails,no_swarm,Gemma-2-9B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=no_swarm; group=base:Gemma-2-9B; statistic=models,note,text
 2,C8,alpha,no_swarm,Gemma-2-9B,2.0693968,,,computed,,,,alpha_diag.csv,version=no_swarm; population=base:Gemma-2-9B; source=real; x_min=5,alpha,g3
@@ -449,7 +449,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Llama,0.068787748,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=Llama,phi,g3
 2,C4,gain,quant_collapsed,Llama,0.028164776,-0.023395043,0.084257649,computed,,,,fitness_quant_collapsed.csv,reading=Llama,gain,g3
 2,C5,beta,quant_collapsed,Llama,1.3284361,1.2531658,1.4074667,computed,,,,aging_groups.csv,version=quant_collapsed; group=Llama; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Llama,False,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Llama; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Llama,False,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Llama; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Llama,0.7,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Llama; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Llama,fails,count
 2,C7,comparisons_M0,quant_collapsed,Llama,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Llama,fails,count
@@ -468,7 +468,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Mistral,0.044667238,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=Mistral,phi,g3
 2,C4,gain,quant_collapsed,Mistral,0.043818524,-0.036473308,0.1142726,computed,,,,fitness_quant_collapsed.csv,reading=Mistral,gain,g3
 2,C5,beta,quant_collapsed,Mistral,1.3441523,1.2523796,1.4779273,computed,,,,aging_groups.csv,version=quant_collapsed; group=Mistral; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Mistral,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Mistral; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Mistral,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Mistral; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Mistral,0.55,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Mistral; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Mistral,fails,count
 2,C7,comparisons_M0,quant_collapsed,Mistral,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Mistral,fails,count
@@ -487,7 +487,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Qwen,0.075869797,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=Qwen,phi,g3
 2,C4,gain,quant_collapsed,Qwen,0.083637804,0.035591051,0.13019209,computed,,,,fitness_quant_collapsed.csv,reading=Qwen,gain,g3
 2,C5,beta,quant_collapsed,Qwen,1.2773654,1.2339541,1.3219868,computed,,,,aging_groups.csv,version=quant_collapsed; group=Qwen; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Qwen,False,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Qwen; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Qwen,False,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Qwen; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Qwen,0.7,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Qwen; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Qwen,fails,count
 2,C7,comparisons_M0,quant_collapsed,Qwen,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Qwen,fails,count
@@ -506,7 +506,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Gemma,0.04026944,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=Gemma,phi,g3
 2,C4,gain,quant_collapsed,Gemma,0.03776441,-0.12380618,0.1365329,computed,,,,fitness_quant_collapsed.csv,reading=Gemma,gain,g3
 2,C5,beta,quant_collapsed,Gemma,1.4393044,1.3503543,1.5692061,computed,,,,aging_groups.csv,version=quant_collapsed; group=Gemma; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Gemma,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Gemma; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Gemma,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=Gemma; fit=joint; bin=0,wide,text
 2,C6,median_overlap,quant_collapsed,Gemma,0.8,,,computed,,,,hub_families.csv,version=quant_collapsed; family=Gemma; block=turnover; measure=median_overlap_new,value,g3
 2,C7,fails_M0,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Gemma,fails,count
 2,C7,comparisons_M0,quant_collapsed,Gemma,5,,,computed,,,,family_holdout.csv,version=quant_collapsed; rung=M0; role=counted; group=Gemma,fails,count
@@ -525,7 +525,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Llama-3.1-8B,0.066402366,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=base:Llama-3.1-8B,phi,g3
 2,C4,gain,quant_collapsed,Llama-3.1-8B,0.041304592,-0.013441552,0.22524027,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=base:Llama-3.1-8B,gain,g3
 2,C5,beta,quant_collapsed,Llama-3.1-8B,1.1128799,0.7971957,1.5445762,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Llama-3.1-8B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Llama-3.1-8B,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Llama-3.1-8B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Llama-3.1-8B,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Llama-3.1-8B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,quant_collapsed,Llama-3.1-8B,19,,,computed,,,,hub_bases.csv,version=quant_collapsed; base=Llama-3.1-8B,months_in_top_new,count
 2,C7,fails,quant_collapsed,Llama-3.1-8B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=quant_collapsed; group=base:Llama-3.1-8B; statistic=models,note,text
 2,C8,alpha,quant_collapsed,Llama-3.1-8B,2.0527735,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=base:Llama-3.1-8B; source=real; x_min=5,alpha,g3
@@ -535,7 +535,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Mistral-7B,0.039632284,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=base:Mistral-7B,phi,g3
 2,C4,gain,quant_collapsed,Mistral-7B,0.0092445929,-0.11247873,0.057249327,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=base:Mistral-7B,gain,g3
 2,C5,beta,quant_collapsed,Mistral-7B,1.6838476,1.3717295,2.1069041,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Mistral-7B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Mistral-7B,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Mistral-7B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Mistral-7B,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Mistral-7B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,quant_collapsed,Mistral-7B,13,,,computed,,,,hub_bases.csv,version=quant_collapsed; base=Mistral-7B,months_in_top_new,count
 2,C7,fails,quant_collapsed,Mistral-7B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=quant_collapsed; group=base:Mistral-7B; statistic=models,note,text
 2,C8,alpha,quant_collapsed,Mistral-7B,1.7807256,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=base:Mistral-7B; source=real; x_min=5,alpha,g3
@@ -545,7 +545,7 @@ table,id,result,version,group,value,lo,hi,status,reason,rule,same_reading,file,k
 2,C3,phi,quant_collapsed,Qwen2.5-7B,0.076819479,,,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=base:Qwen2.5-7B,phi,g3
 2,C4,gain,quant_collapsed,Qwen2.5-7B,0.085037491,0.021056469,0.17923428,computed,,,,fitness_sensitivity.csv,version=quant_collapsed; run=primary; reading=base:Qwen2.5-7B,gain,g3
 2,C5,beta,quant_collapsed,Qwen2.5-7B,1.0237301,0.82212335,1.2528016,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Qwen2.5-7B; fit=joint; bin=0,beta,g3
-2,C5,wide_interval,quant_collapsed,Qwen2.5-7B,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Qwen2.5-7B; fit=joint; bin=0,wide,text
+2,C5,wide_age_bins,quant_collapsed,Qwen2.5-7B,True,,,computed,,,,aging_groups.csv,version=quant_collapsed; group=base:Qwen2.5-7B; fit=joint; bin=0,wide,text
 2,C6,months_in_top20,quant_collapsed,Qwen2.5-7B,10,,,computed,,,,hub_bases.csv,version=quant_collapsed; base=Qwen2.5-7B,months_in_top_new,count
 2,C7,fails,quant_collapsed,Qwen2.5-7B,,,,not computed,a simulated network has no matched-base subtrees: which model a slot attaches to is drawn,,,family_holdout.csv,version=quant_collapsed; group=base:Qwen2.5-7B; statistic=models,note,text
 2,C8,alpha,quant_collapsed,Qwen2.5-7B,1.833446,,,computed,,,,alpha_diag.csv,version=quant_collapsed; population=base:Qwen2.5-7B; source=real; x_min=5,alpha,g3

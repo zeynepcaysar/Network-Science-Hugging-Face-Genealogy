@@ -424,7 +424,11 @@ def test_second_table(tmp_path):
     gain = [line for line in second if (line["version"], line["group"], line["id"], line["result"]) == ("full", "Llama", "C4", "gain")]
     source = [r for r in records(COMMITTED / "fitness_full.csv") if r["reading"] == "Llama"]
     assert [line["value"] for line in gain] == [source[0]["gain"]] and gain[0]["file"] == "fitness_full.csv"
+    # the column "wide" of aging_groups.csv is the five-bin age grid, not a wide interval, and hub_bases.csv counts the one model
+    grid = [line for line in second if line["file"] == "aging_groups.csv" and line["column"] == "wide"]
+    assert grid and {line["result"] for line in grid} == {"wide_age_bins"}
     under = text.split("## Families and matched base models", 1)[1]
+    assert "the base model itself, without its instruct version, was in the monthly top 20" in under
     for words in ("Not computed for any row", "only for Gemma on quant_collapsed", "upper bound", "wide",
                   "no non-thin class (every class has fewer than 30 parents)", "M0, M1, M2, M3, joint"):
         assert words in under, words

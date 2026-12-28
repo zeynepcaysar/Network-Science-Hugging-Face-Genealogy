@@ -57,7 +57,7 @@ The network is studied in three versions: all models (full), without the automat
 The first four rows are model families. The last four are the matched base models: each base model, its instruct version and everything built below them.
 
 - **Beta at a fixed age**: the kernel beta with the age of the parent held fixed. **Held-out gain**: how much better later children are predicted when the earlier fitness of each model is known.
-- **Hubs**: for a family, the share of its own monthly top 20 that was in the top 20 the month before (median). For a base model, the number of months it was in the monthly top 20 of the four families together. The top 20 counts new children.
+- **Hubs**: for a family, the share of its own monthly top 20 that was in the top 20 the month before (median). For a base model row, the number of months in which the base model itself, without its instruct version, was in the monthly top 20 of the four families together. The top 20 counts new children.
 - **Fails of 5, family left out**: one number per growth model, in the order M0, M1, M2, M3, joint.
 - **Tail exponent**: how fast the number of models falls as the number of children grows. The way of fitting it carries the label "shared fit: agreed within the team".
 
