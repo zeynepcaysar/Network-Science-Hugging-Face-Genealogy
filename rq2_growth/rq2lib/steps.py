@@ -14,6 +14,9 @@ A Step has:
 The order of STEPS is the run order. The times are copied, not measured again. NOT_RUN names the scripts of rq2_growth/ that
 are in no step. ladder_fixed_beta.py and ladder_table.py stand in two steps: ladder_step.py reads the file that the first one
 writes, and the note of the second one takes a paragraph from a stage that runs after it.
+
+The same list says which script is behind each committed file of results/rq2/: owner_of(file) and outputs_of(script), held
+against the files at HEAD by tests/test_results_owned.py. A file is in the outputs of one script or in BY_HAND.
 """
 from collections import namedtuple
 
@@ -30,10 +33,30 @@ def total_minutes(steps, include_kept=True):
     return sum(step.minutes or 0 for step in steps if include_kept or not step.kept)
 
 
+def _expanded(names):
+    """The names with {version} filled in for the three versions, each name once, in the order given."""
+    return tuple(dict.fromkeys(name.format(version=version) for name in names
+                               for version in (load.VERSIONS if "{version}" in name else (None,))))
+
+
 def written_by(step):
     """The names of the files a step writes, with {version} filled in for the three versions."""
-    return tuple(name.format(version=version) for name in step.writes
-                 for version in (load.VERSIONS if "{version}" in name else (None,)))
+    return _expanded(step.writes)
+
+
+def outputs_of(script):
+    """The files of results/rq2/ that a script writes, over all its steps; KeyError for a script that is not in the lists."""
+    return _expanded(OUTPUTS[script])
+
+
+def owner_of(file):
+    """The script behind a file name of results/rq2/, or the BY_HAND text; KeyError for a name that neither has."""
+    if file in BY_HAND:
+        return BY_HAND[file]
+    for script in OUTPUTS:
+        if file in outputs_of(script):
+            return script
+    raise KeyError(f"no script of rq2_growth/ writes {file}")
 
 
 def _workers(n):
@@ -179,4 +202,26 @@ STEPS = (
 NOT_RUN = {   # the scripts of rq2_growth/ that are in no step, and why
     "freeze_before_correction.py": "copied old scores out of one commit; run once",
     "checkpoint_pack.py": "writes a dated note of 14 December 2026",
+}
+
+_NOT_RUN_OUTPUTS = {"freeze_before_correction.py": ("before_correction.csv",),
+                    "checkpoint_pack.py": ("checkpoint2.md", "checkpoint2_sources.md")}
+
+# script -> the files it writes in results/rq2/ ({version}: each of the three), over all its steps and for the scripts of NOT_RUN
+OUTPUTS = {script: tuple(dict.fromkeys(name for step in STEPS if step.script == script for name in step.writes))
+           for script in dict.fromkeys(step.script for step in STEPS)}
+OUTPUTS.update({script: _NOT_RUN_OUTPUTS.get(script, ()) for script in NOT_RUN})
+
+BY_HAND = {   # the files that no script writes
+    "checkpoint2_qa.md": "written by hand: the questions and answers for the checkpoint session of 14 December 2026",
+}
+
+NUMBERS_EXCEPTIONS = {   # the scripts that do not have exactly one numbers file, numbers_<script>.csv
+    "freeze_official.py": "no numbers file: a one-shot freeze, it writes the official list to rq2_growth/external/",
+    "freeze_groups.py": "no numbers file: a one-shot freeze, it writes the groups table to rq2_growth/external/",
+    "freeze_before_correction.py": "no numbers file: a one-shot copy of old scores into before_correction.csv",
+    "checkpoint_pack.py": "no numbers file: a dated note put together from the numbers of other stages",
+    "build_outside_measures.py": "its numbers file is numbers_outside.csv, named after the stage and not the script",
+    "aging_spread.py": "two numbers files: --families writes numbers_aging_spread_families.csv",
+    "releases.py": "two numbers files: --set small writes numbers_release_small.csv",
 }
