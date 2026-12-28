@@ -2,7 +2,7 @@
 
 ## The answer in short
 
-Our answer is this: **popularity is needed to explain the growth but is not enough; something else is at work, fitness or aging, and we cannot separate the two; no simple growth model we tried reproduces the network.** In one line, it is popularity, plus fitness or aging that we cannot separate. We wrote that line down before we ran the test that decides whether it applies. Popularity means the children that a model already has. Fitness means something about the model itself. Aging means that older models gain children more slowly. "Needed" is said of the models we tested: growth models, which are rules that grow a simulated network. Those without popularity grow almost no hubs and miss the real network on all five statistics that we compare. Popularity alone misses all five too; what it adds is the hubs.
+Our answer is this: **popularity is needed to explain the growth but is not enough; something else is at work, fitness or aging, and we cannot separate the two; no simple growth model we tried reproduces the network.** In one line, it is popularity, plus fitness or aging that we cannot separate. We wrote that line down before we ran the test that decides whether it applies. Popularity means the children that a model already has. Fitness means something about the model itself. Aging means that older models gain children more slowly. "Needed" is said of the models we tested: growth models, which are rules that grow a simulated network. Those without popularity grow almost no hubs and miss the real network on all five statistics that we compare. Popularity alone misses all five too, but it grows hubs and comes close to the real share of models without children.
 
 The chance of a new child grows about in proportion to the children that a model already has (beta {{beta_no_swarm}} on the network without the automated uploads, where one means in proportion). Our rule for fitness reads fitness in the real network, but also in {{aging_called}} of {{aging_networks}} simulated networks that age and have no fitness, so we cannot tell the two apart. And every growth model misses at least {{fails_least}} of the five statistics on each version of the network.
 
@@ -210,11 +210,11 @@ We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5
 
 **What we asked.** Can the pieces of the steps before together build the network that we see? And which pieces are needed?
 
-**What we did, and why.** We built a ladder of growth models, from simple to rich. Each one answers a question.
+**What we did, and why.** We built a ladder of growth models, from simple to rich, each answering a question.
 
 - Choosing a parent at random (M0): is popularity needed at all?
 - Popularity alone (M1), with beta one: is popularity enough?
-- Steeper popularity (M1'), with the measured beta, which is close to one: does that close the gap?
+- Steeper popularity (M1'), with the measured beta: does that close the gap?
 - Popularity and fitness (M2): does fitness help?
 - Popularity, fitness and aging (M3): does aging help as well?
 - Popularity and aging, fitted together as in step five (the joint fit): can aging do without fitness?
@@ -244,17 +244,17 @@ A growth model fails a statistic when the real value lies outside the middle 95%
 | Popularity and aging (joint fit) | {{lad_joint_full}} | {{lad_joint_no_swarm}} | {{lad_joint_quant_collapsed}} |
 | Fitness alone (`gamma`) | {{lad_gamma_full}} | {{lad_gamma_no_swarm}} | {{lad_gamma_quant_collapsed}} |
 
-One more model, added after the first score with beta at the upper end of its interval, fails {{lad_upper_full}}, {{lad_upper_no_swarm}} and {{lad_upper_quant_collapsed}}. No verdict uses it.
+An eighth model, added after the first score with a steeper beta, fails {{lad_upper_full}}, {{lad_upper_no_swarm}} and {{lad_upper_quant_collapsed}}; no verdict uses it.
 
 ![The five statistics of every growth model, next to the real network](ladder_stats.png)
 
 One column per version, one row per statistic. Dot and bar: a growth model's typical value and middle 95%. Black line: the real network; in the top row, its distance from that model's typical curve.
 
-Take the share of links that go to the ten largest hubs, on `no_swarm`. In the real network it is {{top_real}}. Choosing at random gives {{top_random}} and fitness alone {{top_gamma}}. Popularity alone gives {{top_pop}}. The richer models give {{top_fit}} (fitness), {{top_aged}} (fitness and aging) and {{top_joint}} (joint fit).
+Take the share of links that go to the ten largest hubs, on `no_swarm`. In the real network it is {{top_real}}. Choosing at random gives {{top_random}}, fitness alone {{top_gamma}}, popularity alone {{top_pop}}. The richer models also give too much.
 
 The headline follows:
 
-- Popularity is needed. Without it, a growth model grows almost no hubs and fails all five statistics on every version.
+- Popularity is needed, on three grounds. Only growth models with popularity grow hubs. Popularity alone also comes close to the share of models without children: on `no_swarm` {{leaf_pop}}, against {{leaf_real}} in the real network, {{leaf_random}} with random choice and {{leaf_gamma}} with fitness alone. It still just fails on this share, but on every version it is closer than those two. And only growth models with popularity pass any statistic at all.
 - Popularity is not enough. Popularity alone also fails all five, and every model with popularity gives the ten largest hubs too large a share.
 - No growth model that we tried reproduces the network.
 
@@ -266,7 +266,7 @@ The headline follows:
 
 We corrected both and grew the affected networks again. The rule, the statistics and the random seeds stayed. Before the correction, popularity alone failed {{before_full}}, {{before_no_swarm}} and {{before_quant_collapsed}} of five. Now it fails all five on every version. It lost the only statistic that it had passed, the depth of the trees. The counts of popularity with fitness did not change, and neither model of the side result was grown again. The old values are kept in [before_correction.csv](before_correction.csv).
 
-**What this does not show.** These are simple rules. Their failures say that something is missing, not what it is. "Needed" does not rest on the number of fails, since popularity alone fails as often as random choice. It rests on the hubs. For the share of the ten largest hubs, popularity alone is even farther from the real value than random choice is. It overshoots where random choice falls short.
+**What this does not show.** These are simple rules. Their failures say that something is missing, not what it is. "Needed" does not rest on the number of fails, where popularity alone is no better than random choice. And for the share of the ten largest hubs, popularity alone is even farther from the real value than random choice: it overshoots where random choice falls short.
 
 ## Step nine: Do the growth models work on data they did not see?
 
@@ -293,13 +293,13 @@ In a forecast, a model that already exists keeps the fitness that its earlier li
 
 With a family left out, popularity and fitness fails the fewest on every version, but still at least half of the comparisons. In the forecast, no growth model passes all five statistics.
 
-The check for the forecast went like this. The two growth models with fitness failed it, with {{check_fit_first}} and {{check_aged_first}} fails. We had allowed one revision of the method beforehand, tried on new simulated networks. Then popularity and fitness had {{check_fit_second}} fails, one above the limit. The model with aging had {{check_aged_second}}, within the limit. But one of its simulated networks could not be fitted, so the second condition could not be judged. The revision would also have changed this model itself. We did not loosen the limit. So neither model has a forecast.
+The two growth models with fitness failed the check, with {{check_fit_first}} and {{check_aged_first}} fails. We had allowed one revision of the method beforehand, tried on new simulated networks. Then popularity and fitness had {{check_fit_second}} fails, one above the limit. The model with aging had {{check_aged_second}}, within the limit. But one of its simulated networks could not be fitted, so the second condition could not be judged. The revision would also have changed this model itself. We did not loosen the limit. So neither model has a forecast.
 
 The check also showed that the joint fit's own simulated networks missed their forecast in {{check_joint}} of {{check_trials}} comparisons, those of popularity alone in {{check_pop}}. So a fail of the joint fit in the forecast is weak evidence.
 
 **What changed our mind.** Because of the second error, we withdrew an earlier forecast for the two growth models with fitness.
 
-**What this does not show.** The forecast says nothing about fitness. Neither test asks when models arrive or how many parents they take. The four families share one platform and one period, so they are not four separate tries. For a family, the number of age bins was chosen from counts that include the later months.
+**What this does not show.** Neither test asks when models arrive or how many parents they take. The four families share one platform and one period, so they are not four separate tries. For a family, the number of age bins was chosen from counts that include the later months.
 
 ## Step ten: Does the tail exponent speak against popularity?
 
@@ -307,7 +307,7 @@ The check also showed that the joint fit's own simulated networks missed their f
 
 **What we did, and why.** The exponent is a diagnostic only: no growth model is judged by it. To make it a target would be circular: we would tune a model to give the number and then count the match as support. And with about one parent per model, a tail exponent below two cannot go on for ever. The average number of children would then grow without limit.
 
-We fit a power law to the child counts from 5 children on, as Wei et al. did. The shared way to fit it is {{fit_label}}. Then we grow networks by popularity alone and fit them in the same way.
+We fit a power law to the child counts from 5 children on, as Wei et al. did. This way to fit it is {{fit_label}}. Then we grow networks by popularity alone and fit them in the same way.
 
 **What we found.** For the four families:
 
@@ -318,11 +318,11 @@ We fit a power law to the child counts from 5 children on, as Wei et al. did. Th
 
 The real value is inside the range on `full` and below it on the other two. So popularity alone already gives exponents near or below two at this size. For the whole network on `full`, we get {{alpha_whole}}, and Wei et al. report {{alpha_wei}}.
 
-We also asked whether links pile up on a few models over time. They do not. On `no_swarm`, the ten models with the most new children in a month took on average {{month_top_first}} of that month's links in 2024, and {{month_top_last}} in the last 12 months. The joint fit gives {{month_top_joint}} there, and the range of no growth model holds the real value.
+We also asked whether links pile up on a few models over time. They do not. On `no_swarm`, the ten models with the most new children in a month took on average {{month_top_first}} of that month's links in 2024, and {{month_top_last}} in the last 12 months. No growth model's range holds the real value there.
 
 **What changed our mind.** The correction of step eight moved one reading. Before it, the real exponent on `full` lay below the range of popularity alone. Now it lies inside.
 
-**What this does not show.** A value inside a range is no support for a growth model, and a value outside it is no case against one. If we fit only the hubs, from a higher number of children on, the real value lies below popularity alone on every version.
+**What this does not show.** A value inside a range is no support for a growth model, and a value outside it is no case against one. If we fit only the hubs, from a higher number of children on, the real value lies below the range of popularity alone on every version.
 
 ## What the whole project cannot say
 
@@ -352,7 +352,7 @@ We also asked whether links pile up on a few models over time. They do not. On `
 
 **The rule test has its own limits.** The fitness rule was changed after it had failed, and it was tested on networks where each child chooses alone. Real accounts upload in bursts. So its label is less certain than the passed check suggests, and we do not use it alone.
 
-**Some real numbers were seen early.** An early trial looked at the fitness measures of the real network before the fitness rule was fixed. On 10 December, the link shares of the top one and top ten models were printed by accident, for the real network and four networks with aging. Before the rule for the growth models was complete, we knew the turnover of the top 20 and trial scores of three simple models. The list of official publishers was frozen after exploratory fits. As far as we know, none of this set a threshold or a value, but our rules were not written blind.
+**Some real numbers were seen early.** An early trial looked at the fitness measures of the real network before the fitness rule was fixed. On 10 December, the link shares of the top one and top ten models were printed by accident, for the real network and four networks with aging. Before the rule for the growth models was complete, we knew the turnover of the top 20 and trial scores of three simple models. The list of official publishers was frozen after exploratory fits. As far as we know, none of the numbers named here set a threshold. But one part of the fitness rule was changed when we knew the kernel results (step four), so our rules were not written blind.
 
 **Base models are wide.** Each base model has few links, so its intervals are wide. The four matched base models neither support nor weaken the headline on their own, and no growth model has simulated networks for them.
 
@@ -360,7 +360,7 @@ We also asked whether links pile up on a few models over time. They do not. On `
 
 Every result comes from a script in `rq2_growth/` that reads the frozen data files, checked by their md5 sum (a fingerprint of a file). `run_all.py` there lists every stage in order and can run it.
 
-Each stage was run and committed on its own, and the whole chain was never run in one go. By the recorded run times, a run from nothing would take about {{hours_all}} hours, or about {{hours_kept}} hours with the simulated networks that we keep. The table of values from before the correction was copied once from the history; a run into an empty folder does not make it again.
+Each stage was run and committed on its own, and the whole chain was never run in one go. By the recorded run times, a run from nothing would take about {{hours_all}} hours, or about {{hours_kept}} hours with the simulated networks that we keep.
 
 The real results were computed on one Windows computer. GitHub's macOS and Linux machines ran the quick tests on made-up test data, and they passed. The first such run failed, because the last digits of logarithms and exponentials differ between systems. We repaired the tests. No result and no code of the analysis changed. The tests that compare the committed results with the real data ran only on our computer. The tag `rq2-results-v1` marks the frozen state.
 

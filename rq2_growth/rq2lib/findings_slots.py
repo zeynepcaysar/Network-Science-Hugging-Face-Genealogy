@@ -144,6 +144,11 @@ def _top10(name, model, column="median"):
     return slot(name, "ladder_table.csv", where, column, version=NO_SWARM, group="pooled")
 
 
+def _leaf(name, model, column="median"):
+    where = {"version": NO_SWARM, "group": "pooled", "rung": model, "statistic": "leaf_share"}
+    return slot(name, "ladder_table.csv", where, column, "percent", version=NO_SWARM, group="pooled")
+
+
 def _check(name, attempt, model, field, fmt="count"):
     """The planted check of the forecast, made on no_swarm."""
     return slot(name, "numbers_forecast_check.csv", _number(field, NO_SWARM, attempt, model), "value", fmt,
@@ -296,9 +301,10 @@ SLOTS = (
     _top10("top_random", "M0"),
     _top10("top_gamma", "gamma"),
     _top10("top_pop", "M1"),
-    _top10("top_fit", "M2"),
-    _top10("top_aged", "M3"),
-    _top10("top_joint", "joint"),
+    _leaf("leaf_real", "M1", "real"),
+    _leaf("leaf_pop", "M1"),
+    _leaf("leaf_random", "M0"),
+    _leaf("leaf_gamma", "gamma"),
     *(slot(f"wins_{v}", "numbers_ladder_table.csv", _number("wins_joint", v, "", "verdict"), "value", "count", version=v,
            group="pooled") for v in VERSIONS),
     _check("planted_a", "attempt 1", "M3", "planted_a", "g3"),
@@ -330,7 +336,6 @@ SLOTS = (
     _whole_alpha("alpha_wei", "Wei et al. 2026"),
     _month_top("month_top_first", "real", "first12"),
     _month_top("month_top_last", "real", "last12"),
-    _month_top("month_top_joint", "joint", "last12"),
 
     # ------------------------------------------------ limits and how it was run
     _curve(COLLAPSED, "hit_share_aging", "hit_share", "percent"),

@@ -99,6 +99,10 @@ findings,no_swarm,pooled,,called_no_swarm,9
 findings,no_swarm,pooled,,gain_no_swarm,0.0738486
 findings,no_swarm,pooled,,hit_share_aging_no_swarm,0.86650844
 findings,no_swarm,pooled,,hit_share_no_swarm,0.83898773
+findings,no_swarm,pooled,,leaf_gamma,0.81761124
+findings,no_swarm,pooled,,leaf_pop,0.92026496
+findings,no_swarm,pooled,,leaf_random,0.49210866
+findings,no_swarm,pooled,,leaf_real,0.91869112
 findings,no_swarm,pooled,,month_rho,-0.12025492
 findings,no_swarm,pooled,,month_rho_pop,-0.49799571
 findings,no_swarm,pooled,,official_p_no_swarm,0.0064625746
@@ -109,10 +113,7 @@ findings,no_swarm,pooled,,rho_official,0.12744422
 findings,no_swarm,pooled,,rho_size,-0.12972878
 findings,no_swarm,pooled,,shuffle_no_swarm,0.004806672
 findings,no_swarm,pooled,,sim_phi,0.28041695
-findings,no_swarm,pooled,,top_aged,0.43189964
-findings,no_swarm,pooled,,top_fit,0.63836442
 findings,no_swarm,pooled,,top_gamma,0.0064820075
-findings,no_swarm,pooled,,top_joint,0.66154553
 findings,no_swarm,pooled,,top_pop,0.48696648
 findings,no_swarm,pooled,,top_random,0.0004865283
 findings,no_swarm,pooled,,top_real,0.16259715
@@ -152,7 +153,6 @@ findings,no_swarm,pooled,gamma,lad_gamma_no_swarm,5
 findings,no_swarm,pooled,headline,span_fixed_no_swarm,in no age bin
 findings,no_swarm,pooled,headline,span_joint_no_swarm,from 60 days on
 findings,no_swarm,pooled,joint,lad_joint_no_swarm,4
-findings,no_swarm,pooled,joint,month_top_joint,0.77297429
 findings,no_swarm,pooled,new,overlap_fit,0.15
 findings,no_swarm,pooled,new,overlap_pop,0.9
 findings,no_swarm,pooled,new,overlap_real,0.6
