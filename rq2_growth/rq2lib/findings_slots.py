@@ -66,6 +66,32 @@ def _base(name):
 _BASES = {"series": "all", "fit": "headline", "window": "base_25m"}
 
 
+def _per(name, file, where, column, fmt="g3", op="value", group="pooled"):
+    """One slot per version, all three of them in the text."""
+    return per_version(name, file, where, column, fmt, op, group=group)
+
+
+# the pooled four families, all parents: the kernel within age classes, the within-model fit and the fitness reading
+_AGE = {"group": "pooled", "series": "all", "fit": "conditioned"}
+_FE = {"version": "{v}", "group": "pooled", "series": "all"}
+_FITNESS = {"reading": "pooled"}
+
+
+def _fe_sim(name, rule):
+    where = {"version": NO_SWARM, "series": "all", "rule": rule}
+    return slot(name, "kernel_fe_sim.csv", where, "fe_beta", op="mean", version=NO_SWARM, group="pooled")
+
+
+def _rule_count(name, outcome):
+    where = {"version": NO_SWARM, "series": "asserted", "name": outcome}
+    return slot(name, "numbers_fitness_recovery.csv", where, "value", "count", "sum", NO_SWARM)
+
+
+def _rho(name, measure):
+    where = {"version": NO_SWARM, "set": "headline", "measure": measure}
+    return slot(name, "fitness_outside.csv", where, "rho", version=NO_SWARM, group="pooled")
+
+
 def _on(version, name, file, where, column, fmt="g3", group="pooled", op="value"):
     """The one slot of a per_version tuple that stands in the text."""
     return one(per_version(name, file, where, column, fmt, op, group=group), version)
@@ -77,6 +103,12 @@ SLOTS = (
     slot("aging_called", "numbers_aging_rule.csv", _number("n_nofitness_called"), "value", "count"),
     slot("aging_networks", "numbers_aging_rule.csv", _number("n_nofitness_networks"), "value", "count"),
     slot("fails_least", "numbers_ladder_table.csv", {"name": "n_counted_fail"}, "value", "count", "min"),
+
+    # ------------------------------------------------ step one
+    *(slot(f"{name}_{version}", "numbers_condensation.csv", _number(name, version, "pooled", "real"), "value", "count",
+           version=version, group="pooled") for version in (NO_SWARM, FULL) for name in ("models", "links")),
+    slot("official_no_swarm", "numbers_fitness_outside.csv", _number("n_official_family_nodes", NO_SWARM), "value", "count",
+         version=NO_SWARM),
 
     # ------------------------------------------------ step two: how it was done
     _on(NO_SWARM, "start_beta", "kernel_sensitivity.csv",
@@ -124,9 +156,36 @@ SLOTS = (
     *per_version("all_beta", _PARAMS, _kernel("pooled", fit="all_k"), "beta", group="pooled"),
     _on(NO_SWARM, "pi_two", "kernel_families_bins_{v}.csv", _TWO_CHILDREN, "pi"),
     _on(COLLAPSED, "pi_two", "kernel_families_bins_{v}.csv", _TWO_CHILDREN, "pi"),
+
+    # ------------------------------------------------ step three
+    *_per("age_beta", "kernel_age_fits_{v}.csv", _AGE, "beta"),
+    _on(NO_SWARM, "age_lo", "kernel_age_fits_{v}.csv", _AGE, "beta_lo"),
+    _on(NO_SWARM, "age_hi", "kernel_age_fits_{v}.csv", _AGE, "beta_hi"),
+    _on(NO_SWARM, "shuffle_lo", "kernel_age_fits_{v}.csv", _AGE, "null_beta_lo"),
+    _on(NO_SWARM, "shuffle_hi", "kernel_age_fits_{v}.csv", _AGE, "null_beta_hi"),
+    one(_per("fe", "kernel_fe.csv", _FE, "fe_beta"), NO_SWARM),
+    one(_per("fe", "kernel_fe.csv", _FE, "fe_beta"), FULL),
+    one(_per("fe", "kernel_fe.csv", _FE, "fe_beta"), COLLAPSED),
+    _fe_sim("fe_sim_none", "M1"),
+    _fe_sim("fe_sim_fit", "M2"),
+
+    # ------------------------------------------------ step four
+    _on(NO_SWARM, "phi", "fitness_{v}.csv", _FITNESS, "phi"),
+    _on(NO_SWARM, "phi_null", "fitness_{v}.csv", _FITNESS, "phi_null_max"),
+    _on(NO_SWARM, "gain", "fitness_{v}.csv", _FITNESS, "gain"),
+    _on(NO_SWARM, "shuffle", "fitness_{v}.csv", _FITNESS, "gain_shuffle_p95"),
+    _on(NO_SWARM, "hit_share", "fitness_{v}.csv", _FITNESS, "hit_share", "percent"),
+    _rho("rho_downloads", "downloads_per_day"),
+    _rho("rho_size", "log_params"),
+    _rho("rho_official", "official"),
+    _rule_count("rule_right", "n_passed"),
+    _rule_count("rule_undetermined", "n_undetermined"),
 )
 
-QUOTES = ()   # no sentence needs a phrase of a note yet
+QUOTES = (   # the two failed runs of the fitness rule stand only in the note of the check
+    Quote("rule_one", "fitness_recovery.md", "labelled 46 of 50"),
+    Quote("rule_two", "fitness_recovery.md", "labelled 47 of 50"),
+)
 
 FIXED_TERMS = (
     ("Llama-3.1-8B", "model name"),
@@ -135,9 +194,21 @@ FIXED_TERMS = (
     ("Gemma-2-9B", "model name"),
     ("95%", "the level of the intervals, a setting of the method"),
     ("0.05", "the level of the tests, a setting of the method"),
+    ("July 2023", "the start of the counting window, a setting of the method"),
+    ("October 2026", "the end of the counting window, a setting of the method"),
+    ("25 months", "the length of the window of a base model, a setting of the method"),
+    ("llama_3_1_8B", "a model name that the first size rule misread"),
+    ("Llama 3.1", "model name"),
+    ("1.8 billion", "the size that the first rule read from that name"),
+    ("30 days", "an edge of the age classes"),
+    ("365 days", "an edge of the age classes"),
+    ("May 2026", "the month of the hold-out cut, a setting of the method"),
+    ("200 shuffles", "a setting of the hold-out test"),
+    ("10 children", "the count from which eta is given per model, a setting of the method"),
 )
 
 _SHORT, _TWO = "The answer in short", "Step two"
+_ONE, _THREE, _FOUR = "Step one", "Step three", "Step four"
 
 CLAIMS = (
     Claim("S1", "Popularity is needed to explain the growth among the growth models we tested, and it is not enough: no model "
@@ -147,6 +218,10 @@ CLAIMS = (
           ("fitness_{v}.csv", "numbers_aging_rule.csv"), VERSIONS),
     Claim("S3", "The chance of a new child grows about in proportion to the children a model already has.", _SHORT,
           "kernel_families_pi_k.png", ("params_{v}.csv",), VERSIONS),
+    Claim("D1", "The three versions of the frozen network are counted by the same rules.", _ONE, "condensation.md",
+          ("numbers_condensation.csv",), VERSIONS),
+    Claim("D2", "The official parents come from a fixed list that rests on the uploader alone.", _ONE, "pilot_qwen.md",
+          ("numbers_fitness_outside.csv",), (NO_SWARM,)),
     Claim("K1", "Below the cut, the pooled kernel is consistent with growth in proportion, and so is every family but one on one "
                 "version.", _TWO, "kernel_families_pi_k.png", ("params_{v}.csv",), VERSIONS),
     Claim("K2", "A fit with the degrees of the start of each month would have read as more than proportional.", _TWO,
@@ -165,4 +240,14 @@ CLAIMS = (
           _TWO, "kernel_families_pi_k.png", ("kernel_families_bins_{v}.csv",), VERSIONS),
     Claim("K9", "Without merge models among the new children the pooled exponent is somewhat higher.", _TWO,
           "kernel_sensitivity.md", ("kernel_sensitivity.csv",), (NO_SWARM,)),
+    Claim("A1", "The kernel still rises when only models of the same age are compared.", _THREE, "kernel_age_pi_k.png",
+          ("kernel_age_fits_{v}.csv",), VERSIONS),
+    Claim("A2", "The within-model value of the real network is above that of simulated networks without fitness.", _THREE,
+          "kernel_fe_beta.png", ("kernel_fe.csv", "kernel_fe_sim.csv"), VERSIONS),
+    Claim("F1", "The fitness rule reads popularity and fitness in the real network on every version.", _FOUR,
+          "fitness_holdout.png", ("fitness_{v}.csv",), VERSIONS),
+    Claim("F2", "The fitness rule failed twice on simulated networks before the version that passed.", _FOUR,
+          "fitness_recovery.md", ("numbers_fitness_recovery.csv",), (NO_SWARM,)),
+    Claim("F3", "Models with a higher fitness value have more downloads and are smaller.", _FOUR,
+          "fitness_outside_forest.png", ("fitness_outside.csv",), (NO_SWARM,)),
 )

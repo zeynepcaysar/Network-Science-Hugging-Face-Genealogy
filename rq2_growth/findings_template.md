@@ -22,6 +22,31 @@ The answer does not say why a builder picks one parent and not another. [robustn
 - **Beta**, also called the exponent. How strongly the kernel grows with k. One means in proportion: ten times the children, ten times the speed.
 - **Interval.** The two numbers in square brackets: the range of values that fit the data (95% level).
 - **p.** The result of a test. Below 0.05, the data do not fit the tested value.
+- **Simulated network.** A network that we grow by computer. Models arrive when the real ones did, and each new child picks its parent by a rule that we choose.
+
+## Step one: What counts as a new child?
+
+**What we asked.** Before we measure anything, we must say what counts as one model choosing another. Every later step uses these rules.
+
+**What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We read only the frozen data files of the project and never go back to the Hub for a newer state. A new snapshot would change the numbers each time.
+
+We count links from July 2023 to the end of October 2026, in each of the three versions. `no_swarm` is our headline, because a swarm is the decision of one person and not of many separate builders. `full` shows what happens when we keep the swarms. `quant_collapsed` is there because some services make compressed copies of whatever is popular. Those copies could look like many people choosing.
+
+We also need to know from when a parent could be chosen. Some parents have no upload date, or a date after their first child. Such a parent counts from the moment its first child arrives, and we do not count that child. Otherwise each of these parents would seem to have been chosen while it had no children.
+
+The four base models came out at different times. So we compare each of them over its first 25 months only.
+
+The official parents come from a fixed list: a model of one of the four families, uploaded by that family's own publisher. The rule does not look at downloads, likes or numbers of children. We froze the list after early trial fits that had used the same rule, and we did not change it.
+
+Downloads, likes, model sizes and missing upload dates are not in the frozen files. We fetched them once from the Hub and froze them too.
+
+**What we found.** These rules give us three networks. `no_swarm` has {{models_no_swarm}} models and {{links_no_swarm}} links. `full` has {{models_full}} models and {{links_full}} links. The official list holds {{official_no_swarm}} models.
+
+**What changed our mind.**
+
+**Model sizes read wrongly.** Where a model's files gave no size, we read it from the name. A name like llama_3_1_8B means Llama 3.1 with eight billion parameters, but we first read it as 1.8 billion. We fixed the rule and rebuilt the size table. The fix then misread some names where the underscore really is a decimal point, so we rebuilt the table again. Both rebuilds came before any fitness result used the sizes.
+
+**What this does not show.** We have one snapshot of the Hub. Models that were deleted before it are missing, and their links with them. The date of a link is the upload of the child, not the moment when somebody named the base.
 
 ## Step two: Do models with many children gain new ones faster?
 
@@ -62,3 +87,47 @@ Better intervals alone would not have saved us. Without the cut, the bootstrap g
 The smooth curve also misses the first step. On `no_swarm` a model with two children gains new ones {{pi_two_no_swarm}} times as fast as a model with one, where strict proportion would give two. On `quant_collapsed` the value is {{pi_two_quant_collapsed}}, so this detail depends on how copies are counted.
 
 A kernel by number of children alone cannot tell popularity apart from age or fitness. In the simulated networks each child chooses on its own, so that test does not check the width of the intervals.
+
+## Step three: Is it really popularity?
+
+**What we asked.** A rising kernel does not have to mean that popularity draws children. Popular models may simply be older, or better. We asked whether the rise stays when we take out age, and then the differences between models.
+
+**What we did, and why.** First, age. We put each model's waiting time into five age classes, from under 30 days to over 365 days. Then we fit one beta that compares only models of the same age class. To see what chance would give, we also shuffle. Each new child goes at random to a model of the same age class and month, whatever its number of children. If age and month alone made the kernel rise, the shuffled data would rise too.
+
+Second, the model itself. We give every model its own factor. Then each model is compared only with itself, at times when it had few children and times when it had more. We call this the within-model value. It is biased: even on simulated networks built with beta one, it does not give one. So we do not read it as an exponent. We read it by comparing it with the same value on simulated networks that have popularity, with and without fitness.
+
+**What we found.** Within the age classes, beta on `no_swarm` is {{age_beta_no_swarm}} [{{age_lo_no_swarm}}, {{age_hi_no_swarm}}]. The shuffled data give only values from {{shuffle_lo_no_swarm}} to {{shuffle_hi_no_swarm}}. On `full` beta is {{age_beta_full}} and on `quant_collapsed` {{age_beta_quant_collapsed}}. So the rise does not come from age and month alone.
+
+The within-model value is {{fe_no_swarm}} on `no_swarm`, {{fe_full}} on `full` and {{fe_quant_collapsed}} on `quant_collapsed`. On `no_swarm`, simulated networks without fitness give {{fe_sim_none}}, the lowest value the fit allows. Those with fitness give {{fe_sim_fit}} on average. On every version the real value is above all networks without fitness. On `no_swarm` it also lies inside the range of the networks with fitness. On the other two it lies below all of them.
+
+**What changed our mind.** We read the kernel as growth in proportion. Once age is in the picture, beta is above one on all three versions. So "in proportion" describes the kernel by number of children alone, not the kernel among models of the same age.
+
+**What this does not show.** The shuffle only shows that age and month alone do not make the rise. It says nothing about fitness. The age classes are wide, so some effect of age can remain inside a class. The within-model value is a number to compare, not an exponent.
+
+## Step four: Do some models attract more than their popularity explains?
+
+**What we asked.** Two models with the same number of children may not be equally attractive. Do models differ more than popularity and chance explain? And does the difference tell us who gains children later?
+
+**What we did, and why.** For each model we count the children that it gained. We also count how many the kernel alone expects for it. We divide the first by the second, and compare only models of the same family that appeared in the same month. We call this ratio eta. An eta of two means twice as many children as popularity explains. The calculation never sees whether a model is official.
+
+We then run two tests. The first asks how much the counts of children scatter between models beyond what the kernel expects. We call this extra scatter phi, and zero means none. The second is a hold-out test. We compute eta from the months before May 2026 only. Then we ask whether it forecasts the children of the later months better than popularity alone. We judge it on later children because a fitness that is fitted and judged on the same children always looks good.
+
+Each test has a threshold that comes from simulated networks. The hold-out test must also beat nearly all of 200 shuffles, in which eta moves at random between models of the same family and month. If only one of the two tests says yes, the answer is "undetermined".
+
+We wrote this rule into code before the first real fitness run. Fitness without popularity can look much like popularity, so we had to fix beforehand what would count as which. We also compare eta with downloads, model size and the official publisher. Downloads are not our measure of fitness, because they are a result of the same popularity.
+
+**What we found.** On `no_swarm`, phi is {{phi_no_swarm}}. The largest phi of the simulated networks without fitness is {{phi_null_no_swarm}}. In the later months eta improves the score of the forecast by {{gain_no_swarm}} per new child (a higher score means a better forecast). Nearly all shuffles stay below {{shuffle_no_swarm}}.
+
+Both tests say yes on all three versions, and the rule reads popularity beside fitness. So on `full`, `no_swarm` and `quant_collapsed` its answer is popularity and fitness. Step six shows why we do not stop there.
+
+We give eta model by model only for models with at least 10 children. On `no_swarm` they receive {{hit_share_no_swarm}} of all new children. There, eta rises with downloads per day (rank correlation {{rho_downloads}}, where zero means no relation). It falls with model size ({{rho_size}}), and it is a little higher for official models ({{rho_official}}).
+
+**What changed our mind.**
+
+**The fitness rule was changed twice.** We checked the rule on simulated networks where we had built in the answer. The first version failed: it {{rule_one}} runs correctly. Every miss read popularity with fitness as popularity alone. We changed several things. One change made the check easier to pass, and another was chosen when we already knew beta on the real network.
+
+The second version still failed: it {{rule_two}} runs correctly. We then made the rule say "undetermined" when its two tests disagree, and no longer counted such a run as a miss. We designed this after we had seen the missed runs. So we tested the third version on new random runs. It passed, with {{rule_right}} right, {{rule_undetermined}} undetermined and none wrong. All of this came before the first real fitness run. In no failed run did the rule claim popularity or fitness that was not there.
+
+**What this does not show.** The rule was not written blind. Before it was fixed, an early trial had looked at phi and the forecast gain on the real network. The thresholds came only from simulated networks. We also knew the kernel results, so only the question of fitness was still open.
+
+In the simulated networks each child chooses on its own. Real accounts often upload many children at once, which the thresholds do not allow for. The link between eta and downloads says little about why, since both follow popularity. The rule is made for the four families together, so it gives no answer for a single family or base model.
