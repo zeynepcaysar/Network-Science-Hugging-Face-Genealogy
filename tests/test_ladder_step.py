@@ -378,10 +378,11 @@ def test_run_refuses_another_step(env, monkeypatch):
         ladder_runs.check_step(wrong_free)
 
 
-def test_chosen_step(env, capsys):
+def test_chosen_step(env, capsys, monkeypatch):
     """chosen_step reads the numbers file per class; without the file it raises for M3 and the joint fit and gives the default step for the others."""
     import load
     from rq2lib import ladder_runs
+    monkeypatch.setattr(ladder_runs, "_noted", set())  # the note is printed once per process: an earlier test must not have used it up
     for rung in AGED:
         with pytest.raises(FileNotFoundError, match="ladder_step.py"):
             ladder_runs.chosen_step(rung)
