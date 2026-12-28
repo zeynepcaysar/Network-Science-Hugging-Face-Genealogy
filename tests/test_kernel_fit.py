@@ -490,10 +490,12 @@ def test_stall_needing_several_restarts_converges(monkeypatch, kmax, seed):
 def test_restart_that_does_not_improve_ends_the_restarts(monkeypatch):
     """The restarts run only while the point improves: when a restart ends no higher than the stalled point (forced here by
     returning the stalled point from the second L-BFGS-B run), fit_prepared keeps the stalled point, stops restarting and
-    reports converged False, so a stall that the restart cannot repair stays flagged."""
+    reports converged False, so a stall that the restart cannot repair stays flagged. The stalled point is on A_MIN or a hair
+    above it (which of the two depends on the last digits of log and exp)."""
     from rq2lib import kernel
     cells = expected_cells(5, 8, 5.0, 0.8, seed=10)
     p = kernel.prepare(cells[cells["k"] >= 1], identity_classes(8))
+    stalled = stalled_point(monkeypatch, kernel, p, (float(np.log(kernel.A_MIN)), 0.8))
     real = optimize.minimize
     runs = []
 
@@ -507,7 +509,10 @@ def test_restart_that_does_not_improve_ends_the_restarts(monkeypatch):
     monkeypatch.setattr(kernel.optimize, "minimize", stuck)
     fit = kernel.fit_prepared(p, start=(float(np.log(kernel.A_MIN)), 0.8))
     assert len(runs) == 2  # the first run and one restart that did not improve
-    assert fit["converged"] is False and fit["a_at_bound"] is True and fit["a"] == kernel.A_MIN
+    assert fit["converged"] is False
+    for key in ("a", "beta", "loglik", "a_at_bound"):
+        assert fit[key] == stalled[key], key  # the stalled point is the one that is kept
+    assert fit["a"] == pytest.approx(kernel.A_MIN, rel=1e-6)
     assert kernel._best_over_log_a(p, fit["beta"]) > fit["loglik"] + kernel.PROFILE_TOL
 
 
