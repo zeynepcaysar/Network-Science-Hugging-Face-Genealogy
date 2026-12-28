@@ -58,10 +58,11 @@ def about(minutes):
 
 
 def table(chain, chosen):
-    """One line per chosen step (its number in the chain, name, recorded minutes, command) and under it the steps it needs."""
+    """One line per chosen step (its number in the chain, name, recorded minutes, command); under it the steps whose files it reads."""
     number = {step.name: i for i, step in enumerate(chain, 1)}
     wide = max(len(step.name) for step in chain)
-    lines = [f" no  {'step':<{wide}}  {'minutes':>12}  command (run as python rq2_growth/...)"]
+    lines = ["minutes: recorded run time of the committed run. needs: the steps whose result files a step reads.", "",
+             f" no  {'step':<{wide}}  {'minutes':>12}  command (run as python rq2_growth/...)"]
     for step in chosen:
         minutes = "not recorded" if step.minutes is None else f"{step.minutes:g}"
         lines.append(f"{number[step.name]:>3}  {step.name:<{wide}}  {minutes:>12}  {command(step)}")
@@ -81,8 +82,10 @@ def totals(chosen):
         lines.append(f"Steps without a recorded time: {untimed}. They count as 0 minutes here.")
     rest = steps.total_minutes(chosen, include_kept=False)
     if rest < total:
-        lines.append(f"While data/.cache holds the simulated networks, {about(total - rest)} of that falls away, "
-                     f"which leaves {about(rest)}.")
+        names = ", ".join(step.name for step in chosen if step.kept)
+        lines += textwrap.wrap(f"Of that, {about(total - rest)} are steps that keep their simulated networks ({names}). While "
+                               f"data/.cache still holds those networks, that time mostly falls away, which leaves {about(rest)}.",
+                               width=100, break_long_words=False, break_on_hyphens=False)
     return "\n".join(lines)
 
 
@@ -119,6 +122,7 @@ def typed_run():
     try:
         return input("Type run and press Enter to start; anything else stops: ").strip() == "run"
     except (EOFError, KeyboardInterrupt):   # Windows calls the null device a terminal
+        print()
         return False
 
 
