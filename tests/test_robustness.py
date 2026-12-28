@@ -430,6 +430,23 @@ def test_second_table(tmp_path):
         assert words in under, words
 
 
+def test_second_table_reads_its_own_group(tmp_path):
+    """Every value of a family or base model comes from rows of that group, and the four families add up to the first table."""
+    records_, _ = built(inputs(tmp_path))
+    second = [line for line in records_ if line["table"] == "2" and line["id"] in CELLS and line["file"]]
+    for line in second:
+        assert any(part.split("=", 1)[1] in (line["group"], f"base:{line['group']}") for part in line["key"].split("; ")), line
+    for version in VERSIONS:
+        for model in ("M0", "M1", "M2", "M3", "joint"):
+            for what in ("fails", "comparisons"):
+                own = [int(line["value"]) for line in second
+                       if (line["version"], line["id"], line["result"]) == (version, "C7", f"{what}_{model}") and line["value"]]
+                pooled = [int(line["value"]) for line in records_
+                          if (line["table"], line["id"], line["version"], line["group"], line["result"]) == ("1", "R15", version, model, what)]
+                assert len(own) == len(FAMILIES) and [sum(own)] == pooled, (version, model, what, own, pooled)
+                assert what == "fails" or own == [5] * len(FAMILIES), (version, model, own)
+
+
 def test_csv_layout(tmp_path):
     folder = inputs(tmp_path)
     assert run(tmp_path).returncode == 0
