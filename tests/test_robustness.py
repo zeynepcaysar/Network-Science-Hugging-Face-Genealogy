@@ -8,6 +8,7 @@ Run from the repo root after activating the venv:  python -m pytest tests/test_r
 import ast
 import csv
 import importlib
+import io
 import os
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ import sys
 from pathlib import Path
 
 import pytest
+
+import git_history
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "rq2_growth" / "robustness.py"
@@ -450,3 +453,21 @@ def test_csv_layout(tmp_path):
     keys = [tuple(r.values())[:5] for r in numbers]
     assert keys == sorted(keys) and len(keys) == len(set(keys))
     assert len(numbers) == sum(line[column] != "" for line in lines for column in ("value", "lo", "hi"))
+
+
+# ---------------------------------------------------------------- the committed files
+def test_committed_outputs_reproduce(tmp_path):
+    """A run on the inputs as committed gives the three committed files byte for byte (and a second run the same again)."""
+    at_head = lambda name: git_history.blob_at("HEAD", f"results/rq2/{name}")
+    lines = csv.DictReader(io.StringIO(at_head("robustness.csv").decode("utf-8"), newline=""))
+    read = sorted({line["file"] for line in lines} - {""})
+    assert read and not set(read) & set(OUTPUTS)
+    folder = tmp_path / "rq2"
+    folder.mkdir()
+    for name in read:
+        (folder / name).write_bytes(at_head(name))
+    for _ in range(2):
+        done = run(tmp_path)
+        assert done.returncode == 0, done.stderr
+        for name in OUTPUTS:
+            assert (folder / name).read_bytes() == at_head(name), name
