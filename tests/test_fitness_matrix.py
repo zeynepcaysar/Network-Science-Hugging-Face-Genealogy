@@ -186,12 +186,14 @@ def test_reading_shuffle_p95_is_opt_in():
 
 
 def test_reading_single_draw_gain_shuffle_unchanged():
-    """The existing keys keep their meaning and value: gain and the single-draw gain_shuffle equal the numbers measured before U-4, whether
-    or not the p95 control runs, and no other key moves when it runs."""
+    """The existing keys keep their meaning and value: gain and the single-draw gain_shuffle equal the numbers measured before U-4 (to a
+    relative 1e-6), whether or not the p95 control runs, and no other key moves when it runs."""
     plain = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF)
     with_p95 = signals(PIN_CELL, PIN_SEED, "big", SYN_END, SYN_CUTOFF, n_shuffles=20)
     for got in (plain, with_p95):
-        assert got["gain"] == pytest.approx(PIN_GAIN, rel=1e-12) and got["gain_shuffle"] == pytest.approx(PIN_SHUFFLE, rel=1e-12)
+        # the last digits of log and exp differ between systems and move where the searches for the kernel and phi stop; results
+        # are printed with 3 digits
+        assert got["gain"] == pytest.approx(PIN_GAIN, rel=1e-6) and got["gain_shuffle"] == pytest.approx(PIN_SHUFFLE, rel=1e-6)
     for key, value in plain.items():
         if key == "gain_shuffle_p95":
             continue

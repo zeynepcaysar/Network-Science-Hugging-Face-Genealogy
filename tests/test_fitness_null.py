@@ -175,6 +175,9 @@ NEW_KEYS = ("pre_kernel_a", "pre_kernel_beta", "n_post_hits", "gain", "gain_shuf
 RECORDED = {"kernel_a": 0.9159493993127089, "kernel_beta": 0.9656560435600682, "phi": 0.010434410654820245,
             "sd_log_eta": 0.29620141610087153, "n_pool": 4000, "n_selected": 62, "node_share": 0.0155, "n_hits": 3995,
             "hit_share": 0.33591989987484355, "n_multi_family": 0, "n_cohorts": 10, "n_merged_cohorts": 1}
+# the last digits of log and exp differ between systems and move where the searches stop (phi is searched to 1e-6 in log phi);
+# results are printed with 3 digits. Every other recorded value keeps 1e-9.
+RECORDED_REL = {"kernel_a": 1e-8, "kernel_beta": 1e-8, "sd_log_eta": 1e-8, "phi": 1e-6}
 SIM_END = "1971-01-01T00:00:00Z"
 SIM_CUTOFF = "1970-08-01T00:00:00Z"
 _SIM = {}
@@ -199,7 +202,7 @@ def test_net_signals_keys_kept():
     for key in old:
         np.testing.assert_array_equal(np.asarray(old[key]), np.asarray(new[key]), err_msg=key)
     for key, value in RECORDED.items():
-        assert old[key] == pytest.approx(value, rel=1e-9), key
+        assert old[key] == pytest.approx(value, rel=RECORDED_REL.get(key, 1e-9)), key
     assert old["kernel_fit_note"] == "" and old["ccdf"].shape == (61,)
     for key in ("pre_kernel_a", "pre_kernel_beta", "gain", "gain_shuffle", "phi_dedupe", "gain_dedupe", "dedupe_kernel_beta"):
         assert np.isfinite(old[key]), key
