@@ -121,6 +121,50 @@ def _on(version, name, file, where, column, fmt="g3", group="pooled", op="value"
     return one(per_version(name, file, where, column, fmt, op, group=group), version)
 
 
+# the growth models, in the order of the two tables of steps eight and nine: (name in a slot, name in the tables of the stages)
+_RANDOM, _POP = ("random", "M0"), ("pop", "M1")
+_FIT, _AGED_MODEL, _JOINT = ("fit", "M2"), ("aged", "M3"), ("joint", "joint")
+_LADDER = (_RANDOM, _POP, ("steep", "M1p"), _FIT, _AGED_MODEL, _JOINT, ("gamma", "gamma"), ("upper", "M1p_upper"))
+
+
+def _ladder_fails(label, model):
+    """The counted statistics that one growth model fails, on each version."""
+    return tuple(slot(f"lad_{label}_{v}", "numbers_ladder_table.csv", _number("n_counted_fail", v, "", model), "value", "count",
+                      version=v, group="pooled") for v in VERSIONS)
+
+
+def _test_fails(prefix, label, file, model, **more):
+    """The fails of one growth model in a test on unseen data, summed over the rows of its counted statistics, on each version."""
+    return tuple(slot(f"{prefix}_{label}_{v}", file, {"version": v, "rung": model, "role": "counted", **more}, "fails", "count",
+                      "sum", v) for v in VERSIONS)
+
+
+def _top10(name, model, column="median"):
+    where = {"version": NO_SWARM, "group": "pooled", "rung": model, "statistic": "top10_share"}
+    return slot(name, "ladder_table.csv", where, column, version=NO_SWARM, group="pooled")
+
+
+def _check(name, attempt, model, field, fmt="count"):
+    """The planted check of the forecast, made on no_swarm."""
+    return slot(name, "numbers_forecast_check.csv", _number(field, NO_SWARM, attempt, model), "value", fmt,
+                version=NO_SWARM, group=model)
+
+
+def _alpha(name, source, column):
+    return per_version(name, "alpha_diag.csv", {"version": "{v}", "population": "four families pooled", "source": source,
+                                                "x_min": "5"}, column, group="pooled")
+
+
+def _whole_alpha(name, source, **more):
+    where = {"quantity": "alpha", "source": source, **more, "population": "whole network", "x_min": "5"}
+    return slot(name, "prior_work.csv", where, "value")
+
+
+def _month_top(name, series, months):
+    where = _number(f"month_top10_{months}", NO_SWARM, "pooled", series)
+    return slot(name, "numbers_condensation.csv", where, "value", "percent", version=NO_SWARM, group="pooled")
+
+
 SLOTS = (
     # ------------------------------------------------ the answer in short
     _on(NO_SWARM, "beta", _PARAMS, _POOLED, "beta"),
@@ -245,6 +289,47 @@ SLOTS = (
     slot("top_both", "numbers_unsloth.csv", _number("top20_in_both"), "value", "count"),
     slot("top_only_full", "numbers_unsloth.csv", _number("top20_only_full"), "value", "count"),
     slot("top_only_quant", "numbers_unsloth.csv", _number("top20_only_quant_collapsed"), "value", "count"),
+
+    # ------------------------------------------------ step eight
+    *(entry for model in _LADDER for entry in _ladder_fails(*model)),
+    _top10("top_real", "M1", "real"),
+    _top10("top_random", "M0"),
+    _top10("top_gamma", "gamma"),
+    _top10("top_pop", "M1"),
+    _top10("top_fit", "M2"),
+    _top10("top_aged", "M3"),
+    _top10("top_joint", "joint"),
+    *(slot(f"wins_{v}", "numbers_ladder_table.csv", _number("wins_joint", v, "", "verdict"), "value", "count", version=v,
+           group="pooled") for v in VERSIONS),
+    slot("redraw", "numbers_ladder_table.csv", _number("keeps_enough_wins", NO_SWARM, "", "resampling"), "value", "percent",
+         version=NO_SWARM, group="pooled"),
+    *(slot(f"before_{v}", "before_correction.csv", {"table": "ladder_table", "version": v, "rung": "M1"}, "fails", "count", "sum",
+           v, "pooled") for v in VERSIONS),
+
+    # ------------------------------------------------ step nine
+    *(entry for label, model in (_RANDOM, _POP, _FIT, _AGED_MODEL, _JOINT)
+      for entry in _test_fails("out", label, "family_holdout.csv", model)),
+    *(entry for label, model in (_RANDOM, _POP, _JOINT)
+      for entry in _test_fails("ahead", label, "forecast.csv", model, status="scored")),
+    _check("check_limit", "attempt 1", "M2", "limit"),
+    _check("check_trials", "attempt 1", "M2", "trials"),
+    _check("check_fit_first", "attempt 1", "M2", "fails"),
+    _check("check_aged_first", "attempt 1", "M3", "fails"),
+    _check("check_fit_second", "attempt 2", "M2", "fails"),
+    _check("check_aged_second", "attempt 2", "M3", "fails"),
+    _check("check_joint", "attempt 1", "joint", "fails"),
+    _check("check_pop", "attempt 1", "M1", "fails"),
+
+    # ------------------------------------------------ step ten
+    slot("fit_label", "numbers_prior_work.csv", _number("fit_label"), "value", "text"),
+    *_alpha("alpha", "real", "alpha"),
+    *_alpha("alpha_lo", "M1, measured a", "lo"),
+    *_alpha("alpha_hi", "M1, measured a", "hi"),
+    _whole_alpha("alpha_whole", "this study", version=FULL),
+    _whole_alpha("alpha_wei", "Wei et al. 2026"),
+    _month_top("month_top_first", "real", "first12"),
+    _month_top("month_top_last", "real", "last12"),
+    _month_top("month_top_joint", "joint", "last12"),
 )
 
 QUOTES = (   # history and counts that stand only in a committed note
@@ -287,11 +372,19 @@ FIXED_TERMS = (
     ("Llama 3", "model name"),
     ("Qwen 2", "model name"),
     ("Qwen 2.5", "model name"),
+    ("M2", "the name of a growth model"),
+    ("M3", "the name of a growth model"),
+    ("100 networks", "the number of simulated networks per growth model, a setting of the method"),
+    ("20 comparisons", "four families times five statistics, a setting of the test"),
+    ("1 November 2025", "the cutoff of the forecast, fixed before any forecast was run"),
+    ("5 children", "the number of children from which the tail is fitted, a setting of the method"),
+    ("in 2024", "the first year of the monthly shares"),
 )
 
 _SHORT, _TWO = "The answer in short", "Step two"
 _ONE, _THREE, _FOUR = "Step one", "Step three", "Step four"
 _FIVE, _SIX, _SEVEN = "Step five", "Step six", "Step seven"
+_EIGHT, _NINE, _TEN = "Step eight", "Step nine", "Step ten"
 
 CLAIMS = (
     Claim("S1", "Popularity is needed to explain the growth among the growth models we tested, and it is not enough: no model "
@@ -349,4 +442,21 @@ CLAIMS = (
           ("numbers_unsloth.csv",), VERSIONS),
     Claim("U4", "No shift around the two releases is claimed on the headline version.", _SEVEN, "releases.png",
           ("numbers_releases.csv",), (NO_SWARM,)),
+    Claim("B1", "Growth models without popularity fail every statistic and grow almost no hubs, popularity alone fails every "
+                "statistic too, and no growth model passes them all.", _EIGHT, "ladder_stats.png",
+          ("ladder_table.csv", "numbers_ladder_table.csv"), VERSIONS),
+    Claim("B2", "The joint fit comes closer to the real network than popularity, fitness and aging, a weak result on the headline "
+                "version.", _EIGHT, "ladder_table.md", ("numbers_ladder_table.csv",), VERSIONS),
+    Claim("B3", "Two errors found after the first score were corrected, and the values from before are kept.", _EIGHT,
+          "ladder_table.md", ("before_correction.csv",), VERSIONS),
+    Claim("T1", "With one family left out, popularity and fitness fails fewest, and no growth model passes everything.", _NINE,
+          "family_holdout.png", ("family_holdout.csv",), VERSIONS),
+    Claim("T2", "No growth model with a forecast passes every statistic on the links after the cutoff.", _NINE, "forecast.png",
+          ("forecast.csv",), VERSIONS),
+    Claim("T3", "The two growth models with fitness did not pass the check that a forecast needs.", _NINE, "forecast_check.md",
+          ("numbers_forecast_check.csv",), (NO_SWARM,)),
+    Claim("E1", "Popularity alone already gives tail exponents near the real ones, so the exponent says little.", _TEN,
+          "alpha_diag.png", ("alpha_diag.csv", "prior_work.csv"), VERSIONS),
+    Claim("E2", "In the real network the share of a month's links that goes to its largest hubs falls.", _TEN, "condensation.png",
+          ("numbers_condensation.csv",), VERSIONS),
 )

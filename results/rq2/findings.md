@@ -2,7 +2,7 @@
 
 ## The answer in short
 
-Our answer is this: **popularity is needed to explain the growth but is not enough; something else is at work, fitness or aging, and we cannot separate the two; no simple growth model we tried reproduces the network.** In one line, it is popularity, plus fitness or aging that we cannot separate. We wrote that line down before we ran the test that decides whether it applies. Popularity means the children that a model already has. Fitness means something about the model itself. Aging means that older models gain children more slowly. "Needed" is said of the models we tested: growth models, which are rules that grow a simulated network. Those without popularity miss the real network on all five statistics that we compare.
+Our answer is this: **popularity is needed to explain the growth but is not enough; something else is at work, fitness or aging, and we cannot separate the two; no simple growth model we tried reproduces the network.** In one line, it is popularity, plus fitness or aging that we cannot separate. We wrote that line down before we ran the test that decides whether it applies. Popularity means the children that a model already has. Fitness means something about the model itself. Aging means that older models gain children more slowly. "Needed" is said of the models we tested: growth models, which are rules that grow a simulated network. Those without popularity grow almost no hubs and miss the real network on all five statistics that we compare. Popularity alone misses all five too; what it adds is the hubs.
 
 The chance of a new child grows about in proportion to the children that a model already has (beta 1.01 on the network without the automated uploads, where one means in proportion). Our rule for fitness reads fitness in the real network, but also in 28 of 30 simulated networks that age and have no fitness, so we cannot tell the two apart. And every growth model misses at least 3 of the five statistics on each version of the network.
 
@@ -52,7 +52,7 @@ For later steps we needed more than the frozen files hold: downloads of all time
 
 **What we asked.** Does a new child more often pick a parent that already has many children, and how much more often?
 
-**What we did, and why.** For each new child we count the children its parent had at that moment. We also add up the time that models spent at each number of children, childless models included. New children divided by this waiting time gives the kernel. Each calendar month gets its own level, so a busy month does not look like a stronger kernel. Then we fit one smooth curve, (k + a) to the power beta, choosing a and beta to make the observed counts as likely as possible. The number a lets a childless model gain its first child.
+**What we did, and why.** For each new child we count the children its parent had at that moment. We also add up the time that models spent at each number of children, childless models included. New children divided by this waiting time gives the kernel. Each calendar month gets its own level, so a busy month does not look like a stronger kernel. Then we fit one smooth curve, (k + a) to the power beta, choosing a and beta to make the observed counts as likely as possible. The number a, the offset, lets a childless model gain its first child.
 
 We avoided two shortcuts. One is to read beta as the slope of a line through the points on a log-log plot. The last points rest on a few hubs, but the line would trust them as much as the others. The other is to count a parent's children only at the start of a month. A popular model can gain many within one month, and all would count as choices of a smaller model. As a check, this second shortcut gives beta 1.09 on `no_swarm`, with the whole interval above one. We would have reported "more than in proportion".
 
@@ -68,7 +68,7 @@ Last, we tested the code on simulated networks with chosen values of a and beta,
 
 ![The kernel of each family and of the four together, on the three versions](kernel_families_pi_k.png)
 
-Speed is measured against a model with one child, on logarithmic axes. Filled dots count all parents, open dots community parents. Solid lines are the fits, the dotted line is strict proportion, small grey circles are thin classes, and the diamond stands for childless models.
+Speed is relative to a model with one child, on logarithmic axes. Filled dots: all parents; open dots: community parents. Solid lines are fits, the dotted line strict proportion, grey circles thin classes, the diamond childless models.
 
 Pooled, beta is 1.01 [0.919, 1.09] on `no_swarm`. On `full` it is 1.01 and on `quant_collapsed` 1; both intervals include one. So the data are consistent with growth in proportion: ten times the children, about ten times the new ones. Apart from Gemma on `quant_collapsed`, with 1.21, each family alone is consistent with one too, on every version.
 
@@ -146,7 +146,7 @@ Such a curve can fall even where nothing ages, as it does in a network with fitn
 
 ![The age curve on the three versions, with simulated networks without aging](aging_curve.png)
 
-Black is the real network, counting only parents with an upload date. The dashed orange line counts all parents and leads to the same claims. The coloured bands are the networks without aging. `M0` chooses at random, `M1` has popularity only, `M2_measured` has popularity and fitness, and `gamma` has fitness only. The top row fits beta with the curve, the bottom row holds it at one. Bars at the bottom mark the claimed ages.
+Black: the real network (parents with an upload date); dashed orange: all parents, same claims. Coloured bands: networks without aging, grown by random choice (`M0`), popularity (`M1`), popularity and fitness (`M2_measured`) or fitness alone (`gamma`). Top row: beta fitted; bottom row: beta held at one. Bars mark the claimed ages.
 
 With beta free, we claim aging from 60 days on, on all three versions. On `no_swarm` the fitted beta is then 1.31, higher than in step two. Take the speed of a model at the reference age as one. A model of 60 to 90 days then has speed 0.594, and one older than 730 days 0.0189.
 
@@ -206,6 +206,124 @@ We also compared the step from Llama 3 to Llama 3.1, and from Qwen 2 to Qwen 2.5
 
 **What this does not show.** These are descriptions, with no verdict of their own. None of the simulated networks here ages, so we cannot say how much aging adds to the turnover.
 
+## Step eight: Which growth model grows a network like the real one?
+
+**What we asked.** Can the pieces of the steps before together build the network that we see? And which pieces are needed?
+
+**What we did, and why.** We built a ladder of growth models, from simple to rich. Each one answers a question.
+
+- Choosing a parent at random (M0): is popularity needed at all?
+- Popularity alone (M1), with beta one: is popularity enough?
+- Steeper popularity (M1'), with the measured beta, which is close to one: does that close the gap?
+- Popularity and fitness (M2): does fitness help?
+- Popularity, fitness and aging (M3): does aging help as well?
+- Popularity and aging, fitted together as in step five (the joint fit): can aging do without fitness?
+- Fitness alone (`gamma`): what do differences between models do without popularity?
+
+Which parent a new model picks is drawn at random, and so is its fitness, from the measured spread. We grow 100 networks per growth model and version, with values from the steps before. We did not adjust a value until a network looked right. A good match would then show nothing.
+
+We compare five statistics that no value was fitted to:
+
+- the shape of the child counts: how many models have at least one, two or ten children, and so on;
+- the share of models without children;
+- the share of all links that go to the ten models with the most children;
+- the share of the monthly top 20 that stays, as in step seven;
+- the depth of the family trees: the average number of steps from a model up to a model without a parent.
+
+A growth model fails a statistic when the real value lies outside the middle 95% of its simulated networks. For the shape, it fails when the real curve is farther from its typical curve than 95% of its own networks are. We fixed these rules in code before we scored any network with aging. We do not merge the five into one score, because that would hide where a model fails.
+
+**What we found.** The table counts the fails of each growth model, out of five.
+
+| growth model | `full` | `no_swarm` | `quant_collapsed` |
+|---|---|---|---|
+| Choosing at random (M0) | 5 | 5 | 5 |
+| Popularity alone (M1) | 5 | 5 | 5 |
+| Steeper popularity (M1') | 5 | 5 | 5 |
+| Popularity and fitness (M2) | 4 | 4 | 3 |
+| Popularity, fitness and aging (M3) | 5 | 5 | 5 |
+| Popularity and aging (joint fit) | 5 | 4 | 4 |
+| Fitness alone (`gamma`) | 5 | 5 | 5 |
+
+One more model, added after the first score with beta at the upper end of its interval, fails 5, 5 and 4. No verdict uses it.
+
+![The five statistics of every growth model, next to the real network](ladder_stats.png)
+
+One column per version, one row per statistic. Dot and bar: a growth model's typical value and middle 95%. Black line: the real network; in the top row, its distance from that model's typical curve.
+
+Take the share of links that go to the ten largest hubs, on `no_swarm`. In the real network it is 0.163. Choosing at random gives 0.000487 and fitness alone 0.00648. Popularity alone gives 0.487. The richer models give 0.638 (fitness), 0.432 (fitness and aging) and 0.662 (joint fit).
+
+The headline follows:
+
+- Popularity is needed. Without it, a growth model grows almost no hubs and fails all five statistics on every version.
+- Popularity is not enough. Popularity alone also fails all five, and every model with popularity gives the ten largest hubs too large a share.
+- No growth model that we tried reproduces the network.
+
+**A weak side result.** Before we scored a network with aging, we also fixed how to compare the joint fit with popularity, fitness and aging. The one that comes closer to the real value on at least three statistics, on all three versions, wins. The joint fit wins, weakly, with 3, 3 and 4 of five. On `no_swarm` it has just the three it needs. One of them, on the monthly top 20, held in only 71.1% of redraws of the simulated networks. We added this redraw after seeing the scores; it changes no verdict. The forecast of step nine cannot support the result either.
+
+**What changed our mind.**
+
+**Two errors after the first score.** We had read the scores when a review of our code found two errors. First, popularity alone and popularity with fitness grow with beta one. But they used the offset a that had been fitted together with a free beta. a and beta move together, so that pair was not a fit of anything. Second, in a forecast test (step nine), old and new models had their fitness on two different scales.
+
+We corrected both and grew the affected networks again. The rule, the statistics and the random seeds stayed. Before the correction, popularity alone failed 4, 4 and 4 of five. Now it fails all five on every version. It lost the only statistic that it had passed, the depth of the trees. The counts of popularity with fitness did not change, and neither model of the side result was grown again. The old values are kept in [before_correction.csv](before_correction.csv).
+
+**What this does not show.** These are simple rules. Their failures say that something is missing, not what it is. "Needed" does not rest on the number of fails, since popularity alone fails as often as random choice. It rests on the hubs. For the share of the ten largest hubs, popularity alone is even farther from the real value than random choice is. It overshoots where random choice falls short.
+
+## Step nine: Do the growth models work on data they did not see?
+
+**What we asked.** A growth model could look good only because its values come from the network that it is compared with. Does it still work on links that played no part in its values?
+
+**What we did, and why.** We use two tests, with the five statistics and the fail rule of step eight.
+
+- **One family left out.** We measure the values on three families and grow the fourth from its own arrivals. Each family is left out once, which gives 20 comparisons per growth model and version.
+- **12 months ahead.** We measure all values again on the links before 1 November 2025. From that date we grow the network forward for 12 months, on the real arrivals. Then we compare only what came after. We fixed the date before we ran any forecast.
+
+This forecast is not a prediction of the future of the Hub, because the arrivals come from the data. We did not split the links at random: later links would then help to predict earlier ones.
+
+In a forecast, a model that already exists keeps the fitness that its earlier links show, and a new model draws one at random. Both must be on one scale, which was our second error. So after the correction, the two growth models with fitness had to pass a check first. We grew simulated networks with each of them and known values. We treated each such network like the real one: fit before the date, forecast, compare. A correct method should fail on them no more often than the refit of the values alone makes it fail. We measured that with popularity alone and with the joint fit, which have no fitness. This set a limit of 26 fails in 60 comparisons. The share of the ten largest hubs also had to come out right on average. We fixed both conditions before we ran the check.
+
+**What we found.** The table counts fails: of 20 comparisons with a family left out, and of five in the forecast.
+
+| growth model | left out, `full` | left out, `no_swarm` | left out, `quant_collapsed` | ahead, `full` | ahead, `no_swarm` | ahead, `quant_collapsed` |
+|---|---|---|---|---|---|---|
+| Choosing at random (M0) | 20 | 20 | 20 | 5 | 5 | 5 |
+| Popularity alone (M1) | 16 | 15 | 16 | 5 | 5 | 5 |
+| Popularity and fitness (M2) | 13 | 13 | 10 | none | none | none |
+| Popularity, fitness and aging (M3) | 15 | 14 | 15 | none | none | none |
+| Popularity and aging (joint fit) | 15 | 16 | 15 | 5 | 3 | 5 |
+
+With a family left out, popularity and fitness fails the fewest on every version, but still at least half of the comparisons. In the forecast, no growth model passes all five statistics.
+
+The check for the forecast went like this. The two growth models with fitness failed it, with 34 and 45 fails. We had allowed one revision of the method beforehand, tried on new simulated networks. Then popularity and fitness had 27 fails, one above the limit. The model with aging had 16, within the limit. But one of its simulated networks could not be fitted, so the second condition could not be judged. The revision would also have changed this model itself. We did not loosen the limit. So neither model has a forecast.
+
+The check also showed that the joint fit's own simulated networks missed their forecast in 29 of 60 comparisons, those of popularity alone in 8. So a fail of the joint fit in the forecast is weak evidence.
+
+**What changed our mind.** Because of the second error, we withdrew an earlier forecast for the two growth models with fitness.
+
+**What this does not show.** The forecast says nothing about fitness. Neither test asks when models arrive or how many parents they take. The four families share one platform and one period, so they are not four separate tries. For a family, the number of age bins was chosen from counts that include the later months.
+
+## Step ten: Does the tail exponent speak against popularity?
+
+**What we asked.** Count the models with k children. For large k, this count falls about like k to the power of minus alpha. Alpha is the tail exponent. For our network and in earlier work, it is near or below two. Textbook growth by popularity gives more than two. Is this a sign against popularity?
+
+**What we did, and why.** The exponent is a diagnostic only: no growth model is judged by it. To make it a target would be circular: we would tune a model to give the number and then count the match as support. And with about one parent per model, a tail exponent below two cannot go on for ever. The average number of children would then grow without limit.
+
+We fit a power law to the child counts from 5 children on, as Wei et al. did. The shared way to fit it is agreed within the team. Then we grow networks by popularity alone and fit them in the same way.
+
+**What we found.** For the four families:
+
+| tail exponent | `full` | `no_swarm` | `quant_collapsed` |
+|---|---|---|---|
+| real network | 1.94 | 1.95 | 1.77 |
+| popularity alone, middle 95% | 1.93 to 1.99 | 1.97 to 2.01 | 1.86 to 1.95 |
+
+The real value is inside the range on `full` and below it on the other two. So popularity alone already gives exponents near or below two at this size. For the whole network on `full`, we get 1.93, and Wei et al. report 1.92.
+
+We also asked whether links pile up on a few models over time. They do not. On `no_swarm`, the ten models with the most new children in a month took on average 46.6% of that month's links in 2024, and 27.5% in the last 12 months. The joint fit gives 77.3% there, and the range of no growth model holds the real value.
+
+**What changed our mind.** The correction of step eight moved one reading. Before it, the real exponent on `full` lay below the range of popularity alone. Now it lies inside.
+
+**What this does not show.** A value inside a range is no support for a growth model, and a value outside it is no case against one. If we fit only the hubs, from a higher number of children on, the real value lies below popularity alone on every version.
+
 ## Where every claim and number comes from
 
 The first table links each claim to what shows it. The second links each number of the text to the file, the row and the column that it is read from, and a test reads every number again from there. A file without a folder stands beside this document in `results/rq2/`. `rq2_growth/findings.py` writes this document from `rq2_growth/findings_template.md`: change the template, not this file.
@@ -241,6 +359,14 @@ The first table links each claim to what shows it. The second links each number 
 | Recently uploaded models get more of the new children than popularity alone gives. | Step seven | hub_young.png | first_movers.py | full, no_swarm, quant_collapsed | numbers_first_movers.csv |
 | Merging quantised copies changes the list of the largest hubs only in part. | Step seven | unsloth_top20.png | unsloth.py | full, no_swarm, quant_collapsed | numbers_unsloth.csv |
 | No shift around the two releases is claimed on the headline version. | Step seven | releases.png | releases.py | no_swarm | numbers_releases.csv |
+| Growth models without popularity fail every statistic and grow almost no hubs, popularity alone fails every statistic too, and no growth model passes them all. | Step eight | ladder_stats.png | ladder_table.py | full, no_swarm, quant_collapsed | ladder_table.csv, numbers_ladder_table.csv |
+| The joint fit comes closer to the real network than popularity, fitness and aging, a weak result on the headline version. | Step eight | ladder_table.md | ladder_table.py | full, no_swarm, quant_collapsed | numbers_ladder_table.csv |
+| Two errors found after the first score were corrected, and the values from before are kept. | Step eight | ladder_table.md | ladder_table.py, freeze_before_correction.py | full, no_swarm, quant_collapsed | before_correction.csv |
+| With one family left out, popularity and fitness fails fewest, and no growth model passes everything. | Step nine | family_holdout.png | family_holdout.py | full, no_swarm, quant_collapsed | family_holdout.csv |
+| No growth model with a forecast passes every statistic on the links after the cutoff. | Step nine | forecast.png | forecast.py | full, no_swarm, quant_collapsed | forecast.csv |
+| The two growth models with fitness did not pass the check that a forecast needs. | Step nine | forecast_check.md | forecast_check.py | no_swarm | numbers_forecast_check.csv |
+| Popularity alone already gives tail exponents near the real ones, so the exponent says little. | Step ten | alpha_diag.png | alpha_diag.py, prior_work.py | full, no_swarm, quant_collapsed | alpha_diag.csv, prior_work.csv |
+| In the real network the share of a month's links that goes to its largest hubs falls. | Step ten | condensation.png | condensation.py | full, no_swarm, quant_collapsed | numbers_condensation.csv |
 
 ### Numbers
 
@@ -350,3 +476,88 @@ The first table links each claim to what shows it. The second links each number 
 | 102 | 17 | top_both | numbers_unsloth.csv | version=; family=; series=; name=top20_in_both | value | value | count | unsloth.py |
 | 103 | 3 | top_only_full | numbers_unsloth.csv | version=; family=; series=; name=top20_only_full | value | value | count | unsloth.py |
 | 104 | 3 | top_only_quant | numbers_unsloth.csv | version=; family=; series=; name=top20_only_quant_collapsed | value | value | count | unsloth.py |
+| 105 | 5 | lad_random_full | numbers_ladder_table.csv | version=full; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
+| 106 | 5 | lad_random_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
+| 107 | 5 | lad_random_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M0; name=n_counted_fail | value | value | count | ladder_table.py |
+| 108 | 5 | lad_pop_full | numbers_ladder_table.csv | version=full; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
+| 109 | 5 | lad_pop_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
+| 110 | 5 | lad_pop_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1; name=n_counted_fail | value | value | count | ladder_table.py |
+| 111 | 5 | lad_steep_full | numbers_ladder_table.csv | version=full; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
+| 112 | 5 | lad_steep_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
+| 113 | 5 | lad_steep_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1p; name=n_counted_fail | value | value | count | ladder_table.py |
+| 114 | 4 | lad_fit_full | numbers_ladder_table.csv | version=full; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
+| 115 | 4 | lad_fit_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
+| 116 | 3 | lad_fit_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M2; name=n_counted_fail | value | value | count | ladder_table.py |
+| 117 | 5 | lad_aged_full | numbers_ladder_table.csv | version=full; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
+| 118 | 5 | lad_aged_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
+| 119 | 5 | lad_aged_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M3; name=n_counted_fail | value | value | count | ladder_table.py |
+| 120 | 5 | lad_joint_full | numbers_ladder_table.csv | version=full; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
+| 121 | 4 | lad_joint_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
+| 122 | 4 | lad_joint_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=joint; name=n_counted_fail | value | value | count | ladder_table.py |
+| 123 | 5 | lad_gamma_full | numbers_ladder_table.csv | version=full; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
+| 124 | 5 | lad_gamma_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
+| 125 | 5 | lad_gamma_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=gamma; name=n_counted_fail | value | value | count | ladder_table.py |
+| 126 | 5 | lad_upper_full | numbers_ladder_table.csv | version=full; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
+| 127 | 5 | lad_upper_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
+| 128 | 4 | lad_upper_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=M1p_upper; name=n_counted_fail | value | value | count | ladder_table.py |
+| 129 | 0.163 | top_real | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=top10_share | real | value | g3 | ladder_table.py |
+| 130 | 0.000487 | top_random | ladder_table.csv | version=no_swarm; group=pooled; rung=M0; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 131 | 0.00648 | top_gamma | ladder_table.csv | version=no_swarm; group=pooled; rung=gamma; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 132 | 0.487 | top_pop | ladder_table.csv | version=no_swarm; group=pooled; rung=M1; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 133 | 0.638 | top_fit | ladder_table.csv | version=no_swarm; group=pooled; rung=M2; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 134 | 0.432 | top_aged | ladder_table.csv | version=no_swarm; group=pooled; rung=M3; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 135 | 0.662 | top_joint | ladder_table.csv | version=no_swarm; group=pooled; rung=joint; statistic=top10_share | median | value | g3 | ladder_table.py |
+| 136 | 3 | wins_full | numbers_ladder_table.csv | version=full; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
+| 137 | 3 | wins_no_swarm | numbers_ladder_table.csv | version=no_swarm; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
+| 138 | 4 | wins_quant_collapsed | numbers_ladder_table.csv | version=quant_collapsed; family=; series=verdict; name=wins_joint | value | value | count | ladder_table.py |
+| 139 | 71.1% | redraw | numbers_ladder_table.csv | version=no_swarm; family=; series=resampling; name=keeps_enough_wins | value | value | percent | ladder_table.py |
+| 140 | 4 | before_full | before_correction.csv | table=ladder_table; version=full; rung=M1 | fails | sum | count | freeze_before_correction.py |
+| 141 | 4 | before_no_swarm | before_correction.csv | table=ladder_table; version=no_swarm; rung=M1 | fails | sum | count | freeze_before_correction.py |
+| 142 | 4 | before_quant_collapsed | before_correction.csv | table=ladder_table; version=quant_collapsed; rung=M1 | fails | sum | count | freeze_before_correction.py |
+| 143 | 26 | check_limit | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=limit | value | value | count | forecast_check.py |
+| 144 | 60 | check_trials | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=trials | value | value | count | forecast_check.py |
+| 145 | 20 | out_random_full | family_holdout.csv | version=full; rung=M0; role=counted | fails | sum | count | family_holdout.py |
+| 146 | 20 | out_random_no_swarm | family_holdout.csv | version=no_swarm; rung=M0; role=counted | fails | sum | count | family_holdout.py |
+| 147 | 20 | out_random_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M0; role=counted | fails | sum | count | family_holdout.py |
+| 148 | 5 | ahead_random_full | forecast.csv | version=full; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
+| 149 | 5 | ahead_random_no_swarm | forecast.csv | version=no_swarm; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
+| 150 | 5 | ahead_random_quant_collapsed | forecast.csv | version=quant_collapsed; rung=M0; role=counted; status=scored | fails | sum | count | forecast.py |
+| 151 | 16 | out_pop_full | family_holdout.csv | version=full; rung=M1; role=counted | fails | sum | count | family_holdout.py |
+| 152 | 15 | out_pop_no_swarm | family_holdout.csv | version=no_swarm; rung=M1; role=counted | fails | sum | count | family_holdout.py |
+| 153 | 16 | out_pop_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M1; role=counted | fails | sum | count | family_holdout.py |
+| 154 | 5 | ahead_pop_full | forecast.csv | version=full; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
+| 155 | 5 | ahead_pop_no_swarm | forecast.csv | version=no_swarm; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
+| 156 | 5 | ahead_pop_quant_collapsed | forecast.csv | version=quant_collapsed; rung=M1; role=counted; status=scored | fails | sum | count | forecast.py |
+| 157 | 13 | out_fit_full | family_holdout.csv | version=full; rung=M2; role=counted | fails | sum | count | family_holdout.py |
+| 158 | 13 | out_fit_no_swarm | family_holdout.csv | version=no_swarm; rung=M2; role=counted | fails | sum | count | family_holdout.py |
+| 159 | 10 | out_fit_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M2; role=counted | fails | sum | count | family_holdout.py |
+| 160 | 15 | out_aged_full | family_holdout.csv | version=full; rung=M3; role=counted | fails | sum | count | family_holdout.py |
+| 161 | 14 | out_aged_no_swarm | family_holdout.csv | version=no_swarm; rung=M3; role=counted | fails | sum | count | family_holdout.py |
+| 162 | 15 | out_aged_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=M3; role=counted | fails | sum | count | family_holdout.py |
+| 163 | 15 | out_joint_full | family_holdout.csv | version=full; rung=joint; role=counted | fails | sum | count | family_holdout.py |
+| 164 | 16 | out_joint_no_swarm | family_holdout.csv | version=no_swarm; rung=joint; role=counted | fails | sum | count | family_holdout.py |
+| 165 | 15 | out_joint_quant_collapsed | family_holdout.csv | version=quant_collapsed; rung=joint; role=counted | fails | sum | count | family_holdout.py |
+| 166 | 5 | ahead_joint_full | forecast.csv | version=full; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
+| 167 | 3 | ahead_joint_no_swarm | forecast.csv | version=no_swarm; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
+| 168 | 5 | ahead_joint_quant_collapsed | forecast.csv | version=quant_collapsed; rung=joint; role=counted; status=scored | fails | sum | count | forecast.py |
+| 169 | 34 | check_fit_first | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M2; name=fails | value | value | count | forecast_check.py |
+| 170 | 45 | check_aged_first | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M3; name=fails | value | value | count | forecast_check.py |
+| 171 | 27 | check_fit_second | numbers_forecast_check.csv | version=no_swarm; family=attempt 2; series=M2; name=fails | value | value | count | forecast_check.py |
+| 172 | 16 | check_aged_second | numbers_forecast_check.csv | version=no_swarm; family=attempt 2; series=M3; name=fails | value | value | count | forecast_check.py |
+| 173 | 29 | check_joint | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=joint; name=fails | value | value | count | forecast_check.py |
+| 174 | 8 | check_pop | numbers_forecast_check.csv | version=no_swarm; family=attempt 1; series=M1; name=fails | value | value | count | forecast_check.py |
+| 175 | agreed within the team | fit_label | numbers_prior_work.csv | version=; family=; series=; name=fit_label | value | value | text | prior_work.py |
+| 176 | 1.94 | alpha_full | alpha_diag.csv | version=full; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
+| 177 | 1.95 | alpha_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
+| 178 | 1.77 | alpha_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=real; x_min=5 | alpha | value | g3 | alpha_diag.py |
+| 179 | 1.93 | alpha_lo_full | alpha_diag.csv | version=full; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
+| 180 | 1.99 | alpha_hi_full | alpha_diag.csv | version=full; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
+| 181 | 1.97 | alpha_lo_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
+| 182 | 2.01 | alpha_hi_no_swarm | alpha_diag.csv | version=no_swarm; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
+| 183 | 1.86 | alpha_lo_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=M1, measured a; x_min=5 | lo | value | g3 | alpha_diag.py |
+| 184 | 1.95 | alpha_hi_quant_collapsed | alpha_diag.csv | version=quant_collapsed; population=four families pooled; source=M1, measured a; x_min=5 | hi | value | g3 | alpha_diag.py |
+| 185 | 1.93 | alpha_whole | prior_work.csv | quantity=alpha; source=this study; version=full; population=whole network; x_min=5 | value | value | g3 | prior_work.py |
+| 186 | 1.92 | alpha_wei | prior_work.csv | quantity=alpha; source=Wei et al. 2026; population=whole network; x_min=5 | value | value | g3 | prior_work.py |
+| 187 | 46.6% | month_top_first | numbers_condensation.csv | version=no_swarm; family=pooled; series=real; name=month_top10_first12 | value | value | percent | condensation.py |
+| 188 | 27.5% | month_top_last | numbers_condensation.csv | version=no_swarm; family=pooled; series=real; name=month_top10_last12 | value | value | percent | condensation.py |
+| 189 | 77.3% | month_top_joint | numbers_condensation.csv | version=no_swarm; family=pooled; series=joint; name=month_top10_last12 | value | value | percent | condensation.py |
