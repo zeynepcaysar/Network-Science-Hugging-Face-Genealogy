@@ -97,10 +97,11 @@ def test_aged_ctx_with_ones_is_the_plain_reading(inputs):
     chain = aging_fitness.second_reading({"ctx": ctx, "cohort_family": codes}, inputs.ages, point_of(np.ones(N_BINS)),
                                          point_of(np.ones(N_BINS), PRE_POINT))
     # the fixture's counts are Poisson, so phi sits at its lower bound where the likelihood is flat: a rounding-sized change of mu moves
-    # it by 1e-9 in absolute terms; the log-likelihood at the optimum is the sharp comparison
+    # it by 1e-9 in absolute terms; the log-likelihood at the optimum is the sharper comparison. At that bound it is a difference of
+    # gammaln values near 1.3e7, and the last digits of log and exp, which differ between systems, show in it at 3e-9 relative
     assert chain["phi"] == pytest.approx(phi["phi"], abs=1e-7)
     pool = got["in_pool"]
-    assert fitness.fit_phi(got["n"][pool], got["mu"][pool])["loglik"] == pytest.approx(phi["loglik"], rel=1e-9)
+    assert fitness.fit_phi(got["n"][pool], got["mu"][pool])["loglik"] == pytest.approx(phi["loglik"], rel=1e-7)
     assert chain["phi_converged"] == phi["converged"]
     assert np.isfinite(chain["phi"]) and np.isfinite(chain["gain"])
     # the same flat phi moves the shrunk eta by a rounding-sized amount, so the gain of the whole chain agrees to 1e-9 in absolute terms,
