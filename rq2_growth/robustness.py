@@ -13,7 +13,7 @@ Exit codes: 0 done; 1 an input is missing or unreadable, or a cell is empty with
        2 an argument was given.
 
 It computes no estimate, fits nothing and grows nothing. The reading of a row is the verdict that a stage wrote where there is
-one; otherwise the rule below the column "How it was compared" says how the versions are compared. All comparisons are strict
+one; otherwise the column "How it was compared" holds the rule by which the versions are compared. All comparisons are strict
 and are made on the stored values, never on the rounded ones: a value exactly on a limit counts as not beyond it.
 """
 import argparse
