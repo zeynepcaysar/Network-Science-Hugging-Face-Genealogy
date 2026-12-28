@@ -428,7 +428,7 @@ def test_sentences_say_what_their_source_says():
     template = TEMPLATE.read_text(encoding="utf-8")
     part = lambda number: next(text for text in template.split("\n## ") if text.startswith(f"Step {number}:"))
     shares = [sentence for sentence in sentences(template) if "{{hit_share_aging_" in sentence]
-    assert len(shares) == 2 and all("parents with an upload date" in sentence for sentence in shares)
+    assert len(shares) == 2 and all("of the links of parents with an upload date" in sentence for sentence in shares)
     assert "{{hit_share_aging_full}}" in part("five")    # every version with its own number
     assert "no difference in beta between the four" in part("two")    # the offsets a do differ there
     assert "offsets a differ" in part("two")

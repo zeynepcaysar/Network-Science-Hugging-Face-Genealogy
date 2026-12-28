@@ -160,7 +160,7 @@ The youngest bins stand far above the rest. The first days also hold the childre
 
 After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of 423 checked values, 0 missed by more than we allow.
 
-**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. Of the new children of parents with an upload date, these receive 86.7% on `no_swarm`, 67.4% on `full` and 66.3% on `quant_collapsed`. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there. In 4 claimed bins, the upper end of the real interval is not below the closest simulated networks. There the claim rests on the best value alone; [aging.md](aging.md) lists these bins.
+**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive 86.7% of the links of parents with an upload date on `no_swarm`, 67.4% on `full` and 66.3% on `quant_collapsed`. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there. In 4 claimed bins, the upper end of the real interval is not below the closest simulated networks. There the claim rests on the best value alone; [aging.md](aging.md) lists these bins.
 
 ## Step six: Fitness, or only aging?
 
@@ -338,7 +338,7 @@ We also asked whether links pile up on a few models over time. They do not. On `
 
 **Fitness and aging cannot be separated.** Our rule reads fitness in networks that only age (step six). So the headline has to say "fitness or aging", and we cannot go further.
 
-**The aging curve stops below the largest hubs.** Depending on the version, it covers from 66.3% to 86.7% of the new children of parents with an upload date. Aging among the largest hubs is unknown, and the headline does not speak for them.
+**The aging curve stops below the largest hubs.** Depending on the version, it covers from 66.3% to 86.7% of the links of parents with an upload date. Aging among the largest hubs is unknown, and the headline does not speak for them.
 
 **The aging claim depends on the fit.** With beta free, we claim aging from 60 days on. With beta held at one, we claim it only from 60 to 90 days on two versions, and in no age bin on `no_swarm`. So quote "older models gain children more slowly" only with the condition that beta is free.
 
