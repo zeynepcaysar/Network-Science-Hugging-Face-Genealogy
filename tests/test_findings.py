@@ -56,8 +56,10 @@ def entry_names(slots):
 
 
 def input_files(slots):
-    """The files of results/rq2 that the slots and quotes are read from."""
-    return sorted({entry.file for entry in (*slots.SLOTS, *slots.QUOTES)} - {STEPS_FILE})
+    """The files of results/rq2 that the script reads or looks for: those of the slots and quotes, and the tables of the claims."""
+    claimed = {name.format(v=v) for claim in slots.CLAIMS for name in (claim.figure, *claim.files) for v in claim.versions}
+    named = {entry.file for entry in (*slots.SLOTS, *slots.QUOTES)} - {STEPS_FILE}
+    return sorted(named | {name for name in claimed if name.endswith(".csv")})
 
 
 def inputs(root):

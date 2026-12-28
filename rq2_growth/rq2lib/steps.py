@@ -206,6 +206,10 @@ STEPS = (
           "fitness_sensitivity", "aging", "aging_rule", "aging_groups", "hubs", "first_movers", "hub_families",
           "ladder_table_again", "family_holdout_others", "forecast_check", "forecast", "alpha_diag", "prior_work"),
          ("robustness.csv", "numbers_robustness.csv", "robustness.md")),
+    Step("findings", "findings.py", (), 0.03, False,
+         ("pilot_qwen", "kernel_families", "kernel_official", "kernel_recovery", "kernel_sensitivity", "fitness", "aging_rule",
+          "ladder_table_again", "robustness"),
+         ("findings.md", "numbers_findings.csv")),
 )
 
 NOT_RUN = {   # the scripts of rq2_growth/ that are in no step, and why

@@ -77,6 +77,7 @@ The chain was never run in one go on the real data: every committed result was m
 | `checkpoint_pack.py` | The pack for checkpoint 2, put together from committed stage outputs (DELIV-05): the dated note of 14 December 2026. Not part of the run order. Flags: `--allow-provisional`, `--results`, `--out` | `checkpoint2.md`, `checkpoint2_sources.md` |
 | `prior_work.py` | Our exponent, components and trees beside Wei et al. 2026 and Chen et al. 2026 (MODEL-07), on the whole network of the three versions. Reads the frozen network only. No options. About 1 min in one process. Exits 1 when the data are missing, 2 on any argument | `prior_work.csv`, `numbers_prior_work.csv`, `prior_work.md` |
 | `robustness.py` | The main results side by side (DELIV-01): one row per result with its value on `full`, `no_swarm` and `quant_collapsed` and whether it reads the same, and a second table for the four families and the four matched base models. Reads committed tables of other stages only, no network and no data folder; about 2 s. Exits 1, writing nothing, on a missing input or an empty cell without a known reason | `robustness.md`, `robustness.csv`, `numbers_robustness.csv` |
+| `findings.py` | The findings of RQ2 as one document (DELIV-06): the prose of `findings_template.md` with every number read from a committed table, and at the end a table of claims and a table of the source of each number. So far the answer in short and the step on the kernel. Reads committed files only: no network, no data folder. Exit 1 when an input is missing or a slot has no entry. About 2 s | `results/rq2/findings.md`, `numbers_findings.csv` |
 
 The pilot is the exception to the "all three versions" sentence above: it covers Qwen on `full` and `no_swarm` only. `quant_collapsed` and the four matched base models came in Phase 5 (the stages below).
 
@@ -202,9 +203,12 @@ python rq2_growth/ladder_table.py                      # again: its note takes a
 
 ```bash
 python rq2_growth/robustness.py                        # the robustness table; about 2 s
+python rq2_growth/findings.py                          # the findings document, from its template; about 2 s
 ```
 
 The note is `results/rq2/robustness.md`. A column says whether a result reads the same on all three versions. A cell that was never computed says so with its reason; nothing is computed to fill it.
+
+`findings.py` writes `results/rq2/findings.md`. The text is changed in `rq2_growth/findings_template.md`, never in the result: a number stands there as a name in double braces, and `rq2_growth/rq2lib/findings_slots.py` says which file, row and column it is.
 
 ## Size table rebuilds
 
