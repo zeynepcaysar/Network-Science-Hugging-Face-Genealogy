@@ -4,7 +4,6 @@ findings,,,,aging_networks,30
 findings,,,,beta_compare,27
 findings,,,,beta_miss,18
 findings,,,,fails_least,3
-findings,,,,interval_misses,0
 findings,,,,nofit_undetermined,2
 findings,,,,planted_passed,45
 findings,,,,planted_runs,45
@@ -29,7 +28,6 @@ findings,full,Qwen,all,thin_parents_max,27
 findings,full,Qwen,all,thin_parents_min,2
 findings,full,Qwen,all,thin_share_full,0.43235542
 findings,full,pooled,,called_full,9
-findings,full,pooled,,hit_share_aging_full,0.67444613
 findings,full,pooled,all,age_beta_full,1.2533463
 findings,full,pooled,all,all_beta_full,0.88422111
 findings,full,pooled,all,beta_full,1.0119652
@@ -47,8 +45,6 @@ findings,no_swarm,bases,all,base_beta_max_no_swarm,1.1539764
 findings,no_swarm,bases,all,base_beta_min_no_swarm,0.67553535
 findings,no_swarm,pooled,,aged_phi,0.16931532
 findings,no_swarm,pooled,,aged_phi_null,0.0036915583
-findings,no_swarm,pooled,,aging_beta_hi_no_swarm,1.3711355
-findings,no_swarm,pooled,,aging_beta_lo_no_swarm,1.2510515
 findings,no_swarm,pooled,,aging_beta_no_swarm,1.3105917
 findings,no_swarm,pooled,,called_no_swarm,9
 findings,no_swarm,pooled,,gain_no_swarm,0.0738486
@@ -64,7 +60,6 @@ findings,no_swarm,pooled,,rho_official,0.12744422
 findings,no_swarm,pooled,,rho_size,-0.12972878
 findings,no_swarm,pooled,,shuffle_no_swarm,0.004806672
 findings,no_swarm,pooled,,sim_phi,0.28041695
-findings,no_swarm,pooled,,value_half_year,0.19023337
 findings,no_swarm,pooled,,value_sixty,0.59351182
 findings,no_swarm,pooled,,value_two_years,0.018870861
 findings,no_swarm,pooled,90d,young_pop,0.015759123
@@ -101,7 +96,6 @@ findings,no_swarm,pooled,real,links_no_swarm,330916
 findings,no_swarm,pooled,real,models_no_swarm,316423
 findings,quant_collapsed,Gemma,all,gemma_beta_quant_collapsed,1.2149004
 findings,quant_collapsed,pooled,,called_quant_collapsed,10
-findings,quant_collapsed,pooled,,hit_share_aging_quant_collapsed,0.66330228
 findings,quant_collapsed,pooled,all,age_beta_quant_collapsed,1.2167932
 findings,quant_collapsed,pooled,all,all_beta_quant_collapsed,0.8577292
 findings,quant_collapsed,pooled,all,beta_quant_collapsed,1.0014799

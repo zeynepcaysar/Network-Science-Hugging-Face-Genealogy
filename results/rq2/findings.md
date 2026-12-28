@@ -138,9 +138,9 @@ In the simulated networks each child chooses on its own. Real accounts often upl
 
 **What we did, and why.** Counting the new children of young models would not answer this. At any time most models are young, so even random choices would go mostly to young models. As in step two, we therefore set new children against waiting time, now for each age and number of children.
 
-We fit the kernel and an age curve together. The curve has one value for each of 12 age bins, from the first day to over two years. Each value tells how fast a model of that age gains children, compared with a model that is 30 to 60 days old.
+We fit the kernel and an age curve together. The curve has one value for each of 12 age bins, from the first day to over two years. Each value tells how fast a model of that age gains children, compared with a model that is 30 to 60 days old, our reference.
 
-Such a curve can fall even where nothing ages. In a network with fitness and no popularity it falls too. So we grow simulated networks without aging, 20 of each kind, and fit the same curve to them. We claim aging for an age bin only where the real curve lies below nearly all networks of every kind. We test only bins older than 30 to 60 days.
+Such a curve can fall even where nothing ages, as it does in a network with fitness and no popularity. So we grow simulated networks without aging, 20 of each kind, and fit the same curve to them. We claim aging for an age bin only where the real curve lies below nearly all networks of every kind. We test only bins older than the reference.
 
 **What we found.**
 
@@ -148,7 +148,7 @@ Such a curve can fall even where nothing ages. In a network with fitness and no 
 
 Black is the real network, counting only parents with an upload date. The dashed orange line counts all parents and leads to the same claims. The coloured bands are the networks without aging. `M0` chooses at random, `M1` has popularity only, `M2_measured` has popularity and fitness, and `gamma` has fitness only. The top row fits beta with the curve, the bottom row holds it at one. Bars at the bottom mark the claimed ages.
 
-With beta free, we claim aging from 60 days on, on all three versions. On `no_swarm` the fitted beta is then 1.31 [1.25, 1.37], higher than in step two. Take the speed of a model aged 30 to 60 days as one. From 60 to 90 days it is 0.594, from 180 to 270 days 0.19, and after 730 days 0.0189.
+With beta free, we claim aging from 60 days on, on all three versions. On `no_swarm` the fitted beta is then 1.31, higher than in step two. Take the speed of a model at the reference age as one. A model of 60 to 90 days then has speed 0.594, and one older than 730 days 0.0189.
 
 With beta held at one, much less is left. We then claim aging from 60 to 90 days on `full` and `quant_collapsed`, and in no age bin on `no_swarm`. So the claim depends on letting beta move.
 
@@ -158,9 +158,9 @@ The youngest bins stand far above the rest. The first days also hold the childre
 
 **The aging check failed first.** Before we trusted the curve, we built a known curve into simulated networks and asked our code to find it. The first run failed, mostly at the youngest ages. We found two reasons. Our simulator looked up ages only at the start of each time step, which concerns simulated networks alone. And we set one level per month, while uploads come in bursts. This touches the real curve too: a fit with one level per day moves it by at most 6.6%. We kept the curve as it was.
 
-After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of 423 values, 0 missed by more than we allow, and 0 fell outside their intervals.
+After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of 423 checked values, 0 missed by more than we allow.
 
-**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive 86.7% of new children on `no_swarm`, 67.4% on `full` and 66.3% on `quant_collapsed`. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there.
+**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive 86.7% of new children on `no_swarm`, and about two thirds on the other versions. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there.
 
 ## Step six: Fitness, or only aging?
 
@@ -320,38 +320,32 @@ The first table links each claim to what shows it. The second links each number 
 | 72 | 2 | rule_undetermined | numbers_fitness_recovery.csv | version=no_swarm; series=asserted; name=n_undetermined | value | sum | count | fitness_recovery.py |
 | 73 | from 60 days on | span_joint_no_swarm | numbers_aging.csv | version=no_swarm; family=joint; series=headline; name=claimed_span | value | value | text | aging.py |
 | 74 | 1.31 | aging_beta_no_swarm | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=0 | beta | value | g3 | aging.py |
-| 75 | 1.25 | aging_beta_lo_no_swarm | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=0 | beta_lo | value | g3 | aging.py |
-| 76 | 1.37 | aging_beta_hi_no_swarm | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=0 | beta_hi | value | g3 | aging.py |
-| 77 | 0.594 | value_sixty | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=6 | value | value | g3 | aging.py |
-| 78 | 0.19 | value_half_year | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=8 | value | value | g3 | aging.py |
-| 79 | 0.0189 | value_two_years | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=11 | value | value | g3 | aging.py |
-| 80 | from 60 to 90 days | span_fixed_full | numbers_aging.csv | version=full; family=beta1; series=headline; name=claimed_span | value | value | text | aging.py |
-| 81 | in no age bin | span_fixed_no_swarm | numbers_aging.csv | version=no_swarm; family=beta1; series=headline; name=claimed_span | value | value | text | aging.py |
-| 82 | 6.6% | month_shift | numbers_aging_month_bias.csv | stage=aging_month_bias; series=headline; name=max_abs_shift | value | max | percent | aging_month_bias.py |
-| 83 | 423 | tol_checks | numbers_aging_recovery.csv | version=; family=; series=; name=n_tol_checks | value | value | count | aging_recovery.py |
-| 84 | 0 | tol_misses | numbers_aging_recovery.csv | version=; family=; series=; name=n_tol_misses | value | value | count | aging_recovery.py |
-| 85 | 0 | interval_misses | numbers_aging_recovery.csv | version=; family=; series=; name=n_interval_misses | value | value | count | aging_recovery.py |
-| 86 | 86.7% | hit_share_aging_no_swarm | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=0 | hit_share | value | percent | aging.py |
-| 87 | 67.4% | hit_share_aging_full | aging_params_full.csv | group=pooled; fit=joint; bin=0 | hit_share | value | percent | aging.py |
-| 88 | 66.3% | hit_share_aging_quant_collapsed | aging_params_quant_collapsed.csv | group=pooled; fit=joint; bin=0 | hit_share | value | percent | aging.py |
-| 89 | 2 | nofit_undetermined | numbers_aging_rule.csv | version=; family=; series=; name=n_nofitness_undetermined | value | value | count | aging_rule.py |
-| 90 | 10 | nets_per_version | numbers_aging_rule.csv | version=no_swarm; family=pop_aging; series=; name=n_networks | value | value | count | aging_rule.py |
-| 91 | 9 | called_full | numbers_aging_rule.csv | version=full; family=pop_aging; series=; name=n_called_fitness | value | value | count | aging_rule.py |
-| 92 | 9 | called_no_swarm | numbers_aging_rule.csv | version=no_swarm; family=pop_aging; series=; name=n_called_fitness | value | value | count | aging_rule.py |
-| 93 | 10 | called_quant_collapsed | numbers_aging_rule.csv | version=quant_collapsed; family=pop_aging; series=; name=n_called_fitness | value | value | count | aging_rule.py |
-| 94 | 0.169 | aged_phi | aging_fitness.csv | version=no_swarm; group=pooled; kernel_fit=joint | phi | value | g3 | aging_spread.py |
-| 95 | 0.00369 | aged_phi_null | aging_fitness.csv | version=no_swarm; group=pooled; kernel_fit=joint | phi_null_max | value | g3 | aging_spread.py |
-| 96 | 0.28 | sim_phi | aging_rule.csv | version=no_swarm; cell=pop_aging | phi | mean | g3 | aging_rule.py |
-| 97 | 18 | beta_miss | numbers_aging_beta.csv | version=; family=; series=; name=n_miss | value | value | count | aging_beta.py |
-| 98 | 27 | beta_compare | numbers_aging_beta.csv | version=; family=; series=; name=n_comparisons | value | value | count | aging_beta.py |
-| 99 | 0.6 | overlap_real | numbers_hubs.csv | version=no_swarm; family=real; series=new; name=median_overlap | value | value | g3 | hubs.py |
-| 100 | 0.9 | overlap_pop | numbers_hubs.csv | version=no_swarm; family=M1; series=new; name=median_overlap | value | value | g3 | hubs.py |
-| 101 | 0.15 | overlap_fit | numbers_hubs.csv | version=no_swarm; family=gamma; series=new; name=median_overlap | value | value | g3 | hubs.py |
-| 102 | 27.7% | young_real | numbers_first_movers.csv | version=no_swarm; family=real; series=90d; name=young_share_recent | value | value | percent | first_movers.py |
-| 103 | 1.6% | young_pop | numbers_first_movers.csv | version=no_swarm; family=M1; series=90d; name=young_share_recent | value | value | percent | first_movers.py |
-| 104 | -0.12 | month_rho | numbers_first_movers.csv | version=no_swarm; family=real; series=; name=spearman_final_children | value | value | g3 | first_movers.py |
-| 105 | -0.498 | month_rho_pop | numbers_first_movers.csv | version=no_swarm; family=M1; series=; name=spearman_final_children | value | value | g3 | first_movers.py |
-| 106 | 12.7% | unsloth_share | numbers_unsloth.csv | version=full; family=; series=; name=unsloth_share | value | value | percent | unsloth.py |
-| 107 | 17 | top_both | numbers_unsloth.csv | version=; family=; series=; name=top20_in_both | value | value | count | unsloth.py |
-| 108 | 3 | top_only_full | numbers_unsloth.csv | version=; family=; series=; name=top20_only_full | value | value | count | unsloth.py |
-| 109 | 3 | top_only_quant | numbers_unsloth.csv | version=; family=; series=; name=top20_only_quant_collapsed | value | value | count | unsloth.py |
+| 75 | 0.594 | value_sixty | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=6 | value | value | g3 | aging.py |
+| 76 | 0.0189 | value_two_years | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=11 | value | value | g3 | aging.py |
+| 77 | from 60 to 90 days | span_fixed_full | numbers_aging.csv | version=full; family=beta1; series=headline; name=claimed_span | value | value | text | aging.py |
+| 78 | in no age bin | span_fixed_no_swarm | numbers_aging.csv | version=no_swarm; family=beta1; series=headline; name=claimed_span | value | value | text | aging.py |
+| 79 | 6.6% | month_shift | numbers_aging_month_bias.csv | stage=aging_month_bias; series=headline; name=max_abs_shift | value | max | percent | aging_month_bias.py |
+| 80 | 423 | tol_checks | numbers_aging_recovery.csv | version=; family=; series=; name=n_tol_checks | value | value | count | aging_recovery.py |
+| 81 | 0 | tol_misses | numbers_aging_recovery.csv | version=; family=; series=; name=n_tol_misses | value | value | count | aging_recovery.py |
+| 82 | 86.7% | hit_share_aging_no_swarm | aging_params_no_swarm.csv | group=pooled; fit=joint; bin=0 | hit_share | value | percent | aging.py |
+| 83 | 2 | nofit_undetermined | numbers_aging_rule.csv | version=; family=; series=; name=n_nofitness_undetermined | value | value | count | aging_rule.py |
+| 84 | 10 | nets_per_version | numbers_aging_rule.csv | version=no_swarm; family=pop_aging; series=; name=n_networks | value | value | count | aging_rule.py |
+| 85 | 9 | called_full | numbers_aging_rule.csv | version=full; family=pop_aging; series=; name=n_called_fitness | value | value | count | aging_rule.py |
+| 86 | 9 | called_no_swarm | numbers_aging_rule.csv | version=no_swarm; family=pop_aging; series=; name=n_called_fitness | value | value | count | aging_rule.py |
+| 87 | 10 | called_quant_collapsed | numbers_aging_rule.csv | version=quant_collapsed; family=pop_aging; series=; name=n_called_fitness | value | value | count | aging_rule.py |
+| 88 | 0.169 | aged_phi | aging_fitness.csv | version=no_swarm; group=pooled; kernel_fit=joint | phi | value | g3 | aging_spread.py |
+| 89 | 0.00369 | aged_phi_null | aging_fitness.csv | version=no_swarm; group=pooled; kernel_fit=joint | phi_null_max | value | g3 | aging_spread.py |
+| 90 | 0.28 | sim_phi | aging_rule.csv | version=no_swarm; cell=pop_aging | phi | mean | g3 | aging_rule.py |
+| 91 | 18 | beta_miss | numbers_aging_beta.csv | version=; family=; series=; name=n_miss | value | value | count | aging_beta.py |
+| 92 | 27 | beta_compare | numbers_aging_beta.csv | version=; family=; series=; name=n_comparisons | value | value | count | aging_beta.py |
+| 93 | 0.6 | overlap_real | numbers_hubs.csv | version=no_swarm; family=real; series=new; name=median_overlap | value | value | g3 | hubs.py |
+| 94 | 0.9 | overlap_pop | numbers_hubs.csv | version=no_swarm; family=M1; series=new; name=median_overlap | value | value | g3 | hubs.py |
+| 95 | 0.15 | overlap_fit | numbers_hubs.csv | version=no_swarm; family=gamma; series=new; name=median_overlap | value | value | g3 | hubs.py |
+| 96 | 27.7% | young_real | numbers_first_movers.csv | version=no_swarm; family=real; series=90d; name=young_share_recent | value | value | percent | first_movers.py |
+| 97 | 1.6% | young_pop | numbers_first_movers.csv | version=no_swarm; family=M1; series=90d; name=young_share_recent | value | value | percent | first_movers.py |
+| 98 | -0.12 | month_rho | numbers_first_movers.csv | version=no_swarm; family=real; series=; name=spearman_final_children | value | value | g3 | first_movers.py |
+| 99 | -0.498 | month_rho_pop | numbers_first_movers.csv | version=no_swarm; family=M1; series=; name=spearman_final_children | value | value | g3 | first_movers.py |
+| 100 | 12.7% | unsloth_share | numbers_unsloth.csv | version=full; family=; series=; name=unsloth_share | value | value | percent | unsloth.py |
+| 101 | 17 | top_both | numbers_unsloth.csv | version=; family=; series=; name=top20_in_both | value | value | count | unsloth.py |
+| 102 | 3 | top_only_full | numbers_unsloth.csv | version=; family=; series=; name=top20_only_full | value | value | count | unsloth.py |
+| 103 | 3 | top_only_quant | numbers_unsloth.csv | version=; family=; series=; name=top20_only_quant_collapsed | value | value | count | unsloth.py |

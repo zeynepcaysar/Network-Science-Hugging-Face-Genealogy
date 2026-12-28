@@ -138,9 +138,9 @@ In the simulated networks each child chooses on its own. Real accounts often upl
 
 **What we did, and why.** Counting the new children of young models would not answer this. At any time most models are young, so even random choices would go mostly to young models. As in step two, we therefore set new children against waiting time, now for each age and number of children.
 
-We fit the kernel and an age curve together. The curve has one value for each of 12 age bins, from the first day to over two years. Each value tells how fast a model of that age gains children, compared with a model that is 30 to 60 days old.
+We fit the kernel and an age curve together. The curve has one value for each of 12 age bins, from the first day to over two years. Each value tells how fast a model of that age gains children, compared with a model that is 30 to 60 days old, our reference.
 
-Such a curve can fall even where nothing ages. In a network with fitness and no popularity it falls too. So we grow simulated networks without aging, 20 of each kind, and fit the same curve to them. We claim aging for an age bin only where the real curve lies below nearly all networks of every kind. We test only bins older than 30 to 60 days.
+Such a curve can fall even where nothing ages, as it does in a network with fitness and no popularity. So we grow simulated networks without aging, 20 of each kind, and fit the same curve to them. We claim aging for an age bin only where the real curve lies below nearly all networks of every kind. We test only bins older than the reference.
 
 **What we found.**
 
@@ -148,7 +148,7 @@ Such a curve can fall even where nothing ages. In a network with fitness and no 
 
 Black is the real network, counting only parents with an upload date. The dashed orange line counts all parents and leads to the same claims. The coloured bands are the networks without aging. `M0` chooses at random, `M1` has popularity only, `M2_measured` has popularity and fitness, and `gamma` has fitness only. The top row fits beta with the curve, the bottom row holds it at one. Bars at the bottom mark the claimed ages.
 
-With beta free, we claim aging {{span_joint_no_swarm}}, on all three versions. On `no_swarm` the fitted beta is then {{aging_beta_no_swarm}} [{{aging_beta_lo_no_swarm}}, {{aging_beta_hi_no_swarm}}], higher than in step two. Take the speed of a model aged 30 to 60 days as one. From 60 to 90 days it is {{value_sixty}}, from 180 to 270 days {{value_half_year}}, and after 730 days {{value_two_years}}.
+With beta free, we claim aging {{span_joint_no_swarm}}, on all three versions. On `no_swarm` the fitted beta is then {{aging_beta_no_swarm}}, higher than in step two. Take the speed of a model at the reference age as one. A model of 60 to 90 days then has speed {{value_sixty}}, and one older than 730 days {{value_two_years}}.
 
 With beta held at one, much less is left. We then claim aging {{span_fixed_full}} on `full` and `quant_collapsed`, and {{span_fixed_no_swarm}} on `no_swarm`. So the claim depends on letting beta move.
 
@@ -158,9 +158,9 @@ The youngest bins stand far above the rest. The first days also hold the childre
 
 **The aging check failed first.** Before we trusted the curve, we built a known curve into simulated networks and asked our code to find it. The first run failed, mostly at the youngest ages. We found two reasons. Our simulator looked up ages only at the start of each time step, which concerns simulated networks alone. And we set one level per month, while uploads come in bursts. This touches the real curve too: a fit with one level per day moves it by at most {{month_shift}}. We kept the curve as it was.
 
-After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of {{tol_checks}} values, {{tol_misses}} missed by more than we allow, and {{interval_misses}} fell outside their intervals.
+After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of {{tol_checks}} checked values, {{tol_misses}} missed by more than we allow.
 
-**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive {{hit_share_aging_no_swarm}} of new children on `no_swarm`, {{hit_share_aging_full}} on `full` and {{hit_share_aging_quant_collapsed}} on `quant_collapsed`. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there.
+**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive {{hit_share_aging_no_swarm}} of new children on `no_swarm`, and about two thirds on the other versions. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there.
 
 ## Step six: Fitness, or only aging?
 
