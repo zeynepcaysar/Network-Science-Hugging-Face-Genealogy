@@ -103,7 +103,7 @@ def test_outside_control_family_only():
 
 
 def test_outside_note():
-    """The generated note names downloads_all_time per day as the primary measure and says its numbers are preliminary."""
+    """The generated note names downloads_all_time per day as the primary measure and carries no preliminary label."""
     text = committed("fitness_outside.md").decode("utf-8")
     assert "downloads_all_time" in text and "per day" in text and "primary" in text
-    assert "preliminary" in text.lower()
+    assert "preliminary" not in text.lower()

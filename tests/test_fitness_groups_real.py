@@ -181,16 +181,18 @@ def test_groups_moe_count():
 
 
 def test_groups_note():
-    """The note names the four matched bases, the MoE sensitivity and the wording the plan asks for, and none of the forbidden words."""
+    """The note names the four matched bases, the MoE sensitivity and the wording the plan asks for, carries no preliminary label,
+    and none of the forbidden words."""
     text = committed("fitness_groups.md").decode("utf-8")
     low = text.lower()
     for label in BASES:
         assert label in text, label
-    for phrase in ("sensitivity", "size_class_active", "both intervals exclude 1", "conditional on", "preliminary", "consistent with",
+    for phrase in ("sensitivity", "size_class_active", "both intervals exclude 1", "conditional on", "consistent with",
                    "gamma-poisson", "grid edge", "official-blind", "average model of its reading",
                    "changed after the first results were seen", "no hits is never called different",
                    "## robustness of the calls", "re-estimated in every replicate"):
         assert phrase in low, phrase
+    assert "preliminary" not in low
     for variable in CLASSES:
         assert variable in text, variable
     for word in ("proves", "causes", "ground truth"):

@@ -65,7 +65,7 @@ def floats(series):
 # ---------------------------------------------------------------- tests
 def test_sensitivity_complete():
     """Three versions x nine readings x three runs, none provisional, 1,000 replicates, the roles and the runs in order, the md5 stamps
-    of the committed kernel parameter files, and a note that says Preliminary and names the four bases."""
+    of the committed kernel parameter files, and a note that names the four bases and carries no preliminary label."""
     table = frame(MAIN)
     assert list(table["version"].unique()) == list(load.VERSIONS)
     assert len(table) == len(load.VERSIONS) * len(READINGS) * len(RUNS)
@@ -78,7 +78,7 @@ def test_sensitivity_complete():
         assert (part[part["run"] == "all_k"]["fit"] == "all_k").all() and (part[part["run"] == "span12"]["span_months"] == "12").all()
         assert (part[part["run"] == "span12"]["n_pool"].astype(int) <= part[part["run"] == "primary"]["n_pool"].astype(int).to_numpy()).all()
     text = blob("results/rq2/fitness_sensitivity.md").decode("utf-8")
-    assert "Preliminary" in text and all(label in text for label in BASE_LABELS) and "no base reading" in text
+    assert "preliminary" not in text.lower() and all(label in text for label in BASE_LABELS) and "no base reading" in text
     assert len(frame("numbers_fitness_sensitivity.csv")) > 0
 
 

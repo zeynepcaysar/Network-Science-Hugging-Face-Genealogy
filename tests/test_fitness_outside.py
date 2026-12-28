@@ -11,6 +11,8 @@ wiring check; the real OUT-03 run is in plan 06-09, after the rule has been show
 Run from the repo root after activating the venv:  python -m pytest tests/test_fitness_outside.py
 """
 import ast
+import importlib
+import re
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -133,17 +135,21 @@ def test_outside_needs_provisional(runs):
 
 
 def test_outside_note_wording(runs):
-    """The note says correlation, names downloads_all_time per day as the primary measure, schedules the matched bases (U-3) and
-    uses none of the forbidden claims."""
+    """The note says correlation, names downloads_all_time per day as the primary measure, points the four matched bases to
+    fitness_sensitivity.md with no due date or plan number in that section, carries no preliminary label (nor does the figure caption)
+    and uses none of the forbidden claims."""
     assert runs.first.returncode == 0, runs.first.stderr
     text = (runs.res1 / "rq2" / "fitness_outside.md").read_text(encoding="utf-8")
     low = text.lower()
     assert "correlation" in low
     assert "downloads_all_time" in text and "per day" in low and "primary" in low
+    bases = text.split("## Matched base models", 1)[1].split("\n## ", 1)[0]
     for label in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
-        assert label in text, label
-    assert "Thu 17 Dec" in text and "06-12" in text
-    assert "preliminary" in low and "family nodes" in low
+        assert label in bases, label
+    assert "fitness_sensitivity.md" in bases
+    assert "Thu 17 Dec" not in text and not re.search(r"\bdue\b|\bDec\b|\b\d\d-\d\d\b", bases)
+    assert "preliminary" not in low and "family nodes" in low
+    assert "preliminary" not in importlib.import_module("fitness_outside").FIGURE_CAPTION.lower()
     for word in ("proves", "causes", "ground truth"):
         assert word not in low, word
 

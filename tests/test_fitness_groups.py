@@ -468,17 +468,20 @@ def test_groups_numbers(runs):
 
 
 def test_groups_note(runs):
-    """The note names each variable, the model, both intervals, the conditional bootstrap, the MoE sensitivity, the bases and the edge."""
+    """The note names each variable, the model, both intervals, the conditional bootstrap, the MoE sensitivity, the bases and the edge;
+    neither the note nor the figure caption carries a preliminary label."""
     assert runs.first.returncode == 0, runs.first.stderr
     text = (runs.res1 / "rq2" / "fitness_groups.md").read_text(encoding="utf-8")
     low = text.lower()
     for variable in CLASSES:
         assert variable in text, variable
-    for phrase in ("gamma-poisson", "credible interval", "two-way", "both intervals exclude 1", "conditional on", "grid edge", "preliminary",
+    for phrase in ("gamma-poisson", "credible interval", "two-way", "both intervals exclude 1", "conditional on", "grid edge",
                    "consistent with", "sensitivity", "official-blind", "uploader type", "average model of its reading",
                    "changed after the first results were seen", "e6fc7e8", "no hits is never called different",
                    "## robustness of the calls", "re-estimated in every replicate"):
         assert phrase in low, phrase
+    import importlib
+    assert "preliminary" not in low and "preliminary" not in importlib.import_module("fitness_groups").FIGURE_CAPTION.lower()
     for label in BASES:
         assert label in text, label
     numbers = read(runs.res1, "numbers_fitness_groups")

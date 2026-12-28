@@ -5,7 +5,7 @@ results/rq2 as git blobs (`git show HEAD:<path>`, not the working tree, so a loc
 checks that the three versions carry the five readings and none is provisional, that the pooled label is one of the rule's labels with
 a finite shuffle control over 200 shuffles, that the per-node table keeps only nodes with at least 10 hits and agrees with the family
 rows, that the pooled FE beta is the Phase 5 statistic, that every row carries the md5 of the committed rule, null, group table and
-kernel params it used, that the Phase 8 parameter files read back, that the note says Preliminary, and that the committed rule applied
+kernel params it used, that the Phase 8 parameter files read back, that the note carries no preliminary label, and that the committed rule applied
 to the committed pooled signals returns the committed label and cause. It asserts no particular label: the label is whatever the
 approved rule returned (D-08). No number is quoted here.
 
@@ -188,9 +188,9 @@ def test_params_files_read(tmp_path):
         assert len(got) == len(PARAM_GROUPS), version
 
 
-def test_note_preliminary():
-    """The generated note is marked Preliminary (D-15)."""
-    assert "Preliminary" in committed("fitness.md").decode("utf-8")
+def test_note_has_no_preliminary_label():
+    """The generated note carries no preliminary label: the checkpoint-2 pack it pointed to is final."""
+    assert "preliminary" not in committed("fitness.md").decode("utf-8").lower()
 
 
 def test_committed_label_follows_the_committed_rule(tmp_path):

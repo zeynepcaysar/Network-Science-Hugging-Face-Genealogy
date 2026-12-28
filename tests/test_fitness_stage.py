@@ -427,16 +427,19 @@ def test_note_hit_counts_and_order(runs):
 
 
 def test_note_wording(runs):
-    """The note says preliminary, names phi as overdispersion beyond the kernel, gives the 10-hit threshold with the coverage per family,
-    states 'necessary, not sufficient', marks the dedupe and per-family null rows secondary, reports the rank p as above k of n null
-    seeds with the ratio to the null maximum, marks the 95th percentile as the control the rule reads, names the four matched bases with
-    Thu 17 Dec, and uses none of the forbidden claims."""
+    """The note and the two figure captions carry no preliminary label; the note names phi as overdispersion beyond the kernel, gives the
+    10-hit threshold with the coverage per family, states 'necessary, not sufficient', marks the dedupe and per-family null rows secondary,
+    reports the rank p as above k of n null seeds with the ratio to the null maximum, marks the 95th percentile as the control the rule
+    reads, points the four matched bases to fitness_sensitivity.md and fitness_groups.md with no due date or plan number in that section,
+    and uses none of the forbidden claims."""
     from rq2lib import fitness_params, fitness_rule
     assert runs.first.returncode == 0, runs.first.stderr
     text = (runs.res1 / "rq2" / "fitness.md").read_text(encoding="utf-8")
     low, lines = text.lower(), text.splitlines()
     table = read(runs.res1, f"fitness_{VERSION}")
-    assert "preliminary" in low and fitness_params.PHI_LABEL in text
+    stage = importlib.import_module("fitness")
+    assert "preliminary" not in low and fitness_params.PHI_LABEL in text
+    assert "preliminary" not in (stage.CCDF_CAPTION + stage.HOLDOUT_CAPTION).lower()
     assert "at least 10 hits" in low
     for row in table[table["role"] == "family"].to_dict("records"):  # the coverage of every family: its nodes and its share of the hits
         assert any(row["reading"] in line and f"{int(row['n_selected']):,}" in line and f"{float(row['hit_share']):.1%}" in line
@@ -447,9 +450,11 @@ def test_note_wording(runs):
     assert re.search(r"above \d+ of 2 usable null seeds", low) and "null maximum" in low
     assert "95th percentile" in low and "the control the rule uses" in low
     assert fitness_rule.RULE_TEXT in text and "fitness-rule-3" in text and "amended twice" in low
+    bases = text.split("## Matched base models", 1)[1].split("\n## ", 1)[0]
     for label in ("Llama-3.1-8B", "Mistral-7B", "Qwen2.5-7B", "Gemma-2-9B"):
-        assert label in text, label
-    assert "Thu 17 Dec" in text and "06-12" in text and "06-11" in text
+        assert label in bases, label
+    assert "fitness_sensitivity.md" in bases and "fitness_groups.md" in bases
+    assert "Thu 17 Dec" not in text and not re.search(r"\bdue\b|\bDec\b|\b\d\d-\d\d\b", bases)
     assert "multi-family" in low and "merged cohorts" in low
     assert f"label {table.iloc[0]['label']}" in text or f"`{table.iloc[0]['label']}`" in text
     for word in ("proves", "causes", "ground truth", "the variance of fitness"):

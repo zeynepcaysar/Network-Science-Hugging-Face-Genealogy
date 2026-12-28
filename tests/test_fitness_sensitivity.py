@@ -289,11 +289,14 @@ def test_sensitivity_never_official():
 
 def test_sensitivity_note(runs):
     """The note names D-02 and D-04, the four bases, that the M1 null has no base reading, that the base hold-out interval is conditional
-    on the pre-cutoff eta, is marked preliminary, and makes no causal claim."""
+    on the pre-cutoff eta, carries no preliminary label (nor does the figure caption), and makes no causal claim."""
     assert runs.first.returncode == 0, runs.first.stderr
     text = (runs.res1 / "rq2" / "fitness_sensitivity.md").read_text(encoding="utf-8")
-    for needle in ("D-02", "D-04", "no base reading", "conditional on", "Preliminary", "consistent with") + BASE_LABELS:
+    for needle in ("D-02", "D-04", "no base reading", "conditional on", "consistent with") + BASE_LABELS:
         assert needle in text, needle
+    import importlib
+    stage = importlib.import_module("fitness_sensitivity")
+    assert "preliminary" not in text.lower() and "preliminary" not in stage.CAPTION.lower()
     for word in ("proves", "causes", "ground truth"):
         assert word not in text.lower(), word
     assert "fitness_sensitivity.png" in text and "\r" not in text and text.endswith("\n")
