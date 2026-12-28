@@ -117,6 +117,8 @@ SLOTS = (
 
     # ------------------------------------------------ step two: the limits
     _on(COLLAPSED, "use_share", _PARAMS, _POOLED, "edge_use_share", "percent"),
+    _on(NO_SWARM, "merges_beta", "kernel_sensitivity.csv",
+        {"version": "{v}", "group": "pooled", "series": "all", "run": "merges_excluded"}, "beta"),
     *per_version("all_beta", _PARAMS, _kernel("pooled", fit="all_k"), "beta", group="pooled"),
     _on(NO_SWARM, "pi_two", "kernel_families_bins_{v}.csv", _TWO_CHILDREN, "pi"),
     _on(COLLAPSED, "pi_two", "kernel_families_bins_{v}.csv", _TWO_CHILDREN, "pi"),
@@ -159,4 +161,6 @@ CLAIMS = (
           "kernel_families.md", ("params_{v}.csv",), VERSIONS),
     Claim("K8", "The fitted curve does not match the step from one child to two, and that step depends on how copies are counted.",
           _TWO, "kernel_families_pi_k.png", ("kernel_families_bins_{v}.csv",), VERSIONS),
+    Claim("K9", "Without merge models among the new children the pooled exponent is somewhat higher.", _TWO,
+          "kernel_sensitivity.md", ("kernel_sensitivity.csv",), (NO_SWARM,)),
 )

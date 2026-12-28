@@ -30,6 +30,7 @@ findings,no_swarm,pooled,all,beta_lo_no_swarm,0.91881152
 findings,no_swarm,pooled,all,beta_no_swarm,1.0087625
 findings,no_swarm,pooled,all,boots_no_swarm,1000
 findings,no_swarm,pooled,all,cut_no_swarm,2051
+findings,no_swarm,pooled,all,merges_beta_no_swarm,1.044649
 findings,no_swarm,pooled,all,min_parents_no_swarm,30
 findings,no_swarm,pooled,all,p_naive_no_swarm,8.1099792e-23
 findings,no_swarm,pooled,all,p_no_swarm,0.84401965

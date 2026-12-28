@@ -29,13 +29,13 @@ The answer does not say why a builder picks one parent and not another. [robustn
 
 **What we did, and why.** For each new child we count the children its parent had at that moment. We also add up the time that models spent at each number of children, childless models included. New children divided by this waiting time gives the kernel. Each calendar month gets its own level, so a busy month does not look like a stronger kernel. Then we fit one smooth curve, (k + a) to the power beta, choosing a and beta to make the observed counts as likely as possible. The number a lets a childless model gain its first child.
 
-We avoided two shortcuts. One is to read beta as the slope of a line through the points on a log-log plot. The last points rest on a few hubs, but the line would trust them as much as the others. The other is to count a parent's children only at the start of a month. A popular model can gain many within one month, and all would count as choices of a smaller model. We ran this once as a check: on `no_swarm` it gives beta 1.09, with the whole interval above one. We would have reported "more than in proportion".
+We avoided two shortcuts. One is to read beta as the slope of a line through the points on a log-log plot. The last points rest on a few hubs, but the line would trust them as much as the others. The other is to count a parent's children only at the start of a month. A popular model can gain many within one month, and all would count as choices of a smaller model. As a check, this second shortcut gives beta 1.09 on `no_swarm`, with the whole interval above one. We would have reported "more than in proportion".
 
 A class (a range of k) with fewer than 30 different parents is thin. The fit stops before the thin classes, at the cut. On `no_swarm` the cut is at 2,051 children, and the fit uses 85.7% of the links.
 
 Links are not independent, because one account may upload a long series of adapters. So we draw whole parents and uploaders at random and repeat the fit 1,000 times. The middle 95% of the results is the interval (a bootstrap). The test of whether beta is one gets the same correction. A naive test, which treats each child as independent, gives p = 8.11e-23 and would say that beta is not one. The corrected test gives p = 0.844.
 
-We also fit official and community parents apart, because a new official release can collect many children within days of its launch. We compare the two in one joint test.
+We also fit official and community parents apart and test the difference, because a new official release can collect many children within days.
 
 Last, we tested the code on simulated networks with chosen values of a and beta, with beta below, at and above one. It found both again in 45 of 45 runs.
 
@@ -43,9 +43,9 @@ Last, we tested the code on simulated networks with chosen values of a and beta,
 
 ![The kernel of each family and of the four together, on the three versions](kernel_families_pi_k.png)
 
-Rows are families, columns are versions. Speed is measured against a model with one child, on logarithmic axes. Filled dots count all parents, open dots community parents. Solid lines are the fits, the dotted line is strict proportion, small grey circles are thin classes, and the diamond stands for childless models.
+Speed is measured against a model with one child, on logarithmic axes. Filled dots count all parents, open dots community parents. Solid lines are the fits, the dotted line is strict proportion, small grey circles are thin classes, and the diamond stands for childless models.
 
-Pooled, beta is 1.01 [0.919, 1.09] on `no_swarm`. On `full` it is 1.01 and on `quant_collapsed` 1; both intervals include one. So the data are consistent with growth in proportion: ten times the children, about ten times the new ones. On `no_swarm`, each family alone is consistent with one too. Across all versions, the only family that differs from one is Gemma on `quant_collapsed`, with 1.21.
+Pooled, beta is 1.01 [0.919, 1.09] on `no_swarm`. On `full` it is 1.01 and on `quant_collapsed` 1; both intervals include one. So the data are consistent with growth in proportion: ten times the children, about ten times the new ones. Apart from Gemma on `quant_collapsed`, with 1.21, each family alone is consistent with one too, on every version.
 
 Official parents behave differently. On `no_swarm` their beta is 0.754, against 1 for community parents (p = 0.00646). The test finds a difference on all three versions.
 
@@ -55,13 +55,13 @@ The base models have fewer links, so their intervals are wide, and on `no_swarm`
 
 **The low exponent of the pilot.** Our first fit was a pilot on Qwen alone, with every number of children. On `full` it gave beta 0.816: popularity would help less than in proportion. Then we counted the parents behind each class. Above 1,367 children, each class held only 2 to 27 different parents, yet these classes held 43.2% of all new children. So a few hubs, some fed by the automated uploads, had a large weight. With the cut, the same data give 1.02 [0.921, 1.11].
 
-Better intervals alone would not have saved us. Without the cut, the bootstrap gives 0.816 [0.747, 0.99], still below one. We made this change after we had seen the pilot number, so it was not a blind choice.
+Better intervals alone would not have saved us. Without the cut, the bootstrap gives 0.816 [0.747, 0.99], still below one. We made this change only after we had seen the pilot number.
 
-**What this does not show.** The result holds below the cut, not for the largest hubs. On `quant_collapsed` the fit uses only 67.0% of the links. With every number of children, the pooled beta is 0.994 on `no_swarm`, but 0.884 on `full` and 0.858 on `quant_collapsed`. Both differ from one.
+**What this does not show.** The result holds below the cut, not for the largest hubs. On `quant_collapsed` the fit uses only 67.0% of the links. With every number of children, the pooled beta is 0.994 on `no_swarm`, but 0.884 on `full` and 0.858 on `quant_collapsed`. Both differ from one. Another choice also moves the pooled beta on `no_swarm` by more than a little. Without merge models (built from several parents) as new children it is 1.04, still consistent with one.
 
 The smooth curve also misses the first step. On `no_swarm` a model with two children gains new ones 0.921 times as fast as a model with one, where strict proportion would give two. On `quant_collapsed` the value is 2.4, so this detail depends on how copies are counted.
 
-A kernel by number of children alone cannot tell popularity apart from age or quality. In the simulated networks each child chooses on its own, so that test does not check how wide the intervals on the real data should be.
+A kernel by number of children alone cannot tell popularity apart from age or quality. In the simulated networks each child chooses on its own, so that test does not check the width of the intervals.
 
 ## Where every claim and number comes from
 
@@ -82,6 +82,7 @@ The first table links each claim to what shows it. The second links each number 
 | The low exponent of the pilot came from thin classes. | Step two | pilot_qwen_pi_k.png | pilot_qwen.py, kernel_families.py | full | numbers_pilot_qwen.csv, pilot_qwen_bins.csv, params_full.csv |
 | With every degree in the fit, the pooled kernel is weaker than proportional on two versions. | Step two | kernel_families.md | kernel_families.py | full, no_swarm, quant_collapsed | params_full.csv, params_no_swarm.csv, params_quant_collapsed.csv |
 | The fitted curve does not match the step from one child to two, and that step depends on how copies are counted. | Step two | kernel_families_pi_k.png | kernel_families.py | full, no_swarm, quant_collapsed | kernel_families_bins_full.csv, kernel_families_bins_no_swarm.csv, kernel_families_bins_quant_collapsed.csv |
+| Without merge models among the new children the pooled exponent is somewhat higher. | Step two | kernel_sensitivity.md | kernel_sensitivity.py | no_swarm | kernel_sensitivity.csv |
 
 ### Numbers
 
@@ -129,5 +130,6 @@ The first table links each claim to what shows it. The second links each number 
 | 40 | 0.994 | all_beta_no_swarm | params_no_swarm.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
 | 41 | 0.884 | all_beta_full | params_full.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
 | 42 | 0.858 | all_beta_quant_collapsed | params_quant_collapsed.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
-| 43 | 0.921 | pi_two_no_swarm | kernel_families_bins_no_swarm.csv | version=no_swarm; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
-| 44 | 2.4 | pi_two_quant_collapsed | kernel_families_bins_quant_collapsed.csv | version=quant_collapsed; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
+| 43 | 1.04 | merges_beta_no_swarm | kernel_sensitivity.csv | version=no_swarm; group=pooled; series=all; run=merges_excluded | beta | value | g3 | kernel_sensitivity.py |
+| 44 | 0.921 | pi_two_no_swarm | kernel_families_bins_no_swarm.csv | version=no_swarm; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
+| 45 | 2.4 | pi_two_quant_collapsed | kernel_families_bins_quant_collapsed.csv | version=quant_collapsed; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
