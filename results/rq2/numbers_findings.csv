@@ -17,12 +17,10 @@ findings,full,Qwen,all,thin_parents_min,2
 findings,full,Qwen,all,thin_share_full,0.43235542
 findings,full,pooled,all,all_beta_full,0.88422111
 findings,full,pooled,all,beta_full,1.0119652
-findings,no_swarm,Gemma-2-9B,all,gemma_base_beta_no_swarm,1.1539764
 findings,no_swarm,Gemma-2-9B,all,gemma_base_hi_no_swarm,2.4624484
 findings,no_swarm,Gemma-2-9B,all,gemma_base_lo_no_swarm,0.1959487
-findings,no_swarm,Llama-3.1-8B,all,llama_base_beta_no_swarm,0.82904795
-findings,no_swarm,Mistral-7B,all,mistral_base_beta_no_swarm,0.98092214
-findings,no_swarm,Qwen2.5-7B,all,qwen_base_beta_no_swarm,0.67553535
+findings,no_swarm,bases,all,base_beta_max_no_swarm,1.1539764
+findings,no_swarm,bases,all,base_beta_min_no_swarm,0.67553535
 findings,no_swarm,pooled,,official_p_no_swarm,0.0064625746
 findings,no_swarm,pooled,all,all_beta_no_swarm,0.99423983
 findings,no_swarm,pooled,all,beta_hi_no_swarm,1.0876935

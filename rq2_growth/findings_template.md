@@ -49,7 +49,7 @@ Pooled, beta is {{beta_no_swarm}} [{{beta_lo_no_swarm}}, {{beta_hi_no_swarm}}] o
 
 Official parents behave differently. On `no_swarm` their beta is {{official_beta_no_swarm}}, against {{community_beta_no_swarm}} for community parents (p = {{official_p_no_swarm}}). The test finds a difference on all three versions.
 
-The base models have fewer links, so their intervals are wide, and on `no_swarm` all four include one. Their beta is {{llama_base_beta_no_swarm}} for Llama-3.1-8B, {{mistral_base_beta_no_swarm}} for Mistral-7B, {{qwen_base_beta_no_swarm}} for Qwen2.5-7B and {{gemma_base_beta_no_swarm}} for Gemma-2-9B, the last with an interval from {{gemma_base_lo_no_swarm}} to {{gemma_base_hi_no_swarm}}. A joint test finds no difference between the four on `full` and `no_swarm`. It finds one on `quant_collapsed`, where Qwen2.5-7B and Gemma-2-9B also differ from one.
+The base models have fewer links, so their intervals are wide, and on `no_swarm` all four include one. Their beta lies between {{base_beta_min_no_swarm}} and {{base_beta_max_no_swarm}}. The widest interval, for Gemma-2-9B, runs from {{gemma_base_lo_no_swarm}} to {{gemma_base_hi_no_swarm}}. A joint test finds no difference between the four on `full` and `no_swarm`. It finds one on `quant_collapsed`, where Qwen2.5-7B and Gemma-2-9B also differ from one.
 
 **What changed our mind.**
 
@@ -61,4 +61,4 @@ Better intervals alone would not have saved us. Without the cut, the bootstrap g
 
 The smooth curve also misses the first step. On `no_swarm` a model with two children gains new ones {{pi_two_no_swarm}} times as fast as a model with one, where strict proportion would give two. On `quant_collapsed` the value is {{pi_two_quant_collapsed}}, so this detail depends on how copies are counted.
 
-A kernel by number of children alone cannot tell popularity apart from age or quality. In the simulated networks each child chooses on its own, so that test does not check the width of the intervals.
+A kernel by number of children alone cannot tell popularity apart from age or fitness. In the simulated networks each child chooses on its own, so that test does not check the width of the intervals.

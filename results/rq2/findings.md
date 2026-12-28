@@ -49,7 +49,7 @@ Pooled, beta is 1.01 [0.919, 1.09] on `no_swarm`. On `full` it is 1.01 and on `q
 
 Official parents behave differently. On `no_swarm` their beta is 0.754, against 1 for community parents (p = 0.00646). The test finds a difference on all three versions.
 
-The base models have fewer links, so their intervals are wide, and on `no_swarm` all four include one. Their beta is 0.829 for Llama-3.1-8B, 0.981 for Mistral-7B, 0.676 for Qwen2.5-7B and 1.15 for Gemma-2-9B, the last with an interval from 0.196 to 2.46. A joint test finds no difference between the four on `full` and `no_swarm`. It finds one on `quant_collapsed`, where Qwen2.5-7B and Gemma-2-9B also differ from one.
+The base models have fewer links, so their intervals are wide, and on `no_swarm` all four include one. Their beta lies between 0.676 and 1.15. The widest interval, for Gemma-2-9B, runs from 0.196 to 2.46. A joint test finds no difference between the four on `full` and `no_swarm`. It finds one on `quant_collapsed`, where Qwen2.5-7B and Gemma-2-9B also differ from one.
 
 **What changed our mind.**
 
@@ -61,7 +61,7 @@ Better intervals alone would not have saved us. Without the cut, the bootstrap g
 
 The smooth curve also misses the first step. On `no_swarm` a model with two children gains new ones 0.921 times as fast as a model with one, where strict proportion would give two. On `quant_collapsed` the value is 2.4, so this detail depends on how copies are counted.
 
-A kernel by number of children alone cannot tell popularity apart from age or quality. In the simulated networks each child chooses on its own, so that test does not check the width of the intervals.
+A kernel by number of children alone cannot tell popularity apart from age or fitness. In the simulated networks each child chooses on its own, so that test does not check the width of the intervals.
 
 ## Where every claim and number comes from
 
@@ -109,27 +109,25 @@ The first table links each claim to what shows it. The second links each number 
 | 19 | 0.754 | official_beta_no_swarm | kernel_official_no_swarm.csv | group=pooled; window=family; run=main; fit=headline; series=official | beta | value | g3 | kernel_official.py |
 | 20 | 1 | community_beta_no_swarm | kernel_official_no_swarm.csv | group=pooled; window=family; run=main; fit=headline; series=community | beta | value | g3 | kernel_official.py |
 | 21 | 0.00646 | official_p_no_swarm | kernel_official_tests.csv | version=no_swarm; test=official_vs_community_beta | p_adj | value | g3 | kernel_official.py |
-| 22 | 0.829 | llama_base_beta_no_swarm | params_no_swarm.csv | group=base:Llama-3.1-8B; series=all; fit=headline; window=base_25m | beta | value | g3 | kernel_families.py |
-| 23 | 0.981 | mistral_base_beta_no_swarm | params_no_swarm.csv | group=base:Mistral-7B; series=all; fit=headline; window=base_25m | beta | value | g3 | kernel_families.py |
-| 24 | 0.676 | qwen_base_beta_no_swarm | params_no_swarm.csv | group=base:Qwen2.5-7B; series=all; fit=headline; window=base_25m | beta | value | g3 | kernel_families.py |
-| 25 | 1.15 | gemma_base_beta_no_swarm | params_no_swarm.csv | group=base:Gemma-2-9B; series=all; fit=headline; window=base_25m | beta | value | g3 | kernel_families.py |
-| 26 | 0.196 | gemma_base_lo_no_swarm | params_no_swarm.csv | group=base:Gemma-2-9B; series=all; fit=headline; window=base_25m | beta_lo | value | g3 | kernel_families.py |
-| 27 | 2.46 | gemma_base_hi_no_swarm | params_no_swarm.csv | group=base:Gemma-2-9B; series=all; fit=headline; window=base_25m | beta_hi | value | g3 | kernel_families.py |
-| 28 | 0.816 | pilot_beta | numbers_pilot_qwen.csv | version=full; family=Qwen; series=all; name=beta | value | value | g3 | pilot_qwen.py |
-| 29 | 1,367 | qwen_cut_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | k_trunc | value | count | kernel_families.py |
-| 30 | 2 | thin_parents_min | pilot_qwen_bins.csv | version=full; series=all; thin=True | n_parents | min | count | pilot_qwen.py |
-| 31 | 27 | thin_parents_max | pilot_qwen_bins.csv | version=full; series=all; thin=True | n_parents | max | count | pilot_qwen.py |
-| 32 | 43.2% | thin_share_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | thin_event_share | value | percent | kernel_families.py |
-| 33 | 1.02 | qwen_beta_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | beta | value | g3 | kernel_families.py |
-| 34 | 0.921 | qwen_lo_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | beta_lo | value | g3 | kernel_families.py |
-| 35 | 1.11 | qwen_hi_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | beta_hi | value | g3 | kernel_families.py |
-| 36 | 0.816 | qwen_all_beta_full | params_full.csv | group=Qwen; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
-| 37 | 0.747 | qwen_all_lo_full | params_full.csv | group=Qwen; series=all; fit=all_k; window=family | beta_lo | value | g3 | kernel_families.py |
-| 38 | 0.99 | qwen_all_hi_full | params_full.csv | group=Qwen; series=all; fit=all_k; window=family | beta_hi | value | g3 | kernel_families.py |
-| 39 | 67.0% | use_share_quant_collapsed | params_quant_collapsed.csv | group=pooled; series=all; fit=headline; window=family | edge_use_share | value | percent | kernel_families.py |
-| 40 | 0.994 | all_beta_no_swarm | params_no_swarm.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
-| 41 | 0.884 | all_beta_full | params_full.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
-| 42 | 0.858 | all_beta_quant_collapsed | params_quant_collapsed.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
-| 43 | 1.04 | merges_beta_no_swarm | kernel_sensitivity.csv | version=no_swarm; group=pooled; series=all; run=merges_excluded | beta | value | g3 | kernel_sensitivity.py |
-| 44 | 0.921 | pi_two_no_swarm | kernel_families_bins_no_swarm.csv | version=no_swarm; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
-| 45 | 2.4 | pi_two_quant_collapsed | kernel_families_bins_quant_collapsed.csv | version=quant_collapsed; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
+| 22 | 0.676 | base_beta_min_no_swarm | params_no_swarm.csv | series=all; fit=headline; window=base_25m | beta | min | g3 | kernel_families.py |
+| 23 | 1.15 | base_beta_max_no_swarm | params_no_swarm.csv | series=all; fit=headline; window=base_25m | beta | max | g3 | kernel_families.py |
+| 24 | 0.196 | gemma_base_lo_no_swarm | params_no_swarm.csv | group=base:Gemma-2-9B; series=all; fit=headline; window=base_25m | beta_lo | value | g3 | kernel_families.py |
+| 25 | 2.46 | gemma_base_hi_no_swarm | params_no_swarm.csv | group=base:Gemma-2-9B; series=all; fit=headline; window=base_25m | beta_hi | value | g3 | kernel_families.py |
+| 26 | 0.816 | pilot_beta | numbers_pilot_qwen.csv | version=full; family=Qwen; series=all; name=beta | value | value | g3 | pilot_qwen.py |
+| 27 | 1,367 | qwen_cut_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | k_trunc | value | count | kernel_families.py |
+| 28 | 2 | thin_parents_min | pilot_qwen_bins.csv | version=full; series=all; thin=True | n_parents | min | count | pilot_qwen.py |
+| 29 | 27 | thin_parents_max | pilot_qwen_bins.csv | version=full; series=all; thin=True | n_parents | max | count | pilot_qwen.py |
+| 30 | 43.2% | thin_share_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | thin_event_share | value | percent | kernel_families.py |
+| 31 | 1.02 | qwen_beta_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | beta | value | g3 | kernel_families.py |
+| 32 | 0.921 | qwen_lo_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | beta_lo | value | g3 | kernel_families.py |
+| 33 | 1.11 | qwen_hi_full | params_full.csv | group=Qwen; series=all; fit=headline; window=family | beta_hi | value | g3 | kernel_families.py |
+| 34 | 0.816 | qwen_all_beta_full | params_full.csv | group=Qwen; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
+| 35 | 0.747 | qwen_all_lo_full | params_full.csv | group=Qwen; series=all; fit=all_k; window=family | beta_lo | value | g3 | kernel_families.py |
+| 36 | 0.99 | qwen_all_hi_full | params_full.csv | group=Qwen; series=all; fit=all_k; window=family | beta_hi | value | g3 | kernel_families.py |
+| 37 | 67.0% | use_share_quant_collapsed | params_quant_collapsed.csv | group=pooled; series=all; fit=headline; window=family | edge_use_share | value | percent | kernel_families.py |
+| 38 | 0.994 | all_beta_no_swarm | params_no_swarm.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
+| 39 | 0.884 | all_beta_full | params_full.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
+| 40 | 0.858 | all_beta_quant_collapsed | params_quant_collapsed.csv | group=pooled; series=all; fit=all_k; window=family | beta | value | g3 | kernel_families.py |
+| 41 | 1.04 | merges_beta_no_swarm | kernel_sensitivity.csv | version=no_swarm; group=pooled; series=all; run=merges_excluded | beta | value | g3 | kernel_sensitivity.py |
+| 42 | 0.921 | pi_two_no_swarm | kernel_families_bins_no_swarm.csv | version=no_swarm; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |
+| 43 | 2.4 | pi_two_quant_collapsed | kernel_families_bins_quant_collapsed.csv | version=quant_collapsed; group=pooled; series=all; window=family; k_lo=2; k_hi=2 | pi | value | g3 | kernel_families.py |

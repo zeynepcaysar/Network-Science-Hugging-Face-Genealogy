@@ -62,9 +62,13 @@ def _base(name):
     return _kernel(f"base:{name}", window="base_25m")
 
 
-def _on(version, name, file, where, column, fmt="g3", group="pooled"):
+# the four matched base models together: only their rows have this window (all parents, headline fit)
+_BASES = {"series": "all", "fit": "headline", "window": "base_25m"}
+
+
+def _on(version, name, file, where, column, fmt="g3", group="pooled", op="value"):
     """The one slot of a per_version tuple that stands in the text."""
-    return one(per_version(name, file, where, column, fmt, group=group), version)
+    return one(per_version(name, file, where, column, fmt, op, group=group), version)
 
 
 SLOTS = (
@@ -95,10 +99,8 @@ SLOTS = (
     _on(NO_SWARM, "official_beta", "kernel_official_{v}.csv", {**_OFFICIAL, "series": "official"}, "beta"),
     _on(NO_SWARM, "community_beta", "kernel_official_{v}.csv", {**_OFFICIAL, "series": "community"}, "beta"),
     _on(NO_SWARM, "official_p", "kernel_official_tests.csv", {"version": "{v}", "test": "official_vs_community_beta"}, "p_adj"),
-    _on(NO_SWARM, "llama_base_beta", _PARAMS, _base("Llama-3.1-8B"), "beta", group="Llama-3.1-8B"),
-    _on(NO_SWARM, "mistral_base_beta", _PARAMS, _base("Mistral-7B"), "beta", group="Mistral-7B"),
-    _on(NO_SWARM, "qwen_base_beta", _PARAMS, _base("Qwen2.5-7B"), "beta", group="Qwen2.5-7B"),
-    _on(NO_SWARM, "gemma_base_beta", _PARAMS, _base("Gemma-2-9B"), "beta", group="Gemma-2-9B"),
+    _on(NO_SWARM, "base_beta_min", _PARAMS, _BASES, "beta", op="min", group="bases"),
+    _on(NO_SWARM, "base_beta_max", _PARAMS, _BASES, "beta", op="max", group="bases"),
     _on(NO_SWARM, "gemma_base_lo", _PARAMS, _base("Gemma-2-9B"), "beta_lo", group="Gemma-2-9B"),
     _on(NO_SWARM, "gemma_base_hi", _PARAMS, _base("Gemma-2-9B"), "beta_hi", group="Gemma-2-9B"),
 
