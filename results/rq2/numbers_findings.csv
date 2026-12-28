@@ -7,7 +7,10 @@ findings,,,,beta_compare,27
 findings,,,,beta_miss,18
 findings,,,,fails_least,3
 findings,,,,fit_label,agreed within the team
+findings,,,,hours_all,1036.96
+findings,,,,hours_kept,622.96
 findings,,,,nofit_undetermined,2
+findings,,,,offset_back,gave 0.0187 on average
 findings,,,,planted_passed,45
 findings,,,,planted_runs,45
 findings,,,,rule_one,labelled 46 of 50
@@ -81,6 +84,7 @@ findings,no_swarm,M2,M2,check_limit,26
 findings,no_swarm,M2,M2,check_trials,60
 findings,no_swarm,M3,M3,check_aged_first,45
 findings,no_swarm,M3,M3,check_aged_second,16
+findings,no_swarm,M3,M3,planted_a,0.028952853
 findings,no_swarm,bases,all,base_beta_max_no_swarm,1.1539764
 findings,no_swarm,bases,all,base_beta_min_no_swarm,0.67553535
 findings,no_swarm,joint,joint,check_joint,29
@@ -173,6 +177,7 @@ findings,quant_collapsed,pooled,,alpha_lo_quant_collapsed,1.857137
 findings,quant_collapsed,pooled,,alpha_quant_collapsed,1.7684152
 findings,quant_collapsed,pooled,,before_quant_collapsed,4
 findings,quant_collapsed,pooled,,called_quant_collapsed,10
+findings,quant_collapsed,pooled,,hit_share_aging_quant_collapsed,0.66330228
 findings,quant_collapsed,pooled,M0,lad_random_quant_collapsed,5
 findings,quant_collapsed,pooled,M1,lad_pop_quant_collapsed,5
 findings,quant_collapsed,pooled,M1p,lad_steep_quant_collapsed,5

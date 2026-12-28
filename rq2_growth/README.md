@@ -1,5 +1,7 @@
 # RQ2 Growth
 
+New here? Read the findings, [results/rq2/findings.md](../results/rq2/findings.md), and then the comparison of the three versions, [results/rq2/robustness.md](../results/rq2/robustness.md).
+
 Do models gain children because they are already popular (preferential attachment) or because of something about the model itself (fitness)?
 
 Attachment kernel from the dated edges (edge attribute date), fitness, hub turnover.
@@ -77,7 +79,7 @@ The chain was never run in one go on the real data: every committed result was m
 | `checkpoint_pack.py` | The pack for checkpoint 2, put together from committed stage outputs (DELIV-05): the dated note of 14 December 2026. Not part of the run order. Flags: `--allow-provisional`, `--results`, `--out` | `checkpoint2.md`, `checkpoint2_sources.md` |
 | `prior_work.py` | Our exponent, components and trees beside Wei et al. 2026 and Chen et al. 2026 (MODEL-07), on the whole network of the three versions. Reads the frozen network only. No options. About 1 min in one process. Exits 1 when the data are missing, 2 on any argument | `prior_work.csv`, `numbers_prior_work.csv`, `prior_work.md` |
 | `robustness.py` | The main results side by side (DELIV-01): one row per result with its value on `full`, `no_swarm` and `quant_collapsed` and whether it reads the same, and a second table for the four families and the four matched base models. Reads committed tables of other stages only, no network and no data folder; about 2 s. Exits 1, writing nothing, on a missing input or an empty cell without a known reason | `robustness.md`, `robustness.csv`, `numbers_robustness.csv` |
-| `findings.py` | The findings of RQ2 as one document (DELIV-06): the prose of `findings_template.md` with every number read from a committed table, and at the end a table of claims and a table of the source of each number. So far the answer in short and the step on the kernel. Reads committed files only: no network, no data folder. Exit 1 when an input is missing or a slot has no entry. About 2 s | `results/rq2/findings.md`, `numbers_findings.csv` |
+| `findings.py` | The findings of RQ2 as one document (DELIV-06): the prose of `findings_template.md` with every number read from a committed table, and at the end a table of claims and a table of the source of each number. It gives the answer in short, the words it uses, ten steps of analysis, the limits of the project and how it was run. Reads committed files only: no network, no data folder. Exit 1 when an input is missing or a slot has no entry. About 2 s | `results/rq2/findings.md`, `numbers_findings.csv` |
 
 The pilot is the exception to the "all three versions" sentence above: it covers Qwen on `full` and `no_swarm` only. `quant_collapsed` and the four matched base models came in Phase 5 (the stages below).
 

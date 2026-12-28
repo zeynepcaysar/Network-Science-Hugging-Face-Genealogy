@@ -301,6 +301,7 @@ SLOTS = (
     _top10("top_joint", "joint"),
     *(slot(f"wins_{v}", "numbers_ladder_table.csv", _number("wins_joint", v, "", "verdict"), "value", "count", version=v,
            group="pooled") for v in VERSIONS),
+    _check("planted_a", "attempt 1", "M3", "planted_a", "g3"),
     slot("redraw", "numbers_ladder_table.csv", _number("keeps_enough_wins", NO_SWARM, "", "resampling"), "value", "percent",
          version=NO_SWARM, group="pooled"),
     *(slot(f"before_{v}", "before_correction.csv", {"table": "ladder_table", "version": v, "rung": "M1"}, "fails", "count", "sum",
@@ -330,6 +331,11 @@ SLOTS = (
     _month_top("month_top_first", "real", "first12"),
     _month_top("month_top_last", "real", "last12"),
     _month_top("month_top_joint", "joint", "last12"),
+
+    # ------------------------------------------------ limits and how it was run
+    _curve(COLLAPSED, "hit_share_aging", "hit_share", "percent"),
+    slot("hours_all", "rq2lib/steps.py", {}, "total_minutes", "hours", "steps"),
+    slot("hours_kept", "rq2lib/steps.py", {}, "total_minutes_without_kept", "hours", "steps"),
 )
 
 QUOTES = (   # history and counts that stand only in a committed note
@@ -337,6 +343,8 @@ QUOTES = (   # history and counts that stand only in a committed note
     Quote("rule_two", "fitness_recovery.md", "labelled 47 of 50"),
     # the claimed bins whose claim rests on the point value: their count stands only in the note of the aging stage
     Quote("upper_not_below", "aging.md", "In 4 claimed bins"),
+    # what the fit of a gave on planted networks stands only in the note of the ladder
+    Quote("offset_back", "ladder_table.md", "gave 0.0187 on average"),
 )
 
 FIXED_TERMS = (
@@ -379,6 +387,10 @@ FIXED_TERMS = (
     ("1 November 2025", "the cutoff of the forecast, fixed before any forecast was run"),
     ("5 children", "the number of children from which the tail is fitted, a setting of the method"),
     ("in 2024", "the first year of the monthly shares"),
+    ("10 December", "the day two real shares were printed by accident, a date of the history of the project"),
+    ("rq2_growth", "the name of the folder of this analysis"),
+    ("md5", "the name of the checksum of the frozen files"),
+    ("rq2-results-v1", "the name of the tag that marks the frozen state"),
 )
 
 _SHORT, _TWO = "The answer in short", "Step two"

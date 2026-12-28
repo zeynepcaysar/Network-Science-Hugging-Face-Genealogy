@@ -323,3 +323,45 @@ We also asked whether links pile up on a few models over time. They do not. On `
 **What changed our mind.** The correction of step eight moved one reading. Before it, the real exponent on `full` lay below the range of popularity alone. Now it lies inside.
 
 **What this does not show.** A value inside a range is no support for a growth model, and a value outside it is no case against one. If we fit only the hubs, from a higher number of children on, the real value lies below popularity alone on every version.
+
+## What the whole project cannot say
+
+**No full rerun.** A mismatch between two stages could stay unseen. Tests compare many results across stages, but they do not replace a rerun.
+
+**One computer.** On another system we expect the numbers to agree to several digits, not in every digit. We have not checked on the real data that the answer stays the same.
+
+**Bands without parameter uncertainty.** A growth model is grown from single values, so its range shows only the luck of growth. To save time, we cut a planned check at the ends of the interval of beta. A small miss may not be a miss, and we have not tested which fails or votes would change.
+
+**No forecast for the two models with fitness.** They failed the check of step nine. So the test on later links says nothing about fitness and cannot help to separate it from aging.
+
+**The forecast of the joint fit is weak evidence.** Its own simulated networks often miss their forecast (step nine). Its fails are no strong case against popularity with aging, and they cannot support the side result of step eight.
+
+**The offset of M3 is too low.** The model with popularity, fitness and aging takes its offset a from a fit without fitness. On simulated networks with a of {{planted_a}}, that fit {{offset_back}}. New models then get too few first links. We did not correct this, so the fails and the votes of this model may be wrong.
+
+**Fitness and aging cannot be separated.** Our rule reads fitness in networks that only age (step six). So the headline has to say "fitness or aging", and we cannot go further.
+
+**The aging curve stops below the largest hubs.** Depending on the version, it covers from {{hit_share_aging_quant_collapsed}} to {{hit_share_aging_no_swarm}} of the new children. Aging among the largest hubs is unknown, and the headline does not speak for them.
+
+**The aging claim depends on the fit.** With beta free, we claim aging {{span_joint_no_swarm}}. With beta held at one, we claim it only {{span_fixed_full}} on two versions, and {{span_fixed_no_swarm}} on `no_swarm`. So quote "older models gain children more slowly" only with the condition that beta is free.
+
+**The tail exponent says little.** Popularity alone already gives values near the real one, and we chose the number of children where the fit starts. The rule that judges the growth models does not use the number, so the headline does not rest on it.
+
+**Observational data.** We watched and changed nothing. So "popularity is needed" means that the data are consistent with it, among the models we tested. Whatever goes along with popularity, such as a good description page, could give the same patterns.
+
+**One snapshot.** Models deleted before our snapshot are missing, with their links, and a parent may have been named long after the upload. We cannot say which way this moves the answer.
+
+**The rule test has its own limits.** The fitness rule was changed after it had failed, and it was tested on networks where each child chooses alone. Real accounts upload in bursts. So its label is less certain than the passed check suggests, and we do not use it alone.
+
+**Some real numbers were seen early.** An early trial looked at the fitness measures of the real network before the fitness rule was fixed. On 10 December, the link shares of the top one and top ten models were printed by accident, for the real network and four networks with aging. Before the rule for the growth models was complete, we knew the turnover of the top 20 and trial scores of three simple models. The list of official publishers was frozen after exploratory fits. As far as we know, none of this set a threshold or a value, but our rules were not written blind.
+
+**Base models are wide.** Each base model has few links, so its intervals are wide. The four matched base models neither support nor weaken the headline on their own, and no growth model has simulated networks for them.
+
+## How it was run and checked
+
+Every result comes from a script in `rq2_growth/` that reads the frozen data files, checked by their md5 sum (a fingerprint of a file). `run_all.py` there lists every stage in order and can run it.
+
+Each stage was run and committed on its own, and the whole chain was never run in one go. By the recorded run times, a run from nothing would take about {{hours_all}} hours, or about {{hours_kept}} hours with the simulated networks that we keep. The table of values from before the correction was copied once from the history; a run into an empty folder does not make it again.
+
+The real results were computed on one Windows computer. GitHub's macOS and Linux machines ran the quick tests on made-up test data, and they passed. The first such run failed, because the last digits of logarithms and exponentials differ between systems. We repaired the tests. No result and no code of the analysis changed. The tests that compare the committed results with the real data ran only on our computer. The tag `rq2-results-v1` marks the frozen state.
+
+Our code reviews left some small points open on purpose. They are guards for cases that do not occur in the frozen data, wording, tidiness of tests, and a table that calls a shift "detectable but small". None of them is known to change a committed number.
