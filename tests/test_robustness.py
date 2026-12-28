@@ -198,3 +198,178 @@ def test_imports_no_estimator():
                 continue
             for name in names:
                 assert name in ALLOWED_TOP or name in sys.stdlib_module_names, f"{path.name} imports {name}"
+
+
+# ---------------------------------------------------------------- all rows of the first table
+ROW_IDS = [f"R{n:02d}" for n in range(1, 18)]
+NO_ROWS = {"R09", "R17"}   # aging with beta fixed at 1, and the tail exponent
+
+
+def row_of(module, row_id):
+    found = [row for row in module.RESULTS if row.id == row_id]
+    assert len(found) == 1, f"no row {row_id} in RESULTS"
+    return found[0]
+
+
+def built(folder):
+    """(records of the CSV as dicts, note text) of the stage on a results folder, without writing anything."""
+    table, _, text, _ = stage().build(folder)
+    return table.to_dict("records"), text
+
+
+def line_of(text, module, row_id):
+    """The cells of one row of the first table: name, full, no_swarm, quant_collapsed, same reading, how, where."""
+    name = row_of(module, row_id).name
+    found = [cells for cells in table_rows(text, "## The main results") if cells[0] == name]
+    assert len(found) == 1, (row_id, len(found))
+    return found[0]
+
+
+def made_up(module, **values):
+    """The cells of one version for a reading rule: 'result' or 'result__group' -> raw or (raw, lo, hi)."""
+    out = {}
+    for name, value in values.items():
+        raw, lo, hi = value if isinstance(value, tuple) else (value, "", "")
+        out[name.replace("__", ":")] = module.Got(raw, raw, lo, hi, lo, hi)
+    return out
+
+
+def young(real):
+    return {"young_share__real": real, "young_share__M0": ("0.1", "0.09", "0.2"), "young_share__M1": ("0.1", "0.09", "0.11"),
+            "young_share__M2_measured": ("0.1", "0.09", "0.11"), "young_share__gamma": ("0.1", "0.09", "0.3")}
+
+
+def fails(*counts, models=("M0", "M1", "M2", "M3", "joint")):
+    return {f"fails__{model}": str(count) for model, count in zip(models, counts)}
+
+
+def overlap(real):
+    return {"overlap__real": real, "overlap__M1": ("0.9", "0.85", "0.95"), "overlap__gamma": ("0.15", "0.1", "0.2")}
+
+
+def alpha(real):
+    return {"alpha__real": real, "alpha__M1": ("1.96", "1.93", "1.99")}
+
+
+ALL_MODELS = ("M0", "M1", "M1p", "M2", "M3", "joint", "gamma")
+# row -> (cells that read one way, cells that read the other way, cells with a value exactly on the limit, which read like the second)
+RULES = {
+    "R01": ({"p_adj": "0.04"}, {"p_adj": "0.8"}, {"p_adj": "0.05"}),
+    "R02": ({"beta_fixed_age": ("1.2", "1.1", "1.3")}, {"beta_fixed_age": ("1.2", "0.9", "1.3")}, {"beta_fixed_age": ("1.2", "1", "1.3")}),
+    "R05": ({"phi": "0.05", "phi_limit": "0.02"}, {"phi": "0.01", "phi_limit": "0.02"}, {"phi": "0.02", "phi_limit": "0.02"}),
+    "R06": ({"gain": "0.07", "gain_shuffle_p95": "0.04"}, {"gain": "0.03", "gain_shuffle_p95": "0.04"},
+            {"gain": "0.04", "gain_shuffle_p95": "0.04"}),
+    "R07": ({"rho": ("0.3", "0.2", "0.4")}, {"rho": ("0.1", "-0.1", "0.2")}, {"rho": ("0.1", "0", "0.2")}),
+    "R11": (overlap("0.6"), overlap("0.9"), overlap("0.85")),
+    "R12": (young("0.4"), young("0.2"), young("0.3")),
+    "R17": (alpha("1.5"), alpha("1.95"), alpha("1.93")),
+}
+
+
+@pytest.mark.parametrize("row_id", sorted(RULES))
+def test_reading_rules(row_id):
+    module = stage()
+    reading = row_of(module, row_id).reading
+    first, second, limit = (reading(made_up(module, **cells)) for cells in RULES[row_id])
+    assert module.same_reading([first, first, first]) == "yes" and module.same_reading([first, second, first]) == "no"
+    assert first != second and limit == second, (row_id, first, second, limit)
+
+
+def test_reading_rules_without_a_limit():
+    module = stage()
+    for row_id in ("R08", "R09"):
+        reading = row_of(module, row_id).reading
+        a, b = (reading(made_up(module, claimed_span=span)) for span in ("from 60 days on", "in no age bin"))
+        assert module.same_reading([a, a]) == "yes" and module.same_reading([a, b]) == "no"
+    # fewest fails: two models with the same count are both the best; a model with no fail passes all five
+    best = row_of(module, "R15").reading
+    assert best(made_up(module, **fails(20, 16, 13, 15, 15))) == ("M2",)
+    assert best(made_up(module, **fails(20, 13, 13, 15, 15))) == ("M1", "M2")
+    for row_id, models in (("R13", ALL_MODELS), ("R16", ("M0", "M1", "joint"))):
+        passes = row_of(module, row_id).reading
+        assert passes(made_up(module, **fails(*[5] * len(models), models=models))) == ()
+        assert passes(made_up(module, **fails(*[1] * len(models), models=models))) == ()      # one fail is not a pass
+        assert passes(made_up(module, **fails(*[0] + [5] * (len(models) - 1), models=models))) == ("M0",)
+
+
+def test_known_readings(tmp_path):
+    records_, text = built(inputs(tmp_path))
+    module = stage()
+    same = {line["id"]: line["same_reading"] for line in records_ if line["table"] == "1"}
+    assert same == {row_id: "no" if row_id in NO_ROWS else "yes" for row_id in ROW_IDS}
+    for row_id in ROW_IDS:
+        assert line_of(text, module, row_id)[4] == same[row_id]
+
+
+def change_cell(path, where, column, value):
+    def change(rows):
+        hit = [row for row in rows if all(row[k] == v for k, v in where.items())]
+        assert len(hit) == 1, (path.name, where, len(hit))
+        hit[0][column] = value
+
+    rewrite(path, change)
+
+
+def test_stage_verdicts_are_taken_over(tmp_path):
+    folder = inputs(tmp_path)
+    module = stage()
+    before = built(folder)[1]
+    for row_id, shown in (("R03", "differ"), ("R04", "(M2)"), ("R10", "the rule is fooled"), ("R14", "joint fit closer")):
+        for cell in line_of(before, module, row_id)[1:4]:
+            assert shown in cell, (row_id, cell)
+    change_cell(folder / "kernel_official_tests.csv", {"version": "full", "test": "official_vs_community_beta"}, "verdict", "same")
+    change_cell(folder / "fitness_full.csv", {"reading": "pooled"}, "label", "M1")
+    change_cell(folder / "numbers_aging_rule.csv", {"version": "", "name": "verdict_triggered"}, "value", "0")
+    change_cell(folder / "numbers_ladder_table.csv", {"version": "", "series": "verdict", "name": "winner"}, "value", "M3")
+    after = built(folder)[1]
+    official = line_of(after, module, "R03")
+    assert official[1].startswith("same") and official[2].startswith("differ") and official[4] == "no"
+    label = line_of(after, module, "R04")
+    assert "popularity alone (M1)" in label[1] and "(M2)" in label[2] and label[4] == "no"
+    for cell in line_of(after, module, "R10")[1:4]:
+        assert "the rule is fooled" not in cell
+    for cell in line_of(after, module, "R14")[1:4]:
+        assert cell.startswith("M3 closer"), cell
+
+
+def test_forecast_without_estimate(tmp_path):
+    records_, text = built(inputs(tmp_path))
+    module = stage()
+    for cell in line_of(text, module, "R16")[1:4]:
+        assert "M2, M3: no forecast" in cell, cell
+    missing = [line for line in records_ if line["id"] == "R16" and line["group"] in ("M2", "M3")]
+    assert sorted((line["version"], line["group"]) for line in missing) == sorted((v, m) for v in VERSIONS for m in ("M2", "M3"))
+    for line in missing:
+        assert line["status"] == "not computed" and line["value"] == "" and line["reason"], line
+    assert "did not pass the check on planted networks" in " ".join(text.split())
+
+
+def test_weak_row_and_text(tmp_path):
+    records_, text = built(inputs(tmp_path))
+    module = stage()
+    cells = line_of(text, module, "R14")[1:4]
+    assert ["weak" in cell for cell in cells] == [False, True, False]
+    assert "71.1%" in cells[1]
+    under = text.split("## The main results", 1)[1]
+    for words in ("is not the same number", "20.3%", "57.8%", "14.1%", "No: aging", "No: tail exponent", "consistent with"):
+        assert words in under, words
+
+
+def test_rows_and_order(tmp_path):
+    records_, text = built(inputs(tmp_path))
+    module = stage()
+    assert [row.id for row in module.RESULTS] == ROW_IDS and len({row.name for row in module.RESULTS}) == 17
+    first = [line for line in records_ if line["table"] == "1"]
+    assert list(dict.fromkeys(line["id"] for line in first)) == ROW_IDS
+    for row_id in ROW_IDS:
+        versions = [line["version"] for line in first if line["id"] == row_id]
+        assert list(dict.fromkeys(versions)) == list(VERSIONS), row_id
+        cells = line_of(text, module, row_id)
+        assert all(cells[1:5]), row_id
+    for line in first:
+        assert line["value"] != "" or line["reason"] != "", line
+        assert line["rule"], line
+    for heading in ("Result", "Same reading?", "How it was compared", "Where"):
+        assert heading in table_rows(text, "## The main results")[0]
+    for name in {line_of(text, module, row_id)[6] for row_id in ROW_IDS}:
+        assert (COMMITTED / name.split("](")[1].rstrip(")")).is_file(), name
