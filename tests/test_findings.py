@@ -343,3 +343,107 @@ def test_rerun_is_identical(tmp_path):
         assert done.returncode == 0, done.stderr
         for name in OUTPUTS:
             assert (folder / name).read_bytes() == at_head(name), name
+
+
+# ---------------------------------------------------------------- the whole document
+TITLES = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+CHANGES = (("The low exponent of the pilot.", "two"), ("Model sizes read wrongly.", "one"),
+           ("The fitness rule was changed twice.", "four"), ("The aging check failed first.", "five"),
+           ("Aging read as fitness.", "six"), ("Two errors after the first score.", "eight"))
+LIMITS = ("No full rerun.", "One computer.", "Bands without parameter uncertainty.",
+          "No forecast for the two models with fitness.", "The forecast of the joint fit is weak evidence.",
+          "The offset of M3 is too low.", "Fitness and aging cannot be separated.",
+          "The aging curve stops below the largest hubs.", "The aging claim depends on the fit.",
+          "The tail exponent says little.", "Observational data.", "One snapshot.", "The rule test has its own limits.",
+          "Some real numbers were seen early.", "Base models are wide.")
+LIMITS_TITLE, RUN_TITLE = "What the whole project cannot say", "How it was run and checked"
+
+
+def step(text, number):
+    """The section of one step, found by its number word."""
+    return next(part for title, part in steps_of(text).items() if title.startswith(f"Step {number}:"))
+
+
+def section(text, title):
+    return next(part for part in body(text).split("\n## ")[1:] if part.split("\n", 1)[0] == title)
+
+
+def visible(text):
+    """The words a reader sees: no image lines, no link targets, no marks of Markdown."""
+    text = re.sub(r"(?m)^!\[[^\]]*\]\([^)]*\)$", "", text)
+    return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text).replace("**", "").replace("`", "")
+
+
+def words(text):
+    return sum(bool(re.search(r"[A-Za-z0-9]", token)) for token in visible(text).split())
+
+
+def sentences(text):
+    """The sentences of the prose: tables and headings are left out, and every list item or paragraph ends one."""
+    lines = [line for line in visible(text).splitlines() if line.strip() and not line.startswith(("|", "#"))]
+    return [part for line in lines for part in re.split(r"(?<=[.?!])[\"')]*\s+", line) if words(part)]
+
+
+def length_is_right(count):
+    return 6000 <= count <= 7500
+
+
+def test_all_steps(tmp_path):
+    _, text = document(tmp_path)
+    titles = list(steps_of(text))
+    assert [title.split(":")[0] for title in titles] == [f"Step {number}" for number in TITLES]
+    claims = slot_table().CLAIMS
+    for number, title in zip(TITLES, titles):
+        part = steps_of(text)[title]
+        assert [part.count(lead) for lead in LEADS] == [1] * len(LEADS), title
+        at = [part.index(lead) for lead in LEADS]
+        assert at == sorted(at), title
+        assert any(claim.step == f"Step {number}" for claim in claims), title
+    for claim in claims:
+        for name in (claim.figure, *claim.files):
+            for version in claim.versions:
+                assert git_history.blob_at("HEAD", f"results/rq2/{name.format(v=version)}"), (claim.id, name)
+
+
+def test_changes_of_mind(tmp_path):
+    _, text = document(tmp_path)
+    for lead, number in CHANGES:
+        assert body(text).count(f"**{lead}**") == 1, lead
+        part = step(text, number)
+        assert part.index(LEADS[3]) < part.index(f"**{lead}**") < part.index(LEADS[4]), lead
+
+
+def test_limitations(tmp_path):
+    _, text = document(tmp_path)
+    part = section(text, LIMITS_TITLE)
+    paragraphs = [paragraph for paragraph in part.split("\n\n") if paragraph.startswith("**")]
+    leads = [paragraph.split("**")[1] for paragraph in paragraphs]
+    assert [leads.count(lead) for lead in LIMITS] == [1] * len(LIMITS)
+    for lead, paragraph in zip(leads, paragraphs):
+        assert len(sentences(paragraph.split("**", 2)[2])) >= 2, f"{lead} says what it is and not what it means"
+
+
+def test_fit_label(tmp_path):
+    from_module = importlib.import_module("rq2lib.tail_fit").AGREEMENT
+    _, text = document(tmp_path)
+    assert from_module in step(text, "ten")
+    assert ("not agreed" in section(text, LIMITS_TITLE)) == ("not agreed" in from_module)
+
+
+def test_length_and_sentences(tmp_path):
+    _, text = document(tmp_path)
+    assert length_is_right(6000) and length_is_right(7500) and not length_is_right(5999) and not length_is_right(7501)
+    count = words(body(text))
+    assert length_is_right(count), f"{count} words without the two source tables"
+    found = sentences(body(text))
+    assert sum(words(sentence) for sentence in found) / len(found) <= 22
+
+
+def test_run_story(tmp_path):
+    _, text = document(tmp_path)
+    part = section(text, RUN_TITLE)
+    for phrase in ("never run in one go", "one Windows computer", "macOS and Linux machines", "test data", "`rq2-results-v1`"):
+        assert phrase in part, phrase
+    steps = importlib.import_module("rq2lib.steps")
+    hours = [f"{steps.total_minutes(steps.STEPS, include_kept=kept) / 60:.0f}" for kept in (True, False)]
+    assert f"about {hours[0]} hours, or about {hours[1]} hours" in part
