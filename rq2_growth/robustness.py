@@ -227,7 +227,7 @@ RESULTS = (
         lambda e: with_limits(e["rho"]),
         lambda e: float(e["rho"].lo) > 0,
         "Is the whole interval above 0?", "fitness_outside.md"),
-    Row("R08", "Aging with beta free: ages at which models gain children more slowly than in every simulated network without aging",
+    Row("R08", "Aging with beta free: ages at which models gain children more slowly than in nearly all simulated networks without aging",
         (_scalar("claimed_span", "numbers_aging.csv", ("{v}", "joint", "headline", "claimed_span"), fmt="text"),),
         lambda e: e["claimed_span"].text, span,
         "The same ages?", "aging.md"),

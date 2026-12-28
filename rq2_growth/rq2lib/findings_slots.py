@@ -195,7 +195,7 @@ SLOTS = (
 
     # ------------------------------------------------ step four
     _on(NO_SWARM, "phi", "fitness_{v}.csv", _FITNESS, "phi"),
-    _on(NO_SWARM, "phi_null", "fitness_{v}.csv", _FITNESS, "phi_null_max"),
+    slot("phi_limit", "fitness_rule.csv", {"version": NO_SWARM, "threshold": "phi"}, "value", version=NO_SWARM, group="pooled"),
     _on(NO_SWARM, "gain", "fitness_{v}.csv", _FITNESS, "gain"),
     _on(NO_SWARM, "shuffle", "fitness_{v}.csv", _FITNESS, "gain_shuffle_p95"),
     _on(NO_SWARM, "hit_share", "fitness_{v}.csv", _FITNESS, "hit_share", "percent"),
@@ -247,9 +247,11 @@ SLOTS = (
     slot("top_only_quant", "numbers_unsloth.csv", _number("top20_only_quant_collapsed"), "value", "count"),
 )
 
-QUOTES = (   # the two failed runs of the fitness rule stand only in the note of the check
+QUOTES = (   # history and counts that stand only in a committed note
     Quote("rule_one", "fitness_recovery.md", "labelled 46 of 50"),
     Quote("rule_two", "fitness_recovery.md", "labelled 47 of 50"),
+    # the claimed bins whose claim rests on the point value: their count stands only in the note of the aging stage
+    Quote("upper_not_below", "aging.md", "In 4 claimed bins"),
 )
 
 FIXED_TERMS = (
@@ -265,8 +267,8 @@ FIXED_TERMS = (
     ("llama_3_1_8B", "a model name that the first size rule misread"),
     ("Llama 3.1", "model name"),
     ("1.8 billion", "the size that the first rule read from that name"),
-    ("30 days", "an edge of the age classes"),
-    ("365 days", "an edge of the age classes"),
+    ("30 days", "an edge of the age bins"),
+    ("365 days", "an edge of the age bins"),
     ("May 2026", "the month of the hold-out cut, a setting of the method"),
     ("200 shuffles", "a setting of the hold-out test"),
     ("10 children", "the count from which eta is given per model, a setting of the method"),

@@ -30,7 +30,7 @@ The answer does not say why a builder picks one parent and not another. [robustn
 
 **What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We study the four families together. We read only the frozen data files of the project and never go back to the Hub for a newer state. A new snapshot would change the numbers each time.
 
-We count links from July 2023 to the end of October 2026, in each of the three versions. `no_swarm` is our headline, because a swarm is the decision of one person and not of many separate builders. `full` shows what happens when we keep the swarms. `quant_collapsed` is there because some services make compressed copies of whatever is popular. Those copies could look like many people choosing.
+We count links from July 2023 to the end of October 2026, in each of the three versions. `no_swarm` is our headline, because a swarm is the decision of one person and not of many separate builders. `full` shows what happens when we keep the swarms. `quant_collapsed` is there because some accounts publish compressed copies of other people's models in large numbers. Those copies could look like many separate choices.
 
 We also need to know from when a parent could be chosen. Some parents still have no upload date, or a date after their first child. Such a parent counts from the moment its first child arrives, and we do not count that child. Otherwise each of these parents would seem to have been chosen while it had no children.
 
@@ -96,7 +96,7 @@ A kernel by number of children alone cannot tell popularity apart from age or fi
 
 Second, the model itself. We give every model its own factor. Then each model is compared only with itself, at times when it had few children and times when it had more. We call this the within-model value. It is biased: even on simulated networks built with beta one, it does not give one. So we do not read it as an exponent. We read it by comparing it with the same value on simulated networks that have popularity, with and without fitness.
 
-**What we found.** Within the age classes, beta on `no_swarm` is {{age_beta_no_swarm}} [{{age_lo_no_swarm}}, {{age_hi_no_swarm}}]. The shuffled data give only values from {{shuffle_lo_no_swarm}} to {{shuffle_hi_no_swarm}}. On `full` beta is {{age_beta_full}} and on `quant_collapsed` {{age_beta_quant_collapsed}}. So the rise does not come from age and month alone.
+**What we found.** Within the age bins, beta on `no_swarm` is {{age_beta_no_swarm}} [{{age_lo_no_swarm}}, {{age_hi_no_swarm}}]. The shuffled data give only values from {{shuffle_lo_no_swarm}} to {{shuffle_hi_no_swarm}}. On `full` beta is {{age_beta_full}} and on `quant_collapsed` {{age_beta_quant_collapsed}}. So the rise does not come from age and month alone.
 
 The within-model value is {{fe_no_swarm}} on `no_swarm`, {{fe_full}} on `full` and {{fe_quant_collapsed}} on `quant_collapsed`. On `no_swarm`, simulated networks without fitness give {{fe_sim_none}}, the lowest value the fit allows. Those with fitness give {{fe_sim_fit}} on average. On every version the real value is above all networks without fitness. On `no_swarm` it also lies inside the range of the networks with fitness. On the other two it lies below all of them.
 
@@ -116,7 +116,7 @@ Each test has a threshold that comes from simulated networks. The hold-out test 
 
 We wrote this rule into code before the first real fitness run. Fitness without popularity can look much like popularity, so we had to fix beforehand what would count as which. We also compare eta with downloads, model size and the official publisher. Downloads are not our measure of fitness, because they may themselves follow from popularity.
 
-**What we found.** On `no_swarm`, phi is {{phi_no_swarm}}. The largest phi of the simulated networks without fitness is {{phi_null_no_swarm}}. In the later months eta improves the score of the forecast by {{gain_no_swarm}} per new child (a higher score means a better forecast). Nearly all shuffles stay below {{shuffle_no_swarm}}.
+**What we found.** On `no_swarm`, phi is {{phi_no_swarm}}. Its threshold, taken from simulated networks without fitness, is {{phi_limit}}. In the later months eta improves the score of the forecast by {{gain_no_swarm}} per new child (a higher score means a better forecast). Nearly all shuffles stay below {{shuffle_no_swarm}}.
 
 Both tests say yes on all three versions, and the rule reads popularity beside fitness. So on `full`, `no_swarm` and `quant_collapsed` its answer is popularity and fitness. This is the answer of the rule, not yet ours, because the rule does not look at age.
 
@@ -160,7 +160,7 @@ The youngest bins stand far above the rest. The first days also hold the childre
 
 After the failure, on 13 December, we changed the pass rule in two ways. It now counts misses and allows about as many as chance would give, because the old rule could fail a correct method by chance. It also compares with what our method returns on the built-in curve without noise, not with that curve itself. With the old target the check still fails. A first version of the real curve had been computed by then. We then ran the simulator with much finer time steps, and the check passed. Of {{tol_checks}} checked values, {{tol_misses}} missed by more than we allow.
 
-**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive {{hit_share_aging_no_swarm}} of new children on `no_swarm`, and about two thirds on the other versions. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there.
+**What this does not show.** The curve says that older models gain children more slowly. It does not say why. It covers models up to the cut of the kernel. These receive {{hit_share_aging_no_swarm}} of new children on `no_swarm`, and about two thirds on the other versions. So it says nothing about the largest hubs. On `quant_collapsed`, one claimed bin in each fit passes by less than the error that our check found there. {{upper_not_below}}, the upper end of the real interval is not below the closest simulated networks. There the claim rests on the best value alone; [aging.md](aging.md) lists these bins.
 
 ## Step six: Fitness, or only aging?
 

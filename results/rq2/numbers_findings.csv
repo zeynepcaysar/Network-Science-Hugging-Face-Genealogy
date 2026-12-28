@@ -14,6 +14,7 @@ findings,,,,tol_misses,0
 findings,,,,top_both,17
 findings,,,,top_only_full,3
 findings,,,,top_only_quant,3
+findings,,,,upper_not_below,In 4 claimed bins
 findings,,,headline,month_shift,0.066496777
 findings,full,,,unsloth_share,0.12700697
 findings,full,Qwen,all,pilot_beta,0.81638792
@@ -53,8 +54,8 @@ findings,no_swarm,pooled,,hit_share_no_swarm,0.83898773
 findings,no_swarm,pooled,,month_rho,-0.12025492
 findings,no_swarm,pooled,,month_rho_pop,-0.49799571
 findings,no_swarm,pooled,,official_p_no_swarm,0.0064625746
+findings,no_swarm,pooled,,phi_limit,0.021762289
 findings,no_swarm,pooled,,phi_no_swarm,0.050309898
-findings,no_swarm,pooled,,phi_null_no_swarm,0.00037880852
 findings,no_swarm,pooled,,rho_downloads,0.34350916
 findings,no_swarm,pooled,,rho_official,0.12744422
 findings,no_swarm,pooled,,rho_size,-0.12972878
