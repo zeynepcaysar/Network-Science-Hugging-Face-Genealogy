@@ -362,7 +362,7 @@ Every result comes from a script in `rq2_growth/` that reads the frozen data fil
 
 Each stage was run and committed on its own, and the whole chain was never run in one go. By the recorded run times, a run from nothing would take about 17 hours, or about 10 hours with the simulated networks that we keep.
 
-The real results were computed on one Windows computer. GitHub's macOS and Linux machines ran the quick tests on made-up test data, and they passed. The first such run failed, because the last digits of logarithms and exponentials differ between systems. We repaired the tests. No result and no code of the analysis changed. The tests that compare the committed results with the real data ran only on our computer. The tag `rq2-results-v1` marks the frozen state.
+The real results were computed on one Windows computer. GitHub's macOS and Linux machines ran the quick tests on made-up test data, and they passed. The first such run failed, because the last digits of logarithms and exponentials differ between systems. We repaired the tests. No result and no code of the analysis changed. The tests that compare the committed results with the real data ran only on our computer.
 
 Our code reviews left some small points open on purpose. They are guards for cases that do not occur in the frozen data, wording, tidiness of tests, and a table that calls a shift "detectable but small". None of them is known to change a committed number.
 

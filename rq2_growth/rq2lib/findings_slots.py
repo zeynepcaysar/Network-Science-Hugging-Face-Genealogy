@@ -395,7 +395,6 @@ FIXED_TERMS = (
     ("10 December", "the day two real shares were printed by accident, a date of the history of the project"),
     ("rq2_growth", "the name of the folder of this analysis"),
     ("md5", "the name of the checksum of the frozen files"),
-    ("rq2-results-v1", "the name of the tag that marks the frozen state"),
 )
 
 _SHORT, _TWO = "The answer in short", "Step two"

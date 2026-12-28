@@ -442,8 +442,9 @@ def test_length_and_sentences(tmp_path):
 def test_run_story(tmp_path):
     _, text = document(tmp_path)
     part = section(text, RUN_TITLE)
-    for phrase in ("never run in one go", "one Windows computer", "macOS and Linux machines", "test data", "`rq2-results-v1`"):
+    for phrase in ("never run in one go", "one Windows computer", "macOS and Linux machines", "test data"):
         assert phrase in part, phrase
+    assert "rq2-results-v1" not in text    # no tag is made: the pull request names the frozen commit
     steps = importlib.import_module("rq2lib.steps")
     hours = [f"{steps.total_minutes(steps.STEPS, include_kept=kept) / 60:.0f}" for kept in (True, False)]
     assert f"about {hours[0]} hours, or about {hours[1]} hours" in part
