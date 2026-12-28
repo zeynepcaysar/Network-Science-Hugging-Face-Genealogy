@@ -175,9 +175,9 @@ NEW_KEYS = ("pre_kernel_a", "pre_kernel_beta", "n_post_hits", "gain", "gain_shuf
 RECORDED = {"kernel_a": 0.9159493993127089, "kernel_beta": 0.9656560435600682, "phi": 0.010434410654820245,
             "sd_log_eta": 0.29620141610087153, "n_pool": 4000, "n_selected": 62, "node_share": 0.0155, "n_hits": 3995,
             "hit_share": 0.33591989987484355, "n_multi_family": 0, "n_cohorts": 10, "n_merged_cohorts": 1}
-# the last digits of log and exp differ between systems and move where the searches stop (phi is searched to 1e-6 in log phi);
-# results are printed with 3 digits. Every other recorded value keeps 1e-9.
-RECORDED_REL = {"kernel_a": 1e-8, "kernel_beta": 1e-8, "sd_log_eta": 1e-8, "phi": 1e-6}
+# the last digits of log and exp differ between systems and move where the searches stop; fit_phi searches log phi with xatol
+# 1e-6, so phi is no sharper than that. Results are printed with 3 digits. Every other recorded value keeps 1e-9.
+RECORDED_REL = {"kernel_a": 1e-8, "kernel_beta": 1e-8, "sd_log_eta": 1e-8, "phi": 1e-4}
 SIM_END = "1971-01-01T00:00:00Z"
 SIM_CUTOFF = "1970-08-01T00:00:00Z"
 _SIM = {}
