@@ -1,0 +1,31 @@
+version,group,row,beta,a,a_at_bound,beta_source,n_hits,k_trunc,phi,sigma,note,sigma_note,provisional
+full,pooled,m1_m2,1,0.048595198,False,"held at 1, the beta that M1 and M2 grow with",319247,3077,0.045271005,0.21041908,,,False
+full,pooled,m1p_upper,1.0901877,0.099515955,False,"params_full.csv, the primary row, column beta_hi (upper 95% limit)",319247,3077,,,,,False
+full,Llama,m1_m2,1,0.083105527,False,"held at 1, the beta that M1 and M2 grow with",36912,404,0.074319636,0.26774534,,,False
+full,Llama,m1p_upper,1.2094536,0.25331503,False,"params_full.csv, row Llama/all/headline/family, column beta_hi (upper 95% limit)",36912,404,,,,,False
+full,Mistral,m1_m2,1,0.11008175,False,"held at 1, the beta that M1 and M2 grow with",20161,119,0.045395585,0.21070207,,,False
+full,Mistral,m1p_upper,1.2735482,0.33528557,False,"params_full.csv, row Mistral/all/headline/family, column beta_hi (upper 95% limit)",20161,119,,,,,False
+full,Qwen,m1_m2,1,0.02989022,False,"held at 1, the beta that M1 and M2 grow with",138654,1367,0.043209997,0.2056757,,,False
+full,Qwen,m1p_upper,1.1146746,0.071734869,False,"params_full.csv, row Qwen/all/headline/family, column beta_hi (upper 95% limit)",138654,1367,,,,,False
+full,Gemma,m1_m2,1,0.024471164,False,"held at 1, the beta that M1 and M2 grow with",28564,404,0.034325204,0.18370965,,,False
+full,Gemma,m1p_upper,1.2611578,0.12313599,False,"params_full.csv, row Gemma/all/headline/family, column beta_hi (upper 95% limit)",28564,404,,,,,False
+no_swarm,pooled,m1_m2,1,0.09489406,False,"held at 1, the beta that M1 and M2 grow with",283716,2051,0.052661134,0.22654221,,,False
+no_swarm,pooled,m1p_upper,1.0876935,0.17956844,False,"params_no_swarm.csv, the primary row, column beta_hi (upper 95% limit)",283716,2051,,,,,False
+no_swarm,Llama,m1_m2,1,0.083105527,False,"held at 1, the beta that M1 and M2 grow with",36912,404,0.074319636,0.26774534,,,False
+no_swarm,Llama,m1p_upper,1.2158436,0.26136271,False,"params_no_swarm.csv, row Llama/all/headline/family, column beta_hi (upper 95% limit)",36912,404,,,,,False
+no_swarm,Mistral,m1_m2,1,0.11008175,False,"held at 1, the beta that M1 and M2 grow with",20161,119,0.045395585,0.21070207,,,False
+no_swarm,Mistral,m1p_upper,1.2727152,0.33428449,False,"params_no_swarm.csv, row Mistral/all/headline/family, column beta_hi (upper 95% limit)",20161,119,,,,,False
+no_swarm,Qwen,m1_m2,1,0.08812001,False,"held at 1, the beta that M1 and M2 grow with",134666,1367,0.070470436,0.26095634,,,False
+no_swarm,Qwen,m1p_upper,1.1159894,0.19781584,False,"params_no_swarm.csv, row Qwen/all/headline/family, column beta_hi (upper 95% limit)",134666,1367,,,,,False
+no_swarm,Gemma,m1_m2,1,0.10061442,False,"held at 1, the beta that M1 and M2 grow with",24547,269,0.035757136,0.18743717,,,False
+no_swarm,Gemma,m1p_upper,1.2810825,0.39964278,False,"params_no_swarm.csv, row Gemma/all/headline/family, column beta_hi (upper 95% limit)",24547,269,,,,,False
+quant_collapsed,pooled,m1_m2,1,0.022560927,False,"held at 1, the beta that M1 and M2 grow with",232765,3077,0.067506238,0.25558816,,,False
+quant_collapsed,pooled,m1p_upper,1.0564417,0.037793233,False,"params_quant_collapsed.csv, the primary row, column beta_hi (upper 95% limit)",232765,3077,,,,,False
+quant_collapsed,Llama,m1_m2,1,0.047037538,False,"held at 1, the beta that M1 and M2 grow with",19733,269,0.087947623,0.29033258,,,False
+quant_collapsed,Llama,m1p_upper,1.1848407,0.1345499,False,"params_quant_collapsed.csv, row Llama/all/headline/family, column beta_hi (upper 95% limit)",19733,269,,,,,False
+quant_collapsed,Mistral,m1_m2,1,0.072608857,False,"held at 1, the beta that M1 and M2 grow with",9668,79,0.074077619,0.26732427,,,False
+quant_collapsed,Mistral,m1p_upper,1.2476772,0.20290912,False,"params_quant_collapsed.csv, row Mistral/all/headline/family, column beta_hi (upper 95% limit)",9668,79,,,,,False
+quant_collapsed,Qwen,m1_m2,1,0.010644313,False,"held at 1, the beta that M1 and M2 grow with",97925,1367,0.070885017,0.2616972,,,False
+quant_collapsed,Qwen,m1p_upper,1.0487915,0.016781679,False,"params_quant_collapsed.csv, row Qwen/all/headline/family, column beta_hi (upper 95% limit)",97925,1367,,,,,False
+quant_collapsed,Gemma,m1_m2,1,0.01234498,False,"held at 1, the beta that M1 and M2 grow with",14044,269,0.041989057,0.20280888,,,False
+quant_collapsed,Gemma,m1p_upper,1.3748755,0.11196641,False,"params_quant_collapsed.csv, row Gemma/all/headline/family, column beta_hi (upper 95% limit)",14044,269,,,,,False

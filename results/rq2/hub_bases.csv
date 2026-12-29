@@ -1,0 +1,13 @@
+version,base,upload_month,children,rank,months_in_top_new,months_in_top_total,first_year_children
+full,Llama-3.1-8B,2024-07,3275,17,16,23,1668
+full,Mistral-7B,2023-09,4048,13,12,34,1998
+full,Qwen2.5-7B,2024-09,2092,30,8,0,1089
+full,Gemma-2-9B,,459,125,0,0,
+no_swarm,Llama-3.1-8B,2024-07,3275,12,17,25,1668
+no_swarm,Mistral-7B,2023-09,4048,8,13,34,1998
+no_swarm,Qwen2.5-7B,2024-09,2092,25,9,2,1089
+no_swarm,Gemma-2-9B,,459,120,0,0,
+quant_collapsed,Llama-3.1-8B,2024-07,3710,14,19,26,2062
+quant_collapsed,Mistral-7B,2023-09,3883,13,13,34,1902
+quant_collapsed,Qwen2.5-7B,2024-09,2053,32,10,0,1027
+quant_collapsed,Gemma-2-9B,,932,71,5,0,

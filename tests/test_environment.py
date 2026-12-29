@@ -112,8 +112,9 @@ def test_load_module_is_this_checkout():
 
 
 def _run_pytest(tmp_path, probe, *extra):
+    # --confcutdir: without it the inner pytest lists the whole temp folder and stops when another program deletes an entry there
     cmd = [sys.executable, "-m", "pytest", "-c", str(ROOT / "pyproject.toml"), "--rootdir", str(tmp_path),
-           str(probe), "-q", "-p", "no:cacheprovider", *extra]
+           "--confcutdir", str(tmp_path), str(probe), "-q", "-p", "no:cacheprovider", *extra]
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
 
 

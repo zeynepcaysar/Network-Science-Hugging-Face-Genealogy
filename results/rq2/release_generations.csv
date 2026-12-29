@@ -1,0 +1,76 @@
+version,family,generation,n_models,children,event_month,qualifies
+full,Llama,Llama 2,10,6374,2023-07,True
+full,Llama,Llama 3,5,5115,2024-04,True
+full,Llama,Llama 3.1,7,11337,2024-07,True
+full,Llama,Llama 3.2,8,9610,2024-09,True
+full,Llama,Llama 3.3,1,1357,2024-11,True
+full,Llama,Llama 4,9,204,2025-04,False
+full,Qwen,Qwen 1,10,93,2023-09,False
+full,Qwen,Qwen 1.5,18,70886,2024-02,True
+full,Qwen,Qwen 2,26,5692,2024-05,True
+full,Qwen,Qwen 2.5,44,27156,2024-09,True
+full,Qwen,Qwen 3,69,31123,2025-04,True
+full,Qwen,Qwen 3.5,19,12588,2026-02,True
+full,Qwen,Qwen 3.6,5,3630,2026-04,True
+full,Qwen,Qwen 3.8,4,2875,2026-08,True
+full,Gemma,Gemma 1,10,34718,2024-02,True
+full,Gemma,Gemma 2,8,4743,2024-06,True
+full,Gemma,Gemma 3,28,8371,2025-03,True
+full,Gemma,Gemma 4,38,6873,2026-03,True
+full,Mistral,Mistral 7B v0.1,2,4902,2023-09,True
+full,Mistral,Mistral 7B v0.2,1,2841,2023-12,True
+full,Mistral,Mistral 7B v0.3,2,2721,2024-05,True
+full,Mistral,Mistral Mixtral,4,608,2023-12,False
+full,Mistral,Mistral Nemo,3,844,2024-07,False
+full,Mistral,Mistral Small 3,5,732,2025-01,False
+full,Mistral,Mistral Ministral 3,19,764,2025-12,False
+no_swarm,Llama,Llama 2,10,6374,2023-07,True
+no_swarm,Llama,Llama 3,5,5115,2024-04,True
+no_swarm,Llama,Llama 3.1,7,11337,2024-07,True
+no_swarm,Llama,Llama 3.2,8,9610,2024-09,True
+no_swarm,Llama,Llama 3.3,1,1357,2024-11,True
+no_swarm,Llama,Llama 4,9,204,2025-04,False
+no_swarm,Qwen,Qwen 1,10,93,2023-09,False
+no_swarm,Qwen,Qwen 1.5,18,1473,2024-02,True
+no_swarm,Qwen,Qwen 2,26,5692,2024-05,True
+no_swarm,Qwen,Qwen 2.5,44,27156,2024-09,True
+no_swarm,Qwen,Qwen 3,69,31123,2025-04,True
+no_swarm,Qwen,Qwen 3.5,19,12588,2026-02,True
+no_swarm,Qwen,Qwen 3.6,5,3630,2026-04,True
+no_swarm,Qwen,Qwen 3.8,4,2875,2026-08,True
+no_swarm,Gemma,Gemma 1,10,1496,2024-02,True
+no_swarm,Gemma,Gemma 2,8,4743,2024-06,True
+no_swarm,Gemma,Gemma 3,28,8371,2025-03,True
+no_swarm,Gemma,Gemma 4,38,6873,2026-03,True
+no_swarm,Mistral,Mistral 7B v0.1,2,4902,2023-09,True
+no_swarm,Mistral,Mistral 7B v0.2,1,2841,2023-12,True
+no_swarm,Mistral,Mistral 7B v0.3,2,2721,2024-05,True
+no_swarm,Mistral,Mistral Mixtral,4,608,2023-12,False
+no_swarm,Mistral,Mistral Nemo,3,844,2024-07,False
+no_swarm,Mistral,Mistral Small 3,5,732,2025-01,False
+no_swarm,Mistral,Mistral Ministral 3,19,764,2025-12,False
+quant_collapsed,Llama,Llama 2,10,6130,2023-07,True
+quant_collapsed,Llama,Llama 3,5,7946,2024-04,True
+quant_collapsed,Llama,Llama 3.1,6,12354,2024-07,True
+quant_collapsed,Llama,Llama 3.2,8,9908,2024-09,True
+quant_collapsed,Llama,Llama 3.3,1,1316,2024-11,True
+quant_collapsed,Llama,Llama 4,8,126,2025-04,False
+quant_collapsed,Qwen,Qwen 1,10,59,2023-10,False
+quant_collapsed,Qwen,Qwen 1.5,18,70678,2024-02,True
+quant_collapsed,Qwen,Qwen 2,11,5293,2024-05,True
+quant_collapsed,Qwen,Qwen 2.5,16,26630,2024-09,True
+quant_collapsed,Qwen,Qwen 3,30,30161,2025-04,True
+quant_collapsed,Qwen,Qwen 3.5,13,9663,2026-02,True
+quant_collapsed,Qwen,Qwen 3.6,3,1941,2026-04,True
+quant_collapsed,Qwen,Qwen 3.8,2,1294,2026-08,True
+quant_collapsed,Gemma,Gemma 1,9,34577,2024-02,True
+quant_collapsed,Gemma,Gemma 2,7,5291,2024-06,True
+quant_collapsed,Gemma,Gemma 3,20,9233,2025-03,True
+quant_collapsed,Gemma,Gemma 4,27,4525,2026-03,True
+quant_collapsed,Mistral,Mistral 7B v0.1,2,5031,2023-09,True
+quant_collapsed,Mistral,Mistral 7B v0.2,1,3183,2023-12,True
+quant_collapsed,Mistral,Mistral 7B v0.3,2,4117,2024-05,True
+quant_collapsed,Mistral,Mistral Mixtral,4,505,2023-12,False
+quant_collapsed,Mistral,Mistral Nemo,3,584,2024-07,False
+quant_collapsed,Mistral,Mistral Small 3,5,506,2025-01,False
+quant_collapsed,Mistral,Mistral Ministral 3,9,376,2025-12,False

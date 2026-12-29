@@ -1,0 +1,295 @@
+stage,version,family,series,name,value
+prior_work,,,,chen_table5_sum,182854
+prior_work,,,,fit_label,agreed within the team
+prior_work,,,,min_tail,50
+prior_work,,whole network,Chen et al. 2026,alpha,not reported
+prior_work,,whole network,Chen et al. 2026,alpha_se,not reported
+prior_work,,whole network,Chen et al. 2026,alpha_tail,not reported
+prior_work,,whole network,Chen et al. 2026,average_degree,not compared
+prior_work,,whole network,Chen et al. 2026,components,not reported
+prior_work,,whole network,Chen et al. 2026,goodness_of_fit_d,not reported
+prior_work,,whole network,Chen et al. 2026,largest_component,not reported
+prior_work,,whole network,Chen et al. 2026,largest_component_share,not reported
+prior_work,,whole network,Chen et al. 2026,links,not compared
+prior_work,,whole network,Chen et al. 2026,models,not compared
+prior_work,,whole network,Chen et al. 2026,tree_largest,32554
+prior_work,,whole network,Chen et al. 2026,tree_mean,29
+prior_work,,whole network,Chen et al. 2026,trees,25184
+prior_work,,whole network,Chen et al. 2026,trees_above_1000,117
+prior_work,,whole network,Chen et al. 2026,trees_at_most_10,22271
+prior_work,,whole network,Chen et al. 2026,trees_at_most_10_share,0.884
+prior_work,,whole network,Chen et al. 2026,trees_at_most_5,20208
+prior_work,,whole network,Chen et al. 2026,trees_at_most_5_share,0.802
+prior_work,,whole network,Wei et al. 2026,alpha_se_x5,not reported
+prior_work,,whole network,Wei et al. 2026,alpha_tail_x5,not reported
+prior_work,,whole network,Wei et al. 2026,alpha_x5,1.92
+prior_work,,whole network,Wei et al. 2026,average_degree,1.99
+prior_work,,whole network,Wei et al. 2026,components,29362
+prior_work,,whole network,Wei et al. 2026,goodness_of_fit_d_x5,0.0198
+prior_work,,whole network,Wei et al. 2026,largest_component,299490
+prior_work,,whole network,Wei et al. 2026,largest_component_share,0.437
+prior_work,,whole network,Wei et al. 2026,links,682785
+prior_work,,whole network,Wei et al. 2026,models,685139
+prior_work,,whole network,Wei et al. 2026,tree_largest,not reported
+prior_work,,whole network,Wei et al. 2026,tree_mean,not reported
+prior_work,,whole network,Wei et al. 2026,trees,not reported
+prior_work,,whole network,Wei et al. 2026,trees_above_1000,not reported
+prior_work,,whole network,Wei et al. 2026,trees_at_most_10,not reported
+prior_work,,whole network,Wei et al. 2026,trees_at_most_10_share,not reported
+prior_work,,whole network,Wei et al. 2026,trees_at_most_5,not reported
+prior_work,,whole network,Wei et al. 2026,trees_at_most_5_share,not reported
+prior_work,full,Gemma,RQ1,alpha_se_x20,0.056256205
+prior_work,full,Gemma,RQ1,alpha_se_x5,0.036733601
+prior_work,full,Gemma,RQ1,alpha_tail_x20,142
+prior_work,full,Gemma,RQ1,alpha_tail_x5,633
+prior_work,full,Gemma,RQ1,alpha_x20,1.6703701
+prior_work,full,Gemma,RQ1,alpha_x5,1.9241987
+prior_work,full,Gemma,this study,alpha_se_x20,0.056256205
+prior_work,full,Gemma,this study,alpha_se_x5,0.036733601
+prior_work,full,Gemma,this study,alpha_tail_x20,142
+prior_work,full,Gemma,this study,alpha_tail_x5,633
+prior_work,full,Gemma,this study,alpha_x20,1.6703701
+prior_work,full,Gemma,this study,alpha_x5,1.9241987
+prior_work,full,Llama,RQ1,alpha_se_x20,0.054026364
+prior_work,full,Llama,RQ1,alpha_se_x5,0.031568636
+prior_work,full,Llama,RQ1,alpha_tail_x20,203
+prior_work,full,Llama,RQ1,alpha_tail_x5,1001
+prior_work,full,Llama,RQ1,alpha_x20,1.7697572
+prior_work,full,Llama,RQ1,alpha_x5,1.9987869
+prior_work,full,Llama,this study,alpha_se_x20,0.054026364
+prior_work,full,Llama,this study,alpha_se_x5,0.031568636
+prior_work,full,Llama,this study,alpha_tail_x20,203
+prior_work,full,Llama,this study,alpha_tail_x5,1001
+prior_work,full,Llama,this study,alpha_x20,1.7697572
+prior_work,full,Llama,this study,alpha_x5,1.9987869
+prior_work,full,Mistral,RQ1,alpha_se_x20,0.073577519
+prior_work,full,Mistral,RQ1,alpha_se_x5,0.036348568
+prior_work,full,Mistral,RQ1,alpha_tail_x20,163
+prior_work,full,Mistral,RQ1,alpha_tail_x5,812
+prior_work,full,Mistral,RQ1,alpha_x20,1.9393749
+prior_work,full,Mistral,RQ1,alpha_x5,2.0357747
+prior_work,full,Mistral,this study,alpha_se_x20,0.073577519
+prior_work,full,Mistral,this study,alpha_se_x5,0.036348568
+prior_work,full,Mistral,this study,alpha_tail_x20,163
+prior_work,full,Mistral,this study,alpha_tail_x5,812
+prior_work,full,Mistral,this study,alpha_x20,1.9393749
+prior_work,full,Mistral,this study,alpha_x5,2.0357747
+prior_work,full,Qwen,RQ1,alpha_se_x20,0.03087258
+prior_work,full,Qwen,RQ1,alpha_se_x5,0.019655321
+prior_work,full,Qwen,RQ1,alpha_tail_x20,505
+prior_work,full,Qwen,RQ1,alpha_tail_x5,2035
+prior_work,full,Qwen,RQ1,alpha_x20,1.693775
+prior_work,full,Qwen,RQ1,alpha_x5,1.8866707
+prior_work,full,Qwen,this study,alpha_se_x20,0.03087258
+prior_work,full,Qwen,this study,alpha_se_x5,0.019655321
+prior_work,full,Qwen,this study,alpha_tail_x20,505
+prior_work,full,Qwen,this study,alpha_tail_x5,2035
+prior_work,full,Qwen,this study,alpha_x20,1.693775
+prior_work,full,Qwen,this study,alpha_x5,1.8866707
+prior_work,full,base:Gemma-2-9B,this study,base_tree_holds_instruct,True
+prior_work,full,base:Gemma-2-9B,this study,base_tree_rank,30
+prior_work,full,base:Gemma-2-9B,this study,base_tree_size,5189
+prior_work,full,base:Llama-3.1-8B,this study,base_tree_holds_instruct,True
+prior_work,full,base:Llama-3.1-8B,this study,base_tree_rank,6
+prior_work,full,base:Llama-3.1-8B,this study,base_tree_size,21946
+prior_work,full,base:Mistral-7B,this study,base_tree_holds_instruct,False
+prior_work,full,base:Mistral-7B,this study,base_tree_rank,8
+prior_work,full,base:Mistral-7B,this study,base_tree_size,11602
+prior_work,full,base:Qwen2.5-7B,this study,base_tree_holds_instruct,True
+prior_work,full,base:Qwen2.5-7B,this study,base_tree_rank,5
+prior_work,full,base:Qwen2.5-7B,this study,base_tree_size,23266
+prior_work,full,whole network,this study,alpha_se_x20,0.014451955
+prior_work,full,whole network,this study,alpha_se_x5,0.0081057299
+prior_work,full,whole network,this study,alpha_tail_x20,3256
+prior_work,full,whole network,this study,alpha_tail_x5,13282
+prior_work,full,whole network,this study,alpha_x20,1.8246484
+prior_work,full,whole network,this study,alpha_x5,1.9341656
+prior_work,full,whole network,this study,average_degree,1.9711252
+prior_work,full,whole network,this study,components,45272
+prior_work,full,whole network,this study,largest_component,491262
+prior_work,full,whole network,this study,largest_component_share,0.50719031
+prior_work,full,whole network,this study,largest_component_share_linked,0.50850489
+prior_work,full,whole network,this study,links,954611
+prior_work,full,whole network,this study,models,968595
+prior_work,full,whole network,this study,models_without_link,2504
+prior_work,full,whole network,this study,tree_largest,43714
+prior_work,full,whole network,this study,tree_largest_root,black-forest-labs/FLUX.1-dev
+prior_work,full,whole network,this study,tree_mean,26.040949
+prior_work,full,whole network,this study,tree_models_distinct,966091
+prior_work,full,whole network,this study,tree_models_summed,1202545
+prior_work,full,whole network,this study,trees,46179
+prior_work,full,whole network,this study,trees_above_1000,202
+prior_work,full,whole network,this study,trees_at_most_10,41695
+prior_work,full,whole network,this study,trees_at_most_10_share,0.90289959
+prior_work,full,whole network,this study,trees_at_most_5,38193
+prior_work,full,whole network,this study,trees_at_most_5_share,0.82706425
+prior_work,no_swarm,Gemma,RQ1,alpha_se_x20,0.058710932
+prior_work,no_swarm,Gemma,RQ1,alpha_se_x5,0.037216019
+prior_work,no_swarm,Gemma,RQ1,alpha_tail_x20,142
+prior_work,no_swarm,Gemma,RQ1,alpha_tail_x5,633
+prior_work,no_swarm,Gemma,RQ1,alpha_x20,1.6996215
+prior_work,no_swarm,Gemma,RQ1,alpha_x5,1.9363361
+prior_work,no_swarm,Gemma,this study,alpha_se_x20,0.058710932
+prior_work,no_swarm,Gemma,this study,alpha_se_x5,0.037216019
+prior_work,no_swarm,Gemma,this study,alpha_tail_x20,142
+prior_work,no_swarm,Gemma,this study,alpha_tail_x5,633
+prior_work,no_swarm,Gemma,this study,alpha_x20,1.6996215
+prior_work,no_swarm,Gemma,this study,alpha_x5,1.9363361
+prior_work,no_swarm,Llama,RQ1,alpha_se_x20,0.054026364
+prior_work,no_swarm,Llama,RQ1,alpha_se_x5,0.031568636
+prior_work,no_swarm,Llama,RQ1,alpha_tail_x20,203
+prior_work,no_swarm,Llama,RQ1,alpha_tail_x5,1001
+prior_work,no_swarm,Llama,RQ1,alpha_x20,1.7697572
+prior_work,no_swarm,Llama,RQ1,alpha_x5,1.9987869
+prior_work,no_swarm,Llama,this study,alpha_se_x20,0.054026364
+prior_work,no_swarm,Llama,this study,alpha_se_x5,0.031568636
+prior_work,no_swarm,Llama,this study,alpha_tail_x20,203
+prior_work,no_swarm,Llama,this study,alpha_tail_x5,1001
+prior_work,no_swarm,Llama,this study,alpha_x20,1.7697572
+prior_work,no_swarm,Llama,this study,alpha_x5,1.9987869
+prior_work,no_swarm,Mistral,RQ1,alpha_se_x20,0.073577519
+prior_work,no_swarm,Mistral,RQ1,alpha_se_x5,0.036348568
+prior_work,no_swarm,Mistral,RQ1,alpha_tail_x20,163
+prior_work,no_swarm,Mistral,RQ1,alpha_tail_x5,812
+prior_work,no_swarm,Mistral,RQ1,alpha_x20,1.9393749
+prior_work,no_swarm,Mistral,RQ1,alpha_x5,2.0357747
+prior_work,no_swarm,Mistral,this study,alpha_se_x20,0.073577519
+prior_work,no_swarm,Mistral,this study,alpha_se_x5,0.036348568
+prior_work,no_swarm,Mistral,this study,alpha_tail_x20,163
+prior_work,no_swarm,Mistral,this study,alpha_tail_x5,812
+prior_work,no_swarm,Mistral,this study,alpha_x20,1.9393749
+prior_work,no_swarm,Mistral,this study,alpha_x5,2.0357747
+prior_work,no_swarm,Qwen,RQ1,alpha_se_x20,0.031679062
+prior_work,no_swarm,Qwen,RQ1,alpha_se_x5,0.019816018
+prior_work,no_swarm,Qwen,RQ1,alpha_tail_x20,505
+prior_work,no_swarm,Qwen,RQ1,alpha_tail_x5,2035
+prior_work,no_swarm,Qwen,RQ1,alpha_x20,1.7118984
+prior_work,no_swarm,Qwen,RQ1,alpha_x5,1.8939199
+prior_work,no_swarm,Qwen,this study,alpha_se_x20,0.031679062
+prior_work,no_swarm,Qwen,this study,alpha_se_x5,0.019816018
+prior_work,no_swarm,Qwen,this study,alpha_tail_x20,505
+prior_work,no_swarm,Qwen,this study,alpha_tail_x5,2035
+prior_work,no_swarm,Qwen,this study,alpha_x20,1.7118984
+prior_work,no_swarm,Qwen,this study,alpha_x5,1.8939199
+prior_work,no_swarm,base:Gemma-2-9B,this study,base_tree_holds_instruct,True
+prior_work,no_swarm,base:Gemma-2-9B,this study,base_tree_rank,25
+prior_work,no_swarm,base:Gemma-2-9B,this study,base_tree_size,5189
+prior_work,no_swarm,base:Llama-3.1-8B,this study,base_tree_holds_instruct,True
+prior_work,no_swarm,base:Llama-3.1-8B,this study,base_tree_rank,3
+prior_work,no_swarm,base:Llama-3.1-8B,this study,base_tree_size,21946
+prior_work,no_swarm,base:Mistral-7B,this study,base_tree_holds_instruct,False
+prior_work,no_swarm,base:Mistral-7B,this study,base_tree_rank,5
+prior_work,no_swarm,base:Mistral-7B,this study,base_tree_size,11602
+prior_work,no_swarm,base:Qwen2.5-7B,this study,base_tree_holds_instruct,True
+prior_work,no_swarm,base:Qwen2.5-7B,this study,base_tree_rank,2
+prior_work,no_swarm,base:Qwen2.5-7B,this study,base_tree_size,23266
+prior_work,no_swarm,whole network,this study,alpha_se_x20,0.0145529
+prior_work,no_swarm,whole network,this study,alpha_se_x5,0.0081221321
+prior_work,no_swarm,whole network,this study,alpha_tail_x20,3256
+prior_work,no_swarm,whole network,this study,alpha_tail_x5,13282
+prior_work,no_swarm,whole network,this study,alpha_x20,1.8304084
+prior_work,no_swarm,whole network,this study,alpha_x5,1.9360559
+prior_work,no_swarm,whole network,this study,average_degree,1.9677029
+prior_work,no_swarm,whole network,this study,components,45272
+prior_work,no_swarm,whole network,this study,largest_component,451706
+prior_work,no_swarm,whole network,this study,largest_component_share,0.52162456
+prior_work,no_swarm,whole network,this study,largest_component_share_linked,0.52313725
+prior_work,no_swarm,whole network,this study,links,851976
+prior_work,no_swarm,whole network,this study,models,865960
+prior_work,no_swarm,whole network,this study,models_without_link,2504
+prior_work,no_swarm,whole network,this study,tree_largest,43714
+prior_work,no_swarm,whole network,this study,tree_largest_root,black-forest-labs/FLUX.1-dev
+prior_work,no_swarm,whole network,this study,tree_mean,23.818402
+prior_work,no_swarm,whole network,this study,tree_models_distinct,863456
+prior_work,no_swarm,whole network,this study,tree_models_summed,1099910
+prior_work,no_swarm,whole network,this study,trees,46179
+prior_work,no_swarm,whole network,this study,trees_above_1000,197
+prior_work,no_swarm,whole network,this study,trees_at_most_10,41695
+prior_work,no_swarm,whole network,this study,trees_at_most_10_share,0.90289959
+prior_work,no_swarm,whole network,this study,trees_at_most_5,38193
+prior_work,no_swarm,whole network,this study,trees_at_most_5_share,0.82706425
+prior_work,quant_collapsed,Gemma,RQ1,alpha_se_x20,0.062981114
+prior_work,quant_collapsed,Gemma,RQ1,alpha_se_x5,0.043198827
+prior_work,quant_collapsed,Gemma,RQ1,alpha_tail_x20,88
+prior_work,quant_collapsed,Gemma,RQ1,alpha_tail_x5,258
+prior_work,quant_collapsed,Gemma,RQ1,alpha_x20,1.5908152
+prior_work,quant_collapsed,Gemma,RQ1,alpha_x5,1.6938759
+prior_work,quant_collapsed,Gemma,this study,alpha_se_x20,0.062981114
+prior_work,quant_collapsed,Gemma,this study,alpha_se_x5,0.043198827
+prior_work,quant_collapsed,Gemma,this study,alpha_tail_x20,88
+prior_work,quant_collapsed,Gemma,this study,alpha_tail_x5,258
+prior_work,quant_collapsed,Gemma,this study,alpha_x20,1.5908152
+prior_work,quant_collapsed,Gemma,this study,alpha_x5,1.6938759
+prior_work,quant_collapsed,Llama,RQ1,alpha_se_x20,0.061209446
+prior_work,quant_collapsed,Llama,RQ1,alpha_se_x5,0.037921632
+prior_work,quant_collapsed,Llama,RQ1,alpha_tail_x20,133
+prior_work,quant_collapsed,Llama,RQ1,alpha_tail_x5,556
+prior_work,quant_collapsed,Llama,RQ1,alpha_x20,1.7059018
+prior_work,quant_collapsed,Llama,RQ1,alpha_x5,1.8941789
+prior_work,quant_collapsed,Llama,this study,alpha_se_x20,0.061209446
+prior_work,quant_collapsed,Llama,this study,alpha_se_x5,0.037921632
+prior_work,quant_collapsed,Llama,this study,alpha_tail_x20,133
+prior_work,quant_collapsed,Llama,this study,alpha_tail_x5,556
+prior_work,quant_collapsed,Llama,this study,alpha_x20,1.7059018
+prior_work,quant_collapsed,Llama,this study,alpha_x5,1.8941789
+prior_work,quant_collapsed,Mistral,RQ1,alpha_se_x20,0.092879786
+prior_work,quant_collapsed,Mistral,RQ1,alpha_se_x5,0.044600588
+prior_work,quant_collapsed,Mistral,RQ1,alpha_tail_x20,107
+prior_work,quant_collapsed,Mistral,RQ1,alpha_tail_x5,398
+prior_work,quant_collapsed,Mistral,RQ1,alpha_x20,1.960756
+prior_work,quant_collapsed,Mistral,RQ1,alpha_x5,1.8897789
+prior_work,quant_collapsed,Mistral,this study,alpha_se_x20,0.092879786
+prior_work,quant_collapsed,Mistral,this study,alpha_se_x5,0.044600588
+prior_work,quant_collapsed,Mistral,this study,alpha_tail_x20,107
+prior_work,quant_collapsed,Mistral,this study,alpha_tail_x5,398
+prior_work,quant_collapsed,Mistral,this study,alpha_x20,1.960756
+prior_work,quant_collapsed,Mistral,this study,alpha_x5,1.8897789
+prior_work,quant_collapsed,Qwen,RQ1,alpha_se_x20,0.031802452
+prior_work,quant_collapsed,Qwen,RQ1,alpha_se_x5,0.023297143
+prior_work,quant_collapsed,Qwen,RQ1,alpha_tail_x20,270
+prior_work,quant_collapsed,Qwen,RQ1,alpha_tail_x5,866
+prior_work,quant_collapsed,Qwen,RQ1,alpha_x20,1.5225676
+prior_work,quant_collapsed,Qwen,RQ1,alpha_x5,1.6855855
+prior_work,quant_collapsed,Qwen,this study,alpha_se_x20,0.031802452
+prior_work,quant_collapsed,Qwen,this study,alpha_se_x5,0.023297143
+prior_work,quant_collapsed,Qwen,this study,alpha_tail_x20,270
+prior_work,quant_collapsed,Qwen,this study,alpha_tail_x5,866
+prior_work,quant_collapsed,Qwen,this study,alpha_x20,1.5225676
+prior_work,quant_collapsed,Qwen,this study,alpha_x5,1.6855855
+prior_work,quant_collapsed,base:Gemma-2-9B,this study,base_tree_holds_instruct,True
+prior_work,quant_collapsed,base:Gemma-2-9B,this study,base_tree_rank,34
+prior_work,quant_collapsed,base:Gemma-2-9B,this study,base_tree_size,3515
+prior_work,quant_collapsed,base:Llama-3.1-8B,this study,base_tree_holds_instruct,True
+prior_work,quant_collapsed,base:Llama-3.1-8B,this study,base_tree_rank,6
+prior_work,quant_collapsed,base:Llama-3.1-8B,this study,base_tree_size,16841
+prior_work,quant_collapsed,base:Mistral-7B,this study,base_tree_holds_instruct,False
+prior_work,quant_collapsed,base:Mistral-7B,this study,base_tree_rank,11
+prior_work,quant_collapsed,base:Mistral-7B,this study,base_tree_size,9649
+prior_work,quant_collapsed,base:Qwen2.5-7B,this study,base_tree_holds_instruct,True
+prior_work,quant_collapsed,base:Qwen2.5-7B,this study,base_tree_rank,5
+prior_work,quant_collapsed,base:Qwen2.5-7B,this study,base_tree_size,19756
+prior_work,quant_collapsed,whole network,this study,alpha_se_x20,0.015608779
+prior_work,quant_collapsed,whole network,this study,alpha_se_x5,0.0092154467
+prior_work,quant_collapsed,whole network,this study,alpha_tail_x20,2255
+prior_work,quant_collapsed,whole network,this study,alpha_tail_x5,7683
+prior_work,quant_collapsed,whole network,this study,alpha_x20,1.7412116
+prior_work,quant_collapsed,whole network,this study,alpha_x5,1.807759
+prior_work,quant_collapsed,whole network,this study,average_degree,1.9634585
+prior_work,quant_collapsed,whole network,this study,components,45272
+prior_work,quant_collapsed,whole network,this study,largest_component,388169
+prior_work,quant_collapsed,whole network,this study,largest_component_share,0.50391729
+prior_work,quant_collapsed,whole network,this study,largest_component_share_linked,0.52196124
+prior_work,quant_collapsed,whole network,this study,links,756229
+prior_work,quant_collapsed,whole network,this study,models,770303
+prior_work,quant_collapsed,whole network,this study,models_without_link,26629
+prior_work,quant_collapsed,whole network,this study,tree_largest,43577
+prior_work,quant_collapsed,whole network,this study,tree_largest_root,black-forest-labs/FLUX.1-dev
+prior_work,quant_collapsed,whole network,this study,tree_mean,38.788791
+prior_work,quant_collapsed,whole network,this study,tree_models_distinct,743674
+prior_work,quant_collapsed,whole network,this study,tree_models_summed,855448
+prior_work,quant_collapsed,whole network,this study,trees,22054
+prior_work,quant_collapsed,whole network,this study,trees_above_1000,114
+prior_work,quant_collapsed,whole network,this study,trees_at_most_10,18877
+prior_work,quant_collapsed,whole network,this study,trees_at_most_10_share,0.8559445
+prior_work,quant_collapsed,whole network,this study,trees_at_most_5,16660
+prior_work,quant_collapsed,whole network,this study,trees_at_most_5_share,0.75541852

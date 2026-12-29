@@ -1,0 +1,121 @@
+version,population,source,x_min,n_networks,alpha,lo,hi,se,n_tail,share_at_or_below_real,exponent_infinite_tree,provisional
+full,whole network,real,5,,1.9341656,,,0.0081057299,13282,,,False
+full,whole network,real,20,,1.8246484,,,0.014451955,3256,,,False
+full,four families pooled,real,5,,1.9401191,,,0.014044148,4481,,,False
+full,four families pooled,"M1, measured a",5,100,1.963165,1.9343211,1.9923042,,3871.5,0.06,2.0485952,False
+full,four families pooled,"M1, a = 1",5,100,2.5734743,2.5610557,2.5852226,,20778.5,0,3,False
+full,four families pooled,real,20,,1.7356763,,,0.02311437,1013,,,False
+full,four families pooled,"M1, measured a",20,100,1.9766594,1.9219006,2.0243657,,944,0,2.0485952,False
+full,four families pooled,"M1, a = 1",20,100,2.8284268,2.7733132,2.8826405,,1946,0,3,False
+full,Llama,real,5,,1.9987869,,,0.031568636,1001,,,False
+full,Llama,"M1, measured a",5,100,1.96941,1.9159852,2.0337548,,1054.5,0.82,2.0831055,False
+full,Llama,"M1, a = 1",5,100,2.551738,2.5159578,2.5915204,,3650.5,0,3,False
+full,Llama,real,20,,1.7697572,,,0.054026364,203,,,False
+full,Llama,"M1, measured a",20,100,1.984906,1.8951522,2.1046692,,252,0,2.0831055,False
+full,Llama,"M1, a = 1",20,100,2.8321412,2.7238778,2.9588681,,350.5,0,3,False
+full,Mistral,real,5,,2.0357747,,,0.036348568,812,,,False
+full,Mistral,"M1, measured a",5,100,1.9812988,1.9337888,2.0411593,,660,0.97,2.1100817,False
+full,Mistral,"M1, a = 1",5,100,2.5400352,2.4926341,2.5780761,,1774.5,0,3,False
+full,Mistral,real,20,,1.9393749,,,0.073577519,163,,,False
+full,Mistral,"M1, measured a",20,100,2.0376283,1.9071676,2.1793606,,156.5,0.05,2.1100817,False
+full,Mistral,"M1, a = 1",20,100,2.8160878,2.6735698,2.9963316,,173.5,0,3,False
+full,Qwen,real,5,,1.8866707,,,0.019655321,2035,,,False
+full,Qwen,"M1, measured a",5,100,1.9468311,1.9039404,1.995197,,1458,0,2.0298902,False
+full,Qwen,"M1, a = 1",5,100,2.5845192,2.5624422,2.6043408,,11860.5,0,3,False
+full,Qwen,real,20,,1.693775,,,0.03087258,505,,,False
+full,Qwen,"M1, measured a",20,100,1.9476878,1.8775819,2.0429816,,360.5,0,2.0298902,False
+full,Qwen,"M1, a = 1",20,100,2.85647,2.7765945,2.9109681,,1091,0,3,False
+full,Gemma,real,5,,1.9241987,,,0.036733601,633,,,False
+full,Gemma,"M1, measured a",5,100,1.9302284,1.8404391,2.0231901,,379,0.46,2.0244712,False
+full,Gemma,"M1, a = 1",5,100,2.584065,2.5545509,2.6201491,,3629,0,3,False
+full,Gemma,real,20,,1.6703701,,,0.056256205,142,,,False
+full,Gemma,"M1, measured a",20,100,1.9099285,1.7841703,2.0627901,,95,0,2.0244712,False
+full,Gemma,"M1, a = 1",20,100,2.8532545,2.7233742,2.9845376,,331,0,3,False
+full,base:Llama-3.1-8B,real,5,,2.1439088,,,0.068730816,277,,,False
+full,base:Llama-3.1-8B,real,20,,,,,,45,,,False
+full,base:Mistral-7B,real,5,,1.9876995,,,0.073415127,181,,,False
+full,base:Mistral-7B,real,20,,,,,,29,,,False
+full,base:Qwen2.5-7B,real,5,,1.9747163,,,0.068751187,201,,,False
+full,base:Qwen2.5-7B,real,20,,,,,,36,,,False
+full,base:Gemma-2-9B,real,5,,2.0693968,,,0.098865768,117,,,False
+full,base:Gemma-2-9B,real,20,,,,,,26,,,False
+no_swarm,whole network,real,5,,1.9360559,,,0.0081221321,13282,,,False
+no_swarm,whole network,real,20,,1.8304084,,,0.0145529,3256,,,False
+no_swarm,four families pooled,real,5,,1.9456224,,,0.01412636,4481,,,False
+no_swarm,four families pooled,"M1, measured a",5,100,1.9943167,1.9684488,2.0119497,,4978,0,2.0948941,False
+no_swarm,four families pooled,"M1, a = 1",5,100,2.5438297,2.5323768,2.5593215,,15911.5,0,3,False
+no_swarm,four families pooled,real,20,,1.7506056,,,0.023583435,1013,,,False
+no_swarm,four families pooled,"M1, measured a",20,100,2.0286178,1.9766669,2.0664556,,1157,0,2.0948941,False
+no_swarm,four families pooled,"M1, a = 1",20,100,2.8224027,2.7664269,2.8885881,,1562.5,0,3,False
+no_swarm,Llama,real,5,,1.9987869,,,0.031568636,1001,,,False
+no_swarm,Llama,"M1, measured a",5,100,1.9694459,1.9186433,2.02064,,1055.5,0.86,2.0831055,False
+no_swarm,Llama,"M1, a = 1",5,100,2.5506422,2.5231655,2.5850834,,3649,0,3,False
+no_swarm,Llama,real,20,,1.7697572,,,0.054026364,203,,,False
+no_swarm,Llama,"M1, measured a",20,100,1.9835312,1.8935863,2.1060495,,257,0,2.0831055,False
+no_swarm,Llama,"M1, a = 1",20,100,2.838938,2.7241918,2.9958261,,351.5,0,3,False
+no_swarm,Mistral,real,5,,2.0357747,,,0.036348568,812,,,False
+no_swarm,Mistral,"M1, measured a",5,100,1.9876841,1.9251441,2.0538224,,662,0.93,2.1100817,False
+no_swarm,Mistral,"M1, a = 1",5,100,2.5418337,2.503278,2.585048,,1781.5,0,3,False
+no_swarm,Mistral,real,20,,1.9393749,,,0.073577519,163,,,False
+no_swarm,Mistral,"M1, measured a",20,100,2.0288746,1.9217369,2.1947231,,156,0.09,2.1100817,False
+no_swarm,Mistral,"M1, a = 1",20,100,2.8416322,2.6930248,3,,174,0,3,False
+no_swarm,Qwen,real,5,,1.8939199,,,0.019816018,2035,,,False
+no_swarm,Qwen,"M1, measured a",5,100,1.9755989,1.944784,2.0047928,,2530.5,0,2.08812,False
+no_swarm,Qwen,"M1, a = 1",5,100,2.5494356,2.5282854,2.5701372,,8458.5,0,3,False
+no_swarm,Qwen,real,20,,1.7118984,,,0.031679062,505,,,False
+no_swarm,Qwen,"M1, measured a",20,100,2.0050057,1.9510351,2.0680043,,609.5,0,2.08812,False
+no_swarm,Qwen,"M1, a = 1",20,100,2.8388292,2.764954,2.921348,,827.5,0,3,False
+no_swarm,Gemma,real,5,,1.9363361,,,0.037216019,633,,,False
+no_swarm,Gemma,"M1, measured a",5,100,1.9701886,1.9355257,2.031001,,675.5,0.04,2.1006144,False
+no_swarm,Gemma,"M1, a = 1",5,100,2.5408018,2.4921233,2.5781791,,2034,0,3,False
+no_swarm,Gemma,real,20,,1.6996215,,,0.058710932,142,,,False
+no_swarm,Gemma,"M1, measured a",20,100,1.9852205,1.889649,2.1264389,,162,0,2.1006144,False
+no_swarm,Gemma,"M1, a = 1",20,100,2.8270838,2.6618514,2.9996909,,200,0,3,False
+no_swarm,base:Llama-3.1-8B,real,5,,2.1439088,,,0.068730816,277,,,False
+no_swarm,base:Llama-3.1-8B,real,20,,,,,,45,,,False
+no_swarm,base:Mistral-7B,real,5,,1.9876995,,,0.073415127,181,,,False
+no_swarm,base:Mistral-7B,real,20,,,,,,29,,,False
+no_swarm,base:Qwen2.5-7B,real,5,,1.9747163,,,0.068751187,201,,,False
+no_swarm,base:Qwen2.5-7B,real,20,,,,,,36,,,False
+no_swarm,base:Gemma-2-9B,real,5,,2.0693968,,,0.098865768,117,,,False
+no_swarm,base:Gemma-2-9B,real,20,,,,,,26,,,False
+quant_collapsed,whole network,real,5,,1.807759,,,0.0092154467,7683,,,False
+quant_collapsed,whole network,real,20,,1.7412116,,,0.015608779,2255,,,False
+quant_collapsed,four families pooled,real,5,,1.7684152,,,0.016856725,2078,,,False
+quant_collapsed,four families pooled,"M1, measured a",5,100,1.9013944,1.857137,1.947943,,1684,0,2.0225609,False
+quant_collapsed,four families pooled,"M1, a = 1",5,100,2.5750059,2.5567498,2.5883255,,16671.5,0,3,False
+quant_collapsed,four families pooled,real,20,,1.619427,,,0.025330252,598,,,False
+quant_collapsed,four families pooled,"M1, measured a",20,100,1.8722981,1.8151606,1.9555056,,442,0,2.0225609,False
+quant_collapsed,four families pooled,"M1, a = 1",20,100,2.8255828,2.7648348,2.8850851,,1573,0,3,False
+quant_collapsed,Llama,real,5,,1.8941789,,,0.037921632,556,,,False
+quant_collapsed,Llama,"M1, measured a",5,100,1.8952975,1.8377062,1.9435336,,564,0.49,2.0470375,False
+quant_collapsed,Llama,"M1, a = 1",5,100,2.5370277,2.5060393,2.5755166,,2870.5,0,3,False
+quant_collapsed,Llama,real,20,,1.7059018,,,0.061209446,133,,,False
+quant_collapsed,Llama,"M1, measured a",20,100,1.930779,1.8100551,2.0629636,,152,0,2.0470375,False
+quant_collapsed,Llama,"M1, a = 1",20,100,2.8479585,2.6979495,2.9826711,,284,0,3,False
+quant_collapsed,Mistral,real,5,,1.8897789,,,0.044600588,398,,,False
+quant_collapsed,Mistral,"M1, measured a",5,100,1.9233048,1.8624116,1.9929571,,371.5,0.13,2.0726089,False
+quant_collapsed,Mistral,"M1, a = 1",5,100,2.5298183,2.484821,2.5958898,,1262.5,0,3,False
+quant_collapsed,Mistral,real,20,,1.960756,,,0.092879786,107,,,False
+quant_collapsed,Mistral,"M1, measured a",20,100,1.9652533,1.8537237,2.1352952,,97,0.45,2.0726089,False
+quant_collapsed,Mistral,"M1, a = 1",20,100,2.851503,2.6899879,3,,125.5,0,3,False
+quant_collapsed,Qwen,real,5,,1.6855855,,,0.023297143,866,,,False
+quant_collapsed,Qwen,"M1, measured a",5,100,1.9032602,1.845783,1.9738109,,521,0,2.0106443,False
+quant_collapsed,Qwen,"M1, a = 1",5,100,2.5810029,2.5565761,2.5976691,,9666,0,3,False
+quant_collapsed,Qwen,real,20,,1.5225676,,,0.031802452,270,,,False
+quant_collapsed,Qwen,"M1, measured a",20,100,1.8721159,1.7326188,2.0173758,,135.5,0,2.0106443,False
+quant_collapsed,Qwen,"M1, a = 1",20,100,2.8599165,2.7941786,2.9246438,,897,0,3,False
+quant_collapsed,Gemma,real,5,,1.6938759,,,0.043198827,258,,,False
+quant_collapsed,Gemma,"M1, measured a",5,100,1.882605,1.7791366,2.020478,,183.5,0,2.012345,False
+quant_collapsed,Gemma,"M1, a = 1",5,100,2.5836657,2.5550971,2.6196785,,3003,0,3,False
+quant_collapsed,Gemma,real,20,,1.5908152,,,0.062981114,88,,,False
+quant_collapsed,Gemma,"M1, measured a",20,100,1.8549341,1.7173592,2.0099332,,48,0,2.012345,False
+quant_collapsed,Gemma,"M1, a = 1",20,100,2.8709087,2.7238023,3,,276,0,3,False
+quant_collapsed,base:Llama-3.1-8B,real,5,,2.0527735,,,0.09269154,129,,,False
+quant_collapsed,base:Llama-3.1-8B,real,20,,,,,,27,,,False
+quant_collapsed,base:Mistral-7B,real,5,,1.7807256,,,0.079270673,97,,,False
+quant_collapsed,base:Mistral-7B,real,20,,,,,,21,,,False
+quant_collapsed,base:Qwen2.5-7B,real,5,,1.833446,,,0.082930977,101,,,False
+quant_collapsed,base:Qwen2.5-7B,real,20,,,,,,21,,,False
+quant_collapsed,base:Gemma-2-9B,real,5,,1.9038615,,,0.11125766,66,,,False
+quant_collapsed,base:Gemma-2-9B,real,20,,,,,,22,,,False

@@ -1,0 +1,292 @@
+quantity,definition,source,version,population,x_min,value,unit,snapshot,note
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,whole network,5,1.9341656,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,whole network,5,0.0081057299,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,whole network,5,13282,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,whole network,20,1.8246484,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,whole network,20,0.014451955,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,whole network,20,3256,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Llama,5,1.9987869,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Llama,5,0.031568636,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Llama,5,1001,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Llama,20,1.7697572,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Llama,20,0.054026364,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Llama,20,203,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Mistral,5,2.0357747,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Mistral,5,0.036348568,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Mistral,5,812,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Mistral,20,1.9393749,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Mistral,20,0.073577519,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Mistral,20,163,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Qwen,5,1.8866707,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Qwen,5,0.019655321,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Qwen,5,2035,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Qwen,20,1.693775,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Qwen,20,0.03087258,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Qwen,20,505,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Gemma,5,1.9241987,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Gemma,5,0.036733601,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Gemma,5,633,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,full,Gemma,20,1.6703701,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,full,Gemma,20,0.056256205,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,full,Gemma,20,142,models,5 November 2026,shared fit: agreed within the team
+models,models of the network,this study,full,whole network,,968595,models,5 November 2026,
+links,parent to child links of the network,this study,full,whole network,,954611,links,5 November 2026,
+average_degree,twice the links over the models,this study,full,whole network,,1.9711252,links per model,5 November 2026,
+components,groups of models joined by links in either direction; a model without a link is one,this study,full,whole network,,45272,components,5 November 2026,
+largest_component,models of the largest connected component,this study,full,whole network,,491262,models,5 November 2026,
+largest_component_share,models of the largest connected component over all models,this study,full,whole network,,0.50719031,share,5 November 2026,
+largest_component_share_linked,models of the largest connected component over the models with at least one link,this study,full,whole network,,0.50850489,share,5 November 2026,
+models_without_link,models with neither a parent nor a child,this study,full,whole network,,2504,models,5 November 2026,
+trees,models without a parent that have a child: each is the root of one tree (a cluster of Chen et al.),this study,full,whole network,,46179,trees,5 November 2026,
+tree_mean,"models per tree, the root included; a model below two roots counts in both",this study,full,whole network,,26.040949,models,5 November 2026,
+tree_largest,"models of the largest tree, the root included",this study,full,whole network,,43714,models,5 November 2026,
+trees_at_most_5,"trees with at most 5 models, the root included",this study,full,whole network,,38193,trees,5 November 2026,
+trees_at_most_5_share,trees with at most 5 models over all trees,this study,full,whole network,,0.82706425,share,5 November 2026,
+trees_at_most_10,"trees with at most 10 models, the root included",this study,full,whole network,,41695,trees,5 November 2026,
+trees_at_most_10_share,trees with at most 10 models over all trees,this study,full,whole network,,0.90289959,share,5 November 2026,
+trees_above_1000,"trees with more than 1,000 models, the root included",this study,full,whole network,,202,trees,5 November 2026,
+tree_models_summed,sum of the tree sizes; a model below two roots counts in both,this study,full,whole network,,1202545,models,5 November 2026,
+tree_models_distinct,models that are in at least one tree,this study,full,whole network,,966091,models,5 November 2026,
+tree_largest_root,id of the root of the largest tree (equal sizes are ordered by id),this study,full,whole network,,black-forest-labs/FLUX.1-dev,model id,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,full,base:Llama-3.1-8B,,21946,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,full,base:Llama-3.1-8B,,6,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,full,base:Llama-3.1-8B,,True,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,full,base:Mistral-7B,,11602,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,full,base:Mistral-7B,,8,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,full,base:Mistral-7B,,False,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,full,base:Qwen2.5-7B,,23266,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,full,base:Qwen2.5-7B,,5,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,full,base:Qwen2.5-7B,,True,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,full,base:Gemma-2-9B,,5189,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,full,base:Gemma-2-9B,,30,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,full,base:Gemma-2-9B,,True,True or False,5 November 2026,
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Llama,5,1.9987869,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Llama,5,0.031568636,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Llama,5,1001,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Llama,20,1.7697572,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Llama,20,0.054026364,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Llama,20,203,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Mistral,5,2.0357747,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Mistral,5,0.036348568,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Mistral,5,812,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Mistral,20,1.9393749,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Mistral,20,0.073577519,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Mistral,20,163,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Qwen,5,1.8866707,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Qwen,5,0.019655321,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Qwen,5,2035,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Qwen,20,1.693775,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Qwen,20,0.03087258,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Qwen,20,505,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Gemma,5,1.9241987,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Gemma,5,0.036733601,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Gemma,5,633,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,full,Gemma,20,1.6703701,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,full,Gemma,20,0.056256205,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,full,Gemma,20,142,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,whole network,5,1.9360559,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,whole network,5,0.0081221321,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,whole network,5,13282,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,whole network,20,1.8304084,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,whole network,20,0.0145529,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,whole network,20,3256,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Llama,5,1.9987869,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Llama,5,0.031568636,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Llama,5,1001,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Llama,20,1.7697572,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Llama,20,0.054026364,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Llama,20,203,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Mistral,5,2.0357747,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Mistral,5,0.036348568,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Mistral,5,812,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Mistral,20,1.9393749,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Mistral,20,0.073577519,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Mistral,20,163,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Qwen,5,1.8939199,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Qwen,5,0.019816018,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Qwen,5,2035,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Qwen,20,1.7118984,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Qwen,20,0.031679062,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Qwen,20,505,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Gemma,5,1.9363361,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Gemma,5,0.037216019,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Gemma,5,633,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,no_swarm,Gemma,20,1.6996215,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,no_swarm,Gemma,20,0.058710932,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,no_swarm,Gemma,20,142,models,5 November 2026,shared fit: agreed within the team
+models,models of the network,this study,no_swarm,whole network,,865960,models,5 November 2026,
+links,parent to child links of the network,this study,no_swarm,whole network,,851976,links,5 November 2026,
+average_degree,twice the links over the models,this study,no_swarm,whole network,,1.9677029,links per model,5 November 2026,
+components,groups of models joined by links in either direction; a model without a link is one,this study,no_swarm,whole network,,45272,components,5 November 2026,
+largest_component,models of the largest connected component,this study,no_swarm,whole network,,451706,models,5 November 2026,
+largest_component_share,models of the largest connected component over all models,this study,no_swarm,whole network,,0.52162456,share,5 November 2026,
+largest_component_share_linked,models of the largest connected component over the models with at least one link,this study,no_swarm,whole network,,0.52313725,share,5 November 2026,
+models_without_link,models with neither a parent nor a child,this study,no_swarm,whole network,,2504,models,5 November 2026,
+trees,models without a parent that have a child: each is the root of one tree (a cluster of Chen et al.),this study,no_swarm,whole network,,46179,trees,5 November 2026,
+tree_mean,"models per tree, the root included; a model below two roots counts in both",this study,no_swarm,whole network,,23.818402,models,5 November 2026,
+tree_largest,"models of the largest tree, the root included",this study,no_swarm,whole network,,43714,models,5 November 2026,
+trees_at_most_5,"trees with at most 5 models, the root included",this study,no_swarm,whole network,,38193,trees,5 November 2026,
+trees_at_most_5_share,trees with at most 5 models over all trees,this study,no_swarm,whole network,,0.82706425,share,5 November 2026,
+trees_at_most_10,"trees with at most 10 models, the root included",this study,no_swarm,whole network,,41695,trees,5 November 2026,
+trees_at_most_10_share,trees with at most 10 models over all trees,this study,no_swarm,whole network,,0.90289959,share,5 November 2026,
+trees_above_1000,"trees with more than 1,000 models, the root included",this study,no_swarm,whole network,,197,trees,5 November 2026,
+tree_models_summed,sum of the tree sizes; a model below two roots counts in both,this study,no_swarm,whole network,,1099910,models,5 November 2026,
+tree_models_distinct,models that are in at least one tree,this study,no_swarm,whole network,,863456,models,5 November 2026,
+tree_largest_root,id of the root of the largest tree (equal sizes are ordered by id),this study,no_swarm,whole network,,black-forest-labs/FLUX.1-dev,model id,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,no_swarm,base:Llama-3.1-8B,,21946,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,no_swarm,base:Llama-3.1-8B,,3,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,no_swarm,base:Llama-3.1-8B,,True,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,no_swarm,base:Mistral-7B,,11602,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,no_swarm,base:Mistral-7B,,5,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,no_swarm,base:Mistral-7B,,False,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,no_swarm,base:Qwen2.5-7B,,23266,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,no_swarm,base:Qwen2.5-7B,,2,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,no_swarm,base:Qwen2.5-7B,,True,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,no_swarm,base:Gemma-2-9B,,5189,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,no_swarm,base:Gemma-2-9B,,25,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,no_swarm,base:Gemma-2-9B,,True,True or False,5 November 2026,
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Llama,5,1.9987869,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Llama,5,0.031568636,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Llama,5,1001,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Llama,20,1.7697572,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Llama,20,0.054026364,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Llama,20,203,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Mistral,5,2.0357747,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Mistral,5,0.036348568,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Mistral,5,812,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Mistral,20,1.9393749,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Mistral,20,0.073577519,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Mistral,20,163,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Qwen,5,1.8939199,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Qwen,5,0.019816018,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Qwen,5,2035,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Qwen,20,1.7118984,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Qwen,20,0.031679062,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Qwen,20,505,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Gemma,5,1.9363361,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Gemma,5,0.037216019,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Gemma,5,633,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,no_swarm,Gemma,20,1.6996215,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,no_swarm,Gemma,20,0.058710932,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,no_swarm,Gemma,20,142,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,whole network,5,1.807759,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,whole network,5,0.0092154467,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,whole network,5,7683,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,whole network,20,1.7412116,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,whole network,20,0.015608779,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,whole network,20,2255,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Llama,5,1.8941789,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Llama,5,0.037921632,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Llama,5,556,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Llama,20,1.7059018,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Llama,20,0.061209446,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Llama,20,133,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Mistral,5,1.8897789,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Mistral,5,0.044600588,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Mistral,5,398,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Mistral,20,1.960756,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Mistral,20,0.092879786,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Mistral,20,107,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Qwen,5,1.6855855,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Qwen,5,0.023297143,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Qwen,5,866,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Qwen,20,1.5225676,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Qwen,20,0.031802452,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Qwen,20,270,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Gemma,5,1.6938759,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Gemma,5,0.043198827,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Gemma,5,258,models,5 November 2026,shared fit: agreed within the team
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,this study,quant_collapsed,Gemma,20,1.5908152,exponent,5 November 2026,shared fit: agreed within the team
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",this study,quant_collapsed,Gemma,20,0.062981114,exponent,5 November 2026,shared fit: agreed within the team
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,this study,quant_collapsed,Gemma,20,88,models,5 November 2026,shared fit: agreed within the team
+models,models of the network,this study,quant_collapsed,whole network,,770303,models,5 November 2026,
+links,parent to child links of the network,this study,quant_collapsed,whole network,,756229,links,5 November 2026,
+average_degree,twice the links over the models,this study,quant_collapsed,whole network,,1.9634585,links per model,5 November 2026,
+components,groups of models joined by links in either direction; a model without a link is one,this study,quant_collapsed,whole network,,45272,components,5 November 2026,
+largest_component,models of the largest connected component,this study,quant_collapsed,whole network,,388169,models,5 November 2026,
+largest_component_share,models of the largest connected component over all models,this study,quant_collapsed,whole network,,0.50391729,share,5 November 2026,
+largest_component_share_linked,models of the largest connected component over the models with at least one link,this study,quant_collapsed,whole network,,0.52196124,share,5 November 2026,
+models_without_link,models with neither a parent nor a child,this study,quant_collapsed,whole network,,26629,models,5 November 2026,
+trees,models without a parent that have a child: each is the root of one tree (a cluster of Chen et al.),this study,quant_collapsed,whole network,,22054,trees,5 November 2026,
+tree_mean,"models per tree, the root included; a model below two roots counts in both",this study,quant_collapsed,whole network,,38.788791,models,5 November 2026,
+tree_largest,"models of the largest tree, the root included",this study,quant_collapsed,whole network,,43577,models,5 November 2026,
+trees_at_most_5,"trees with at most 5 models, the root included",this study,quant_collapsed,whole network,,16660,trees,5 November 2026,
+trees_at_most_5_share,trees with at most 5 models over all trees,this study,quant_collapsed,whole network,,0.75541852,share,5 November 2026,
+trees_at_most_10,"trees with at most 10 models, the root included",this study,quant_collapsed,whole network,,18877,trees,5 November 2026,
+trees_at_most_10_share,trees with at most 10 models over all trees,this study,quant_collapsed,whole network,,0.8559445,share,5 November 2026,
+trees_above_1000,"trees with more than 1,000 models, the root included",this study,quant_collapsed,whole network,,114,trees,5 November 2026,
+tree_models_summed,sum of the tree sizes; a model below two roots counts in both,this study,quant_collapsed,whole network,,855448,models,5 November 2026,
+tree_models_distinct,models that are in at least one tree,this study,quant_collapsed,whole network,,743674,models,5 November 2026,
+tree_largest_root,id of the root of the largest tree (equal sizes are ordered by id),this study,quant_collapsed,whole network,,black-forest-labs/FLUX.1-dev,model id,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,quant_collapsed,base:Llama-3.1-8B,,16841,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,quant_collapsed,base:Llama-3.1-8B,,6,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,quant_collapsed,base:Llama-3.1-8B,,True,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,quant_collapsed,base:Mistral-7B,,9649,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,quant_collapsed,base:Mistral-7B,,11,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,quant_collapsed,base:Mistral-7B,,False,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,quant_collapsed,base:Qwen2.5-7B,,19756,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,quant_collapsed,base:Qwen2.5-7B,,5,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,quant_collapsed,base:Qwen2.5-7B,,True,True or False,5 November 2026,
+base_tree_size,"models below the matched base model, itself included",this study,quant_collapsed,base:Gemma-2-9B,,3515,models,5 November 2026,
+base_tree_rank,"place of that tree among all trees, largest first, equal sizes by id",this study,quant_collapsed,base:Gemma-2-9B,,34,rank,5 November 2026,
+base_tree_holds_instruct,whether the paired instruct model is below the base model,this study,quant_collapsed,base:Gemma-2-9B,,True,True or False,5 November 2026,
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Llama,5,1.8941789,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Llama,5,0.037921632,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Llama,5,556,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Llama,20,1.7059018,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Llama,20,0.061209446,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Llama,20,133,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Mistral,5,1.8897789,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Mistral,5,0.044600588,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Mistral,5,398,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Mistral,20,1.960756,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Mistral,20,0.092879786,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Mistral,20,107,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Qwen,5,1.6855855,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Qwen,5,0.023297143,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Qwen,5,866,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Qwen,20,1.5225676,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Qwen,20,0.031802452,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Qwen,20,270,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Gemma,5,1.6938759,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Gemma,5,0.043198827,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Gemma,5,258,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,RQ1,quant_collapsed,Gemma,20,1.5908152,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",RQ1,quant_collapsed,Gemma,20,0.062981114,exponent,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,RQ1,quant_collapsed,Gemma,20,88,models,5 November 2026,results/rq1/xmin_sensitivity.csv at commit 7faadf3
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,Wei et al. 2026,,whole network,5,1.92,exponent,3 February 2026,section 4.1
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",Wei et al. 2026,,whole network,5,not reported,exponent,3 February 2026,
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,Wei et al. 2026,,whole network,5,not reported,models,3 February 2026,
+goodness_of_fit_d,largest distance between the fitted and the observed distribution of the tail,Wei et al. 2026,,whole network,5,0.0198,distance,3 February 2026,section 4.1
+models,models of the network,Wei et al. 2026,,whole network,,685139,models,3 February 2026,section 4.1
+links,parent to child links of the network,Wei et al. 2026,,whole network,,682785,links,3 February 2026,section 4.1
+average_degree,twice the links over the models,Wei et al. 2026,,whole network,,1.99,links per model,3 February 2026,section 4.1
+components,groups of models joined by links in either direction; a model without a link is one,Wei et al. 2026,,whole network,,29362,components,3 February 2026,section 4.1
+largest_component,models of the largest connected component,Wei et al. 2026,,whole network,,299490,models,3 February 2026,section 4.1
+largest_component_share,models of the largest connected component over all models,Wei et al. 2026,,whole network,,0.437,share,3 February 2026,section 4.1
+trees,models without a parent that have a child: each is the root of one tree (a cluster of Chen et al.),Wei et al. 2026,,whole network,,not reported,trees,3 February 2026,
+tree_mean,"models per tree, the root included; a model below two roots counts in both",Wei et al. 2026,,whole network,,not reported,models,3 February 2026,
+tree_largest,"models of the largest tree, the root included",Wei et al. 2026,,whole network,,not reported,models,3 February 2026,
+trees_at_most_5,"trees with at most 5 models, the root included",Wei et al. 2026,,whole network,,not reported,trees,3 February 2026,
+trees_at_most_5_share,trees with at most 5 models over all trees,Wei et al. 2026,,whole network,,not reported,share,3 February 2026,
+trees_at_most_10,"trees with at most 10 models, the root included",Wei et al. 2026,,whole network,,not reported,trees,3 February 2026,
+trees_at_most_10_share,trees with at most 10 models over all trees,Wei et al. 2026,,whole network,,not reported,share,3 February 2026,
+trees_above_1000,"trees with more than 1,000 models, the root included",Wei et al. 2026,,whole network,,not reported,trees,3 February 2026,
+alpha,exponent of a discrete power law fitted to the children counts of at least 1 with x_min fixed,Chen et al. 2026,,whole network,not reported,not reported,exponent,25 June 2025,
+alpha_se,"standard error of that exponent, (alpha - 1) / sqrt(models in the tail)",Chen et al. 2026,,whole network,not reported,not reported,exponent,25 June 2025,
+alpha_tail,models with at least x_min children; a count equal to x_min is in the tail,Chen et al. 2026,,whole network,not reported,not reported,models,25 June 2025,
+goodness_of_fit_d,largest distance between the fitted and the observed distribution of the tail,Chen et al. 2026,,whole network,not reported,not reported,distance,25 June 2025,
+models,models of the network,Chen et al. 2026,,whole network,,not compared,models,25 June 2025,
+links,parent to child links of the network,Chen et al. 2026,,whole network,,not compared,links,25 June 2025,
+average_degree,twice the links over the models,Chen et al. 2026,,whole network,,not compared,links per model,25 June 2025,
+components,groups of models joined by links in either direction; a model without a link is one,Chen et al. 2026,,whole network,,not reported,components,25 June 2025,
+largest_component,models of the largest connected component,Chen et al. 2026,,whole network,,not reported,models,25 June 2025,
+largest_component_share,models of the largest connected component over all models,Chen et al. 2026,,whole network,,not reported,share,25 June 2025,
+trees,models without a parent that have a child: each is the root of one tree (a cluster of Chen et al.),Chen et al. 2026,,whole network,,25184,trees,25 June 2025,section 4.3.1
+tree_mean,"models per tree, the root included; a model below two roots counts in both",Chen et al. 2026,,whole network,,29,models,25 June 2025,section 4.3.1
+tree_largest,"models of the largest tree, the root included",Chen et al. 2026,,whole network,,32554,models,25 June 2025,section 4.3.1
+trees_at_most_5,"trees with at most 5 models, the root included",Chen et al. 2026,,whole network,,20208,trees,25 June 2025,section 4.3.1
+trees_at_most_5_share,trees with at most 5 models over all trees,Chen et al. 2026,,whole network,,0.802,share,25 June 2025,section 4.3.1
+trees_at_most_10,"trees with at most 10 models, the root included",Chen et al. 2026,,whole network,,22271,trees,25 June 2025,section 4.3.1
+trees_at_most_10_share,trees with at most 10 models over all trees,Chen et al. 2026,,whole network,,0.884,share,25 June 2025,section 4.3.1
+trees_above_1000,"trees with more than 1,000 models, the root included",Chen et al. 2026,,whole network,,117,trees,25 June 2025,section 4.3.1

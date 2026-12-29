@@ -1,0 +1,175 @@
+{
+  "LICENCE_RULE": "Licence is the first license: tag of the node's model record, matched lower-cased. permissive: apache*, mit, bsd*, plain cc-by-N.N; family: llama*, gemma*, qwen*, other; non_commercial: cc-by-nc*; none: no license tag or no record (licence_source tells no_tag and no_record apart); rest: everything else, including cc-by-sa*, cc-by-nd*, cc0*, unlicense and openrail. Licence scheme literal: D-10's lists as written.",
+  "LINE_RULE": "Name rule (scheme three, research recommendation with the Qwen3.x/QwQ/Magistral/Devstral fix of 2026-12-09): an official node, with its repo name split on - _ . and spaces and lower-cased, is instruct when the name has an instruct token (instruct, it, chat, thinking, reasoning, assistant); else base when it has a base token (base, pt); else other when it has an other token (guard, embedding, reranker, image, tts, asr, audio, omni); else instruct when it has a post-trained token (qwq, magistral, devstral); else other when the repo name starts with qwen3 or qwen3.N followed by - or the end, every Qwen3.x release of every minor version, quantised and format copies (FP8, GGUF, AWQ, GPTQ, MLX, MTP) included, because the pretrained Qwen3.x releases are published with a -Base name; else base. Official nodes keep their name-rule label; a merge node (an incoming merge edge or two or more distinct parents) whose official ancestors carry two or more line classes is mixed, whatever the distances; any other node takes the line of its nearest official ancestor along parent -> child edges, and equally near ancestors of two lines make it mixed; a node with no official ancestor is unknown.",
+  "SIZE_RULE": "Size class on total params from the frozen size table: <1B, 1-3B, 3-9B, 9-20B, 20-40B, >=40B with left-closed edges 1e9, 3e9, 9e9, 20e9, 40e9; unknown without params. size_class_active reclasses by params_active where present (mixture-of-experts models); is_moe is carried from the size table.",
+  "UPLOADER_RULE": "Uploader type is read per author on the full network and applied to every node of the author, first match: official (the author has a node the frozen official list marks official), quantiser (at least 50% of the author's nodes have an incoming quantized edge), bulk (at least 100 nodes), regular (2 to 99 nodes), single (1 node). n_uploads is the author's node count, quant_share the quantized share.",
+  "counts": {
+    "licence_class": {
+      "family": 125459,
+      "non_commercial": 17101,
+      "none": 371710,
+      "permissive": 417787,
+      "rest": 36538
+    },
+    "licence_departure": {
+      "cc-by-nd": {
+        "literal": "rest",
+        "n_nodes": 78,
+        "wide": "rest"
+      },
+      "cc-by-sa": {
+        "literal": "rest",
+        "n_nodes": 2207,
+        "wide": "permissive"
+      },
+      "cc0": {
+        "literal": "rest",
+        "n_nodes": 272,
+        "wide": "permissive"
+      },
+      "unlicense": {
+        "literal": "rest",
+        "n_nodes": 122,
+        "wide": "permissive"
+      }
+    },
+    "licence_source": {
+      "no_record": 45574,
+      "no_tag": 326136,
+      "tag": 596885
+    },
+    "line": {
+      "base": 182026,
+      "instruct": 162914,
+      "mixed": 10678,
+      "other": 63440,
+      "unknown": 549537
+    },
+    "lines": {
+      "base": 182026,
+      "distance_quartiles": {
+        "max": 14.0,
+        "median": 1.0,
+        "min": 1.0,
+        "q1": 1.0,
+        "q3": 2.0
+      },
+      "instruct": 162914,
+      "mixed": 10678,
+      "n_below_mixed": 7213,
+      "n_merge": 18628,
+      "n_merge_by_parents": 16474,
+      "n_merge_by_rel": 17336,
+      "n_merge_one_line": 3728,
+      "n_merge_unknown": 7443,
+      "n_mixed_merge": 7457,
+      "n_mixed_merge_same_parent_line": 858,
+      "n_mixed_tie": 3221,
+      "other": 63440,
+      "seeds": {
+        "base": 178,
+        "instruct": 345,
+        "other": 123
+      },
+      "unknown": 549537
+    },
+    "n_nodes": 968595,
+    "n_size_reclassed": 13319,
+    "size_class": {
+      "1-3B": 163211,
+      "20-40B": 57774,
+      "3-9B": 295282,
+      "9-20B": 108663,
+      "<1B": 275503,
+      ">=40B": 28523,
+      "unknown": 39639
+    },
+    "size_class_active": {
+      "1-3B": 164168,
+      "20-40B": 48326,
+      "3-9B": 305341,
+      "9-20B": 109213,
+      "<1B": 275497,
+      ">=40B": 26411,
+      "unknown": 39639
+    },
+    "uploader_type": {
+      "bulk": 325066,
+      "official": 950,
+      "quantiser": 198121,
+      "regular": 364111,
+      "single": 80347
+    }
+  },
+  "edges_csv_md5": "7badbaae00a7e6525116ae6ceff150d0",
+  "freeze_date": "2026-12-09",
+  "licence_scheme": "literal",
+  "line_scheme": "three",
+  "loader": "load.load_tables(\"full\")",
+  "manifest_md5": "2c5880de5623fc62d9d8372a8bf638da",
+  "models_jsonl_md5": "8776a5137bdf2804230eaea9c79ebf43",
+  "nodes_csv_md5": "97c0069fbefe46d4828599f3659633a9",
+  "note": "Derived once from the frozen v1 files before any fitness number on the real data (D-10, D-11); the model records are read by freeze_groups.py only. A different definition is a labelled secondary table, never a replacement of this one.",
+  "official_csv_md5": "01d6d1243b17a5a6a1990ad15b636fac",
+  "parquet_md5": "db6b8cbafde6f75a96a4985efb9e226e",
+  "parquet_name": "groups.parquet",
+  "read": {
+    "n_duplicate_ids": 2,
+    "n_lines": 923613,
+    "n_multi_licence": 255,
+    "n_records": 923611,
+    "n_rejected": 0
+  },
+  "script": "rq2_growth/freeze_groups.py",
+  "size_parquet_md5": "c959cd68bf88583f7700896d3f273bf6",
+  "thresholds": {
+    "BASE_TOKENS": [
+      "base",
+      "pt"
+    ],
+    "BULK_MIN": 100,
+    "DEPARTURE_STRINGS": [
+      "cc-by-sa",
+      "cc-by-nd",
+      "cc0",
+      "unlicense"
+    ],
+    "INSTRUCT_TOKENS": [
+      "instruct",
+      "it",
+      "chat",
+      "thinking",
+      "reasoning",
+      "assistant"
+    ],
+    "OTHER_TOKENS": [
+      "guard",
+      "embedding",
+      "reranker",
+      "image",
+      "tts",
+      "asr",
+      "audio",
+      "omni"
+    ],
+    "POST_TRAINED_TOKENS": [
+      "qwq",
+      "magistral",
+      "devstral"
+    ],
+    "QUANT_SHARE_MIN": 0.5,
+    "QWEN3_RELEASE": "^qwen3(\\.\\d+)?(-|$)",
+    "SIZE_EDGES": [
+      1000000000.0,
+      3000000000.0,
+      9000000000.0,
+      20000000000.0,
+      40000000000.0
+    ],
+    "WIDE_PERMISSIVE": [
+      "cc-by-sa",
+      "cc0",
+      "unlicense"
+    ]
+  }
+}

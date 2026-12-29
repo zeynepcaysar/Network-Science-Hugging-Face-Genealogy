@@ -1,0 +1,31 @@
+stage,version,family,series,name,value
+ladder_step,,,,checked_on_aged,"no_swarm, full, quant_collapsed"
+ladder_step,,,,checked_on_aging_free,not checked: the finest step that was run
+ladder_step,,,,chosen_divisor_aged,1
+ladder_step,,,,chosen_divisor_aging_free,4
+ladder_step,,,,chosen_step_aged,0.000625
+ladder_step,,,,chosen_step_aging_free,0.00015625
+ladder_step,,,,n_rows,456
+ladder_step,,,,n_seeds,30
+ladder_step,,,,provisional,False
+ladder_step,,,,rule_stamp,e5bf8b025724d101df98add20c3e38f0
+ladder_step,,,,sim_step_default,0.000625
+ladder_step,,,,tolerance,0.25
+ladder_step,full,,aged,divisors_run,1 2
+ladder_step,full,,aged,largest_ratio,0.08643509
+ladder_step,full,,aged,largest_ratio_at,joint degree_shape 1 against 2
+ladder_step,full,,aging_free,divisors_run,1 2 4
+ladder_step,full,,aging_free,largest_ratio,0.25
+ladder_step,full,,aging_free,largest_ratio_at,M0 top20_overlap 2 against 4
+ladder_step,no_swarm,,aged,divisors_run,1 2 4 8 16 32
+ladder_step,no_swarm,,aged,largest_ratio,0.20887925
+ladder_step,no_swarm,,aged,largest_ratio_at,joint degree_shape 2 against 32
+ladder_step,no_swarm,,aging_free,divisors_run,1 2 4
+ladder_step,no_swarm,,aging_free,largest_ratio,0.15290594
+ladder_step,no_swarm,,aging_free,largest_ratio_at,M1 degree_shape 1 against 2
+ladder_step,quant_collapsed,,aged,divisors_run,1 2
+ladder_step,quant_collapsed,,aged,largest_ratio,0.11171622
+ladder_step,quant_collapsed,,aged,largest_ratio_at,joint degree_shape 1 against 2
+ladder_step,quant_collapsed,,aging_free,divisors_run,1 2 4
+ladder_step,quant_collapsed,,aging_free,largest_ratio,0.33333333
+ladder_step,quant_collapsed,,aging_free,largest_ratio_at,M0 top20_overlap 1 against 2

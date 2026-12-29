@@ -1,0 +1,10 @@
+version,kind,estimator,parameters,param_1,param_2,a,beta,loglik,deviance_vs_step,converged,at_bound,fit_note,k_trunc,n_hits
+full,exp,ageparam-1,tau_days,259.7373,,0.089404799,1.127257,-800631.62,319790.46,True,False,,2051,278091
+full,power,ageparam-1,nu,0.72551198,,0.083891352,1.1545556,-800064.26,131549.76,True,False,,2051,278091
+full,lognormal,ageparam-1,mu;sigma,5.1130247,1.8747381,0.1020371,1.1786873,-798912.26,221873.32,True,False,,2051,278091
+no_swarm,exp,ageparam-1,tau_days,287.00875,,0.13108656,1.1097501,-778118.82,327431.12,True,False,,2051,268349
+no_swarm,power,ageparam-1,nu,0.90940126,,0.13127251,1.2033784,-774307.92,66143.293,True,False,,2051,268349
+no_swarm,lognormal,ageparam-1,mu;sigma,4.8901904,3.0425074,0.14319473,1.2103729,-774074.64,92354.06,True,False,,2051,268349
+quant_collapsed,exp,ageparam-1,tau_days,256.24047,,0.039680529,1.1131292,-614879.87,98676.032,True,False,,3077,225741
+quant_collapsed,power,ageparam-1,nu,0.76019188,,0.032190585,1.1259687,-615236.14,41298.057,True,False,,3077,225741
+quant_collapsed,lognormal,ageparam-1,mu;sigma,5.145983,1.7185816,0.041906957,1.1421934,-613632.62,70815.795,True,False,,3077,225741
