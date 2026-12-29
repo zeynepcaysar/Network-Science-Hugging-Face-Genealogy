@@ -28,7 +28,7 @@ The answer does not say why a builder picks one parent and not another. [robustn
 
 **What we asked.** Before we measure anything, we must say what counts as one model choosing another.
 
-**What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We study the four families together. We read only the frozen data files of the project and never go back to the Hub for a newer state. A new snapshot would change the numbers each time.
+**What we did, and why.** A new child is one link from a parent to a child, dated by the day the child was uploaded. A merge model is built from several parents, so it adds one link to each of them. We study the four families together. We read only the frozen data files of the project and never go back to the Hub for a newer state.
 
 We count links from July 2023 to the end of October 2026, in each of the three versions. `no_swarm` is our headline, because a swarm is the decision of one person and not of many separate builders. `full` shows what happens when we keep the swarms. `quant_collapsed` is there because some accounts publish compressed copies of other people's models in large numbers. Those copies could look like many separate choices.
 
@@ -116,7 +116,7 @@ Each test has a threshold that comes from simulated networks. The hold-out test 
 
 We wrote this rule into code before the first real fitness run. Fitness without popularity can look much like popularity, so we had to fix beforehand what would count as which. We also compare eta with downloads, model size and the official publisher. Downloads are not our measure of fitness, because they may themselves follow from popularity.
 
-**What we found.** On `no_swarm`, phi is {{phi_no_swarm}}. Its threshold, taken from simulated networks without fitness, is {{phi_limit}}. In the later months eta improves the score of the forecast by {{gain_no_swarm}} per new child (a higher score means a better forecast). Nearly all shuffles stay below {{shuffle_no_swarm}}.
+**What we found.** On `no_swarm`, phi is {{phi_no_swarm}}. Its threshold is {{phi_limit}}, the smallest phi among the simulated networks with weak fitness that we used to set it. In the later months eta improves the score of the forecast by {{gain_no_swarm}} per new child (higher is better). Nearly all shuffles stay below {{shuffle_no_swarm}}.
 
 Both tests say yes on all three versions, and the rule reads popularity beside fitness. So on `full`, `no_swarm` and `quant_collapsed` its answer is popularity and fitness. This is the answer of the rule, not yet ours, because the rule does not look at age.
 
@@ -360,6 +360,6 @@ Every result comes from scripts in `rq2_growth/` that start from the frozen data
 
 Each stage was run and committed on its own, and the whole chain was never run in one go. By the recorded run times, a run from nothing would take about {{hours_all}} hours, or about {{hours_kept}} hours with the simulated networks that we keep.
 
-The real results were computed on one Windows computer. GitHub's macOS and Linux machines ran the quick tests on made-up test data, and they passed. The first such run failed, because the last digits of logarithms and exponentials differ between systems. We repaired the tests. No result and no code of the analysis changed. The tests that compare the committed results with the real data ran only on our computer.
+The real results were computed on one Windows computer. GitHub's macOS and Linux machines ran the quick tests on made-up test data, and they passed. The first such run failed: the last digits of logarithms and exponentials differ between systems, and one test depended on the test order. We repaired the tests. No result and no code of the analysis changed. The tests on the real data ran only on our computer.
 
 Our code reviews left some small points open on purpose. They are guards for cases that do not occur in the frozen data, wording, tidiness of tests, and a table that calls a shift "detectable but small". None of them is known to change a committed number.
